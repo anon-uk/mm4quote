@@ -1,0 +1,8 @@
+build/
+tools/bin/
+*.nes
+!megaman4-disassembly/mm4.nes
+.DS_Store
+.claude/.cc-writes/
+# third-party libs from the CSE2 checkout (not needed as a reference)
+CSE2/external/

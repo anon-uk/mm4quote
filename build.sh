@@ -1,0 +1,31 @@
+#!/bin/sh
+# Assemble the hack and (optionally) make a BPS patch against a clean ROM.
+# Usage: ./build.sh [path/to/clean_mm4.nes]
+#   VANILLA=1 ./build.sh   builds the untouched disassembly to build/vanilla.nes
+set -e
+cd "$(dirname "$0")"
+XKAS=tools/bin/xkas
+DIS=megaman4-disassembly
+
+mkdir -p build
+if [ -n "$VANILLA" ]; then
+  OUT=build/vanilla.nes
+  SRC="assemble.asm"
+else
+  OUT=build/mm4quote.nes
+  python3 -I tools/quote2chr.py >/dev/null   # regenerates hack/gen/quote_gfx.asm
+  python3 -I tools/eyes_of_flame.py >/dev/null   # regenerates hack/gen/music.asm
+  SRC="assemble.asm ../hack/main.asm"
+fi
+# xkas patches into the output file, which must start as the 16-byte iNES header
+cp "$DIS/mm4.nes" "$OUT"
+(cd "$DIS" && "../$XKAS" -o "../$OUT" -e "../${OUT%.nes}.sym" $SRC)
+
+[ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
+echo "built $OUT"
+shasum -a 1 "$OUT"
+
+if [ -n "$1" ] && command -v flips >/dev/null 2>&1; then
+  flips --create --bps "$1" "$OUT" build/mm4quote.bps
+  echo "patch: build/mm4quote.bps"
+fi

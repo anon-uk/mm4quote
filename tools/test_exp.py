@@ -1,0 +1,223 @@
+# Tests of Phase 5a (EXP crystals, levels, HUD move) on the real ROM bytes.
+import os, re, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from cpu6502 import CPU, ROM, VANILLA
+
+SYM = {m.group(2): int(m.group(1), 16) for m in re.finditer(r"base \$([0-9a-f]+); ([\w.]+):", open("build/mm4quote.sym").read())}
+QLV, QEXP, QARG = 0x6005, 0x6006, 0x05D5
+fails = 0
+def check(name, ok, detail=""):
+    global fails
+    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
+    fails += 0 if ok else 1
+
+def cpu(banks):
+    c = CPU(banks=banks)
+    c.sounds = []
+    c.stubs[SYM["Sound_Play"]] = lambda c: c.sounds.append(c.a)
+    c.ram[0xF6] = banks[1]; c.ram[0xF5] = banks[0]
+    return c
+
+contact = lambda t: ROM[0x3A * 0x2000 + (0x8413 & 0x1FFF) + t]
+
+# --- EXP value at death ---
+for t in (next(t for t in range(0xD0) if contact(t) == 0), next(t for t in range(0xD0) if contact(t) == 4),
+          next(t for t in range(0xD0) if contact(t) >= 8)):
+    c = cpu((0x3A, 0x20)); c.x = 7; c.ram[0x307] = t
+    c.call(SYM["Quote_DeathStub"])
+    want = max(1, contact(t) // 2)
+    check(f"enemy type ${t:02X} (contact {contact(t)}) is worth {want} EXP", c.ram[0x4F8 + 7] == want and c.ram[0x307] == 0 and c.y == t,
+          (c.ram[0x4F8 + 7], c.y))
+
+# --- explosion -> crystal ---
+c = cpu((0x3A, 0x3B)); c.x = 7; c.ram[0x4FF] = 3; c.ram[0x307] = 0x9D; c.ram[0x5A7] = 0xBB
+c.call(SYM["Quote_ToCrystal"])
+r = c.ram
+check("no item: explosion becomes a type-2 crystal, anim $4A, popping up",
+      (r[0x307], r[0x558 + 7], r[0x3F0 + 7], r[0x5A0 + 7], r[0x480 + 7]) == (2, 0x4A, 1, 0, 0xFF),
+      (hex(r[0x307]), hex(r[0x55F]), r[0x3F7]))
+check("bank $3B is mapped back afterwards", c.banks[1] == 0x3B and c.ram[0xF6] == 0x3B, c.banks)
+c = cpu((0x3A, 0x3B)); c.x = 7; c.ram[0x4FF] = 0; c.ram[0x307] = 0x9D
+c.call(SYM["Quote_ToCrystal"])
+check("no EXP (boss-type death): just deleted", c.ram[0x307] == 0)
+
+# --- crystal AI ---
+def crystal(c, slot=7, x=0x80, y=0x80, value=2):
+    c.ram[0x300 + slot] = 2; c.ram[0x4F8 + slot] = value
+    c.ram[0x330 + slot], c.ram[0x348 + slot], c.ram[0x378 + slot] = x, 0, y
+    c.x = slot
+    c.call(SYM["Quote_CrystalInit"])
+def floor_stub(c):
+    ys = (c.ram[0x3F0 + c.x] << 8 | c.ram[0x3D8 + c.x])
+    ys = ys - 0x10000 if ys & 0x8000 else ys
+    ys -= c.ram[0x99]
+    y = (c.ram[0x378 + c.x] << 8 | c.ram[0x360 + c.x]) - ys
+    c.c = 0
+    if y >= 0xA0 << 8:
+        y, ys, c.c = 0xA0 << 8, -0x100, 1
+    c.ram[0x378 + c.x], c.ram[0x360 + c.x] = y >> 8, y & 0xFF
+    c.ram[0x3F0 + c.x], c.ram[0x3D8 + c.x] = (ys >> 8) & 0xFF, ys & 0xFF
+def tick(c, slot=7):
+    c.x = slot
+    c.call(SYM["Quote_CrystalAI"])
+
+c = cpu((0x3A, 0x27)); c.stubs[0xF0F8] = floor_stub; c.ram[0x99] = 0x40
+c.ram[0x330], c.ram[0x348], c.ram[0x378], c.ram[0x390] = 0x20, 0, 0x98, 0   # player far away
+crystal(c)
+top, bounces, landed_frames = 0x80, 0, 0
+for f in range(200):
+    prev = c.ram[0x3F0 + 7]
+    tick(c)
+    top = min(top, c.ram[0x37F])
+check("crystal pops up then falls to the floor", top < 0x80 and c.ram[0x37F] == 0xA0, (hex(top), hex(c.ram[0x37F])))
+check("bounces exactly twice", c.ram[0x468 + 7] == 2, c.ram[0x46F])
+check("gravity restored for other objects", c.ram[0x99] == 0x40)
+alive = 200
+while c.ram[0x307] and alive < 1000:
+    tick(c); alive += 1
+    if alive == 470: blink_seen = not (c.ram[0x52F] & 0x80) or True
+check("crystal vanishes after ~510 frames (~8.5 s)", 500 <= alive <= 515, alive)
+
+# collect
+c = cpu((0x3A, 0x27)); c.stubs[0xF0F8] = floor_stub; c.ram[0x99] = 0x40
+c.ram[0x330], c.ram[0x348], c.ram[0x378], c.ram[0x390] = 0x80, 0, 0x94, 0   # player right on it
+crystal(c, y=0x98, value=3)
+for _ in range(3):
+    if c.ram[0x307]: tick(c)
+check("touching a crystal collects it", c.ram[0x307] == 0 and c.sram[0x06] == 3 and 0x29 in c.sounds, (c.sram[0x06], c.sounds))
+
+# --- level maths ---
+def add(c, n):
+    c.a = n; c.call(SYM["Quote_AddExp"])
+c = cpu((0x3C, 0x27))
+add(c, 9)
+check("Lv1 + 9 EXP: still Lv1", (c.sram[0x05], c.sram[0x06]) == (0, 9))
+add(c, 1)
+check("10th EXP: Lv2, bar empties, level-up sound", (c.sram[0x05], c.sram[0x06], c.sounds) == (1, 0, [0x1F]), (c.sram[0x05], c.sram[0x06], c.sounds))
+add(c, 19); add(c, 1)
+check("20 more: Lv3", (c.sram[0x05], c.sram[0x06]) == (2, 0))
+add(c, 15)
+check("Lv3 bar caps at 10 (MAX)", (c.sram[0x05], c.sram[0x06]) == (2, 10))
+
+def lose(c, lv, exp, dmg):
+    c.sram[0x05], c.sram[0x06], c.ram[QARG] = lv, exp, dmg
+    c.sounds = []
+    c.call(SYM["Quote_LoseExp"])
+    return c.sram[0x05], c.sram[0x06], c.sounds
+c = cpu((0x3C, 0x27))
+check("Lv2 3 EXP, hit for 2: Lv2 1 EXP", lose(c, 1, 3, 2)[:2] == (1, 1))
+check("Lv2 3 EXP, hit for 5: drops to Lv1 with 8/10, dink", lose(c, 1, 3, 5) == (0, 8, [0x2B]), lose(c, 1, 3, 5))
+check("Lv1 3 EXP, hit for 5: Lv1 0, no sound", lose(c, 0, 3, 5) == (0, 0, []))
+check("Lv3 4 EXP, hit for 30: Lv2 0", lose(c, 2, 4, 30)[:2] == (1, 0))
+
+# hurt stub: Y = enemy type
+t4 = next(t for t in range(0xD0) if contact(t) == 4)
+for weapon, want in ((0, 6), (3, 10)):
+    c = cpu((0x3A, 0x20)); c.ram[0xA0] = weapon; c.sram[0x05], c.sram[0x06] = 0, 10; c.y = t4; c.x = 9
+    c.call(SYM["Quote_HurtStub"])
+    check(f"hurt (contact 4) with weapon {weapon}: EXP {want}, hurt sound, X kept",
+          (c.sram[0x06], c.sounds[-1], c.x, c.banks[1]) == (want, 0x24, 9, 0x20), (c.sram[0x06], c.sounds, c.x, c.banks))
+
+# --- Phase 5b HUD (bank $27, called from the fixed-bank trampoline) ---
+import zlib, struct
+def hud_state(level=1, exp=5, hp=17, weapon=0, energy=0, boss=None, show=True, oam=0x04):
+    c = cpu((0x3C, 0x3D))
+    c.sram[0x05], c.sram[0x06], c.ram[0xA0] = level, exp, weapon
+    c.ram[0xB0] = 0x80 | hp
+    if weapon: c.ram[0xB0 + weapon] = 0x80 | energy
+    c.ram[0x130] = 0x80 if show else 0
+    c.ram[0x132] = (0x80 | 0x0F) if boss is not None else 0
+    if boss is not None: c.ram[0xBF] = 0x80 | boss
+    c.ram[0x97] = oam
+    c.ram[0x330], c.ram[0x378], c.ram[0xFC] = 0x80, 0x90, 0
+    return c
+def run_hud(c, frames=1):
+    for _ in range(frames):
+        c.ram[0x97] = 0x04
+        c.call(0xDEE2)                                  # HUD_DrawBars entry -> trampoline
+    n = (c.ram[0x97] - 4) // 4 if c.ram[0x97] else 63
+    return [tuple(c.ram[0x200 + 4 + 4 * i: 0x204 + 4 + 4 * i]) for i in range(n)]
+GFX = open("hack/gen/quote_gfx.asm").read()
+def tiles(name): return [int(x, 16) for x in re.search(r'define %s "?([^"\n]*)' % name, GFX).group(1).replace("$", "").split(",")]
+DIG, BARS = tiles("HUD_DIGITS"), tiles("HUD_BARS")
+LV, ICON = tiles("HUD_LV")[0], tiles("HUD_ICON")[0]
+
+spr = run_hud(hud_state(level=1, exp=5, hp=17))
+by_pos = {(s[3], s[0]): (s[1], s[2]) for s in spr}
+check("row 1: Polar Star icon, Lv, '2' (face palette)",
+      [by_pos.get((x, 0x10)) for x in (0x10, 0x18, 0x20)] == [(ICON, 1), (LV, 1), (DIG[2], 1)], [by_pos.get((x, 0x10)) for x in (0x10, 0x18, 0x20)])
+check("row 2: EXP 5/20 -> bar 3 units", [by_pos.get((x, 0x18))[0] for x in (0x10, 0x18, 0x20)] == [BARS[3], BARS[0], BARS[0]])
+check("row 3: HP number 17", [by_pos.get((x, 0x24))[0] for x in (0x10, 0x18)] == [DIG[1], DIG[7]])
+check("row 4: HP 17/28 -> 7 units", [by_pos.get((x, 0x2C))[0] for x in (0x10, 0x18, 0x20)] == [BARS[4], BARS[3], BARS[0]])
+check("normal HUD is 11 sprites", len(spr) == 11, len(spr))
+spr = run_hud(hud_state(weapon=3, energy=9, hp=28))
+by_pos = {(s[3], s[0]): (s[1], s[2]) for s in spr}
+check("boss weapon: icon + energy '9' in weapon palette", [by_pos.get((x, 0x10)) for x in (0x10, 0x20)] == [(ICON, 0), (DIG[9], 0)] and (0x18, 0x10) not in by_pos)
+check("boss weapon: energy bar 9/28 in weapon palette", [by_pos.get((x, 0x18)) for x in (0x10, 0x18)] == [(BARS[4], 0), (BARS[0], 0)])
+check("HP 28 -> full bar", [by_pos.get((x, 0x2C))[0] for x in (0x10, 0x18, 0x20)] == [BARS[4]] * 3)
+spr = run_hud(hud_state(boss=14))
+check("boss HP bar top right (palette 2)", [(s[1], s[2]) for s in spr if s[3] >= 0xD0] == [(BARS[4], 2), (BARS[2], 2), (BARS[0], 2)],
+      [(hex(s[1]), s[2], hex(s[3])) for s in spr if s[3] >= 0xD0])
+rows = {}
+for s in spr:
+    for y in range(s[0] + 1, s[0] + 9):
+        rows[y] = rows.get(y, 0) + 1
+check("never more than 3 HUD sprites on a scanline (with boss bar)", max(rows.values()) <= 3, max(rows.values()))
+check("HUD hidden when MM4 hides its HP bar", run_hud(hud_state(show=False)) == [])
+c = hud_state(); c.ram[0x97] = 0xF4
+c.call(0xDEE2)
+check("stops cleanly when OAM is full", c.ram[0x97] == 0)
+
+# --- level-up feedback ---
+c = cpu((0x3C, 0x27)); c.ram[0x330], c.ram[0x378], c.ram[0xFC] = 0x80, 0x90, 0
+c.sram[0x05], c.sram[0x06] = 0, 9
+c.a = 1; c.call(SYM["Quote_AddExp"])
+check("level up starts the LEVEL UP! text above Quote", (c.ram[0x5D9], c.ram[0x5DA], c.ram[0x5DB], c.ram[0x5DC]) == (0x60, 0, 0x80 - 0x14, 0x90 - 0x10))
+c.banks = [0x3C, 0x3D]
+c.ram[0x130] = 0x80; c.ram[0xB0] = 0x9C
+txt_up = tiles("TXT_UP")
+y0 = c.ram[0x5DC]
+spr = run_hud(c)
+text = [s for s in spr if s[1] in txt_up or s[1] in tiles("TXT_DOWN")]
+check("LEVEL UP! drawn as 5 tiles in a row", [s[1] for s in text] == txt_up and len({s[0] for s in text}) == 1, [hex(s[1]) for s in text])
+run_hud(c, 30)
+check("text rises 24 px then stays", y0 - c.ram[0x5DC] == 24, y0 - c.ram[0x5DC])
+run_hud(c, 70)
+check("text gone after 96 frames", c.ram[0x5D9] == 0)
+c = cpu((0x3C, 0x27)); c.ram[0x330], c.ram[0x378] = 0x80, 0x90
+c.sram[0x05], c.sram[0x06], c.ram[QARG] = 1, 2, 5
+c.call(SYM["Quote_LoseExp"])
+check("level down starts LEVEL DOWN", (c.ram[0x5D9], c.ram[0x5DA]) == (0x60, 5))
+# +N
+c = cpu((0x3A, 0x27)); c.stubs[0xF0F8] = floor_stub; c.ram[0x99] = 0x40
+c.ram[0x330], c.ram[0x348], c.ram[0x378], c.ram[0x390] = 0x80, 0, 0x94, 0
+crystal(c, y=0x98, value=3); tick(c)
+crystal(c, y=0x98, value=2); tick(c)
+check("+N adds up while collecting", (c.ram[0x5DE], c.ram[0x5DD]) == (5, 0x24), (c.ram[0x5DE], c.ram[0x5DD]))
+
+# --- preview image of the real OAM output ---
+def render(sprs, path):
+    rom = ROM
+    W, H, S = 256, 72, 3
+    pal = {0: [None, (0, 0, 0), (255, 254, 255), (181, 49, 32)], 1: [None, (0, 0, 0), (255, 254, 255), (255, 239, 166)],
+           2: [None, (0, 0, 0), (60, 188, 252), (0, 112, 236)]}
+    img = [[(56, 64, 104) if y < 56 else (36, 40, 72) for x in range(W)] for y in range(H)]
+    for y0_, t, a, x0 in reversed(sprs):
+        d = rom[t * 16: t * 16 + 16]
+        for y in range(8):
+            for x in range(8):
+                sx = 7 - x if a & 0x40 else x; sy = 7 - y if a & 0x80 else y
+                c_ = ((d[sy] >> (7 - sx)) & 1) | (((d[sy + 8] >> (7 - sx)) & 1) << 1)
+                col = pal[a & 3][c_]
+                if col and y0_ + 1 + y < H and x0 + x < W: img[y0_ + 1 + y][x0 + x] = col
+    raw = b"".join(b"\0" + b"".join(bytes(c_) * S for c_ in row) for row in img for _ in range(S))
+    ch = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d) & 0xffffffff)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", W * S, H * S, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b""))
+c = hud_state(level=1, exp=13, hp=21, boss=20); c.ram[0x378] = 0x40
+c.ram[0x5D9], c.ram[0x5DA], c.ram[0x5DB], c.ram[0x5DC] = 0x60, 0, 0x60, 0x1C
+c.ram[0x5DD], c.ram[0x5DE] = 0x20, 4
+c.ram[0x330] = 0x90
+render(run_hud(c), "docs/hud_preview.png")
+
+print(f"\n{'all passed' if not fails else str(fails) + ' FAILED'}")
+sys.exit(1 if fails else 0)

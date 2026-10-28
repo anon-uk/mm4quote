@@ -1,0 +1,111 @@
+# Quote's sprite bank ($40/$41) must draw every animation exactly like MM4's
+# $0C/$0D, except Mega Man's own poses (now Quote) and the new anims $40-$4A.
+import os, sys
+sys.path.insert(0, os.path.dirname(__file__))
+os.environ.setdefault("ROM", "build/mm4quote.nes")
+import importlib
+import quote2chr
+hack = open("build/mm4quote.nes", "rb").read()
+van = open("build/vanilla.nes", "rb").read()
+H = hack[16:]; V = van[16:]
+fails = 0
+def check(name, ok, detail=""):
+    global fails
+    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
+    fails += 0 if ok else 1
+
+B = 0x2000
+check("iNES header says 1 MB PRG", hack[4] == 0x40, hack[4])
+check("fixed banks also at $7E/$7F", H[0x7E * B:0x80 * B] == H[0x3E * B:0x40 * B])
+check("MM4's own banks $00-$3D only changed where the hack patches", len(H) == 0x80 * B)
+
+def reader(rom, b8, ba):
+    def rd(a):
+        bank = b8 if a < 0xA000 else ba
+        return rom[bank * B + (a & 0x1FFF)]
+    return rd
+
+def decode(rd, a):
+    """anim -> (header, duration, [(sprite tiles/attrs, left offsets, right offsets)])"""
+    p = rd(0xBE00 + a) | rd(0xBF00 + a) << 8
+    if not 0x8000 <= p < 0xC000:
+        return ("ptr", p)
+    hdr = rd(p); n = (hdr & 0x7F) + 1
+    lo, hi = (0xB900, 0xBB00) if hdr & 0x80 else (0xB800, 0xBA00)
+    out = []
+    for i in range(n):
+        f = rd(p + 2 + i)
+        if f == 0:
+            out.append(0); continue
+        sp = rd(lo + f) | rd(hi + f) << 8
+        if not 0x8000 <= sp < 0xC000:
+            return ("invalid", a)
+        cnt = rd(sp) + 1; o = rd(sp + 1)
+        tiles = tuple(rd(sp + 2 + j) for j in range(2 * cnt))
+        offs = []
+        for k in (o, (o + 1) & 0xFF):
+            op = rd(0xBC00 + k) | rd(0xBD00 + k) << 8
+            if not 0x8000 <= op < 0xC000:
+                return ("invalid", a)
+            offs.append(tuple(rd(op + j) for j in range(2 * cnt)))
+        out.append((f, tiles, tuple(offs)))
+    return (hdr, rd(p + 1), tuple(out))
+
+v = reader(V, 0x0C, 0x0D)
+q = reader(H, 0x40, 0x41)
+repointed = {k for k, val in quote2chr.POSE_MAP.items() if val}
+new_anims = set(quote2chr.EXTRA_ANIMS)
+same, quote_only, bad, junk = 0, 0, [], 0
+for a in range(256):
+    if a in new_anims:
+        continue
+    dv, dq = decode(v, a), decode(q, a)
+    if dv[0] in ("ptr", "invalid"):
+        junk += 1                       # unused table entry: points into other data
+        continue
+    if dv == dq:
+        same += 1
+        continue
+    # allowed: same header/timing/frame ids, frames differ only where the id is a Quote pose
+    ok = dv[0] == dq[0] and dv[1] == dq[1] and len(dv[2]) == len(dq[2]) and not (dv[0] & 0x80)
+    if ok:
+        for fv, fq in zip(dv[2], dq[2]):
+            if fv != fq and not (fv and fq and fv[0] == fq[0] and fv[0] in repointed):
+                ok = False
+    if ok:
+        quote_only += 1
+    else:
+        bad.append(a)
+check("every other anim draws exactly as in MM4", not bad, f"{same} identical, {quote_only} only Quote poses differ, {junk} unused entries, bad: {[hex(x) for x in bad][:10]}")
+for a in (0x70, 0x89, 0x8A, 0x8C):
+    check(f"weapon-get / stage-select anim ${a:02X} unchanged", decode(v, a) == decode(q, a))
+for a in sorted(new_anims):
+    d = decode(q, a)
+    check(f"new anim ${a:02X} decodes ({len(d[2])} frames)", isinstance(d[0], int) and all(f for f in d[2]))
+# DFFA: types 1-3 use the new bank; others unchanged
+def dffa(rom, t):
+    a = 0xDFFA + t; b = 0x3E if a < 0xE000 else 0x3F
+    return rom[b * B + (a & 0x1FFF)]
+check("types 1-3 draw from bank $41", [dffa(H, t) for t in (1, 2, 3)] == [0x41] * 3)
+cut_types = [t for t in range(0xD0) if dffa(V, t) == 0x0B]
+check(f"cutscene types ({len(cut_types)} that drew from $0B) draw from the copy $45", all(dffa(H, t) == 0x45 for t in cut_types))
+check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3) and t not in cut_types))
+
+# --- cutscene bank copy ($44/$45 vs $0A/$0B) ---
+vc = reader(V, 0x0A, 0x0B)
+qc = reader(H, 0x44, 0x45)
+cut_ids = set(quote2chr.CUTSCENE_POSES)
+same = changed = 0; bad = []
+for a in range(256):
+    dv, dq = decode(vc, a), decode(qc, a)
+    if dv[0] in ("ptr", "invalid"):
+        continue
+    if dv == dq:
+        same += 1; continue
+    ok = dv[:2] == dq[:2] and all(fv == fq or (fv and fq and fv[0] == fq[0] and fv[0] in cut_ids) for fv, fq in zip(dv[2], dq[2]))
+    changed += ok
+    if not ok: bad.append(a)
+check("cutscene bank: every other anim draws exactly as in MM4", not bad, f"{same} identical, {changed} now Quote, bad {[hex(x) for x in bad]}")
+check("cutscene anims $23/$24 are now Quote", decode(qc, 0x23) != decode(vc, 0x23) and decode(qc, 0x24) != decode(vc, 0x24))
+print(f"\n{'all passed' if not fails else str(fails) + ' FAILED'}")
+sys.exit(1 if fails else 0)

@@ -1,0 +1,57 @@
+# old_label (or @ADDRESS to insert a new label)  NewName  ; comment
+# Every name here was confirmed by reading the code (see docs/PHASE1.md).
+
+# --- player engine, bank $3C ---
+code_3C80DA  Player_Update            ; per-frame player update: dispatches on $30 through the table at $3C80FA (lo) / $3C810E (hi)
+code_3C8073  Player_ChargeTick        ; charge counter $35 (B held, weapon 0) and charge palette flash into $0611-13
+@3C8130      Player_State00_Ground    ; standing/walking. A = jump, Down+A = slide, Down on ladder top = climb down
+code_3C8156  Player_StartSlide        ; state 2, x-speed $02.80, slide timer $34 = $1A
+code_3C81D6  Player_GrabLadderBelow   ; Down on a ladder top ($46 = $40) -> state 3
+code_3C82C8  Player_State01_Air       ; airborne, also the shared fall/land step the ground state calls first. Releasing A while rising zeroes y-speed. Lands -> state 0
+@3C8353      Player_State02_Slide
+code_3C83F2  Player_UnderSolidObject  ; C=1 if a solid-flagged object ($0528 bit 1) overlaps the player from above
+@3C8420      Player_State03_Ladder
+code_3C8CBD  Player_FireWeapon        ; jumps through $3C91EB (lo) / $3C91F9 (hi) indexed by weapon $A0
+code_3C8CCC  Weapon_FireBuster        ; buster: shots live in slots 1-3, speed $04.33, charge levels from $35
+code_3C92C5  Player_SurfaceEffects    ; conveyor/ice/sand pushes for specific stages ($22)
+@3C9600      Pause_Menu               ; entered from Pause_CheckStart with bank $3C mapped at $8000
+
+# --- shared object physics, bank $3F ---
+code_3FF000  Obj_MoveRightCollide
+code_3FF049  Obj_MoveLeftCollide
+code_3FF0F8  Obj_MoveVertical         ; y-speed + gravity + floor/ceiling collision. Y = probe set. Player: water splash check
+code_3FF22D  Obj_AddXSpeed
+code_3FF24B  Obj_SubXSpeed
+code_3FF2B8  Obj_MoveUpBySpeed
+code_3FF2D8  Obj_MoveUpBySpeedNoWrap
+code_3FF2F6  Obj_ApplyGravity         ; y-speed -= $99 (gravity: $40 normal, $15 underwater), clamp at -7 ($F9.00)
+code_3FF324  Obj_SetGroundYSpeed      ; y-speed = $FF.00 (stick to floor)
+code_3FF3ED  Obj_MoveHorizontal       ; move by x-speed in the $0420 facing direction, with wall collision. Y = probe set
+code_3FF446  Obj_SetAnim              ; A = animation id -> $0558,x; resets frame $0540 and timer $0570
+code_3FF6BE  Sound_Play               ; A = sound effect id
+code_3FF95D  Player_OverlapObj        ; player vs object X box test
+code_3FFA34  Weapon_HitTest           ; player shots vs object X; hit shot slot -> $10
+code_3FFD75  Weapon_SpendAmmo         ; subtract cost table $3FFD8E[$A0] from $B0[$A0]
+code_3FFF37  Bank_Apply               ; map bank $F5 at $8000 and $F6 at $A000
+
+# --- terrain / map, bank $3E ---
+code_3ED2A2  Map_BlockMetatiles       ; block id -> pointer into $A500 (4 metatiles per block)
+code_3ED2D7  Map_ScreenLayout         ; $B500[screen] -> pointer to $A900 + id*$40 (8x8 blocks)
+code_3ED2FC  Terrain_ProbeVertical    ; Y = probe set (ptrs $3ED69E/$3ED6DE: count-1, dy, dx...). $10 = OR of attrs, $41 = max attr
+code_3ED428  Terrain_ProbeHorizontal  ; Y = probe set (ptrs $3ED808/$3ED848: count-1, dx, dy...)
+code_3EDC00  Obj_Delete
+code_3EDC67  Obj_Draw                 ; anim table $BE00/$BF00 in the object's sprite bank ($3EDFFA[type])
+code_3EDEE2  HUD_DrawBars             ; draws the 3 vertical bars ($0130-$0132)
+code_3EDEF2  HUD_DrawBarsReverse
+code_3EDF00  HUD_DrawBar              ; one 7-sprite bar: value from $B0[$0130,x & $7F], tiles $80-$84, Y $48 up to $10
+@3EC70D      Pause_CheckStart         ; Start opens the menu unless sliding (state 2), state >= 5 or a screen effect is active
+
+# --- object collision / damage, bank $3A ---
+code_3A8018  Obj_UpdateAll            ; runs every object's AI (slots 1-$17), then shot and contact checks
+code_3A81CC  Player_TouchEnemy        ; contact damage = $3A8413[type]; HP $B0; -> state 6 (hurt)
+code_3A8243  Player_Die               ; -> state 7
+code_3A82A4  Enemy_HitByWeapon        ; special cases per weapon, then Enemy_TakeDamage
+code_3A830F  Enemy_TakeDamage         ; damage in $12 (from $B700[type] in bank $20+$A0), HP $0450,x; 0 HP -> explosion $9D
+
+# --- item drops, bank $3B ---
+@3BBB6C      Explosion_DropRoll       ; enemy explosion: rolls RNG % 50 against $3BBC8D to pick an item drop

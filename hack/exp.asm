@@ -1,0 +1,316 @@
+; Phase 5a: EXP crystals and Polar Star levels (docs/PHASE5.md)
+;
+; * Every enemy that explodes (not bosses) is worth EXP = its contact damage / 2,
+;   at least 1. When it drops no item, the explosion becomes an EXP crystal
+;   (type-2 object, Cave Story's spinning crystal) that pops up, bounces twice,
+;   blinks and vanishes after ~8 s. Touch it to collect.
+; * Polar Star levels as in Cave Story: 10 EXP to Lv2, 20 to Lv3, Lv3 bar holds 10.
+;   Levelling up resets EXP to 0.
+; * Getting hurt with the Polar Star equipped loses EXP equal to the damage and
+;   can drop a level.
+
+define QEXP  $6006              ; EXP within the current level (battery save RAM, save.asm)
+define QCUR  $6007              ; weapon whose level/EXP are in QLV/QEXP (Quote_SyncWeapon)
+define LVTAB $6030              ; level of every weapon, indexed by $A0 ($6030-$603F)
+define EXTAB $6040              ; EXP of every weapon ($6040-$604F)
+define QARG  $05D5              ; argument for far calls into bank $27
+define QFAR  $05D6              ; Quote_FarCall: routine number
+define QPTR  $05E0              ; Quote_FarDispatch: jump pointer ($05E0-$05E1)
+; HUD / level-up feedback state (hud.asm)
+define QCT  $05D9               ; LEVEL UP/DOWN text timer (0 = none)
+define QCK  $05DA               ; 0 = LEVEL UP, 5 = LEVEL DOWN (offset into Quote_TxtTiles)
+define QCX  $05DB               ; text screen position
+define QCY  $05DC
+define QPT  $05DD               ; "+N" timer
+define QPN  $05DE               ; N
+define QFR  $05DF               ; frame counter (blinking)
+
+; ---------------------------------------------------------------------------
+; Fixed bank: MM4's HUD code moves to bank $27; its 125 bytes hold the stubs
+; ---------------------------------------------------------------------------
+bank $3E
+org $DEE2                       ; HUD_DrawBars (sprite build)
+  LDA #$00                      ; -> Quote_HUD
+  BEQ Quote_FarCall
+org $DEF2                       ; HUD_DrawBarsReverse (sprite build, other order)
+  LDA #$00
+; Call routine A of Quote_FarTable in bank $27, then put the caller's bank back.
+; X is preserved (Y is not).
+Quote_FarCall:
+  STA {QFAR}
+  LDA $F6
+  PHA
+  LDA #$27
+  STA $F6
+  JSR Bank_Apply
+  JSR Quote_FarDispatch
+  PLA
+  STA $F6
+  JMP Bank_Apply
+
+; Enemy_TakeDamage, enemy just died (Y unused, X = slot): remember its EXP
+Quote_DeathStub:
+  LDY $0300,x
+  LDA $8413,y                   ; contact damage (bank $3A is mapped here)
+  LSR
+  BNE +
+  LDA #$01
++
+  STA $04F8,x
+  JMP Obj_Delete
+
+; Explosion_DropRoll found no item: become an EXP crystal
+Quote_ToCrystal:
+  LDA $04F8,x
+  BEQ .del
+  LDA #$01                      ; -> Quote_CrystalInit
+  JMP Quote_FarCall
+.del:
+  JMP Obj_Delete
+
+; Player_TouchEnemy, Quote survived the hit (Y = enemy type)
+Quote_HurtStub:
+  LDA $A0
+  BNE .snd                      ; only the Polar Star loses EXP
+  LDA $8413,y
+  STA {QARG}
+  LDA #$02                      ; -> Quote_LoseExp
+  JSR Quote_FarCall
+.snd:
+  LDA #$24                      ; MM4's hurt sound, as before
+  JMP Sound_Play
+
+; RESET: turn on MMC3 save RAM and clear Quote's save on first boot
+Quote_Reset:
+  LDA #$80
+  STA $A001                     ; PRG-RAM enabled, writable
+  LDA $6000
+  CMP #$C4
+  BEQ .ok
+  LDA #$00
+  STA {QLV}
+  STA {QEXP}
+  STA $6010                     ; no saved game
+  LDA #$C4
+  STA $6000
+.ok:
+  LDA #$08                      ; what MM4's RESET did here
+  STA $2000
+  RTS
+Quote_HUDFixedEnd:
+  warnpc $DF5F
+
+bank $3F
+org $FE02                       ; RESET: LDA #$08 / STA $2000
+  JSR Quote_Reset
+  NOP
+  NOP
+
+; --- hooks ---
+bank $3A
+org $838A                       ; Enemy_TakeDamage: HP reached 0
+  JSR Quote_DeathStub
+  NOP
+  NOP
+  NOP
+org $81EF                       ; Player_TouchEnemy: hurt sound
+  JSR Quote_HurtStub
+  NOP
+  NOP
+bank $3B
+org $BB9B                       ; Explosion_DropRoll: no item
+  JMP Quote_ToCrystal
+
+; ---------------------------------------------------------------------------
+; Bank $27
+; ---------------------------------------------------------------------------
+bank $27
+org Quote_Bank27End
+
+Quote_FarDispatch:
+  LDY {QFAR}
+  LDA Quote_FarLo,y
+  STA {QPTR}
+  LDA Quote_FarHi,y
+  STA {QPTR}+1
+  JMP ({QPTR})
+Quote_FarLo:
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title
+Quote_FarHi:
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8
+
+; The explosion in slot X turns into a crystal ($04F8,x = its EXP).
+Quote_CrystalInit:
+  LDA #$02
+  STA $0300,x                   ; type 2: runs Quote_ShotAI -> Quote_CrystalAI
+  LDA #$00
+  STA $05A0,x                   ; reload the AI pointer from the type table
+  STA $0408,x
+  STA $0468,x                   ; bounces so far
+  STA $0498,x                   ; frame counter
+  STA $03A8,x
+  STA $03C0,x
+  LDA #$FF
+  STA $0480,x                   ; life, counted down every 2nd frame
+  LDA #$80
+  STA $03D8,x                   ; pop up at 1.5 px/f
+  LDA #$01
+  STA $03F0,x
+  LDA $0528,x
+  ORA #$80
+  STA $0528,x
+  LDA #$4A                      ; spinning crystal
+  JMP Obj_SetAnim
+
+Quote_CrystalAI:
+  INC $0498,x
+  LDA $0498,x
+  AND #$01
+  BNE .alive
+  DEC $0480,x
+  BNE .alive
+  JMP Obj_Delete
+.alive:
+  LDA $0480,x                   ; blink during the last ~1.5 s
+  CMP #$30
+  BCS .vis
+  LDA $0498,x
+  AND #$02
+  BEQ .hide
+.vis:
+  LDA $0528,x
+  ORA #$80
+  BNE .show
+.hide:
+  LDA $0528,x
+  AND #$7F
+.show:
+  STA $0528,x
+
+  LDA $99                       ; lighter gravity, like Cave Story's crystals
+  PHA
+  LDA #$10
+  STA $99
+  LDY #$14                      ; small-item probe set, as MM4's pickups
+  JSR $F0F8                     ; Obj_MoveVertical
+  PLA
+  STA $99
+  BCC .air
+  LDA $0468,x                   ; landed: bounce twice
+  CMP #$02
+  BCS .air
+  INC $0468,x
+  LDA #$0B
+  STA $03D8,x
+  LDA #$01
+  STA $03F0,x
+.air:
+  LDA $0528,x                   ; can only be touched while drawn
+  BPL .rts
+  JSR Player_OverlapObj
+  BCS .rts
+  LDA {QPN}                     ; "+N" above Quote (hud.asm)
+  CLC
+  ADC $04F8,x
+  CMP #99
+  BCC +
+  LDA #99
++
+  STA {QPN}
+  LDA #$24                      ; 36 frames (Cave Story: 30 at 50 fps)
+  STA {QPT}
+  LDA $04F8,x
+  JSR Quote_AddExp
+  LDA #$29                      ; MM4's energy tick
+  JSR Sound_Play
+  JMP Obj_Delete
+.rts:
+  RTS
+
+; Cave Story: each weapon keeps its own level and EXP. QLV/QEXP hold the equipped
+; weapon's; when $A0 changes they are filed away and the new weapon's loaded.
+Quote_SyncWeapon:
+  LDA $A0
+  CMP {QCUR}
+  BEQ .rts
+  LDY {QCUR}
+  CPY #$10
+  BCS .load
+  LDA {QLV}
+  STA {LVTAB},y
+  LDA {QEXP}
+  STA {EXTAB},y
+.load:
+  LDY $A0
+  STY {QCUR}
+  LDA {LVTAB},y
+  CMP #$03
+  BCC +
+  LDA #$00                      ; (never trust a corrupt level)
++
+  STA {QLV}
+  LDA {EXTAB},y
+  STA {QEXP}
+.rts:
+  RTS
+
+; A = EXP to add (to the equipped weapon)
+Quote_AddExp:
+  PHA
+  JSR Quote_SyncWeapon
+  PLA
+  CLC
+  ADC {QEXP}
+  STA {QEXP}
+  LDY {QLV}
+  CPY #$02
+  BCC .grow
+  CMP #10                       ; Lv3: the bar just fills up
+  BCC .rts
+  LDA #10
+  STA {QEXP}
+.rts:
+  RTS
+.grow:
+  CMP Quote_ExpNeed,y
+  BCC .rts
+  INC {QLV}
+  LDA #$00
+  STA {QEXP}
+  JSR Quote_StartCaret          ; "LEVEL UP!" (A = 0)
+  LDA #$1F                      ; level up: MM4's 1-up/E-tank sound
+  JMP Sound_Play
+
+; {QARG} = damage taken
+Quote_LoseExp:
+  JSR Quote_SyncWeapon
+  LDA {QEXP}
+  SEC
+  SBC {QARG}
+  STA {QEXP}
+  BCS .rts                      ; still >= 0
+  LDY {QLV}
+  BEQ .zero                     ; Lv1: just empty the bar
+  DEY
+  STY {QLV}                     ; level down: fall back into the lower bar
+  ADC Quote_ExpNeed,y           ; (carry is clear)
+  BCS +
+  LDA #$00
++
+  STA {QEXP}
+  LDA #$05
+  JSR Quote_StartCaret          ; "LEVEL DOWN"
+  LDA #$2B                      ; MM4's "dink"
+  JMP Sound_Play
+.zero:
+  LDA #$00
+  STA {QEXP}
+.rts:
+  RTS
+
+Quote_ExpNeed:
+  db 10, 20, 10
+
+; (the HUD itself is in hud.asm)
+Quote_Bank27End2:
+  warnpc $C000
