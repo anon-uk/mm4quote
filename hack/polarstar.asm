@@ -177,16 +177,22 @@ Quote_ShotAI:
   CMP #$A1
   BCC +
   CMP #$A3
+  BCC .bub
+  CMP #$A8
   BCS +
+  LDA #$0F                      ; -> Quote_BladeAI (blades, slashes)
+  JSR Quote_Bank46
+  JMP .blocks
 .bub:
   LDA #$0D                      ; -> Quote_BubAI (bubbles, spines)
   JSR Quote_Bank46
+.blocks:
   LDA $0558,x
   CMP #$A1
   BCC .gone2
   LDA $0300,x
   BEQ .gone2
-  JMP $884B                     ; spines break blocks (gBulTbl bbits 0x20), as the Polar Star
+  JMP $884B                     ; spines, blades, slashes break blocks (gBulTbl bbits 0x20)
 .gone2:
   RTS
 +

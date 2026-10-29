@@ -9,7 +9,7 @@ from mesen import Run
 
 SYM = {m.group(2): int(m.group(1), 16) for m in re.finditer(r"base \$([0-9a-f]+); ([\w.]+):", open("build/mm4quote.sym").read())}
 ROM = open("build/mm4quote.nes", "rb").read()[16:]
-PAGE = {k: ROM[0x46 * 0x2000 + 0x100 * k: 0x46 * 0x2000 + 0x100 * (k + 1)] for k in (5, 6)}   # bubbler1, bubbler2
+PAGE = {k: ROM[0x48 * 0x2000 + 0x100 * k: 0x48 * 0x2000 + 0x100 * (k + 1)] for k in (5, 6)}   # bubbler1, bubbler2
 BAMMO, LV7 = 0x6009, 0x6037
 fails = 0
 

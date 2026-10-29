@@ -128,7 +128,7 @@ EXTRA_ANIMS[0x4A] = (4, list(CRYSTALS))
 # which MM4 reloads per weapon (graphics set $30 + weapon, bank $28). A weapon whose
 # levels look different gets one 16-tile page per look; weapons.asm streams the right
 # page in when the level changes. Pages go in bank WEAPON_BANK from $8000.
-WEAPON_BANK = 0x46
+WEAPON_BANK = 0x48                   # (bank $46 holds the weapon code from $8800)
 WEAPON_TILE0 = 0x90
 # Fireball (Bullet.pbm): Lv1 4 spin frames; Lv2/3 3 frames. Palette 0 = the weapon's
 # colours: 2 white, 3 the level's fire colour (weapons.asm sets it).
@@ -156,6 +156,11 @@ def missile_page(row):
 # -> black, white and pale blue -> white, the light green / blue -> the level colour.
 BUBBLE_PAL = {3: 1, 4: 3, 5: 2, 8: 3, 9: 2}
 B8 = {"size": 8}
+# Blade (Bullet.pbm, ActBullet_Sword1-3 / Edge rects): Lv1 16x16, Lv2 / Lv3 / slashes 24x24.
+# Facing right is the left frames mirrored (exact for Lv1 and the slashes). Tiles holding a
+# single pixel are left out (1 px each, to fit the 14 tiles).
+BLADE_PAL = {6: 1, 7: 1, 2: 1, 3: 1, 5: 2, 9: 2, 8: 3, 4: 3}   # navy, dark blue/green -> black; pale -> white; blue / light green -> the level colour
+B24 = {"size": 24, "min_px": 2}
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
     "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
@@ -167,9 +172,13 @@ WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> ce
     "bubbler2": (BUBBLE_PAL, {**{f"bub3_{i}": (240 + 8 * (i % 2), 16 + 8 * (i // 2), B8) for i in range(4)},
                               "spineh_0": (224, 0, B8), "spineh_1": (232, 0, B8),
                               "spinev_0": (224, 8, B8), "spinev_1": (232, 8, B8)}),
+    "blade1": (BLADE_PAL, {f"blade1_{i}": (16 * i, 48) for i in range(4)}),          # Lv1 (right: mirrored)
+    "blade2": (BLADE_PAL, {f"blade2_{i}": (160 + 24 * i, 48, B24) for i in range(4)}),  # Lv2 (right: mirrored)
+    "blade3": (BLADE_PAL, {"blade3_k": (272, 0, B24),                                   # Lv3 King's blade
+                           "edge_a": (24, 64, B24), "edge_b": (72, 64, B24)}),           # its slashes (2 of 5 frames)
 }
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
@@ -202,6 +211,13 @@ EXTRA_ANIMS[0x6B] = (5, ["bub2_0", "bub2_1", "bub2_2"] + ["bub2_3"] * 13)
 EXTRA_ANIMS[0x6C] = (5, ["bub3_0", "bub3_1", "bub3_2"] + ["bub3_3"] * 23)
 EXTRA_ANIMS[0xA1] = (2, ["spineh_0", "spineh_1"])
 EXTRA_ANIMS[0xA2] = (2, ["spinev_0", "spinev_1"])
+# Blade: spin frames every 2 Cave Story frames; the King's blade and the slash frames are
+# picked by weapons code (blade.asm)
+EXTRA_ANIMS[0xA3] = (2, [f"blade1_{i}" for i in range(4)])
+EXTRA_ANIMS[0xA4] = (2, [f"blade2_{i}" for i in range(4)])
+EXTRA_ANIMS[0xA5] = (8, ["blade3_k"])
+EXTRA_ANIMS[0xA6] = (8, ["edge_a"])
+EXTRA_ANIMS[0xA7] = (8, ["edge_b"])
 
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark
@@ -350,6 +366,17 @@ def main():
             sheet = sheets.setdefault(opt.get("sheet", "Bullet.pbm"), Bmp(CS + opt.get("sheet", "Bullet.pbm")))
             cm, pal = opt.get("cmap", cmap), opt.get("pal", 0)
             px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 16 and 0 <= y < 16 and sheet.px(bx + x, by + y) else 0
+            if opt.get("size") == 24:       # a 24x24 cell: 3x3 tiles around its centre
+                px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 24 and 0 <= y < 24 and sheet.px(bx + x, by + y) else 0
+                grid = [(dy, dx) for dy in (-12, -4, 4) for dx in (-12, -4, 4)]
+                lst = []
+                for dy, dx in grid:
+                    rows = tuple(tuple(px(12 + dx + x, 12 + dy + y) for x in range(8)) for y in range(8))
+                    if sum(1 for r in rows for v in r if v) >= opt.get("min_px", 1):
+                        t, f = wtile(rows)
+                        lst.append((t, f | pal, dy, dx))
+                weapon_lists[name] = lst
+                continue
             if opt.get("size") == 8:        # an 8x8 cell: one tile, centred
                 px = lambda x, y: cm[sheet.px(bx + x - 4, by + y - 4)] if 4 <= x < 12 and 4 <= y < 12 and sheet.px(bx + x - 4, by + y - 4) else 0
                 grid = [(-4, -4)]

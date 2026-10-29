@@ -25,7 +25,7 @@ define QPT  $05DD               ; "+N" timer
 define QPN  $05DE               ; N
 define QFR  $05DF               ; frame counter (blinking)
 ; Phase 8 weapons (weapons.asm)
-define QTILES $05E2             ; weapon tile page in PPU $1900 (index in bank $46), $FF = unknown
+define QTILES $05E2             ; weapon tile page in PPU $1900 (index into Quote_PageBank/Src), $FF = unknown
 define QTWANT $05E3             ; page being streamed in
 define QTPOS  $05E4             ; bytes of it sent so far
 define QB46   $05E5             ; Quote_Bank46: routine number
@@ -35,6 +35,7 @@ define QBON   $05EE             ; boss bar: 1 once shown this fight
 define QBR    $05EF             ; boss bar: damage trail, in bar units
 define QBC    $05F0             ; boss bar: frames since the boss was last hit
 define QBANK  $05F6             ; Quote_BankY: the bank to call into
+define QGATE  $6103             ; blade.asm: a hit zeroed only because it wasn't a Cave Story frame
 define QREN   $05FD             ; fire cooldown frames (weapons.asm Quote_Trigger)
 define QEXPU  $05FC             ; HUD EXP bar fill this frame, 0-12 (weapons.asm Quote_ExpUnits)
 

@@ -127,3 +127,13 @@ Read from CSE2 `Shoot.cpp` ShootBullet_Bubblin1/2, `Bullet.cpp` ActBullet_Bubbli
 - Damage 1/2/2, spines 3 (`Quote_Damage46`). Tiles: pages `bubbler1` (Lv1 + Lv2) and `bubbler2` (Lv3 + spines); colours green / blue / green.
 - Not copied: 16 bubbles at Lv2/3 (4 shot slots; when they're full no shot and no ammo used), pop / dissipation carets, EMPTY! text.
 - Tests: `tools/test_weapons.py` (CPU), `tools/verify_bubbler.py` (Mesen).
+
+## Blade ($A0 = 10, `hack/blade.asm`, 2026-10-29)
+Read from CSE2 `Shoot.cpp` ShootBullet_Sword, `Bullet.cpp` ActBullet_Sword1-3 / Edge and gBulTbl, `NpcHit.cpp` (hits on things it can't hurt: gone with the 'ping', as the others). At 60 fps:
+- One blade at a time (slashes don't count); B press; thrown from behind Quote (forward: -6/+6 px and 3 up from his centre; up: from his feet, down: from his head) at 3.33 px/f after a still first frame. Passes walls, breaks blocks.
+- Lv1: 15 damage, 1 hit, 36 frames. Lv2: 6 damage, 3 hits, 22 frames.
+- Lv3: 1 damage while flying, a slash every 4 Cave Story frames (left, right in turn), gone after count1 > 30 (count1 also counts each slash: ~29 frames); its first hit stops it: no damage, and for 50 Cave Story frames a 1-in-3 chance each of a slash within 64 px. It flickers every other Cave Story frame.
+- Slash: 12 px up and 16 px back, 1.67 px/f forward and down, 5 frames x 3 Cave Story frames; 2 damage on its 2nd frame else 1, only on Cave Story frames (`Quote_BladeDamage`; the zeroed frames stay in play through `Quote_MisDeflect`).
+- Tiles (bank `$48`, one page a level, the page table now keyed per level: `Quote_PageKey`): Lv2/Lv3 facing right = the left frames mirrored (exact for Lv1 and the slashes); the King's blade 1 of its 2 frames, the same one up/down; slashes 2 of 5 frames; single-pixel tiles left out (3 per page). Colour blue `$11`.
+- Weapon tile pages moved from bank `$46` to `$48` (10 pages reached the bank `$46` code at `$8800`).
+- Tests: `tools/test_weapons.py` (CPU), `tools/verify_blade.py` (Mesen).

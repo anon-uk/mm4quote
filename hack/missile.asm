@@ -1060,6 +1060,25 @@ Quote_MisDeflect:
   LDA #$00
   STA $0F
   LDA $A0
+  CMP #$0A
+  BNE .notblade
+  LDY $10                       ; the Blade (blade.asm): the stopped King's blade does no
+  LDA $0558,y                   ; damage, a slash only hurts on Cave Story frames: both stay
+  CMP #$A5
+  BCC .ping
+  BNE +
+  LDA $04E0,y
+  BEQ .ping                     ; (flying into something it can't hurt: gone, as Cave Story)
+  INC $0F
+  RTS
++
+  LDA {QGATE}
+  BEQ .ping
+  LDA #$00
+  STA {QGATE}
+  INC $0F
+  RTS
+.notblade:
   CMP #$06
   BNE .ping
   LDY $10

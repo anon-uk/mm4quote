@@ -134,7 +134,7 @@ def objs_after(a0):
     c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
     c.call(SYM["Quote_QuickSwitch"])
     return list(c.ram[0x301:0x305])
-check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(10) == [0, 0, 0, 0], objs_after(10))
+check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(11) == [0, 0, 0, 0], objs_after(11))
 check("Cave Story weapons' bullets keep flying", objs_after(4) == [2, 2, 2, 2] and objs_after(5) == [2, 2, 2, 2])
 check("switch loads the weapon's palette and asks for its tiles",
       bytes(c.ram[0x611:0x614]) == pal and bytes(c.ram[0x631:0x634]) == pal and c.ram[0x5E2] == 0xFF and c.x == 0)
@@ -324,6 +324,71 @@ while c.ram[0x300 + s] and n < 60:
 check("spine: 38 frames (gone on the 39th)", n == 39, n)
 check("Bubbler damage: 1/2/2, spines 3 (gBulTbl)", [hit(7, lv, BOSSES["ring"], 0x6A + lv).ram[0x12] for lv in range(3)] + [hit(7, 2, BOSSES["ring"], 0xA1).ram[0x12]] ==
       [d * buster(BOSSES["ring"]) for d in (1, 2, 2, 3)])
+
+# --- Blade ($A0 = 10, hack/blade.asm) ---
+def blcpu(lv):
+    c = mcpu(lv); c.ram[0xA0], c.sram[0x07] = 10, 10
+    c.sram[0x30 + 10] = lv
+    c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
+    return c
+def blfire(c, held=0):
+    c.ram[0x14], c.ram[0x16], c.x, c.ram[0x5FD] = 0x40, 0x40 | held, 0, 0
+    c.call(SYM["Quote_BladeFire"])
+def blai(c, s): c.x = s; c.call(SYM["Quote_BladeAI"])
+BLADES, EDGES = range(0xA3, 0xA6), (0xA6, 0xA7)
+for lv in range(3):
+    c = blcpu(lv); blfire(c); got = missiles(c, BLADES)
+    blfire(c)
+    check(f"Blade Lv{lv + 1}: one at a time", len(missiles(c, BLADES)) == 1 == len(got))
+    s = got[0]
+    check(f"Blade Lv{lv + 1}: thrown from behind Quote (facing right: -6, -3 from his centre)",
+          (c.ram[0x330 + s] - 0x40, c.ram[0x378 + s] - 0x84) == (-6, -3), (c.ram[0x330 + s] - 0x40, c.ram[0x378 + s] - 0x84))
+# Lv1/2: 3.33 px/f (0x800 x 5/6), from the 2nd frame; 36 / 22 frames; 15 / 6 damage, 1 / 3 hits
+for lv, life, hits in ((0, 36, 0), (1, 22, 3)):
+    c = blcpu(lv); blfire(c); s = missiles(c, BLADES)[0]; n = 0; xs = []
+    while c.ram[0x300 + s] and n < 60:
+        c.ram[0x348 + s], c.ram[0x330 + s] = 0, 0x40
+        before = 0x4000 | c.ram[0x318 + s]
+        blai(c, s); n += 1
+        if c.ram[0x300 + s]: xs.append((c.ram[0x330 + s] << 8 | c.ram[0x318 + s]) - before)
+    check(f"Blade Lv{lv + 1}: 3.33 px/f after a still first frame, {life} frames, {hits or 1} hit(s)",
+          n == life + 1 and xs[0] == 0 and set(xs[1:]) == {0x0355} and c.ram[0x450 + s] == hits, (n, [hex(v) for v in xs[:3]]))
+check("Blade damage: Lv1 15, Lv2 6 (gBulTbl)", [hit(10, lv, BOSSES["ring"], 0xA3 + lv).ram[0x12] for lv in (0, 1)] == [15 * buster(BOSSES["ring"]), 6 * buster(BOSSES["ring"])])
+# Lv3: slashes every 4 Cave Story frames while flying, left/right in turn; stops on its first hit
+c = blcpu(2); blfire(c); s = missiles(c, BLADES)[0]; spawned = []; n = 0
+while c.ram[0x300 + s] and n < 60:
+    c.ram[0x348 + s], c.ram[0x330 + s] = 0, 0x80
+    before = set(missiles(c, EDGES)); blai(c, s); n += 1
+    for e in set(missiles(c, EDGES)) - before:
+        spawned.append((n, c.ram[0x510 + e])); c.ram[0x300 + e] = 0        # (cleared: slots stay free)
+gaps = [b - a for (a, _), (b, _) in zip(spawned, spawned[1:])]
+check("Blade Lv3: a slash every 4 Cave Story frames (4-5 frames), left then right", all(g in (4, 5) for g in gaps) and [d for _, d in spawned[:2]] == [0, 2], (spawned[:4], gaps))
+check("Blade Lv3: gone after count1 > 30 (2 a slash frame): 24 Cave Story frames, ~29 here", 27 <= n <= 30, n)
+c = blcpu(2); blfire(c); s = missiles(c, BLADES)[0]
+c.ram[0x450 + s] = 99                                    # it hit something
+blai(c, s)
+check("Blade Lv3: its first hit stops it", (c.ram[0x4E0 + s], c.ram[0x3A8 + s], c.ram[0x3C0 + s]) == (1, 0, 0))
+c.y = s; c.call(SYM["Quote_BladeDamage"])
+check("Blade Lv3: stopped, it does no damage", c.a == 0)
+n = 0
+while c.ram[0x300 + s] and n < 100:
+    blai(c, s); n += 1
+    for e in missiles(c, EDGES): c.ram[0x300 + e] = 0
+check("Blade Lv3: stopped for 50 Cave Story frames (~61 here)", 59 <= n <= 63, n)
+# slash: 5 frames x 3 Cave Story frames (~18 here), damage 2 on its 2nd frame else 1, Cave Story frames only
+c = blcpu(2); blfire(c); s = missiles(c, BLADES)[0]
+c.ram[0x0A], c.ram[0x0B] = 0, 0
+c.x = s; c.ram[0x03] = 0; c.call(SYM["Quote_EdgeSpawn"])
+e = [k for k in missiles(c, EDGES)][0]
+check("slash: starts 12 px up, 16 px back (+16 for a left one)", (c.ram[0x330 + e] - c.ram[0x330 + s], c.ram[0x378 + s] - c.ram[0x378 + e]) == (16, 12))
+dmg, n = [], 0
+while c.ram[0x300 + e] and n < 40:
+    c.ram[0x348 + e], c.ram[0x330 + e], c.ram[0x378 + e] = 0, 0x80, 0x80
+    blai(c, e); n += 1
+    if c.ram[0x300 + e]:
+        c.y = e; c.call(SYM["Quote_BladeDamage"]); dmg.append(c.a)
+check("slash: 5 frames of 3 Cave Story frames (~18 here)", 17 <= n <= 19, n)
+check("slash: 2 damage on its 2nd frame, else 1, none between Cave Story frames", set(dmg) == {0, 1, 2} and dmg.count(0) <= n // 5 + 1, dmg)
 
 # xkas assembles an undefined label as $0000 without a word: the bank $46 jump table
 # must point at real routines

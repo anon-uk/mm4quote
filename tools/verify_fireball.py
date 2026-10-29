@@ -7,7 +7,7 @@ from mesen import Run
 
 SYM = {m.group(2): int(m.group(1), 16) for m in re.finditer(r"base \$([0-9a-f]+); ([\w.]+):", open("build/mm4quote.sym").read())}
 ROM = open("build/mm4quote.nes", "rb").read()[16:]
-PAGE = {0: ROM[0x46 * 0x2000: 0x46 * 0x2000 + 0x100], 1: ROM[0x46 * 0x2000 + 0x100: 0x46 * 0x2000 + 0x200]}
+PAGE = {0: ROM[0x48 * 0x2000: 0x48 * 0x2000 + 0x100], 1: ROM[0x48 * 0x2000 + 0x100: 0x48 * 0x2000 + 0x200]}
 MENU_TO_FIREBALL = ("right", "right")                    # ARMS row: Polar Star, Snake, Fireball
 SHOT = (0x301, 0x302, 0x303, 0x304)
 fails = 0

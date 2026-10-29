@@ -10,7 +10,7 @@ from mesen import Run
 
 SYM = {m.group(2): int(m.group(1), 16) for m in re.finditer(r"base \$([0-9a-f]+); ([\w.]+):", open("build/mm4quote.sym").read())}
 ROM = open("build/mm4quote.nes", "rb").read()[16:]
-PAGE = {k: ROM[0x46 * 0x2000 + 0x100 * k: 0x46 * 0x2000 + 0x100 * (k + 1)] for k in (3, 4)}   # missile1, missile2
+PAGE = {k: ROM[0x48 * 0x2000 + 0x100 * k: 0x48 * 0x2000 + 0x100 * (k + 1)] for k in (3, 4)}   # missile1, missile2
 AMMO, LV6 = 0x6008, 0x6036
 MISSILE, BOOM, SMOKE = range(0x59, 0x61), (0x68, 0x69), range(0x64, 0x6A)
 fails = 0

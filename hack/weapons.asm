@@ -180,6 +180,10 @@ org $91EF                       ; Player_FireWeapon, weapons 4-7
   db Quote_CSFireTramp, Quote_CSFireTramp, Quote_CSFireTramp, Quote_CSFireTramp
 org $91FD
   db Quote_CSFireTramp>>8, Quote_CSFireTramp>>8, Quote_CSFireTramp>>8, Quote_CSFireTramp>>8
+org $91F5                       ; Player_FireWeapon, weapon 10
+  db Quote_CSFireTramp
+org $9203
+  db Quote_CSFireTramp>>8
 org $82B2                       ; after firing weapon 5 with Up held MM4 sets an anim (Ring
   db $FF                        ; Boomerang's): CMP #$05 -> CMP #$FF, never
 
@@ -219,8 +223,10 @@ org $D6DC                       ; terrain probe sets $3E/$3F (unused) -> RAM {QV
 org $D71C
   db $05, $05
 bank $3F
-org $FAC2                       ; Weapon_HitTest: slots 1-4 for weapons 4-7
+org $FAC2                       ; Weapon_HitTest: slots 1-4 for weapons 4-7 and 10
   db $04, $04, $04, $04
+org $FAC8
+  db $04
 bank $3C
 org $9B14                       ; weapon 4's player palette: outline, white, Snake green
   db $0F, $30, $2A
@@ -230,6 +236,8 @@ org $9B1C                       ; weapon 6's: the Lv1 missile's green
   db $0F, $30, $2A
 org $9B20                       ; weapon 7's: the Lv1 bubbles' green
   db $0F, $30, $2A
+org $9B2C                       ; weapon 10's: the blade's blue
+  db $0F, $30, $11
 bank $3D
 org $A5B9                       ; hits weapon 4 counts on the enemy at $3DA4A8 (0 = none):
   db $01                        ; the buster's, so the Snake can break it
@@ -247,7 +255,7 @@ Quote_CSFire:
 +
   RTS
 Quote_FireCode:
-  db $FF, $FF, $FF, $FF, $04, $00, $06, $0C, $FF, $FF, $FF, $FF
+  db $FF, $FF, $FF, $FF, $04, $00, $06, $0C, $FF, $FF, $0E, $FF
 
 ; Run routine A of Quote46_Table with bank $46 at $8000 (Quote_Bank47: bank $47's),
 ; then the caller's $8000 bank again. X preserved; A, Y not.
@@ -339,19 +347,11 @@ Quote_TileFrame:
   LDA $A0
   JSR Quote_IsCS
   BCC .rts                      ; Rush etc.: MM4's own graphics
-  ASL
+  ASL                           ; (C = 0 again)
+  ADC $A0
+  ADC {QLV}
   TAY
-  LDA Quote_LvLook,y            ; (Y = weapon x 2) a second look at this level?
-  BEQ +
-  STY $00
-  LDY {QLV}
-  AND Quote_LvBit,y
-  LDY $00
-  CMP #$00
-  BEQ +
-  INY
-+
-  TYA
+  LDA Quote_PageKey,y           ; the page for the weapon at this level
   CMP {QTILES}
   BEQ .rts
   CMP {QTWANT}
@@ -403,21 +403,28 @@ Quote_TileFrame:
 ; Weapon tile pages, as MM4's graphics sets $30-$3B load them (sets $34/$35 are now the
 ; Snake's and Fireball's), seen from $8000: bank, page. A page at $A000+ is the next bank's.
 ; Two per weapon: Lv1, Lv2/3. tools/test_weapons.py checks these against the sets.
+; By page key: key $A0 x 2 is what the weapon's graphics set loads (its Lv1 look),
+; $A0 x 2 + 1 a second look, 24 the Blade's Lv3.
 Quote_PageBank:
-  db $04, $04,  $00, $00,  $00, $00,  $00, $00,  $46, $46,  $46, $46
-  db $46, $46,  $46, $46,  $03, $03,  $03, $03,  $03, $03,  $03, $03
+  db $04, $04,  $00, $00,  $00, $00,  $00, $00,  $48, $48,  $48, $48
+  db $48, $48,  $48, $48,  $03, $03,  $03, $03,  $48, $48,  $03, $03,  $48
 Quote_PageSrc:
   db $93, $93,  $89, $89,  $8A, $8A,  $8B, $8B,  $82, $81,  $80, $81
-  db $83, $84,  $85, $86,  $8C, $8C,  $8A, $8A,  $8D, $8D,  $8B, $8B
-; the levels (bit 1 Lv2, bit 2 Lv3) that use the weapon's second page (by weapon x 2)
-Quote_LvLook:
-  db 0, 0,  0, 0,  0, 0,  0, 0,  6, 0,  6, 0,  2, 0,  4, 0,  0, 0,  0, 0,  0, 0,  0, 0
-Quote_LvBit:
-  db 1, 2, 4
+  db $83, $84,  $85, $86,  $8C, $8C,  $8A, $8A,  $87, $88,  $8B, $8B,  $89
+; the page key per weapon ($A0 x 3 + level)
+Quote_PageKey:
+  db 0, 0, 0,     2, 2, 2,     4, 4, 4,     6, 6, 6
+  db 8, 9, 9                    ; 4 Snake: Lv2/3 share the Fireball's Lv2/3 cells
+  db 10, 11, 11                 ; 5 Fireball
+  db 12, 13, 12                 ; 6 Missile Launcher: Lv2 fat, Lv1/3 thin
+  db 14, 14, 15                 ; 7 Bubbler: Lv1 + Lv2, then Lv3 + spines
+  db 16, 16, 16,  18, 18, 18
+  db 20, 21, 24                 ; 10 Blade: one page a level
+  db 22, 22, 22
 
 ; 1 = the slot already works as its Cave Story weapon (HUD shows Lv/EXP, hits drain EXP)
 Quote_CSReady:
-  db 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0
+  db 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0
 Quote_Weapons2End:
   warnpc $C000
 
@@ -439,6 +446,8 @@ Quote46_Table:                  ; entries must stay at $8800 + 3n
   JMP Quote_Damage46            ; 11
   JMP Quote_BubFire             ; 12 (bubbler.asm)
   JMP Quote_BubAI               ; 13
+  JMP Quote_BladeFire           ; 14 (blade.asm)
+  JMP Quote_BladeAI             ; 15
 
 ; B newly pressed and fewer than A of the weapon's shots in slots 1-4: C clear,
 ; Y = a free slot, $02 = aim (0 forward, 1 up, 2 down, as the Polar Star's), level synced.
@@ -1332,13 +1341,25 @@ Quote_LvColour:                 ; per weapon ($A0), Lv1-3 (0 = leave MM4's)
   db $27, $21, $21              ; 5 Fireball: orange, light blue
   db $2A, $11, $11              ; 6 Missile Launcher: green, then blue
   db $2A, $11, $2A              ; 7 Bubbler: green rings, blue bubbles, green
-  db 0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0  ; 8-11
+  db 0, 0, 0,  0, 0, 0          ; 8, 9
+  db $11, $11, $11              ; 10 Blade: blue
+  db 0, 0, 0                    ; 11
 ; Bank $46 table #11 (far call 5 from Obj_UpdateAll, X = the enemy, $10 = the shot):
 ; $12 = $12 x Cave Story damage[$A0][level], at most 255. X preserved.
 Quote_Damage46:
   LDA $A0
   JSR Quote_IsCS
   BCC .rts                      ; not a Cave Story weapon
+  CMP #$0A
+  BNE .notblade
+  LDY $10                       ; the Blade's Lv3 parts (blade.asm)
+  LDA $0558,y
+  CMP #$A5
+  BCC .mul
+  JSR Quote_BladeDamage
+  TAY
+  JMP .times
+.notblade:
   CMP #$07
   BNE +
   LDY $10                       ; the Bubbler's spines: 3 (gBulTbl 22)
