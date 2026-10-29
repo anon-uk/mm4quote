@@ -16,13 +16,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MESEN = os.path.join(ROOT, "tools", "mesen", "Mesen")
 LIBSTDCXX = "/usr/lib/x86_64-linux-gnu/libstdc++.so.6"   # Mesen 2.1.1's own clashes at load
 sys.path.insert(0, os.path.dirname(__file__))
-from emu import STAGES, ST_TELEPORT, ST_STAND
+from emu import STAGES, ST_TELEPORT, ST_STAND, BOSS_WALK_LIMIT
 
 BUTTON = {"a": "a", "b": "b", "select": "select", "start": "start",
           "up": "up", "down": "down", "left": "left", "right": "right"}
 
 LUA_HEAD = r"""
 local steps, i, left, pad = STEPS, 1, -1, {}
+local stuck, lastx, t = 0, -1, 0
 local hex = function(s) return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end)) end
 local rd = function(a) return emu.read(a, emu.memType.nesDebug) end
 emu.addEventCallback(function() emu.setInput(pad, 0) end, emu.eventType.inputPolled)
@@ -41,6 +42,23 @@ emu.addEventCallback(function()
       else
         left = left - 1
         if left <= 0 then print("TIMEOUT " .. s[5]); emu.stop(3) return end
+        return
+      end
+    elseif s[1] == "write" then
+      emu.write(s[2], s[3], emu.memType.nesDebug); i = i + 1
+    elseif s[1] == "boss" then   -- emu.Game.goto_boss's walk, one frame per call
+      if left < 0 then left, stuck, lastx, t = s[2], 0, -1, 0 end
+      local x = rd(0x348) * 256 + rd(0x330)
+      if x == lastx then stuck = stuck + 1 else stuck = 0 end
+      lastx, t = x, t + 1
+      if (rd(0xBF) & 0x1F) == 28 and rd(0x30) == 0 and t > 1 then
+        left, pad, i = -1, {}, i + 1
+      else
+        left = left - 1
+        if left <= 0 then print("TIMEOUT " .. s[3]); emu.stop(3) return end
+        emu.write(0xB0, 0x9C, emu.memType.nesDebug)
+        pad = {right=true}
+        if stuck > 8 and (t // 20) % 2 == 1 then pad.a = true end
         return
       end
     elseif s[1] == "snap" then
@@ -100,16 +118,26 @@ class Run:
         self.steps.append('{"read","%s",%s}' % (label, ",".join(map(str, addrs))))
         return self
 
-    def start_stage(self, name):
+    def write(self, addr, value):
+        self.steps.append(f'{{"write",{addr},{value}}}')
+        return self
+
+    def start_stage(self, name, checkpoint=0):
         """Same route as emu.Game.start_stage: power-on to Quote standing in the stage."""
         self.wait(60 * 14)
         for _ in range(3):
             self.tap("start", after=90)
         for d in STAGES[name]:
             self.tap(d)
-        self.hold(6, "start")
+        self.tap("start", after=60).write(0x1F, checkpoint)
         self.until(0x30, ST_TELEPORT, what=f"{name}: teleport")
         return self.until(0x30, ST_STAND, what=f"{name}: landing")
+
+    def goto_boss(self, name):
+        """Same as emu.Game.goto_boss: standing in the boss room with the boss bar full."""
+        self.start_stage(name, checkpoint=2)
+        self.steps.append(f'{{"boss",{BOSS_WALK_LIMIT},"{name}: boss"}}')
+        return self
 
     def go(self, timeout=600):
         if not os.path.exists(MESEN):

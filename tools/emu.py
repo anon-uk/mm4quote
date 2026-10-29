@@ -4,6 +4,7 @@
 #   from emu import Game
 #   g = Game()                      # build/mm4quote.nes; Game("build/vanilla.nes") for MM4
 #   g.start_stage("ring")           # intro -> title -> stage select -> Quote standing in the stage
+#   g.goto_boss("ring")             # ... or standing in the boss room, boss bar full
 #   g.hold(40, "right"); g.hold(20, "right", "a"); g.tap("b")
 #   g.ram[0xB0], g.snap("after jump"), g.save_grid("build/shots/demo.png")
 #
@@ -22,6 +23,8 @@ STAGES = {"ring": ("up", "left"), "dive": ("up",), "skull": ("up", "right"),
           "pharaoh": ("left",), "bright": ("right",),
           "toad": ("down", "left"), "drill": ("down",), "dust": ("down", "right")}
 ST_TELEPORT, ST_STAND = 0x0A, 0x00          # player state $30
+BOSS_HP = 0xBF
+BOSS_WALK_LIMIT = 3000                       # frames; every stage takes about 550
 
 
 class Ram:
@@ -67,19 +70,36 @@ class Game:
         grid.save(path)
         return path
 
-    def start_stage(self, name):
-        """New game from power-on; returns once the player has landed and can be controlled."""
+    def start_stage(self, name, checkpoint=0):
+        """New game from power-on; returns once the player has landed and can be controlled.
+        checkpoint 1/2 starts from the stage's mid/late checkpoint ($1F, table $3EC8A7)."""
         self.wait(60 * 14)                            # Capcom logo and story intro
         for _ in range(3):
             self.tap("start", after=90)               # skip intro, title -> stage select
         for d in STAGES[name]:
             self.tap(d)
-        self.tap("start", after=0)
+        self.tap("start", after=60)                   # boss intro screen: stage init hasn't run yet
+        self.ram[0x1F] = checkpoint
         ok = (self.wait_until(lambda g: g.ram[0x30] == ST_TELEPORT)
               and self.wait_until(lambda g: g.ram[0x30] == ST_STAND))
         if not ok:
             raise RuntimeError(f"player never became controllable in {name} (frame {self.frame})")
         return self
+
+    def goto_boss(self, name):
+        """Checkpoint 2 is the boss corridor in every stage: walk right (jumping when stuck,
+        HP kept full) until the boss's bar has filled and Quote can move again."""
+        self.start_stage(name, checkpoint=2)
+        stuck, lastx = 0, self.x()
+        for t in range(BOSS_WALK_LIMIT):
+            self.ram[0xB0] = 0x80 | 28
+            self.hold(1, "right", "a") if stuck > 8 and t // 20 % 2 == 0 else self.hold(1, "right")
+            stuck, lastx = (stuck + 1 if self.x() == lastx else 0), self.x()
+            if self.ram[BOSS_HP] & 0x1F == 28 and self.ram[0x30] == ST_STAND:
+                return self
+        raise RuntimeError(f"never reached {name}'s boss (frame {self.frame})")
+
+    def boss_hp(self): return self.ram[BOSS_HP] & 0x1F
 
     # player (object slot 0) and shots
     def x(self): return self.ram[0x348] << 8 | self.ram[0x330]
