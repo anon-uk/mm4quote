@@ -747,3 +747,17 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   GIF/source/metadata remain ignored; only scripts and shared notes are committed
   and pushed. Full sprite packing, collision, boss AI and Mesen validation are
   still future implementation work. Mirrored this log for Claude.
+
+## User-selected dash sequence (2026-10-29)
+
+- User supplied three reference frames for dash and then clarified the order:
+  first stance, second about-to-launch, third dash. Matched them to source run
+  row Y104 at X128/X170/X212. Checked origin: no concurrent changes.
+- An intermediate local v2 preview initially cycled frames two/three in flight;
+  the user's clarification superseded that before committing. Changed preview
+  to 12 frames of stance, 12 frames of ready, then the third pose held throughout
+  the 52-frame dash. Total tell and timeline durations are unchanged.
+- Regenerated v3 GIF successfully. Verified metadata contains exactly the three
+  requested phases/poses (12/12/52 frames); decoded GIF duration remains 9.2s
+  at 768x720. Updated proposal/log and retained intermediate ignored outputs.
+  No ROM or gameplay edits; this remains a labelled art/movement mockup.

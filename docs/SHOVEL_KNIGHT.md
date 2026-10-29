@@ -116,3 +116,9 @@ demonstrates the second phase; it is not a simulated hit. It is not Mesen footag
 does not implement boss collision/AI, and does not prove NES sprite-budget fit.
 The orange landing marker stays locked during each jump. JSON frame metadata and
 a contact-sheet PNG accompany the ignored GIF.
+
+Dash pose correction (user): use the supplied three-frame strip sequentially:
+first = low stance, second = ready to launch, third = dash. The preview divides
+the existing 24-frame tell into 12-frame stance and 12-frame ready stages, then
+holds the third pose throughout the 52-frame dash. These source cells are row
+Y104, X128 / X170 / X212. Revised GIF: `boss-attacks-preview-v3.gif`.

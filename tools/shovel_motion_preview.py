@@ -24,7 +24,10 @@ def build(sheet):
                      ('Swing high',(114,575,168,610)),
                      ('Swing',(58,575,112,610)),
                      ('Swing low',(2,575,56,610)),
-                     ('Crouch',(41,867,78,901))]:
+                     ('Crouch',(41,867,78,901)),
+                     ('Dash stance',(128,104,168,138)),
+                     ('Dash ready',(170,104,210,138)),
+                     ('Dash',(212,104,252,138))]:
         poses[name]=convert(sheet.crop(box),max_width=None)[0]
     states=[]
     def section(n,label,pose,x0,x1=None,y=None,face=1,hp=28,target=None):
@@ -47,8 +50,9 @@ def build(sheet):
     section(24,'TELL: PREPARE SHOVEL DROP','Crouch',124,target=192)
     jump(124,192)
     section(36,'LANDING RECOVERY','Stand',192,face=-1)
-    section(24,'TELL: LOW DASH STANCE','Crouch',192,face=-1)
-    section(52,'DASH',walk,192,64,face=-1)
+    section(12,'TELL: LOW DASH STANCE','Dash stance',192,face=-1)
+    section(12,'TELL: DASH READY','Dash ready',192,face=-1)
+    section(52,'DASH','Dash',192,64,face=-1)
     section(36,'DASH RECOVERY','Stand',64)
     section(24,'LOW HP: TWO SHOVEL DROPS','Crouch',64,hp=12,target=180)
     jump(64,180,hp=12,label='FIRST DROP - TARGET LOCKED')
@@ -98,7 +102,7 @@ def main():
     print(f'{out}: {len(frames)} source frames; {len(frames)*0.05:.2f}s; {len(phases)} phases; {out.stat().st_size} bytes')
     # Contact sheet for review; it is not a performance or collision test.
     ids=[next(i for i,s in enumerate(states) if s['pose']==p)//3
-         for p in ('Walk A','Raise','Swing','Jump','Shovel drop','Crouch')]
+         for p in ('Walk A','Raise','Swing','Dash stance','Dash ready','Dash')]
     contact=Image.new('RGB',(768,480))
     for n,k in enumerate(ids):contact.paste(frames[k].resize((256,240),Image.Resampling.NEAREST),((n%3)*256,(n//3)*240))
     contact.save(out.with_suffix('.png'))
