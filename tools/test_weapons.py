@@ -21,9 +21,10 @@ def check(name, ok, detail=""):
 
 def buster(t): return ROM[0x20 * 0x2000 + 0x1700 + t]
 
-def hit(weapon, lv, etype, anim=0x68):
+def hit(weapon, lv, etype, anim=0x68, ram={}):
     """the shot in slot 2 (anim: the Missile Launcher's explosion by default) hits"""
     c = CPU(banks=(0x3A, 0x20))
+    for a, v in ram.items(): c.ram[a] = v
     c.ram[0xF5], c.ram[0xF6] = 0x3A, 0x20         # what Obj_UpdateAll has mapped
     c.ram[0xA0], c.sram[QLV - 0x6000], c.y, c.x = weapon, lv, etype, 0x17
     c.ram[0x10], c.ram[0x558 + 2] = 2, anim
@@ -41,7 +42,8 @@ check("Rush, Wire and Balloon keep their tables", [banks[w] for w in MM4] == [0x
 # no weaknesses: the same Cave Story damage on all 8 bosses
 for w, dmg in CS.items():
     for lv in range(3):
-        got = {b: hit(w, lv, t).ram[0x12] for b, t in BOSSES.items()}
+        spur = {"anim": 0xBB + 2 * lv, "ram": {0x482: 4 * (lv + 1)}} if w == 11 else {}   # the Spur: its laser, level 1-3
+        got = {b: hit(w, lv, t, **spur).ram[0x12] for b, t in BOSSES.items()}
         want = dmg[lv] * buster(BOSSES["ring"])
         check(f"weapon {w} Lv{lv + 1}: {want} damage to every boss", set(got.values()) == {want}, got)
 
@@ -134,7 +136,7 @@ def objs_after(a0):
     c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
     c.call(SYM["Quote_QuickSwitch"])
     return list(c.ram[0x301:0x305])
-check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(11) == [0, 0, 0, 0], objs_after(11))
+check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(8) == [0, 0, 0, 0], objs_after(8))
 check("Cave Story weapons' bullets keep flying", objs_after(4) == [2, 2, 2, 2] and objs_after(5) == [2, 2, 2, 2])
 check("switch loads the weapon's palette and asks for its tiles",
       bytes(c.ram[0x611:0x614]) == pal and bytes(c.ram[0x631:0x634]) == pal and c.ram[0x5E2] == 0xFF and c.x == 0)
@@ -390,17 +392,94 @@ while c.ram[0x300 + e] and n < 40:
 check("slash: 5 frames of 3 Cave Story frames (~18 here)", 17 <= n <= 19, n)
 check("slash: 2 damage on its 2nd frame, else 1, none between Cave Story frames", set(dmg) == {0, 1, 2} and dmg.count(0) <= n // 5 + 1, dmg)
 
+# --- Spur ($A0 = 11, hack/spur.asm) ---
+QEXP, SPUR_LV = 0x6006, 0x6030 + 11
+HEADS, PARTS = range(0xBB, 0xC1), range(0xAD, 0xB8)
+def spcpu(lv=0, exp=0):
+    c = blcpu(0); c.ram[0xA0], c.sram[0x07] = 11, 11
+    c.sram[QLV - 0x6000], c.sram[QEXP - 0x6000], c.sram[SPUR_LV - 0x6000] = lv, exp, lv
+    c.sram[0x105] = 0
+    c.stubs[0xFCCF] = lambda c: c.ram.__setitem__(0x300 + c.y, 0)
+    return c
+def spframe(c, new=0, held=0):
+    c.ram[0x14], c.ram[0x16], c.x, c.ram[0x5FD] = new, held, 0, 0
+    c.call(SYM["Quote_SpurFire"])
+def spai(c):
+    for s in range(1, 24):
+        if c.ram[0x300 + s] == 2 and c.ram[0x558 + s] in range(0xAD, 0xC1):
+            c.x = s; c.call(SYM["Quote_SpurAI"])
+# charging: +2 EXP per Cave Story frame: Lv2 after 20 (24 here), Lv3 after 30 more (36), full after 100 more (120)
+c = spcpu(); ups = []
+for f in range(1, 200):
+    lv = c.sram[QLV - 0x6000]
+    spframe(c, 0x40 if f == 1 else 0, 0x40)
+    if c.sram[QLV - 0x6000] != lv: ups.append(f)
+    if c.sram[QLV - 0x6000] == 2 and c.sram[QEXP - 0x6000] == 200 and len(ups) == 2: ups.append(f); break
+check("Spur: held B charges Lv2 / Lv3 / full after 24 / 60 / 180 frames (20 / 50 / 150 Cave Story)",
+      [abs(a - b) <= 1 for a, b in zip(ups, (24, 60, 180))] == [True] * 3, ups)
+check("Spur: MM4's tick at Lv2, Lv3 and full, no other sound while charging", c.sounds.count(0x29) == 3, c.sounds)
+lv1 = [s for s in range(1, 5) if c.ram[0x300 + s] and c.ram[0x558 + s] == 0x48]
+check("Spur Lv1: the first press fired the Polar Star's Lv3 shot", len(lv1) == 1, lv1)
+for s in lv1: c.ram[0x300 + s] = 0
+spframe(c, 0, 0)
+heads = missiles(c, HEADS)
+check("Spur: letting go at full fires the level 3 laser (bullet 39), the level back to 1 with 0 EXP",
+      len(heads) == 1 and c.ram[0x4E0 + heads[0]] == 3 and c.ram[0x480 + heads[0]] == 12 and (c.sram[QLV - 0x6000], c.sram[QEXP - 0x6000]) == (0, 0),
+      (heads, [c.ram[0x4E0 + s] for s in heads]))
+for lv, exp, want, anim in ((1, 0, 1, 0xBB), (2, 0, 2, 0xBD), (2, 199, 2, 0xBD)):
+    c = spcpu(lv, exp); c.sram[0x105] = 1
+    spframe(c, 0, 0); h = missiles(c, HEADS)
+    check(f"Spur: let go at Lv{lv + 1} ({exp} EXP): laser level {want}, {4 * want} hits",
+          len(h) == 1 and (c.ram[0x4E0 + h[0]], c.ram[0x480 + h[0]], c.ram[0x558 + h[0]]) == (want, 4 * want, anim), [(c.ram[0x4E0 + s], c.ram[0x480 + s], hex(c.ram[0x558 + s])) for s in h])
+    parts = [s for s in range(1, 24) if c.ram[0x300 + s] and c.ram[0x558 + s] in PARTS]
+    check(f"Spur level {want}: 3 hit boxes in shot slots, 3 trail sprites in 8-23", sorted(parts)[:3] == [s for s in range(1, 5) if s != h[0]] and len(parts) == 6, parts)
+    c.sram[0x105] = 1; spframe(c, 0x40, 0x40); spframe(c, 0, 0)
+    check(f"Spur level {want}: nothing more fires while it is out", len(missiles(c, HEADS)) == 1 and not missiles(c, range(0x44, 0x4A)))
+# the laser: 6.67 px/f after a still first frame, 36 frames; offsets (+6, +3) facing right
+c = spcpu(2); c.ram[0x330], c.ram[0xFC] = 0x88, 0x80                # (the screen: x $80-$17F)
+c.sram[0x105] = 1; spframe(c, 0, 0); s = missiles(c, HEADS)[0]
+check("Spur: the laser starts 6 px ahead, 3 down from Quote's centre", (c.ram[0x330 + s] - 0x88, c.ram[0x378 + s] - 0x84) == (6, 3), (c.ram[0x330 + s], c.ram[0x378 + s]))
+xs, n, shown = [], 0, []
+while c.ram[0x300 + s] and n < 130:
+    x0 = c.ram[0x348 + s] << 16 | c.ram[0x330 + s] << 8 | c.ram[0x318 + s]
+    spai(c); n += 1
+    if c.ram[0x528 + s] & 0x80: xs.append((c.ram[0x348 + s] << 16 | c.ram[0x330 + s] << 8 | c.ram[0x318 + s]) - x0)
+    shown.append(sum(1 for k in range(3, 6) if c.ram[0x528 + c.sram[0x110 + k]] & 0x80))
+check("Spur: 6.67 px/f (0x1000) from its 2nd frame, 36 frames (30 Cave Story)", xs[0] == 0 and set(xs[1:]) == {0x06AB} and len(xs) == 36, (len(xs), [hex(v) for v in xs[:3]]))
+check("Spur: the trail lasts 26 frames longer than the head, its 3 sprites shown along the way",
+      60 <= n <= 64 and max(shown) == 3 and shown[-2] <= 1, (n, shown))
+check("Spur: the trail over, every part is gone", not [k for k in range(1, 24) if c.ram[0x300 + k] and c.ram[0x558 + k] in range(0xAD, 0xC1)])
+# the trail's boxes sit on what is inside it; damage: head = its hits left, trail 3 / 6 / 11
+c = spcpu(2, 200); c.sram[0x105] = 1; spframe(c, 0, 0); s = missiles(c, HEADS)[0]
+for k in range(20): spai(c)
+e = 12
+c.ram[0x300 + e], c.ram[0x528 + e], c.ram[0x408 + e] = 1, 0x80, 0
+c.ram[0x330 + e], c.ram[0x348 + e], c.ram[0x378 + e] = 0x70, 0, c.ram[0x378 + s] + 8
+spai(c)
+boxes = [c.sram[0x110 + k] for k in range(3)]
+on = [b for b in boxes if c.ram[0x528 + b] & 0x80]
+check("Spur: a hit box is put on an enemy 8 px off the line, inside the trail", len(on) == 1 and (c.ram[0x330 + on[0]], c.ram[0x378 + on[0]]) == (0x70, c.ram[0x378 + e]), (on, boxes))
+c.ram[0x378 + e] += 20; spai(c)
+check("Spur: ... and none when it is 28 px off", not [b for b in boxes if c.ram[0x528 + b] & 0x80])
+c.y = boxes[0]; c.call(SYM["Quote_SpurDamage"]); tail = c.a
+dmg = []
+for k in range(13):
+    c.y = s; c.call(SYM["Quote_SpurDamage"]); dmg.append(c.a)
+check("Spur damage: level 3's trail 11, its head 12, 11, ... 1 (its hits left), then 0", tail == 11 and dmg == list(range(12, 0, -1)) + [0], (tail, dmg))
+spai(c)
+check("Spur: out of hits, the head goes (hidden, no hits) and its trail lives on", c.ram[0x300 + s] and not c.ram[0x528 + s] & 0x80)
+
 # xkas assembles an undefined label as $0000 without a word: the bank $46 jump table
 # must point at real routines
 tbl = SYM["Quote46_Table"]
 ends = sorted(v for k, v in SYM.items() if v > tbl and v < 0xA000 and "." not in k)
 targets = []
-for k in range(16):
+for k in range(32):
     o = 0x46 * 0x2000 + (tbl & 0x1FFF) + 3 * k
     if ROM[o] != 0x4C: break
     targets.append(ROM[o + 1] | ROM[o + 2] << 8)
 names = {v: k for k, v in SYM.items() if "." not in k}
-check("bank $46 jump table: every entry is a routine", targets and all(t in names and t > 0x8800 for t in targets),
+check("bank $46 jump table: every entry is a routine", targets and all(t in names and t >= 0x8000 for t in targets),
       [names.get(t, hex(t)) for t in targets])
 
 # ... and the same anywhere: no JSR/JMP $0000 the hack added (a label it couldn't resolve)

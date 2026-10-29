@@ -161,6 +161,16 @@ B8 = {"size": 8}
 # single pixel are left out (1 px each, to fit the 14 tiles).
 BLADE_PAL = {6: 1, 7: 1, 2: 1, 3: 1, 5: 2, 9: 2, 8: 3, 4: 3}   # navy, dark blue/green -> black; pale -> white; blue / light green -> the level colour
 B24 = {"size": 24, "min_px": 2}
+# Spur trail (Bullet.pbm, ActBullet_SpurTail rects, 8x8): frames 0 and 1 of the three per
+# level (the laser head is the Polar Star's shot, ActBullet_Spur), in the shots' palette 1
+SPUR_PAL = {5: 2, 8: 3, 7: 1}
+SPUR8 = {"size": 8, "pal": 1}
+def spur_cells():
+    cells = {}
+    for name, x, y in (("t1h", 192, 32), ("t1v", 192, 40), ("t2h", 216, 32), ("t2v", 216, 40), ("t3", 240, 32)):
+        for k in range(2):
+            cells[f"spur_{name}{k}"] = (x + 8 * k, y, SPUR8)
+    return cells
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
     "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
@@ -176,9 +186,10 @@ WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> ce
     "blade2": (BLADE_PAL, {f"blade2_{i}": (160 + 24 * i, 48, B24) for i in range(4)}),  # Lv2 (right: mirrored)
     "blade3": (BLADE_PAL, {"blade3_k": (272, 0, B24),                                   # Lv3 King's blade
                            "edge_a": (24, 64, B24), "edge_b": (72, 64, B24)}),           # its slashes (2 of 5 frames)
+    "spur1": (SPUR_PAL, spur_cells()),
 }
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1", 0x3B: "spur1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
@@ -218,6 +229,13 @@ EXTRA_ANIMS[0xA4] = (2, [f"blade2_{i}" for i in range(4)])
 EXTRA_ANIMS[0xA5] = (8, ["blade3_k"])
 EXTRA_ANIMS[0xA6] = (8, ["edge_a"])
 EXTRA_ANIMS[0xA7] = (8, ["edge_b"])
+# Spur trail ($AD-$B6: MM4's entries there point at nothing): level 1-3 x (h, v) x frame 0/1
+# (spur.asm picks them), $B7 blank (the beam's invisible hit boxes)
+for i, n in enumerate(("t1h0", "t1h1", "t1v0", "t1v1", "t2h0", "t2h1", "t2v0", "t2v1", "t30", "t31")):
+    EXTRA_ANIMS[0xAD + i] = (8, [f"spur_{n}"])
+EXTRA_ANIMS[0xB7] = (8, ["spur1_blank"])
+# Spur laser heads ($BB-$C0, unused by MM4): Bullet.cpp's rects are the Polar Star's
+EXTRA_ANIMS.update({0xBB + i: (8, [n]) for i, n in enumerate(SHOTS)})
 
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark

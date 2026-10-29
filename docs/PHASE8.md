@@ -137,3 +137,12 @@ Read from CSE2 `Shoot.cpp` ShootBullet_Sword, `Bullet.cpp` ActBullet_Sword1-3 / 
 - Tiles (bank `$48`, one page a level, the page table now keyed per level: `Quote_PageKey`): Lv2/Lv3 facing right = the left frames mirrored (exact for Lv1 and the slashes); the King's blade 1 of its 2 frames, the same one up/down; slashes 2 of 5 frames; single-pixel tiles left out (3 per page). Colour blue `$11`.
 - Weapon tile pages moved from bank `$46` to `$48` (10 pages reached the bank `$46` code at `$8800`).
 - Tests: `tools/test_weapons.py` (CPU), `tools/verify_blade.py` (Mesen).
+
+## Spur ($A0 = 11, `hack/spur.asm`, 2026-10-29)
+Read from CSE2 `Shoot.cpp` ShootBullet_Spur, `Bullet.cpp` ActBullet_Spur / SpurTail and gBulTbl 37-42, `BulHit.cpp` (bbits 0x40: through walls, breaks blocks), `MycParam.cpp` AddExpMyChar (code 13: no LEVEL UP). At 60 fps:
+- Holding B: +2 EXP per Cave Story frame into the Spur's level (Lv2 at 24 frames, Lv3 at 60, full at 180); letting go empties it. MM4's energy tick at Lv2, Lv3 and full in place of the charge sounds.
+- Lv1: a press fires the Polar Star's Lv3 shot (4 damage). Letting go at Lv2 / Lv3 / full fires laser level 1 / 2 / 3: 6.67 px/f after a still first frame, 36 frames, through walls; each hit does its hits left (4 / 8 / 12, then 1 less) and it goes at 0. Nothing fires while a laser or its trail is out.
+- Trail (user's choice "full damage, short visual"): the stretch from where the head was 26 frames ago (a tail's 22 Cave Story frames) to the head, 6 px either side, hurts what is in it: 3 invisible hit boxes (anim `$B7`, the other shot slots) are put each frame on shootable objects inside it; damage 3 / 6 / 11 (`Quote_SpurDamage`). 3 trail sprites (slots 8-23) are drawn 8 / 16 / 24 px behind the head, the last one fading.
+- Heads use anims `$BB-$C0` (unused by MM4) on the Polar Star's bullet frames, as Cave Story's rects are the same; trail tiles in page `spur1` (bank `$48`). Body colour: the Polar Star's.
+- Not copied: a tail hits once (here as often as MM4's invulnerability allows); Lv2's 4 px-wide box (MM4 has no 4x6 shape: 6x6 / 7x4); the shoot caret.
+- Tests: `tools/test_weapons.py` (CPU), `tools/verify_spur.py` (Mesen).

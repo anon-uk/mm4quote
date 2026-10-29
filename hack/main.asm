@@ -36,3 +36,4 @@ incsrc ../hack/menu.asm
 incsrc ../hack/missile.asm
 incsrc ../hack/bubbler.asm      ; Phase 8: Bubbler
 incsrc ../hack/blade.asm        ; Phase 8: Blade
+incsrc ../hack/spur.asm         ; Phase 8: Spur

@@ -180,10 +180,10 @@ org $91EF                       ; Player_FireWeapon, weapons 4-7
   db Quote_CSFireTramp, Quote_CSFireTramp, Quote_CSFireTramp, Quote_CSFireTramp
 org $91FD
   db Quote_CSFireTramp>>8, Quote_CSFireTramp>>8, Quote_CSFireTramp>>8, Quote_CSFireTramp>>8
-org $91F5                       ; Player_FireWeapon, weapon 10
-  db Quote_CSFireTramp
+org $91F5                       ; Player_FireWeapon, weapons 10-11
+  db Quote_CSFireTramp, Quote_CSFireTramp
 org $9203
-  db Quote_CSFireTramp>>8
+  db Quote_CSFireTramp>>8, Quote_CSFireTramp>>8
 org $82B2                       ; after firing weapon 5 with Up held MM4 sets an anim (Ring
   db $FF                        ; Boomerang's): CMP #$05 -> CMP #$FF, never
 
@@ -227,7 +227,7 @@ bank $3F
 org $FAC2                       ; Weapon_HitTest: slots 1-4 for weapons 4-7 and 10
   db $04, $04, $04, $04
 org $FAC8
-  db $04
+  db $04, $04
 bank $3C
 org $9B14                       ; weapon 4's player palette: outline, white, Snake green
   db $0F, $30, $2A
@@ -239,6 +239,8 @@ org $9B20                       ; weapon 7's: the Lv1 bubbles' green
   db $0F, $30, $2A
 org $9B2C                       ; weapon 10's: the blade's blue
   db $0F, $30, $11
+org $9B30                       ; weapon 11's: the Polar Star's (the Spur fires its shots)
+  db $0F, $30, $16
 bank $3D
 org $A5B9                       ; hits weapon 4 counts on the enemy at $3DA4A8 (0 = none):
   db $01                        ; the buster's, so the Snake can break it
@@ -256,7 +258,7 @@ Quote_CSFire:
 +
   RTS
 Quote_FireCode:
-  db $FF, $FF, $FF, $FF, $04, $00, $06, $0C, $FF, $FF, $0E, $FF
+  db $FF, $FF, $FF, $FF, $04, $00, $06, $0C, $FF, $FF, $0E, $10
 
 ; Run routine A of Quote46_Table with bank $46 at $8000 (Quote_Bank47: bank $47's),
 ; then the caller's $8000 bank again. X preserved; A, Y not.
@@ -408,10 +410,10 @@ Quote_TileFrame:
 ; $A0 x 2 + 1 a second look, 24 the Blade's Lv3.
 Quote_PageBank:
   db $04, $04,  $00, $00,  $00, $00,  $00, $00,  $48, $48,  $48, $48
-  db $48, $48,  $48, $48,  $03, $03,  $03, $03,  $48, $48,  $03, $03,  $48
+  db $48, $48,  $48, $48,  $03, $03,  $03, $03,  $48, $48,  $48, $03,  $48
 Quote_PageSrc:
   db $93, $93,  $89, $89,  $8A, $8A,  $8B, $8B,  $82, $81,  $80, $81
-  db $83, $84,  $85, $86,  $8C, $8C,  $8A, $8A,  $87, $88,  $8B, $8B,  $89
+  db $83, $84,  $85, $86,  $8C, $8C,  $8A, $8A,  $87, $88,  $8A, $8B,  $89
 ; the page key per weapon ($A0 x 3 + level)
 Quote_PageKey:
   db 0, 0, 0,     2, 2, 2,     4, 4, 4,     6, 6, 6
@@ -425,7 +427,7 @@ Quote_PageKey:
 
 ; 1 = the slot already works as its Cave Story weapon (HUD shows Lv/EXP, hits drain EXP)
 Quote_CSReady:
-  db 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0
+  db 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0
 Quote_Weapons2End:
   warnpc $C000
 
@@ -449,6 +451,8 @@ Quote46_Table:                  ; entries must stay at $8800 + 3n
   JMP Quote_BubAI               ; 13
   JMP Quote_BladeFire           ; 14 (blade.asm)
   JMP Quote_BladeAI             ; 15
+  JMP Quote_SpurFire            ; 16 (spur.asm)
+  JMP Quote_SpurAI              ; 17
 
 ; B newly pressed and fewer than A of the weapon's shots in slots 1-4: C clear,
 ; Y = a free slot, $02 = aim (0 forward, 1 up, 2 down, as the Polar Star's), level synced.
@@ -1351,6 +1355,13 @@ Quote_Damage46:
   LDA $A0
   JSR Quote_IsCS
   BCC .rts                      ; not a Cave Story weapon
+  CMP #$0B
+  BNE +
+  LDY $10                       ; the Spur (spur.asm)
+  JSR Quote_SpurDamage
+  TAY
+  JMP .times
++
   CMP #$0A
   BNE .notblade
   LDY $10                       ; the Blade's Lv3 parts (blade.asm)

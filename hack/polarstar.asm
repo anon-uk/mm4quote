@@ -179,7 +179,7 @@ Quote_ShotAI:
   CMP #$A3
   BCC .bub
   CMP #$A8
-  BCS +
+  BCS .spur
   LDA #$0F                      ; -> Quote_BladeAI (blades, slashes)
   JSR Quote_Bank46
   JMP .blocks
@@ -195,6 +195,14 @@ Quote_ShotAI:
   JMP $884B                     ; spines, blades, slashes break blocks (gBulTbl bbits 0x20)
 .gone2:
   RTS
+.spur:
+  CMP #$AD
+  BCC +
+  CMP #$C1
+  BCS +
+  LDA #$11                      ; -> Quote_SpurAI (laser heads, the trail's parts)
+  JSR Quote_Bank46
+  JMP .blocks                   ; (the laser breaks blocks: bbits 0x40)
 +
   DEC $0480,x
   BNE .live
