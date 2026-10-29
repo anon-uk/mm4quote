@@ -31,8 +31,8 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
-| Phase 11 menu polish | Claude | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
-| Booster 2.0 polish | Claude | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
+| Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
+| Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -658,3 +658,10 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   WAV: track 4 best (0.72; next 0.59) - likely "Strike the Earth!", not yet confirmed by ear.
 - Nothing in the game changed yet. Next: user's confirmation of the track, fight proposal,
   Drill Man slot plumbing. Not claimed in the table yet.
+
+## Claude: handoff (2026-10-29)
+
+- User is passing the work to Codex. Wrote docs/HANDOFF_CODEX.md (Shovel Knight boss +
+  "Strike the Earth!" for Drill Man's stage, released menu/Booster polish claims, caveats).
+  Claims table updated. User assets (sprite sheet, NSF, WAV) are not in the repository;
+  the user has to give them to Codex.
