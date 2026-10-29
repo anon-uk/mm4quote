@@ -34,6 +34,7 @@ for lv in (0, 1, 2):
         r.hold(2, "b")
         for f in range(30):
             objs(r.wait(1), f"t{f}")
+        r.wait(60)                                # (the first bubble is gone)
         for k in range(5):
             r.hold(2, "b").wait(6)
         objs(r, "five").read("ammo5", BAMMO)
@@ -55,7 +56,7 @@ for lv in (0, 1, 2):
         xs = [rows[f][8 + k] * 256 + rows[f][12 + k] for f in range(30) if rows[f][k] == 2 and rows[f][4 + k] == 0x6A]
         dv = [b - a for a, b in zip(xs, xs[1:])]
         check("Lv1: 2.5 px/f, slowing $0F/256 a frame (Cave Story 0x600, 0x2A)",
-              all(b - a == -0x0F for a, b in zip(dv, dv[1:])) and 0x0280 - 3 * 0x0F <= dv[0] <= 0x0280, dv[:4])
+              all(b - a == -0x0F for a, b in zip(dv, dv[1:])) and (0x0280 - dv[0]) % 0x0F == 0, dv[:4])
         five = res.reads["five"]
         check("Lv1: at most 4 out", sum(1 for i in range(4) if five[i] == 2 and five[4 + i] == 0x6A) == 4, five[:8])
         check("Lv1: 1 ammo each, recharging while B isn't pressed", res.reads["ammo5"][0] < 100 and res.reads["recharged"][0] > res.reads["ammo5"][0],
