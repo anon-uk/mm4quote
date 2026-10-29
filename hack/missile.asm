@@ -1129,21 +1129,5 @@ Quote_MisPickup:
 
 ; Bank $46 table #10, from the HUD after the level digit (X = OAM index, $0B = next x):
 ; the Missile Launcher's ammo, as Cave Story's number by the weapon icon
-Quote_AmmoHUD:
-  LDA $A0
-  CMP #$07
-  BNE +
-  JMP Quote_BubAmmoHUD          ; (bubbler.asm)
-+
-  CMP #$06
-  BNE +
-  LDA $0B
-  CLC
-  ADC #$04
-  STA $0B
-  LDA {QAMMO}
-  JMP Quote_Num2
-+
-  RTS
 Quote_MissileCodeEnd:
   warnpc $A000

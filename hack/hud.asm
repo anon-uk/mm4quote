@@ -1,13 +1,6 @@
-; Phase 5b: Cave Story-style HUD (docs/PHASE5.md)
-;
-;   y $10  [icon] Lv 2        (MM4's weapons: [icon] energy number)
-;   y $18  [=====EXP====]     (MM4's weapons: energy bar in the weapon's colours)
-;   y $24  17                 HP number
-;   y $2C  [=====HP=====]
+; Phase 5b: Cave Story-style HUD (docs/PHASE5.md); the layout itself is Quote_HUD46
+; (bank $46, spur.asm: Cave Story's MycParam.cpp, 24 px bars, at most 6 sprites a row).
 ;   y $3C, right: boss HP bar while MM4 shows one ($0132)
-;
-; Every row is at most 3 sprites and the boss bar has a row of its own, so the HUD
-; never puts more sprites on a scanline than MM4's 3 vertical bars did.
 ; Also Cave Story's level-up feedback: "LEVEL UP!" / "LEVEL DOWN" rising from
 ; Quote's head and blinking, "+N" above him while collecting EXP, and the EXP
 ; bar flashing.
@@ -27,84 +20,22 @@ Quote_HUD:
   BNE +
   RTS                           ; OAM full
 +
+  LDA {QFR}                     ; every 256 frames, and while hidden (MM4 reloads its
+  BEQ .again                    ; graphics sets on stage starts, deaths, cutscenes; the
+  LDA $0130                     ; Polar Star's is shared): the weapon's page again
+  BMI +
+.again:
+  LDA #$FF
+  STA {QTILES}
   LDA $0130                     ; MM4 hides its HP bar in cutscenes: hide the HUD too
   BMI +
   JMP .boss
 +
 
-  ; --- row 1: weapon icon + level / energy ---
-  LDA #$10
-  STA $0C                       ; y
-  LDA #$10
-  STA $0B                       ; x
-  LDA #$01                      ; Polar Star: fixed face palette
-  LDY $A0
-  BEQ +
-  LDA #$00                      ; boss weapon: the weapon's own colours
-+
-  STA $0A
-  LDA #{HUD_ICON}
-  JSR Quote_Spr
-  LDY $A0
-  LDA Quote_CSReady,y           ; Cave Story weapons: level and EXP
-  BEQ .energy
-  LDA #{HUD_LV}
-  JSR Quote_Spr
-  LDY {QLV}
-  LDA Quote_Digits+1,y
-  JSR Quote_Spr
-  LDA #$0A                      ; -> Quote_AmmoHUD (missile.asm)
+  STX $97
+  LDA #$0A                      ; -> Quote_HUD46 (spur.asm): Cave Story's HUD
   JSR Quote_Bank46
-  ; --- row 2: EXP bar (flashes while collecting, like Cave Story) ---
-  LDA {QEXPU}                   ; (weapons.asm Quote_ExpUnits, this frame)
-  STA $0D
-  LDA #$01
-  LDY {QPT}
-  BEQ +
-  LDA {QFR}
-  AND #$04
-  LSR
-  LSR
-  EOR #$01                      ; alternate palettes 1/0
-+
-  STA $0A
-  JMP .row2
-.energy:
-  LDY $A0
-  LDA $00B0,y
-  AND #$1F
-  PHA
-  JSR Quote_Num2
-  PLA
-  TAY
-  LDA Quote_Scale28,y
-  STA $0D
-.row2:
-  LDA #$18
-  STA $0C
-  LDA #$10
-  STA $0B
-  JSR Quote_Bar3
-  ; --- rows 3/4: HP ---
-  LDA #$01
-  STA $0A
-  LDA #$24
-  STA $0C
-  LDA #$10
-  STA $0B
-  LDA $B0
-  AND #$1F
-  PHA
-  JSR Quote_Num2
-  PLA
-  TAY
-  LDA Quote_Scale28,y
-  STA $0D
-  LDA #$2C
-  STA $0C
-  LDA #$10
-  STA $0B
-  JSR Quote_Bar3
+  LDX $97
 
 .boss:
   LDA #$03                      ; -> Quote_BossBar (weapons.asm): Cave Story's, at the bottom

@@ -752,3 +752,338 @@ Quote_SpurSprites:
   RTS
 Quote_SpurEnd:
   warnpc $8800
+
+; ===========================================================================
+; Cave Story's HUD (CSE2 MycParam.cpp PutArmsEnergy / PutMyLife), Quote46_Table #10,
+; from Quote_HUD (hud.asm) with X = the OAM index; leaves it in $97. Bars are 24 px
+; (Cave Story 40), at most 6 sprites a row (user, 2026-10-29):
+;   y 16/24  [icon]  nn      the weapon icon (tiles $9A-$9D of its page, hud.asm);
+;            [icon] /nn      ammo / maximum, or -- / --
+;   y 32     Lv n [EXP===]   (full at Lv3: the bar flashes, for Cave Story's MAX)
+;   y 40     <3 nn [HP===]   life, its damage trail in the weapon's colour (8 px steps),
+;                            the number following the trail as Cave Story's
+; The icon, ammo, Lv and EXP slide in from 16 px right on a weapon change
+; (gArmsEnergyX). MM4's weapons (Rush, Wire, Balloon): no icon, energy number + bar.
+; ===========================================================================
+define QHX   $6107              ; gArmsEnergyX
+define QHA   $6108              ; the weapon it was drawn for
+define QLBR  $6109              ; gMC.lifeBr (the trail)
+define QLBC  $610A              ; gMC.lifeBr_count
+define QHTK  $610B              ; Cave Story frame clock
+Quote_HUD46:
+  LDA $A0
+  CMP {QHA}
+  BEQ +
+  STA {QHA}
+  LDA #32                       ; ChangeArmsNext: from 16 px right
+  STA {QHX}
++
+  LDA #$00
+  STA $0F                       ; bit 7: a Cave Story frame
+  LDA {QHTK}
+  CLC
+  ADC #$05
+  CMP #$06
+  BCC +
+  SBC #$06
+  ROR $0F
++
+  STA {QHTK}
+  BIT $0F
+  BPL +
+  LDA {QHX}                     ; 2 px a Cave Story frame towards 16
+  CMP #16
+  BEQ +
+  BCC .right
+  SBC #$02
+  BCS .setx
+.right:
+  ADC #$02
+.setx:
+  AND #$FE                      ; (even: battery RAM can start odd)
+  STA {QHX}
++
+  LDA $A0
+  JSR Quote_IsCS
+  BCS .cs
+  JMP .mm4
+.cs:
+  ; --- the icon ---
+  LDA #$00
+  STA $0A
+  LDA #16
+  STA $0C
+  LDA {QHX}
+  STA $0B
+  LDA #$9A
+  JSR Quote_Spr
+  LDA #$9B
+  JSR Quote_Spr
+  LDA #24
+  STA $0C
+  LDA {QHX}
+  STA $0B
+  LDA #$9C
+  JSR Quote_Spr
+  LDA #$9D
+  JSR Quote_Spr
+  ; --- ammo: n over / max (Cave Story's PutNumber4 at x + 32, right-aligned) ---
+  LDA #$01
+  STA $0A
+  LDA {QHX}                     ; the slash, row 24
+  CLC
+  ADC #32
+  STA $0B
+  LDA #{HUD_SLASH}
+  JSR Quote_Spr
+  LDA $A0
+  CMP #$06
+  BNE +
+  LDA {QAMMO}                   ; Missile Launcher: n / 10
+  LDY #10
+  JSR Quote_HUDAmmo2
+  JMP .lv
++
+  CMP #$07
+  BNE .none
+  LDA #16                       ; Bubbler: nnn / 100
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #40
+  STA $0B
+  LDA {QBAMMO}
+  JSR Quote_HUDNum3
+  LDA #24
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #40
+  STA $0B
+  LDA #100
+  JSR Quote_HUDNum3
+  JMP .lv
+.none:
+  LDA #16                       ; -- / --
+  JSR Quote_HUDDashes
+  LDA #24
+  JSR Quote_HUDDashes
+.lv:
+  ; --- Lv n and the EXP bar ---
+  LDA #32
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #$08
+  STA $0B
+  LDA #{HUD_LV}
+  JSR Quote_Spr
+  LDY {QLV}
+  LDA Quote_Digits+1,y
+  JSR Quote_Spr
+  LDA {QEXPU}
+  STA $0D
+  LDA #$01
+  STA $0A
+  LDY {QPT}                     ; collecting EXP: the bar flashes (exp_wait)
+  BNE .flash
+  LDA {QLV}
+  CMP #$02
+  BNE .bar
+  LDA $0D
+  CMP #12
+  BNE .bar                      ; full at Lv3: flashing (Cave Story's MAX)
+.flash:
+  LDA {QFR}
+  AND #$04
+  LSR
+  LSR
+  EOR #$01                      ; palettes 1 / 0 in turn
+  STA $0A
+.bar:
+  JSR Quote_Bar3
+  JMP .life
+.mm4:
+  ; MM4's weapons: energy number at the ammo's place, its bar at the EXP's
+  LDA #$00
+  STA $0A
+  LDA #16
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #48
+  STA $0B
+  LDY $A0
+  LDA $00B0,y
+  AND #$1F
+  PHA
+  JSR Quote_Num2
+  LDA #32
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #24
+  STA $0B
+  PLA
+  TAY
+  LDA Quote_Scale28,y
+  STA $0D
+  JSR Quote_Bar3
+.life:
+  ; --- life: the trail (PutMyLife), heart, number, bar ---
+  LDA $B0
+  AND #$1F
+  STA $0E                       ; life
+  LDY {QLBR}
+  CPY #29
+  BCS .up                       ; (battery RAM at power-on)
+  CMP {QLBR}
+  BCC +
+.up:
+  STA {QLBR}                    ; lifeBr < life: up with it
+  LDA #$00
+  STA {QLBC}
+  BEQ .draw
++
+  BIT $0F
+  BPL .draw
+  INC {QLBC}                    ; ++lifeBr_count > 30: one less a Cave Story frame
+  LDA {QLBC}
+  CMP #31
+  BCC .draw
+  DEC {QLBC}
+  DEC {QLBR}
+.draw:
+  LDA #40
+  STA $0C
+  LDA #16
+  STA $0B
+  LDA #$00
+  STA $0A
+  LDA #{HUD_HEART}
+  JSR Quote_Spr
+  LDA #$01
+  STA $0A
+  LDA {QLBR}
+  JSR Quote_Num2                ; (x 24-39)
+  LDY $0E
+  LDA Quote_Scale28,y
+  STA $0D                       ; life, 2 px units
+  LDY {QLBR}
+  LDA Quote_Scale28,y
+  STA $09                       ; the trail
+  LDA #$03
+  STA $08
+.seg:
+  LDA #$01
+  STA $0A
+  LDA $0D
+  BNE +
+  LDA $09                       ; no life left in this tile: the trail's, if it reaches
+  BEQ +
+  LDA #$00
+  STA $0A                       ; (the full tile in the weapon's colours)
+  LDY #$04
+  BNE .tile
++
+  LDA $0D
+  CMP #$04
+  BCC +
+  LDA #$04
++
+  TAY
+.tile:
+  LDA $0D                       ; both on by a tile
+  SEC
+  SBC #$04
+  BCS +
+  LDA #$00
++
+  STA $0D
+  LDA $09
+  SEC
+  SBC #$04
+  BCS +
+  LDA #$00
++
+  STA $09
+  LDA Quote_BarTiles,y
+  JSR Quote_Spr
+  DEC $08
+  BNE .seg
+  STX $97
+  RTS
+
+; A at row 16, Y at row 24, right-aligned at x + 48 / 56
+Quote_HUDAmmo2:
+  STY $0E
+  PHA
+  LDA #16
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #48
+  STA $0B
+  PLA
+  JSR Quote_Num2
+  LDA #24
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #48
+  STA $0B
+  LDA $0E
+  JMP Quote_Num2
+
+; "--" at row A, x + 48 / 56
+Quote_HUDDashes:
+  STA $0C
+  LDA {QHX}
+  CLC
+  ADC #48
+  STA $0B
+  LDA #{HUD_DASH}
+  JSR Quote_Spr
+  LDA #{HUD_DASH}
+  JMP Quote_Spr
+
+; A = 0-255 in 3 cells from $0B (blank hundreds when 0)
+Quote_HUDNum3:
+  LDY #$00
+.h:
+  CMP #100
+  BCC .hdone
+  SBC #100
+  INY
+  BNE .h
+.hdone:
+  PHA
+  TYA
+  BEQ .two
+  LDA Quote_Digits,y
+  JSR Quote_Spr
+  PLA
+  LDY #$00                      ; two digits, leading zero kept
+.t:
+  CMP #10
+  BCC .tdone
+  SBC #10
+  INY
+  BNE .t
+.tdone:
+  PHA
+  LDA Quote_Digits,y
+  JSR Quote_Spr
+  PLA
+  TAY
+  LDA Quote_Digits,y
+  JMP Quote_Spr
+.two:
+  LDA $0B
+  CLC
+  ADC #$08
+  STA $0B
+  PLA
+  JMP Quote_Num2
+Quote_HUD46End:
+  warnpc $8800

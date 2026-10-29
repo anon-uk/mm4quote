@@ -146,3 +146,14 @@ Read from CSE2 `Shoot.cpp` ShootBullet_Spur, `Bullet.cpp` ActBullet_Spur / SpurT
 - Heads use anims `$BB-$C0` (unused by MM4) on the Polar Star's bullet frames, as Cave Story's rects are the same; trail tiles in page `spur1` (bank `$48`). Body colour: the Polar Star's.
 - Not copied: a tail hits once (here as often as MM4's invulnerability allows); Lv2's 4 px-wide box (MM4 has no 4x6 shape: 6x6 / 7x4); the shoot caret.
 - Tests: `tools/test_weapons.py` (CPU), `tools/verify_spur.py` (Mesen).
+
+## Cave Story HUD (2026-10-29, user request; `hack/spur.asm` Quote_HUD46, `hack/hud.asm`)
+From CSE2 `MycParam.cpp` PutArmsEnergy / PutMyLife, bars 24 px (Cave Story 40), at most 6 sprites a row (user):
+- y 16/24: the weapon's 16x16 icon (ArmsImage.pbm) at x 16, ammo `n` over `/max` (Missile 10, Bubbler 100) or `--` over `/--`, at Cave Story's x + 32-63.
+- y 32: `Lv` + digit + EXP bar at x 40. Full at Lv3 the bar flashes (Cave Story's MAX art left out); collecting EXP it flashes as before.
+- y 40: heart, life number, life bar. The damage trail (lifeBr): held 30 Cave Story frames, then 1 HP a Cave Story frame; the number shows the trail value, as Cave Story's.
+- Weapon change: icon, ammo and Lv slide in from 16 px right (gArmsEnergyX, 2 px a Cave Story frame).
+- MM4's weapons (Rush, Wire, Balloon): no icon; energy number and bar in the ammo / EXP places.
+- Tiles (user's choice "stream icons, 1-frame crystal"): each weapon page now holds 10 tiles of its own, the icon ($9A-$9D) and the BOSS label. To fit: the EXP crystal spins in 1 frame (was 3); the slash, dash and heart took those slots and the old gun icon's; the Lv1/3 missile's right/down frames are its left/up mirrored (Cave Story's differ by 1 px); the Blade drops tiles under 4 px (Lv2), 6 px (King's blade), 12 px (slashes); the Spur trail's fade frame is gone. Blank frames use MM4's empty tile `$6F`. The Polar Star has its own page (`polar1`, only the icon); MM4's set `$30` is shared, so the page is re-streamed after the menu, while the HUD is hidden, and every 256 frames.
+- Not copied: the full weapon list sliding along the top (7 icons on one row is past the NES's 8 sprites); the life bar's red and the trail's yellow (no free palette: the bar keeps palette 1, the trail is drawn in the weapon's colour to the nearest 8 px); blinking while invulnerable.
+- Tests: `tools/test_exp.py` (CPU: layout, ammo, slide, MAX flash, trail timing, rows), `tools/verify_menu.py` (Mesen: each weapon's page and icon after the menu).

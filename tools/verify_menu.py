@@ -2,7 +2,7 @@
 # every ITEM equips through MM4's own selection code, and Rush Coil / Marine / Jet
 # ($A0 1-3, MM4's) still summon Rush.
 #   python3 -I tools/verify_menu.py          (~1 min)
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from mesen import Run
 
@@ -22,18 +22,38 @@ def stage():
         r.write(0xB0 + w, 0x9C)          # Quote has every item
     return r
 
-# ARMS: open, one step right, close: the cursor starts on the equipped weapon each time
+# the weapon tile page (sprite tiles $90-$9F, with the HUD icon in $9A-$9D) MM4's PPU should
+# hold for weapon w at level lv (weapons.asm Quote_PageKey / PageBank / PageSrc)
+ROM = open("build/mm4quote.nes", "rb").read()[16:]
+SYM = {m.group(2): int(m.group(1), 16) for m in re.finditer(r"base \$([0-9a-f]+); ([\w.]+):", open("build/mm4quote.sym").read())}
+b27 = lambda a: ROM[0x27 * 0x2000 + (a & 0x1FFF)]
+def page(w, lv):
+    key = b27(SYM["Quote_PageKey"] + 3 * w + lv)
+    bank, src = b27(SYM["Quote_PageBank"] + key), b27(SYM["Quote_PageSrc"] + key)
+    if src >= 0xA0:
+        bank, src = bank + 1, src - 0x20
+    o = bank * 0x2000 + (src - 0x80) * 0x100
+    return ROM[o: o + 0x100]
+
+# ARMS: open, one step right, close: the cursor starts on the equipped weapon each time;
+# after closing, the weapon's tiles and HUD icon are in place (Lv2, so not MM4's Lv1 set)
 r = stage()
+for w in ARMS:
+    r.write(0x6030 + w, 1)
+r.write(0x6005, 1)
 for k in range(1, len(ARMS) + 1):
     r.tap("start", after=60).tap("right", after=12)
     if k == 1:
         r.snap("arms")
-    r.tap("start", after=120).read(f"arm{k}", 0xA0)
+    r.tap("start", after=120).read(f"arm{k}", 0xA0, 0x6005).chr(f"page{k}", 0x1900, 0x19FF).snap(f"hud{k}")
 res = r.go()
 for k in range(1, len(ARMS) + 1):
     want = ARMS[k % len(ARMS)]
     got = res.reads.get(f"arm{k}")
-    check(f"ARMS entry {k % len(ARMS)} equips weapon {want}", got == [want], got)
+    check(f"ARMS entry {k % len(ARMS)} equips weapon {want}", got and got[0] == want, got)
+    if got:
+        check(f"weapon {want} Lv{got[1] + 1}: after the menu its tile page and HUD icon are in place", res.chr[f"page{k}"] == page(want, got[1]))
+res.save_grid("build/shots/menu_hud.png", cols=4)
 
 # ITEMs: down to the E-tank, right to the item; Rush is called with B
 for i, w in enumerate(ITEMS):

@@ -225,6 +225,7 @@ Agreed with the user:
 - **Phase 8, boss fixture and damage (done, 2026-10-29):** tests start at any boss (`goto_boss`); every weapon does its Cave Story damage to every boss with no weaknesses. Verified in Mesen. Details in `docs/PHASE8.md`.
 - **Phase 8, multi-hit bullets and the Fireball (done, 2026-10-29):** verified in Mesen; see `docs/PHASE8.md`. Snake done too (2026-10-29). Next weapon: Missile Launcher (then Bubbler, Blade, Spur; Super Missile and Nemesis dropped). The Cave Story menu (Phase 11) is in progress: `docs/PHASE11.md`.
 - **Cave Story HUD (user request, 2026-10-29, after the Blade):** CSE2 `MycParam.cpp` layout (weapon icon + ammo n / max or `--`, `Lv` + digit + EXP bar with MAX and flash, life number + bar with the 30-frame damage trail, weapon icons sliding on a switch), bars 24 px (6 sprites a row at most). Mockup: `docs/hud_mockup.png`.
+- **Spur (done, 2026-10-29)** and the **Cave Story HUD (2026-10-29)**: see `docs/PHASE8.md`. All seven weapons now exist; next: the boss damage table for the user's approval.
 - **Missile Launcher (done, 2026-10-29):** slot 6, verified in Mesen; details and what's left out in `docs/PHASE8.md`. Next: Bubbler (7), Blade (10), Spur (11).
 - **Slot remap (2026-10-29):** the Snake and Fireball had been put in `$A0` 1-2, which are Rush Coil/Marine. Moved to boss slots 4/5; Rush restored. Layout in `docs/PHASE8.md` ('Slot remap').
 - **User requests (2026-10-29, done):** Down+A (MM4's slide input) = next weapon; Cave Story-style boss bar at the bottom (compact, 8-sprite limit). See `docs/PHASE8.md`.

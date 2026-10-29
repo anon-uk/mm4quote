@@ -89,8 +89,11 @@ def hud_tiles():
             tuple(2 for _ in range(8)) if y in (0, 6) else
             tuple(1 for _ in range(8)) if y == 7 else
             tuple(3 if x < f else 1 for x in range(8)) for y in range(8))
-    gun = ["........", "........", "11111111", "12222221", "11112221", "...1221.", "...1221.", "...1111."]
-    tiles["icon"] = tuple(tuple(int(c) if c.isdigit() else 0 for c in r) for r in gun)
+    def cut(x0, y0, cmap):                                # 8x8 of TextBox.pbm
+        return tuple(tuple(cmap.get(tb.px(x0 + x, y0 + y), 0) for x in range(8)) for y in range(8))
+    tiles["slash"] = cut(72, 48, {6: 2, 9: 1})            # rcPer, between the ammo and its maximum
+    tiles["dash"] = cut(80, 48, {6: 2, 9: 1})             # rcNone (one of its two dashes): no ammo
+    tiles["heart"] = cut(0, 40, {8: 3, 7: 1})             # rcCase's heart (palette 0: the weapon's colour)
     return tiles
 FONT3x5 = {
     "L": ["2..", "2..", "2..", "2..", "222"], "E": ["222", "2..", "22.", "2..", "222"],
@@ -117,10 +120,10 @@ def text_tile(pair):
                         px[y + dy][x + dx] = 1
     return tuple(tuple(r) for r in px)
 TEXT_PAIRS = ["LE", "VE", "L ", "UP", "! ", "DO", "WN", "+ "]
-HUD_ORDER = [f"d{d}" for d in range(10)] + ["lv"] + [f"bar{f}" for f in range(0, 9, 2)] + ["icon"]
+HUD_ORDER = [f"d{d}" for d in range(10)] + ["lv"] + [f"bar{f}" for f in range(0, 9, 2)] + ["slash", "dash", "heart"]
 
 # EXP crystal (Npc/NpcSym.pbm row y=16, 6 spinning frames), drawn by crystal objects (type 2)
-CRYSTALS = {f"exp{i}": (i * 16, 16) for i in (0, 2, 4)}     # 3 of the 6 spin frames (tile budget)
+CRYSTALS = {"exp0": (0, 16)}     # 1 of the 6 spin frames (tile budget: the HUD, user 2026-10-29)
 CRYSTAL_PAL = {4: 3, 3: 1}         # light orange -> pale yellow, orange edge -> black (palette 1)
 EXTRA_ANIMS[0x4A] = (4, list(CRYSTALS))
 
@@ -148,6 +151,9 @@ SMOKE = {"sheet": "Npc/NpcSym.pbm", "cmap": {15: 2, 4: 3, 3: 3, 2: 1, 12: 1}, "p
 MISSILE_DIRS = ("l", "u", "r", "d")
 def missile_page(row):
     cells = {f"mis{row}{d}": (16 * i, 16 * row, {"cut": "bbox"}) for i, d in enumerate(MISSILE_DIRS)}
+    if row == 0:        # (page space for the HUD icon: right / down drawn as left / up mirrored)
+        cells["mis0r"] = (0, 0, {"mirror": ("mis0l", "h")})
+        cells["mis0d"] = (16, 0, {"mirror": ("mis0u", "v")})
     cells[f"smoke{row}a"] = (80, 48, SMOKE)
     cells[f"smoke{row}b"] = (32, 128, SMOKE)
     return cells
@@ -158,9 +164,11 @@ BUBBLE_PAL = {3: 1, 4: 3, 5: 2, 8: 3, 9: 2}
 B8 = {"size": 8}
 # Blade (Bullet.pbm, ActBullet_Sword1-3 / Edge rects): Lv1 16x16, Lv2 / Lv3 / slashes 24x24.
 # Facing right is the left frames mirrored (exact for Lv1 and the slashes). Tiles holding a
-# single pixel are left out (1 px each, to fit the 14 tiles).
+# single pixel are left out (1 px each, to fit the 14 tiles); since the HUD icon (10 tiles
+# a page) also Lv2's tiles under 4 px, the King's blade's under 6, the slashes' under 12.
 BLADE_PAL = {6: 1, 7: 1, 2: 1, 3: 1, 5: 2, 9: 2, 8: 3, 4: 3}   # navy, dark blue/green -> black; pale -> white; blue / light green -> the level colour
 B24 = {"size": 24, "min_px": 2}
+B24_4, B24_6, B24_12 = ({"size": 24, "min_px": n} for n in (4, 6, 12))   # (page space for the HUD icon)
 # Spur trail (Bullet.pbm, ActBullet_SpurTail rects, 8x8): frames 0 and 1 of the three per
 # level (the laser head is the Polar Star's shot, ActBullet_Spur), in the shots' palette 1
 SPUR_PAL = {5: 2, 8: 3, 7: 1}
@@ -168,8 +176,7 @@ SPUR8 = {"size": 8, "pal": 1}
 def spur_cells():
     cells = {}
     for name, x, y in (("t1h", 192, 32), ("t1v", 192, 40), ("t2h", 216, 32), ("t2v", 216, 40), ("t3", 240, 32)):
-        for k in range(2):
-            cells[f"spur_{name}{k}"] = (x + 8 * k, y, SPUR8)
+        cells[f"spur_{name}0"] = (x, y, SPUR8)          # (frame 1, the fade, left out: page space)
     return cells
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
@@ -183,11 +190,32 @@ WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> ce
                               "spineh_0": (224, 0, B8), "spineh_1": (232, 0, B8),
                               "spinev_0": (224, 8, B8), "spinev_1": (232, 8, B8)}),
     "blade1": (BLADE_PAL, {f"blade1_{i}": (16 * i, 48) for i in range(4)}),          # Lv1 (right: mirrored)
-    "blade2": (BLADE_PAL, {f"blade2_{i}": (160 + 24 * i, 48, B24) for i in range(4)}),  # Lv2 (right: mirrored)
-    "blade3": (BLADE_PAL, {"blade3_k": (272, 0, B24),                                   # Lv3 King's blade
-                           "edge_a": (24, 64, B24), "edge_b": (72, 64, B24)}),           # its slashes (2 of 5 frames)
+    "blade2": (BLADE_PAL, {f"blade2_{i}": (160 + 24 * i, 48, B24_4) for i in range(4)}),  # Lv2 (right: mirrored)
+    "blade3": (BLADE_PAL, {"blade3_k": (272, 0, B24_6),                                   # Lv3 King's blade
+                           "edge_a": (24, 64, B24_12), "edge_b": (72, 64, B24_12)}),           # its slashes (2 of 5 frames)
     "spur1": (SPUR_PAL, spur_cells()),
+    "polar1": (SPUR_PAL, {}),                          # the Polar Star's: only its HUD icon (its set
+                                                       # $30 is shared: weapons.asm streams this page)
 }
+# the weapon each page belongs to ($A0): its HUD icon (ArmsImage.pbm cell) goes in tiles
+# $9A-$9D of every page (hud.asm), so a page holds 10 tiles of its own
+PAGE_WEAPON = {"fire1": 5, "fire2": 5, "snake1": 4, "missile1": 6, "missile2": 6, "bubbler1": 7, "bubbler2": 7,
+               "blade1": 10, "blade2": 10, "blade3": 10, "spur1": 11, "polar1": 0}
+ARMS_CELL = {0: 2, 4: 1, 5: 3, 6: 5, 7: 7, 10: 9, 11: 13}
+PAGE_OWN = 10
+BLANK_TILE = 0x6F           # empty in MM4's player page, which keeps it (a spacer some effects use)
+def icon_tiles(a0):
+    """ArmsImage.pbm 16x16 -> 4 tiles in palette 0 (1 black, 2 white, 3 the weapon's colour):
+    the navy box and dark lines black, pale ones white, the rest the weapon colour"""
+    b = Bmp(CS + "ArmsImage.pbm")
+    def c(x, y):
+        r, g, bl = b.rgb(16 * ARMS_CELL[a0] + x, y)
+        if x in (0, 15) or y in (0, 15) or max(r, g, bl) < 110:
+            return 1
+        if min(r, g, bl) > 140:
+            return 2
+        return 3
+    return [tuple(tuple(c(tx + x, ty + y) for x in range(8)) for y in range(8)) for ty in (0, 8) for tx in (0, 8)]
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
 WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1", 0x3B: "spur1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
@@ -232,7 +260,7 @@ EXTRA_ANIMS[0xA7] = (8, ["edge_b"])
 # Spur trail ($AD-$B6: MM4's entries there point at nothing): level 1-3 x (h, v) x frame 0/1
 # (spur.asm picks them), $B7 blank (the beam's invisible hit boxes)
 for i, n in enumerate(("t1h0", "t1h1", "t1v0", "t1v1", "t2h0", "t2h1", "t2v0", "t2v1", "t30", "t31")):
-    EXTRA_ANIMS[0xAD + i] = (8, [f"spur_{n}"])
+    EXTRA_ANIMS[0xAD + i] = (8, [f"spur_{n[:-1]}0"])
 EXTRA_ANIMS[0xB7] = (8, ["spur1_blank"])
 # Spur laser heads ($BB-$C0, unused by MM4): Bullet.cpp's rects are the Polar Star's
 EXTRA_ANIMS.update({0xBB + i: (8, [n]) for i, n in enumerate(SHOTS)})
@@ -373,8 +401,8 @@ def main():
                 if variant in ids:
                     i, f = ids[variant]
                     return i, f ^ bits
-            if len(data) >= 14:
-                sys.exit(f"quote2chr: weapon page {page} needs more than 14 tiles (2 are the boss label)")
+            if len(data) >= PAGE_OWN:
+                sys.exit(f"quote2chr: weapon page {page} needs more than {PAGE_OWN} tiles (4 are its HUD icon, 2 the boss label)")
             ids[rows] = (WEAPON_TILE0 + len(data), 0)
             data.append(rows)
             return ids[rows]
@@ -382,6 +410,11 @@ def main():
             bx, by = cell[:2]
             opt = cell[2] if len(cell) > 2 else {}
             sheet = sheets.setdefault(opt.get("sheet", "Bullet.pbm"), Bmp(CS + opt.get("sheet", "Bullet.pbm")))
+            if "mirror" in opt:             # another frame of this page, flipped (same tiles)
+                src, how = opt["mirror"]
+                weapon_lists[name] = [(t, f ^ 0x40, dy, -dx - 8) if how == "h" else (t, f ^ 0x80, -dy - 8, dx)
+                                      for t, f, dy, dx in weapon_lists[src]]
+                continue
             cm, pal = opt.get("cmap", cmap), opt.get("pal", 0)
             px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 16 and 0 <= y < 16 and sheet.px(bx + x, by + y) else 0
             if opt.get("size") == 24:       # a 24x24 cell: 3x3 tiles around its centre
@@ -412,9 +445,8 @@ def main():
                     t, f = wtile(rows)
                     lst.append((t, f | pal, dy, dx))
             weapon_lists[name] = lst
-        if len(data) < 14:
-            weapon_lists[f"{page}_blank"] = [(WEAPON_TILE0 + len(data), 0, -4, -4)]   # an unused (empty) tile
-        data += [()] * (14 - len(data)) + [text_tile(p) for p in LABEL_PAIRS]
+        weapon_lists[f"{page}_blank"] = [(BLANK_TILE, 0, -4, -4)]
+        data += [()] * (PAGE_OWN - len(data)) + icon_tiles(PAGE_WEAPON[page]) + [text_tile(p) for p in LABEL_PAIRS]
         weapon_pages[page] = data
 
     tile_ids, tile_data = {}, []        # rows -> (slot, flip bits)
@@ -579,7 +611,8 @@ def main():
               "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(hud[name]))]
     L += ["define HUD_DIGITS \"" + ",".join(f"${hud_slot[f'd{d}']:02X}" for d in range(10)) + "\""]
     L += ["define HUD_BARS \"" + ",".join(f"${hud_slot[f'bar{f}']:02X}" for f in range(0, 9, 2)) + "\""]
-    L += [f"define HUD_LV ${hud_slot['lv']:02X}", f"define HUD_ICON ${hud_slot['icon']:02X}"]
+    L += [f"define HUD_LV ${hud_slot['lv']:02X}"]
+    L += [f"define HUD_{n.upper()} ${hud_slot[n]:02X}" for n in ("slash", "dash", "heart")]
     L += ["", "; LEVEL UP / LEVEL DOWN / + text tiles"]
     for pair in TEXT_PAIRS:
         L += ["bank $00", f"org ${0x8000 + text_slot[pair] * 16:04X}",
@@ -637,7 +670,7 @@ def main():
         p = r(0xB800 + 0x30 + w) | r(0xB870 + 0x30 + w) << 8
         bank, _, src = r(p + 1), r(p + 2), r(p + 3)
         labels[w] = 1
-        if 0x30 + w in WEAPON_SETS:
+        if w in PAGE_WEAPON.values():
             continue                    # the weapon's own pages (above) have the label
         if src >= 0xA0:
             bank, src = bank + 1, src - 0x20

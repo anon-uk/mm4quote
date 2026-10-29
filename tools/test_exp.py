@@ -156,26 +156,66 @@ def run_hud(c, frames=1):
 GFX = open("hack/gen/quote_gfx.asm").read()
 def tiles(name): return [int(x, 16) for x in re.search(r'define %s "?([^"\n]*)' % name, GFX).group(1).replace("$", "").split(",")]
 DIG, BARS = tiles("HUD_DIGITS"), tiles("HUD_BARS")
-LV, ICON = tiles("HUD_LV")[0], tiles("HUD_ICON")[0]
-
-spr = run_hud(hud_state(level=1, exp=5, hp=17))
+LV, SLASH, DASH, HEART = (tiles(n)[0] for n in ("HUD_LV", "HUD_SLASH", "HUD_DASH", "HUD_HEART"))
+QHX, QHA, QLBR = 0x107, 0x108, 0x109                     # (sram offsets: spur.asm)
+def settled(c, weapon=0, hp=28):
+    c.sram[QHX], c.sram[QHA], c.sram[QLBR] = 16, weapon, hp
+    return c
+# Cave Story's layout (MycParam.cpp), x from gArmsEnergyX = 16: icon (16, 16) 16x16 in the
+# weapon's palette, ammo at x + 32..63 on rows 16 / 24, "Lv" + digit + EXP bar on row 32 (bar at
+# x + 24), heart + life number (x 24-39) + life bar (x 40) on row 40
+spr = run_hud(settled(hud_state(level=1, exp=5, hp=17), hp=17))
 by_pos = {(s[3], s[0]): (s[1], s[2]) for s in spr}
-check("row 1: Polar Star icon, Lv, '2' (face palette)",
-      [by_pos.get((x, 0x10)) for x in (0x10, 0x18, 0x20)] == [(ICON, 1), (LV, 1), (DIG[2], 1)], [by_pos.get((x, 0x10)) for x in (0x10, 0x18, 0x20)])
-check("row 2: EXP 5/20 -> bar 3 units", [by_pos.get((x, 0x18))[0] for x in (0x10, 0x18, 0x20)] == [BARS[3], BARS[0], BARS[0]])
-check("row 3: HP number 17", [by_pos.get((x, 0x24))[0] for x in (0x10, 0x18)] == [DIG[1], DIG[7]])
-check("row 4: HP 17/28 -> 7 units", [by_pos.get((x, 0x2C))[0] for x in (0x10, 0x18, 0x20)] == [BARS[4], BARS[3], BARS[0]])
-check("normal HUD is 11 sprites", len(spr) == 11, len(spr))
-spr = run_hud(hud_state(weapon=3, energy=9, hp=28))
+check("icon: tiles $9A-$9D of the weapon page at (16, 16), weapon palette",
+      [by_pos.get(p) for p in ((16, 16), (24, 16), (16, 24), (24, 24))] == [(0x9A, 0), (0x9B, 0), (0x9C, 0), (0x9D, 0)])
+check("no ammo: -- over / --", [by_pos.get(p) for p in ((64, 16), (72, 16), (48, 24), (64, 24), (72, 24))] == [(DASH, 1)] * 2 + [(SLASH, 1)] + [(DASH, 1)] * 2)
+check("Lv row: 'Lv' '2', EXP 5/20 -> 3 units", [by_pos.get(p) for p in ((24, 32), (32, 32))] == [(LV, 1), (DIG[2], 1)] and
+      [by_pos.get((x, 32))[0] for x in (40, 48, 56)] == [BARS[3], BARS[0], BARS[0]])
+check("life row: heart, 17, bar 7 units", by_pos.get((16, 40)) == (HEART, 0) and [by_pos.get((x, 40))[0] for x in (24, 32)] == [DIG[1], DIG[7]] and
+      [by_pos.get((x, 40)) for x in (40, 48, 56)] == [(BARS[4], 1), (BARS[3], 1), (BARS[0], 1)])
+rows = {}
+for s_ in spr:
+    rows[s_[0]] = rows.get(s_[0], 0) + 1
+check("HUD: 4 rows of at most 6 sprites", set(rows) == {16, 24, 32, 40} and max(rows.values()) <= 6, rows)
+for w, ammo, row16, row24 in ((6, 7, [None, DIG[7]], [DIG[1], DIG[0]]), (7, 42, [DIG[4], DIG[2]], [DIG[0], DIG[0]])):
+    c = settled(hud_state(weapon=w, energy=0), weapon=w); c.sram[0x07] = w; c.sram[0x08], c.sram[0x09] = 7, 42
+    bp = {(s_[3], s_[0]): s_[1] for s_ in run_hud(c)}
+    got = [bp.get((x, 16)) for x in (64, 72)], [bp.get((x, 24)) for x in (64, 72)]
+    check(f"weapon {w}: ammo {ammo} over its maximum", got == (row16, row24) and bp.get((48, 24)) == SLASH and (w != 7 or bp.get((56, 24)) == DIG[1]), got)
+spr = run_hud(settled(hud_state(weapon=3, energy=9, hp=28), weapon=3))
 by_pos = {(s[3], s[0]): (s[1], s[2]) for s in spr}
-check("boss weapon: icon + energy '9' in weapon palette", [by_pos.get((x, 0x10)) for x in (0x10, 0x20)] == [(ICON, 0), (DIG[9], 0)] and (0x18, 0x10) not in by_pos)
-check("boss weapon: energy bar 9/28 in weapon palette", [by_pos.get((x, 0x18)) for x in (0x10, 0x18)] == [(BARS[4], 0), (BARS[0], 0)])
+check("MM4 weapon: no icon, energy '9' and its bar (9/28) in the weapon palette",
+      (16, 16) not in by_pos and by_pos.get((72, 16)) == (DIG[9], 0) and [by_pos.get((x, 32)) for x in (40, 48)] == [(BARS[4], 0), (BARS[0], 0)])
 for w, lv, exp, units in ((4, 0, 15, 6), (4, 2, 8, 6), (5, 2, 10, 6), (6, 1, 15, 9), (0, 1, 5, 3)):   # level 0-2
-    c = hud_state(level=lv, exp=exp, weapon=w, energy=0); c.sram[0x07] = w   # (energy 0: an empty bar if it were the energy)
+    c = settled(hud_state(level=lv, exp=exp, weapon=w, energy=0), weapon=w); c.sram[0x07] = w
     bar = {(s_[3], s_[0]): s_[1] for s_ in run_hud(c)}
     want = [BARS[min(4, max(0, units - 4 * k))] for k in range(3)]
-    check(f"EXP bar: weapon {w} Lv{lv + 1} {exp} EXP -> {units}/12 units", [bar.get((x, 0x18)) for x in (0x10, 0x18, 0x20)] == want, [bar.get((x, 0x18)) for x in (0x10, 0x18, 0x20)])
-check("HP 28 -> full bar", [by_pos.get((x, 0x2C))[0] for x in (0x10, 0x18, 0x20)] == [BARS[4]] * 3)
+    check(f"EXP bar: weapon {w} Lv{lv + 1} {exp} EXP -> {units}/12 units", [bar.get((x, 32)) for x in (40, 48, 56)] == want, [bar.get((x, 32)) for x in (40, 48, 56)])
+# full at Lv3: the bar flashes (Cave Story's MAX)
+c = settled(hud_state(level=2, exp=10)); pals = set()
+for _ in range(12):
+    pals.add({(s_[3], s_[0]): s_[2] for s_ in run_hud(c)}.get((40, 32)))
+check("Lv3 full: the full EXP bar flashes between palettes", pals == {0, 1}, pals)
+# weapon change: the icon slides in from 16 px right, 2 px a Cave Story frame
+c = settled(hud_state(weapon=4, energy=0)); c.sram[0x07] = 4
+xs = [min(s_[3] for s_ in run_hud(c) if s_[1] == 0x9A) for _ in range(12)]
+check("switch: the icon slides from x 32 to 16 in 8 Cave Story frames (~10 here)", xs[0] in (30, 32) and xs[-1] == 16 and 9 <= xs.index(16) <= 10, xs)
+# life trail: 28 -> 14, held 30 Cave Story frames (36 here), then 1 HP a Cave Story frame
+c = settled(hud_state(hp=28)); run_hud(c)
+c.ram[0xB0] = 0x80 | 14
+def life(c):
+    bp = {(s_[3], s_[0]): (s_[1], s_[2]) for s_ in run_hud(c)}
+    return [bp.get((x, 40)) for x in (40, 48, 56)], (bp.get((24, 40)), bp.get((32, 40)))
+bar, num = life(c)
+check("trail: right after the hit, the lost life in the weapon's colour (to the tile), the number still 28",
+      bar == [(BARS[4], 1), (BARS[2], 1), (BARS[4], 0)] and num == ((DIG[2], 1), (DIG[8], 1)), (bar, num))
+n = 1
+while c.sram[QLBR] == 28 and n < 80: life(c); n += 1
+check("trail: held ~36 frames", 35 <= n <= 38, n)
+m = 0
+while c.sram[QLBR] > 14 and m < 80: life(c); m += 1
+check("trail: then 1 HP a Cave Story frame (the other 13 HP in ~16 frames)", 15 <= m <= 16, m)
+check("trail: gone", life(c)[0] == [(BARS[4], 1), (BARS[2], 1), (BARS[0], 1)])
 # Cave Story boss bar: bottom centre, "Boss" label (weapon-page tiles $9E/$9F) + 6 bar tiles
 BAR_Y = 0xD0                                            # OAM y, as the HUD writes it
 def boss_row(spr): return [(s[1], s[2]) for s in sorted(spr, key=lambda s: s[3]) if s[0] == BAR_Y]
@@ -187,8 +227,8 @@ rows = {}
 for s in spr:
     for y in range(s[0] + 1, s[0] + 9):
         rows[y] = rows.get(y, 0) + 1
-check("boss bar row is 8 sprites (the NES limit); other HUD rows at most 3",
-      max(rows[y] for y in range(BAR_Y + 1, BAR_Y + 9)) == 8 and max(v for y, v in rows.items() if not BAR_Y < y <= BAR_Y + 8) <= 3, rows)
+check("boss bar row is 8 sprites (the NES limit); other HUD rows at most 6",
+      max(rows[y] for y in range(BAR_Y + 1, BAR_Y + 9)) == 8 and max(v for y, v in rows.items() if not BAR_Y < y <= BAR_Y + 8) <= 6, rows)
 check("no label with Rush equipped (slot 3, MM4's page)",
       [t for t, _ in boss_row(run_hud(hud_state(boss=14, weapon=3, energy=28)))][:1] == [BARS[4]])
 # damage trail: hit from 28 to 14 HP -> pale-yellow (palette 1) trail where the life was,

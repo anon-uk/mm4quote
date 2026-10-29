@@ -676,48 +676,5 @@ Quote_BubProbeH:
   AND #$10
   RTS
 
-; From the HUD (missile.asm Quote_AmmoHUD): the Bubbler's ammo, 3 digits
-Quote_BubAmmoHUD:
-  LDA $0B
-  CLC
-  ADC #$04
-  STA $0B
-  LDA {QBAMMO}
-  LDY #$00
--
-  CMP #100
-  BCC +
-  SBC #100
-  INY
-  BNE -
-+
-  PHA
-  LDA Quote_Digits,y
-  CPY #$00
-  BNE +
-  LDA $0B                       ; no hundreds digit: a gap
-  CLC
-  ADC #$08
-  STA $0B
-  PLA
-  JMP Quote_Num2
-+
-  JSR Quote_Spr
-  PLA
-  LDY #$00                      ; two digits, leading zero kept
--
-  CMP #10
-  BCC +
-  SBC #10
-  INY
-  BNE -
-+
-  PHA
-  LDA Quote_Digits,y
-  JSR Quote_Spr
-  PLA
-  TAY
-  LDA Quote_Digits,y
-  JMP Quote_Spr
 Quote_BubblerEnd:
   warnpc $A000
