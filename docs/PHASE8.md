@@ -76,3 +76,6 @@ From CSE2 `ShootBullet_Frontia1` / `ActBullet_Frontia1/2`, 50 → 60 fps:
 - Shared with the Fireball now: `Quote_ShotSlot` (B pressed, free slot under the limit, aim), per-weapon tables `Quote_FireCode`, `Quote_LvColour`, `Quote_LvLook`, page tables.
 - Found on the way: xkas assembles an undefined label as `$0000` without an error; `tools/test_weapons.py` now checks the bank `$46` jump table.
 - Tests: `tools/verify_snake.py` (Mesen: Down+A equip, pages, colours, speeds, zigzag, lifetimes, limit, Up+B), `tools/verify_damage.py` (slot 1 at Lv3 = 8 on all bosses).
+
+## Arsenal (2026-10-29)
+- The user dropped the Nemesis and the Super Missile: slots 6 and 7 are never owned (`Quote_Arsenal`, applied at every stage select, so a boss can't give them either). Down+A cycles 0, 1, 2, 3, 4, 5, 8. Tests: `tools/test_save.py`, `tools/verify_switch.py`.

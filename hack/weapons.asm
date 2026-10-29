@@ -1,7 +1,7 @@
 ; Phase 8: the Cave Story arsenal in MM4's 8 boss-weapon slots (PLAN.md, 'Revised scope')
 ;
 ; $A0:  0 Polar Star, 1 Snake, 2 Fireball, 3 Missile Launcher, 4 Bubbler,
-;       5 Blade, 6 Super Missile, 7 Nemesis, 8 Spur
+;       5 Blade, 8 Spur (6 and 7, Super Missile and Nemesis, left out: save.asm Quote_Arsenal)
 ;
 ; Damage has no weaknesses: every weapon reads the buster's table (bank $20,
 ; $B700[enemy type]), so only what can be hurt at all stays MM4's. The hit does

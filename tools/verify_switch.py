@@ -1,4 +1,5 @@
-# Mesen verification of Down+A quick weapon switching (weapons.asm, Quote_QuickSwitch):
+# Mesen verification of Down+A quick weapon switching (weapons.asm, Quote_QuickSwitch)
+# through the arsenal (save.asm Quote_Arsenal: slots 6 and 7 left out):
 # from the ground, Down+A goes to the next weapon without jumping, loads its palette,
 # and its tiles reach PPU $1900 within a few frames; the weapon then fires.
 #   python3 -I tools/verify_switch.py          (~30 s)
@@ -21,8 +22,9 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
     fails += 0 if ok else 1
 
+ARSENAL = [1, 2, 3, 4, 5, 8, 0]                          # Down+A order (6, 7 are not in the arsenal)
 r = Run().start_stage("bright").wait(10)
-for k in range(9):
+for k in range(len(ARSENAL)):
     r.read(f"pre{k}", 0x378, 0xA0)
     r.hold(4, "down").hold(2, "down", "a").hold(2, "down")
     r.read(f"mid{k}", 0x378, 0xA0, 0x30, 0x611, 0x612, 0x613)
@@ -32,9 +34,9 @@ for k in range(9):
 r.snap("end")
 res = r.go()
 
-for k in range(9):
+for k in range(len(ARSENAL)):
     pre, mid = res.reads[f"pre{k}"], res.reads[f"mid{k}"]
-    want = (k + 1) % 9
+    want = ARSENAL[k]
     pal = list(ROM[0x3C * 0x2000 + 0x1B04 + 4 * want: 0x3C * 0x2000 + 0x1B04 + 4 * want + 3])
     if want == 2:
         pal[2] = 0x27                                     # the Fireball's Lv1 fire colour

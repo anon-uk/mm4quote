@@ -33,12 +33,17 @@ Quote_Save:
   STA {LVTAB},y
   LDA {QEXP}
   STA {EXTAB},y
-  LDX #$08                      ; Quote has every weapon (Cave Story arsenal, Phase 7)
+  LDX #$08                      ; Quote has every weapon of the arsenal (Phase 7)...
 .own:
+  LDA Quote_Arsenal,x
+  BEQ .none
   LDA $B0,x
   BMI +
   LDA #$9C                      ; owned, full
   STA $B0,x
+  BNE +
+.none:
+  STA $B0,x                     ; ...and none of the slots left out (even if a boss gives it)
 +
   DEX
   BNE .own
@@ -171,6 +176,9 @@ Quote_CopyMusic:
   PLA
   STA $F5
   JMP Bank_Apply
+; slots in the arsenal (weapons.asm's order); Nemesis (7) and Super Missile (6) left out
+Quote_Arsenal:
+  db 1, 1, 1, 1, 1, 1, 0, 0, 1
 Quote_SaveEnd:
   warnpc $C000
 

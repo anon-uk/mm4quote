@@ -43,7 +43,7 @@ for i in range(16): c.ram[0xB0 + i] = 0x80 | i
 c.sram[5], c.sram[6] = 1, 7
 c.x = 0x42
 c.a = 3; c.call(SYM["Quote_FarCall"])
-want = bytes([3, 2, 0x0F, 0] + [0x80 | i for i in range(16)] + [1, 7])
+want = bytes([3, 2, 0x0F, 0] + [0 if i in (6, 7) else 0x80 | i for i in range(16)] + [1, 7])   # 6, 7: not in the arsenal
 check("stage pick saves lives, E-tanks, bosses, items, level, EXP", bytes(c.sram[0x11:0x27]) == want and c.sram[0x10] == 1)
 check("confirm sound still plays, X and bank $39/$3D kept", c.sounds == [0x2A] and c.x == 0x42 and c.banks == [0x39, 0x3D] and c.ram[0xF6] == 0x3D,
       (c.sounds, c.x, c.banks))
@@ -97,7 +97,8 @@ c = cpu()
 c.sram[0x30:0x40] = bytes([2] + [1] * 15); c.sram[0x40:0x50] = bytes(range(16)); c.sram[7] = 0; c.sram[5], c.sram[6] = 2, 0
 for i in range(16): c.ram[0xB0 + i] = 0x9C if i in (0, 9, 10) else 0
 c.a = 3; c.call(SYM["Quote_FarCall"])
-check("stage pick: Quote owns all 8 weapon slots (full energy)", all(c.ram[0xB0 + i] == 0x9C for i in range(1, 9)) and c.ram[0xBB] == 0)
+check("stage pick: Quote owns the arsenal's weapon slots (full energy)", all(c.ram[0xB0 + i] == 0x9C for i in (1, 2, 3, 4, 5, 8)) and c.ram[0xBB] == 0)
+check("stage pick: Super Missile / Nemesis slots (6, 7) not owned", c.ram[0xB6] == 0 and c.ram[0xB7] == 0)
 check("save keeps every weapon's level and EXP", bytes(c.sram[0x50:0x70]) == bytes([2] + [1] * 15) + bytes(range(16)))
 saved2 = bytes(c.sram)
 c = cpu(); c.sram[:] = saved2; c.sram[0x30:0x50] = bytes(32); c.ram[0x200] = 0xB7
