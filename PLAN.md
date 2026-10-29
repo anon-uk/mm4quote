@@ -227,6 +227,7 @@ Agreed with the user:
 - **Every boss** can be beaten with any weapon.
 
 ## Decisions (2026-10-29)
+- **Eddie -> Curly (user):** MM4's item robot (enemy $31, object type $42) shows Cave Story's Curly (NpcRegu.pbm) with his behaviour unchanged. Colours option B (`docs/curly_preview.png`): hair and face in Quote's face palette, outfit in Quote's body palette (red with the Polar Star, follows the weapon).
 - **Booster 2.0 (user):** passive from the start (Cave Story's: A again in mid-air + a direction). Rush Coil and Rush Jet leave the menu; Rush Marine, Wire and Balloon stay. In Dr. Cossack stage 2's Rush Jet section (reportedly the one place MM4 requires Rush) Quote rides Balrog instead (user, 2026-10-29: as Cave Story's ending): MM4's Rush Jet flight with Balrog's sprite (Cave Story's ending frames, NES palette E: black, white, orange; `docs/balrog_preview.png`); the Booster's fuel is normal everywhere.
 - **E-tank look (user note, Phase 11):** use Cave Story's health refill terminal (CSE2 NpcAct000.cpp ActNpc017, NpcSym.pbm) as the E-tank's sprite / menu icon.
 - **Phase 9 next to-do noted:** Life Capsules give the overheal reserve; the HUD life row has to show it.
