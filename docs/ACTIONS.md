@@ -679,3 +679,28 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - Claiming Shovel Knight preparation before editing, per working agreement.
   Prepare source-derived NES colour preview, fight proposal and rough track-4
   audio; obtain the handoff's required user review before boss/arrangement code.
+- Published task claim as b24703b to main before editing. Unpacked only the PNG
+  member from the uploaded ZIP to ignored build/shovel/source.png; inspected
+  dimensions/colours, top sprite rows and jump/drop cells. Source assets remain
+  outside Git. Rendered NSF track 4 for 20 seconds successfully with tools/nsf.py;
+  51-track VRC6 metadata matches the handoff. No reference WAV attached here.
+- Created tools/shovel_preview.py and reviewed its NES-colour output. Initial
+  34/40-pixel cells needed five sprites per row. Revised to trim cell padding
+  and compact only widths over 32; stand/walk now peak at four sprites/row,
+  jump/drop three. Corrected palette-$27 RGB to orange before review. No overlay
+  sprites or game asset integration. Preview/audio remain ignored local outputs.
+- Wrote docs/SHOVEL_KNIGHT.md: concrete three-move boss proposal with tells and
+  recovery, source-colour/piece limits, candidate track sample, music RAM choices
+  and validation plan. No ROM/gameplay/music arrangement edits; required user
+  confirmation of fight/colours and track identity remains pending. Inspected
+  native sound-call patterns for later stage-track mapping; no mapping claim
+  or patches made. Saved review preparation for the user and Claude.
+- Static mapping completed: stage-init `$3EC67F-$3EC684` reads table `$3EC85B`
+  with stage index, so Drill stage 2 selects track $03. Object $7E dispatch
+  reads bank $38, pointer $B045 and draw bank $04 from the vanilla tables.
+  Recorded these as static evidence, not dynamic game verification.
+- Re-ran preview generation successfully (peaks 4/4/4/3/3 sprites per row); WAV
+  decodes as 20.0 seconds, mono 44.1 kHz. Whitespace validation passed. Presented
+  pending review questions with local preview and audio links; no dependent
+  boss AI or music arrangement coding before the requested confirmation.
+  Committing/pushing only the generator, proposal and action log for handoff.
