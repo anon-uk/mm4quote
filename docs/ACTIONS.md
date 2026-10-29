@@ -33,6 +33,7 @@ No credentials or secret values are recorded.
 |---|---|---|---|---|
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
+| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, docs/SHOVEL_KNIGHT.md, local build/shovel/ previews; later boss/music files after review | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -665,3 +666,16 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   "Strike the Earth!" for Drill Man's stage, released menu/Booster polish claims, caveats).
   Claims table updated. User assets (sprite sheet, NSF, WAV) are not in the repository;
   the user has to give them to Codex.
+
+## Codex resumes Shovel Knight handoff (2026-10-29)
+
+- User requested continuation of Claude's handoff and attached the sprite ZIP
+  and NSF. Fetched origin and fast-forwarded clean checkout be6cc84 -> c3c3309.
+  Read CLAUDE, HANDOFF_CODEX, claims/recent actions, music and Curly conversion
+  tools. Read runtime skill and checked current environment observations.
+- Downloaded both supplied assets into workspace attachments; inspected ZIP
+  filenames only. No source asset is staged or committed. The requested WAV
+  is absent, but the NSF is sufficient to prepare a track-4 listening sample.
+- Claiming Shovel Knight preparation before editing, per working agreement.
+  Prepare source-derived NES colour preview, fight proposal and rough track-4
+  audio; obtain the handoff's required user review before boss/arrangement code.
