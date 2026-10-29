@@ -1,0 +1,121 @@
+# Headless play-testing on the cynes NES emulator (install it with tools/setup.sh).
+# The emulator is deterministic, so the same inputs always give the same frames.
+#
+#   from emu import Game
+#   g = Game()                      # build/mm4quote.nes; Game("build/vanilla.nes") for MM4
+#   g.start_stage("ring")           # intro -> title -> stage select -> Quote standing in the stage
+#   g.hold(40, "right"); g.hold(20, "right", "a"); g.tap("b")
+#   g.ram[0xB0], g.snap("after jump"), g.save_grid("build/shots/demo.png")
+#
+# CLI:  python3 -I tools/emu.py ring [--rom build/vanilla.nes] [--out build/shots/ring.png]
+#       python3 -I tools/emu.py --check-emulator
+#
+# Emulator accuracy is below Mesen's: check anything odd against the vanilla ROM first.
+import os, sys, tempfile
+from cynes import NES
+from PIL import Image
+
+PAD = {"a": 0x80, "b": 0x40, "select": 0x20, "start": 0x10,   # same bits as MM4's $14/$16
+       "up": 0x08, "down": 0x04, "left": 0x02, "right": 0x01}
+# stage select: the cursor starts on the centre square
+STAGES = {"ring": ("up", "left"), "dive": ("up",), "skull": ("up", "right"),
+          "pharaoh": ("left",), "bright": ("right",),
+          "toad": ("down", "left"), "drill": ("down",), "dust": ("down", "right")}
+ST_TELEPORT, ST_STAND = 0x0A, 0x00          # player state $30
+
+
+class Ram:
+    def __init__(self, nes): self.nes = nes
+    def __getitem__(self, a): return self.nes[a]
+    def __setitem__(self, a, v): self.nes[a] = v
+
+
+class Game:
+    def __init__(self, rom="build/mm4quote.nes"):
+        self.nes = NES(rom)
+        self.ram = Ram(self.nes)
+        self.frame, self.image, self.shots = 0, None, []
+
+    def hold(self, frames, *buttons):
+        self.nes.controller = sum(PAD[b] for b in buttons)
+        for _ in range(frames):
+            self.image = self.nes.step()
+            self.frame += 1
+        self.nes.controller = 0
+        return self
+
+    def wait(self, frames): return self.hold(frames)
+    def tap(self, *buttons, after=30): return self.hold(6, *buttons).wait(after)
+
+    def wait_until(self, cond, limit=1200):
+        for _ in range(limit):
+            if cond(self): return True
+            self.wait(1)
+        return False
+
+    def snap(self, label=""):
+        self.shots.append((label, Image.fromarray(self.image.copy())))
+        return self.shots[-1][1]
+
+    def save_grid(self, path, cols=4, scale=1):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        w, h = 256 * scale, 240 * scale
+        rows = (len(self.shots) + cols - 1) // cols
+        grid = Image.new("RGB", (w * cols, h * rows))
+        for i, (_, im) in enumerate(self.shots):
+            grid.paste(im.resize((w, h), Image.NEAREST), ((i % cols) * w, (i // cols) * h))
+        grid.save(path)
+        return path
+
+    def start_stage(self, name):
+        """New game from power-on; returns once the player has landed and can be controlled."""
+        self.wait(60 * 14)                            # Capcom logo and story intro
+        for _ in range(3):
+            self.tap("start", after=90)               # skip intro, title -> stage select
+        for d in STAGES[name]:
+            self.tap(d)
+        self.tap("start", after=0)
+        ok = (self.wait_until(lambda g: g.ram[0x30] == ST_TELEPORT)
+              and self.wait_until(lambda g: g.ram[0x30] == ST_STAND))
+        if not ok:
+            raise RuntimeError(f"player never became controllable in {name} (frame {self.frame})")
+        return self
+
+    # player (object slot 0) and shots
+    def x(self): return self.ram[0x348] << 8 | self.ram[0x330]
+    def y(self): return self.ram[0x378]
+    def hp(self): return self.ram[0xB0] & 0x1F
+    def shots_alive(self): return sum(1 for s in (1, 2, 3) if self.ram[0x300 + s])
+
+
+def check_emulator():
+    """Upstream cynes wraps MMC3 PRG banks at 512 KB; make sure bank $45 really maps $45."""
+    prg = b"".join(bytes([b]) * 0x2000 for b in range(128))           # 1 MB, bank n full of n
+    hdr = bytes([0x4E, 0x45, 0x53, 0x1A, 64, 1, 0x40, 0]) + bytes(8)  # mapper 4
+    with tempfile.NamedTemporaryFile(suffix=".nes", delete=False) as f:
+        f.write(hdr + prg + bytes(0x2000))
+    try:
+        nes = NES(f.name)
+        nes.step()
+        nes[0x8000], nes[0x8001] = 0x06, 0x45
+        got = nes[0x8000]
+    finally:
+        os.unlink(f.name)
+    if got != 0x45:
+        sys.exit(f"cynes maps bank $45 as ${got:02X}: run tools/setup.sh to install the patched build")
+    print("cynes OK: 1 MB MMC3 banking")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["--check-emulator"]:
+        check_emulator(); sys.exit()
+    opt = lambda k, d: a[a.index(k) + 1] if k in a else d
+    stage, rom = a[0], opt("--rom", "build/mm4quote.nes")
+    out = opt("--out", f"build/shots/{stage}.png")
+    g = Game(rom).start_stage(stage)
+    g.snap("landed")
+    g.hold(40, "right").snap("run")
+    g.hold(20, "right", "a").snap("jump")
+    g.hold(3, "b").wait(6).snap("fire")
+    print(g.save_grid(out))

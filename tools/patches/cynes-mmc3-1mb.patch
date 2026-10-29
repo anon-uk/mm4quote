@@ -1,0 +1,21 @@
+diff --git a/src/mapper.cpp b/src/mapper.cpp
+index e586cae..879e390 100644
+--- a/src/mapper.cpp
++++ b/src/mapper.cpp
+@@ -536,12 +536,12 @@ void MMC3::write_cpu(uint16_t address, uint8_t value) {
+ 
+             if (_mode_prg) {
+                 map_bank_prg(0x20, 0x08, _banks_prg - 0x10);
+-                map_bank_prg(0x28, 0x08, (_registers[0x7] & 0x3F) << 3);
+-                map_bank_prg(0x30, 0x08, (_registers[0x6] & 0x3F) << 3);
++                map_bank_prg(0x28, 0x08, (_registers[0x7] % (_banks_prg >> 3)) << 3);
++                map_bank_prg(0x30, 0x08, (_registers[0x6] % (_banks_prg >> 3)) << 3);
+                 map_bank_prg(0x38, 0x08, _banks_prg - 0x8);
+             } else {
+-                map_bank_prg(0x20, 0x08, (_registers[0x6] & 0x3F) << 3);
+-                map_bank_prg(0x28, 0x08, (_registers[0x7] & 0x3F) << 3);
++                map_bank_prg(0x20, 0x08, (_registers[0x6] % (_banks_prg >> 3)) << 3);
++                map_bank_prg(0x28, 0x08, (_registers[0x7] % (_banks_prg >> 3)) << 3);
+                 map_bank_prg(0x30, 0x10, _banks_prg - 0x10);
+             }
+ 

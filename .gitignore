@@ -6,3 +6,4 @@ tools/bin/
 .claude/.cc-writes/
 # third-party libs from the CSE2 checkout (not needed as a reference)
 CSE2/external/
+__pycache__/

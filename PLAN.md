@@ -216,4 +216,15 @@ Agreed with the user:
   - Every weapon keeps its own level and EXP (save RAM `$6030`/`$6040`). `Quote_SyncWeapon` swaps the equipped weapon's values in and out; it runs from the HUD, EXP gain/loss, firing and saving.
   - Saves store all weapons' levels and EXP (`$6050`/`$6060`). Tests are in `tools/test_save.py`.
   - The 8 slots still hold MM4's weapons until Phase 8 replaces them one by one.
-- **Next:** uniform boss damage (no weaknesses), then Phase 8 starting with the Fireball.
+- **Emulator testing (done, 2026-10-28):** `tools/emu.py` plays the ROM headless on the cynes emulator (patched for 1 MB MMC3 by `tools/setup.sh`): scripted pad input, RAM reads, screenshot grids. `tools/test_game.py` boots vanilla and all 8 stages, then checks landing, firing, momentum and jumping. cynes is less accurate than Mesen, so anything odd gets checked on `build/vanilla.nes` first; feel and sound are still judged by the user in Mesen.
+
+## Next moves
+Each step ends with the unit tests plus `tools/test_game.py` passing, screenshots checked, and a ROM sent to the user.
+1. **Boss-room fixture.** A `Game.goto_boss(stage)` helper that pokes MM4's checkpoint/screen RAM (to be found in the disassembly) so tests reach any boss in seconds. Every later step needs this to check damage on all 8 bosses.
+2. **Weakness-free damage.** Patch `$3A8110` so lookups always use the buster table (bank `$20`); make `Quote_ShotDamage` (`$3A82F1`) multiply by the weapon/level's Cave Story damage. Test: every weapon does the same damage to all 8 bosses.
+3. **Multi-hit bullets** (Cave Story bullet "life"): hook the shot delete at `$3A830C` so a bullet survives until its hit count runs out.
+4. **Weapons, one at a time**, from `CSE2/src/Shoot.cpp` + `Bullet.cpp` (50 → 60 fps): Fireball, Snake, Missile Launcher, Super Missile, Bubbler, Blade, Nemesis, Spur. Per weapon: fire routine via the `Player_FireWeapon` table (`$3C91EB`/`$91F9` by `$A0`), bullet AI in shot slots 1-4, graphics in the CHR budget, tests comparing the trajectory frame by frame with the Cave Story numbers, and screenshots at Lv1-3.
+5. **Phase 9 boss rewards**, **10 Booster 2.0** (the emulator lets tests play each Rush Coil/Jet section with the Booster), **11 weapon menu** (screenshots compared with `docs/menu_mockup.png`).
+6. **Quote on the cutscene and weapon-get screens** (still scrambled Mega Man); now checkable by screenshot.
+
+Main risk: CHR space for eight weapons' bullets and explosions. If it runs out, each weapon's tiles load only while it's equipped.
