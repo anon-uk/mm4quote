@@ -41,3 +41,5 @@ incsrc ../hack/booster.asm      ; Phase 10: Booster 2.0
 incsrc ../hack/gen/curly_gfx.asm
 incsrc ../hack/curly.asm        ; Curly in place of Eddie
 incsrc ../hack/rewards.asm      ; Phase 9: boss upgrades, reserve, barrier and stars
+
+incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot

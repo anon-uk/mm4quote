@@ -1,9 +1,11 @@
 # Shovel Knight replacement: review proposal
 
-Status: user approved the fight proposal and confirmed NSF track 4 on 2026-10-29.
-The user approved the corrected NES-colour preview and requested a motion GIF.
-ROM integration has not started. See [Claude's handoff](HANDOFF_CODEX.md). No boss AI, palette,
-stage layout, game music or ROM build inputs have changed in this preparation.
+Status: the approved fight now has a first in-game AI prototype in
+`hack/shovel.asm`. This is not the completed Shovel Knight conversion: native
+Drill graphics/contact shape and damage remain temporary. Approved artwork,
+attack-specific hitboxes, name/portraits and stage music are not integrated yet.
+The user has approved the move proposal, source poses/colours and NSF track 4.
+See [Claude's handoff](HANDOFF_CODEX.md).
 
 ## Proposed fight
 
@@ -131,3 +133,60 @@ before the initial drop, low-HP double drop and between bounces. Dash poses and
 all timing stay unchanged. Latest preview: `boss-attacks-preview-v4.gif`; close
 view of the corrected NES pose: `drop-ready-nes.png`. Still a mockup, not ROM
 integration or in-game validation.
+
+
+## First in-game AI milestone
+
+The object `$7E` AI dispatch now targets expansion bank `$4D`, with entry at
+`$A000`. Only this object's AI bank and initial pointer are patched. The native
+spawner, HP, weapon damage, 48-frame hurt immunity, defeat transition, boss clear
+bit and Whimsical Star award remain in MM4's existing pipeline.
+
+The AI uses per-object fields, never battery RAM:
+
+| Field | Meaning |
+|---|---|
+| `$0468,x` | state timer |
+| `$0480,x` | state 0-10 |
+| `$0498,x` | horizontal target locked at takeoff |
+| `$04B0,x` | ground Y captured from the native arena spawn |
+| `$04C8,x` | remaining extra bounce |
+| `$04F8,x` | native intro/HP-bar fill completed |
+
+Cycle: 60-frame approach, 24-frame swing tell, 12-frame swing window, 30-frame
+recovery, 24-frame drop tell, jump/drop, 36-frame landing recovery, 24-frame dash
+tell, 52-frame dash, 36-frame recovery. Below 14 HP, the first landing instead
+leads to a 12-frame bounce tell and a second jump, then normal landing recovery.
+The dash's approved two-part visual windup will be mapped when its artwork is
+integrated; the current AI timer covers the whole 24-frame tell.
+
+Movement is bounded within the existing flat Drill arena (local X 24-232, native
+arena page retained). Ground Y is captured from the spawn (176 in stage 2).
+The jump launches at 3.75 px/frame with .125 px/frame-squared gravity and a
+2.5 px/frame downward drop. Its horizontal target is locked at takeoff; it
+approaches that target without retargeting during descent. This is tailored to
+the existing arena, not a general terrain pathfinder.
+
+Checks: `tools/test_shovel.py` (23 CPU checks), `tools/verify_shovel.py` (Mesen,
+optional `moves` or weapon IDs `0 4 5 6 7 10 11`). Movement verification protects
+player HP so it measures a complete cycle rather than a player's survival.
+The low-HP case sets boss HP13 as an explicit fixture. Weapon checks protect
+player HP/levels/ammo but leave boss damage and defeat handling real. Missile
+and Blade use a controller-driven pursuit/aim fixture rather than firing from
+a stationary starting position. These
+fixtures do not establish a no-damage human playthrough or final fight fairness.
+
+Current code SHA1: `db59af5adbc5f97cc10186e5ed84a684fd9938a9`. Mesen verified the complete state cycle, the conditional low-HP bounce and real
+defeat/Whimsical Star award with all seven retained weapons. Logs are split:
+`shovel-first-mesen.log` (movement cases and Polar Star),
+`shovel-stationary-weapons-mesen.log` (Snake, Fireball, Bubbler and Spur pass;
+its Missile/Blade timeout failures are superseded), and
+`shovel-clear-diagnostic.log` (aimed Missile/Blade both pass). The initial fixed
+post-KO wait was too short for these latter fights; the fixture now allows
+2400 frames for the native post-KO/reward sequence. No AI change was needed to
+resolve those test limitations. Logs: `build/shovel/code/`; captures: `build/shots/shovel_*`.
+
+Next implementation work: actual approved art and palettes with a verified
+sprite/CHR budget; real shovel attack shapes and proposed 4-damage attacks
+versus native body contact; intro/select name and portrait; then stage music
+integration. A labelled preview GIF is not evidence of any of those being done.

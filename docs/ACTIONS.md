@@ -786,3 +786,48 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   and renderer paths, Curly graphics integration and existing test fixtures.
   Synced origin; expanding the existing claim to boss code/generator/tests and
   build inclusion before editing. Music arrangement remains a separate step.
+- Built Claude's current baseline (7a24d881...) and probed the native Drill
+  spawn: object $7E in slot23, arena page22, ground Y176, HP28, native contact
+  shape $F6. No conflicting tracked build outputs were generated.
+- Added hack/shovel.asm in expansion bank $4D and patched only object $7E's AI
+  bank/initial dispatch. State machine implements approach, 24-frame swing tell,
+  12-frame swing, recovery, locked-target jump/drop, below-half-HP second bounce,
+  dash tell/52-frame dash and recovery. State uses object fields, no battery RAM.
+  Native HP, damage tables, hurt immunity, boss-clear and reward paths retained.
+- First playable-code milestone deliberately retains native Drill graphics and
+  native contact box/damage. Approved sprite packing, attack-specific 4-damage
+  hitboxes and name/portrait integration are not yet implemented; informed user
+  that native art is a temporary stand-in. Stage music is also unchanged.
+- Built prototype SHA1 db59af5adbc5f97cc10186e5ed84a684fd9938a9. New CPU suite
+  passes 19 checks (valid dispatches, tell/recovery timing, locked target, ground
+  landing, bounds, conditional double bounce and intro/HP-damage handling).
+  Added Mesen prototype suite for movement, low-HP moves, weapon damage, defeat
+  and actual Whimsical Star award. Initial moves + Polar Star run is in progress.
+- Initial Mesen movement/low-HP runs passed all state, arena and conditional
+  bounce checks. Polar Star, Snake and Fireball each damaged and defeated the
+  real boss, awarding clear bit4 and Star flag2. The movement-only HP-stability
+  check's wording was corrected (it does not by itself prove vulnerability).
+- Expanded CPU checks to cover both arena edges without page wrap, exactly-half
+  HP threshold and unchanged battery RAM after 1,000 AI updates. CPU results:
+  new AI23, weapons132, rewards28, movement39 and music11, all passed (233).
+  Updated SHOVEL_KNIGHT/CLAUDE with the actual code milestone, local RAM/state
+  map, native-graphics/contact stand-in limitation and pending implementation.
+  Remaining Mesen weapon cases are still running on the frozen code build.
+- Mesen stationary tests passed Snake, Fireball, Bubbler and Spur defeat/reward.
+  Missile and Blade dealt damage but did not finish the stationary firing window.
+  Added a controller-driven pursuit/aim fixture for those two (HP/level/ammo are
+  protected, no boss HP weakening). They both reached HP0, but the first fixed
+  1,000-frame post-KO wait sampled before native clear/reward finished. Preserved
+  stationary and short-wait failed logs.
+- Increased only the test's post-KO observation window to 2,400 frames. Final
+  Mesen Missile/Blade runs both pass real defeat, stage clear bit4 and Star flag2.
+  No AI or game balance change was needed for those fixture limitations. Thus
+  every retained weapon has a successful real defeat/reward check, alongside
+  normal/low-HP movement cycles. Logs and superseded cases are named in the
+  proposal so historical failures are not hidden or miscounted.
+- Reviewed movement screenshots (native Drill stand-in, as disclosed), checked
+  final SHA1 and whitespace, and updated PLAN/CLAUDE/SHOVEL_KNIGHT with status,
+  contracts and remaining art/attack-hitbox/name/music work. CPU checks: 233
+  passing across AI, weapons, rewards, movement and music. Native ROM outputs
+  remain ignored; no ROM is being distributed or final-release claim made.
+  Saving/pushing this first tested AI milestone and shared notes for Claude.

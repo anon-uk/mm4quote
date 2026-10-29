@@ -5,6 +5,11 @@ Reference: `CSE2/` (Cave Story decompilation; `src/MyChar.cpp`, `Shoot.cpp`, `Bu
 
 ## Current handoff (2026-10-29)
 
+Shovel Knight: approved move/pose previews now have a first tested AI prototype
+in Drill Man's slot (`hack/shovel.asm`). Native Drill art/contact are temporary;
+actual sprite/hitbox/name/music integration is pending. See
+[SHOVEL_KNIGHT.md](docs/SHOVEL_KNIGHT.md).
+
 The progress and next-moves sections below contain historical plans. At commit
 `3b1886e`, all seven retained weapons, the Cave Story HUD/menu, passive Booster
 2.0, and Cossack 2's Balrog ride are implemented. This does not establish a full
