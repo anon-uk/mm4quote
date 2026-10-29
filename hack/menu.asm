@@ -14,6 +14,8 @@ define QMLIV $05F5
 define QMFR  $05F7              ; frames (cursor blink)
 define MQ    $0F                ; queue position while building it
 define NT1   $2800              ; the menu's nametable (MM4 shows $2800; $2400 mirrors the stage's)
+define QMPART $6104             ; Menu_Draw: bit 0 = the top half (name, Lv, EXP, ammo), bit 1 = the rest
+define QMSAVE $6200             ; the stage's tiles the menu borrows, kept here meanwhile ($6200-$6431)
 
 ; --- bank $3C: MM4's menu calls us -----------------------------------------
 bank $3C
@@ -40,6 +42,9 @@ Quote_MenuOpen:
 Quote_MenuFrame:
   LDA #$01                      ; -> Menu_Frame
   JMP Quote_Bank47
+Quote_MenuClose:
+  LDA #$02                      ; -> Menu_Close
+  JMP Quote_Bank47
 Quote_MenuEnd:
   warnpc $C000
 
@@ -49,9 +54,41 @@ org $8800
 Quote47_Table:                  ; entries must stay at $8800 + 3n
   JMP Menu_Open                 ; 0
   JMP Menu_Frame                ; 1
+  JMP Menu_Close                ; 2
 
 ; Rendering is off (MM4's Pause_Menu, after graphics set $14): load the screen.
 Menu_Open:
+  ; keep the stage's tiles the menu borrows (MM4 reloads only $00-$7F of the background
+  ; and nothing of the sprites): background $80-$9F, sprite tiles $F0-$F2
+  LDA $2002
+  LDA #$08
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDA $2007                     ; (the first read is stale)
+  LDY #$00
+-
+  LDA $2007
+  STA {QMSAVE},y
+  INY
+  BNE -
+-
+  LDA $2007
+  STA {QMSAVE}+$100,y
+  INY
+  BNE -
+  LDA #$1F
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDA $2007
+  LDY #$00
+-
+  LDA $2007
+  STA {QMSAVE}+$200,y
+  INY
+  CPY #48
+  BNE -
   LDA $2002
   LDA #$00                      ; background tiles from $0000
   STA $2006
@@ -72,7 +109,7 @@ Menu_Open:
   STA $01
   LDX #$04
   JSR Menu_Copy
-  LDA #$1F                      ; cursor: sprite tiles $F0-$F2 (the stage's, reloaded on exit)
+  LDA #$1F                      ; cursor: sprite tiles $F0-$F2 (the stage's, put back by Menu_Close)
   STA $2006
   LDA #$00
   STA $2006
@@ -149,9 +186,17 @@ Menu_Open:
   TXA
   STA {QMSEL}
   STA {QMARM}
+  LDA #$01                      ; both halves, each through MM4's PPU-queue writer now
+  STA {QMPART}                  ; (rendering is off)
   JSR Menu_Draw
-  JSR $C330                     ; MM4's PPU-queue writer, now (rendering is off)
+  JSR $C330
+  LDA #$02
+  STA {QMPART}
+  JSR Menu_Draw
+  JSR $C330
   JMP Menu_Cursor
+
+
 .blank2:
   LDA $2002
   LDA $01
@@ -161,6 +206,37 @@ Menu_Open:
   LDA Menu_Blank
   STA $2007
   STA $2007
+  RTS
+
+; From Quote_EquipGfx as the menu closes (rendering off, the stage's graphics loaded):
+; the stage's tiles the menu borrowed go back
+Menu_Close:
+  LDA $2002
+  LDA #$08
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDY #$00
+-
+  LDA {QMSAVE},y
+  STA $2007
+  INY
+  BNE -
+-
+  LDA {QMSAVE}+$100,y
+  STA $2007
+  INY
+  BNE -
+  LDA #$1F
+  STA $2006
+  LDA #$00
+  STA $2006
+-
+  LDA {QMSAVE}+$200,y
+  STA $2007
+  INY
+  CPY #48
+  BNE -
   RTS
 
 ; $00/$01 = source, X pages -> $2007
@@ -285,21 +361,17 @@ Menu_Frame:
   LDA #$29                      ; MM4's tick (Cave Story: a cursor click)
   JSR Sound_Play
 .changed:
+.same:
+  ; one half a frame, in turn: the whole text overruns MM4's queue at $0780 into the
+  ; palette it keeps at $07B0 for the menu's exit
+  LDA {QMFR}
+  AND #$01
+  CLC
+  ADC #$01
+  STA {QMPART}
   JSR Menu_Draw
   LDA #$01
   STA $19
-  JMP Menu_Cursor
-.same:
-  LDA $A2                       ; E-tanks or lives changed: redraw
-  CMP {QMCNT}
-  BEQ .k8
-  JMP .changed
-.k8:
-  LDA $A1
-  CMP {QMLIV}
-  BEQ .k9
-  JMP .changed
-.k9:
   JMP Menu_Cursor
 
 ; C set if Quote has ARMS entry X
@@ -461,6 +533,11 @@ Menu_Draw:
   ADC $0E
   ADC $04
   STA $0E
+  LDA {QMPART}
+  AND #$01
+  BNE +
+  JMP .rest
++
   ; name
   LDA #({NT1}+{MENU_NAME_ROW}*32+2)>>8
   LDX #({NT1}+{MENU_NAME_ROW}*32+2)&$FF
@@ -567,6 +644,12 @@ Menu_Draw:
   JSR Menu_QByte
   JSR Menu_QByte
 .desc:
+  LDA {QMPART}
+  AND #$02
+  BNE .rest
+  LDA #$FF                      ; (the top half only)
+  JMP Menu_QByte
+.rest:
   ; description: the item's name, or "LVn EXP e/n" for a weapon
   LDA #({NT1}+{MENU_DESC_ROW}*32+2)>>8
   LDX #({NT1}+{MENU_DESC_ROW}*32+2)&$FF

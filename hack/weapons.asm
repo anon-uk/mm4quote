@@ -207,7 +207,8 @@ Quote_EquipGfx:
   LDA $A0                       ; the set's page is the weapon's first (Quote_PageBank)
   ASL
   STA {QTILES}
-  RTS
+  LDA #$0D                      ; -> Quote_MenuClose: the tiles the menu borrowed
+  JMP Quote_FarCall
 ; Down+A on the ground (MM4's slide input): next weapon, then carry on as if A wasn't pressed
 Quote_SwitchTramp:
   LDA #$08                      ; -> Quote_QuickSwitch

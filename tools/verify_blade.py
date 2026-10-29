@@ -32,9 +32,11 @@ for lv in (0, 1):
     r.read("eq", 0xA0, 0x613).chr("page", 0x1900, 0x19FF)
     r.hold(2, "b")
     for f in range(40):
-        objs(r.wait(1), f"t{f}")
-        if f == 3:
-            r.hold(2, "b")                            # a second throw while the first flies: nothing
+        if f in (3, 4):
+            r.hold(1, "b")                            # a second throw while the first flies: nothing
+        else:
+            r.wait(1)
+        objs(r, f"t{f}")
     r.snap(f"lv{lv + 1}")
     res = r.go()
     eq = res.reads["eq"]
@@ -48,11 +50,11 @@ for lv in (0, 1):
     alive = [f for f in range(40) if rows[f][k] == 2 and rows[f][4 + k] in BLADES]
     xs = [rows[f][8 + k] * 256 + rows[f][12 + k] for f in alive]
     dv = [b - a for a, b in zip(xs, xs[1:])]
-    check(f"Lv{lv + 1}: 3.33 px/f (Cave Story 0x800)", set(dv[1:]) == {0x0355}, dv[:4])
+    check(f"Lv{lv + 1}: 3.33 px/f (Cave Story 0x800)", set(dv[1:]) == {0x0355}, (dv, [(rows[f][8 + k], rows[f][12 + k], rows[f][4 + k]) for f in alive]))
     want = (36, 22)[lv]
     check(f"Lv{lv + 1}: {want} frames (or until it leaves the screen)", abs(len(alive) + 1 - want) <= 1 or rows[alive[-1]][8 + k] > 0xE8,
           f"{len(alive) + 1} frames, last x {rows[alive[-1]][8 + k]}")
-    check(f"Lv{lv + 1}: thrown from behind Quote", rows[0][8 + k] < rows[0][24] + 2, (rows[0][8 + k], rows[0][24]))
+    check(f"Lv{lv + 1}: thrown from behind Quote", rows[0][8 + k] < rows[0][20] + 2, (rows[0][8 + k], rows[0][20]))
     res.save_grid(f"build/shots/blade_lv{lv + 1}.png", cols=1)
 
 # Lv3 and the bosses: blades hurt them; Lv3 drops slashes and stops on its first hit
@@ -60,9 +62,11 @@ for stage, lv in (("bright", 0), ("dive", 1), ("ring", 2)):
     r = Run().goto_boss(stage).write(0xA0, 10).write(LV10, lv).write(0x6005, lv).write(0x6007, 10).wait(10)
     r.read("hp0", 0xBF).chr("page", 0x1900, 0x19FF)
     for k in range(3):
+        if lv == 2:
+            r.write(0x330, 0x98)                     # within the King's blade's ~96 px (Cave Story's range)
         r.hold(2, "b")
         for f in range(50):
-            r.write(0xB0, 0x9C).wait(1)
+            r.write(0xB0, 0x9C).write(0x6005, lv).wait(1)      # (hits would also drain the level)
             if f % 2 == 0:
                 objs(r, f"s{k}_{f}")
             if k == 0 and f in (10, 20, 30):

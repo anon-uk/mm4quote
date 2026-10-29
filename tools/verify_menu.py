@@ -50,5 +50,19 @@ for i, w in enumerate(ITEMS):
     if res.shots:
         res.save_grid(f"build/shots/menu_item{i + 1}.png")
 
+# closing the menu gives the stage back as it was: every tile, the backdrop colour
+# (the menu borrows background tiles $80-$9F and sprite tiles $F0-$F2; its text must not
+# overrun MM4's PPU queue into the palette kept at $07B0)
+for w in (0, 6):
+    r = stage().write(0xA0, w).wait(30).chr("palA", 0, 31, "nesPaletteRam").chr("chrA", 0, 0x1FFF)
+    r.tap("start", after=80).tap("down", after=10).tap("right", after=10).tap("up", after=10)
+    r.tap("start", after=150).chr("palB", 0, 31, "nesPaletteRam").chr("chrB", 0, 0x1FFF).snap(f"after{w}")
+    res = r.go()
+    ca, cb = res.chr["chrA"], res.chr["chrB"]
+    changed = [t for t in range(512) if ca[16 * t: 16 * t + 16] != cb[16 * t: 16 * t + 16] and not 0x190 <= t < 0x1A0]
+    check(f"weapon {w}: after the menu every stage tile is back", not changed, [hex(t) for t in changed[:8]])
+    check(f"weapon {w}: after the menu the backdrop and sprite palettes are back",
+          res.chr["palA"][0] == res.chr["palB"][0] and res.chr["palA"][16:] == res.chr["palB"][16:], (res.chr["palA"].hex(), res.chr["palB"].hex()))
+
 print("all passed" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

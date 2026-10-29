@@ -96,12 +96,12 @@ for stage in ("bright", "dive"):
 
 # the menu shows the ammo: Missile Launcher is ARMS entry 3; ammo at row 8, column 13
 r = switch3(Run().start_stage("bright").write(LV6, 0).wait(10)).hold(2, "b").wait(80)
-r.tap("start", after=60).snap("menu").chr("nt", 0x400 + 8 * 32 + 13, 0x400 + 8 * 32 + 17, "nesNametableRam")   # $2800 = the 2nd 1 KB
+r.tap("start", after=60).snap("menu").chr("nt", 0x400 + 8 * 32 + 13, 0x400 + 8 * 32 + 19, "nesNametableRam")   # $2800 = the 2nd 1 KB
 res = r.go()
 dig = ROM[0x47 * 0x2000 + (SYM["Menu_Digits"] & 0x1FFF):][:10]
 blank = ROM[0x47 * 0x2000 + (SYM["Menu_Blank"] & 0x1FFF)]
 slash = ROM[0x47 * 0x2000 + (SYM["Menu_Slash"] & 0x1FFF)]
-check("menu: the Missile Launcher shows ' 9/10'", list(res.chr["nt"]) == [blank, dig[9], slash, dig[1], dig[0]], list(res.chr["nt"]))
+check("menu: the Missile Launcher shows '  9/10 '", list(res.chr["nt"]) == [blank, blank, dig[9], slash, dig[1], dig[0], blank], list(res.chr["nt"]))
 res.save_grid("build/shots/missile_menu.png", cols=1)
 
 print("all passed" if not fails else f"{fails} FAILED")
