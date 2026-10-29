@@ -175,25 +175,21 @@ for k in range(5):
 # Whimsical Star 38) join as they're built.
 # Rush Coil / Rush Jet: replaced by the Booster 2.0 (booster.asm, passive; user 2026-10-29)
 # Balrog takes Rush Jet's slot ($A0 3) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned).
-# His icon, drawn for the 16x16 item box (Cave Story has none; his sprite is 40x24): the
-# white box face with its T eyes, yellow stripes and mouth, in the text palette
-# (1 black, 2 white, 3 yellow)
-BALROG_ICON = ["................",
-               ".11111111111111.",
-               "1222232222322221",
-               "1222232222322221",
-               "1211112222111121",
-               "1222132222312221",
-               "1222232222322221",
-               "1222232222322221",
-               "1222222222222221",
-               "1222221111222221",
-               "1222222222222221",
-               ".11111111111111.",
-               "..1111....1111..",
-               "...11......11...",
-               "................",
-               "................"]
+# His icon for the 16x16 item box (Cave Story has none; user's pick "A"): his flying frame
+# (NpcGuest.pbm, ActNpc356) at half size, each 2x2 block black if it has 2+ outline pixels,
+# else its commonest colour (palette E in the text palette: 1 black, 2 white, 3 yellow)
+def balrog_icon():
+    b = Bmp(CS + "Npc/NpcGuest.pbm")
+    cm = {97: 1, 98: 1, 99: 2, 100: 2, 101: 2, 102: 3, 103: 3}
+    rows = [["."] * 16 for _ in range(16)]
+    for y in range(12):
+        for x in range(16):
+            v = [cm.get(b.px(244 + 2 * x + dx, 128 + 2 * y + dy), 0) for dy in (0, 1) for dx in (0, 1)]
+            nz = [k for k in v if k]
+            if len(nz) >= 2:
+                rows[y + 2][x] = str(1 if v.count(1) >= 2 else max(set(nz), key=nz.count))
+    return ["".join(r) for r in rows]
+BALROG_ICON = balrog_icon()
 ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), (BALROG_ICON, "BALROG", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
 COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
