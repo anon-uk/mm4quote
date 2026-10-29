@@ -1,0 +1,143 @@
+# Runs the ROM in Mesen 2 (the user's emulator) headless, for accuracy checks.
+# tools/setup.sh installs it on Linux into tools/mesen/; it needs an X display, so this
+# starts Xvfb when $DISPLAY is unset. Mesen runs a whole script per launch, so steps are
+# queued and then run in one go (tools/emu.py is the step-by-step, faster alternative):
+#
+#   from mesen import Run
+#   r = Run("build/mm4quote.nes").start_stage("bright")
+#   r.hold(40, "right").snap("run").read("hp", 0xB0)
+#   res = r.go()            # res.shots: [(label, PIL image)], res.reads: {label: [values]}
+#
+# CLI:  python3 -I tools/mesen.py bright [--rom build/vanilla.nes] [--out build/shots/mesen_bright.png]
+import io, os, re, subprocess, sys, tempfile, time
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MESEN = os.path.join(ROOT, "tools", "mesen", "Mesen")
+LIBSTDCXX = "/usr/lib/x86_64-linux-gnu/libstdc++.so.6"   # Mesen 2.1.1's own clashes at load
+sys.path.insert(0, os.path.dirname(__file__))
+from emu import STAGES, ST_TELEPORT, ST_STAND
+
+BUTTON = {"a": "a", "b": "b", "select": "select", "start": "start",
+          "up": "up", "down": "down", "left": "left", "right": "right"}
+
+LUA_HEAD = r"""
+local steps, i, left, pad = STEPS, 1, -1, {}
+local hex = function(s) return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end)) end
+local rd = function(a) return emu.read(a, emu.memType.nesDebug) end
+emu.addEventCallback(function() emu.setInput(pad, 0) end, emu.eventType.inputPolled)
+emu.addEventCallback(function()
+  while true do
+    local s = steps[i]
+    if s == nil then emu.stop(0) return end
+    if s[1] == "hold" then       -- the pad is polled during the next s[2] frames
+      if left < 0 then left = s[2]; pad = s[3]; return end
+      left = left - 1
+      if left > 0 then return end
+      left, pad, i = -1, {}, i + 1
+    elseif s[1] == "until" then
+      if left < 0 then left = s[4] end
+      if rd(s[2]) == s[3] then left, i = -1, i + 1
+      else
+        left = left - 1
+        if left <= 0 then print("TIMEOUT " .. s[5]); emu.stop(3) return end
+        return
+      end
+    elseif s[1] == "snap" then
+      print("SNAP " .. s[2] .. " " .. hex(emu.takeScreenshot())); i = i + 1
+    elseif s[1] == "read" then
+      local v = {}
+      for k = 3, #s do v[#v + 1] = tostring(rd(s[k])) end
+      print("READ " .. s[2] .. " " .. table.concat(v, ",")); i = i + 1
+    end
+  end
+end, emu.eventType.endFrame)
+"""
+
+
+class Result:
+    def __init__(self, out, code):
+        self.code, self.log, self.shots, self.reads = code, out, [], {}
+        for line in out.splitlines():
+            if m := re.match(r"SNAP (\S*) ([0-9a-f]+)$", line):
+                self.shots.append((m[1], Image.open(io.BytesIO(bytes.fromhex(m[2]))).convert("RGB")))
+            elif m := re.match(r"READ (\S+) (.*)$", line):
+                self.reads[m[1]] = [int(v) for v in m[2].split(",")]
+        self.timeout = next((l[8:] for l in out.splitlines() if l.startswith("TIMEOUT ")), None)
+
+    def save_grid(self, path, cols=4):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        w, h = self.shots[0][1].size if self.shots else (256, 240)
+        rows = (len(self.shots) + cols - 1) // cols
+        grid = Image.new("RGB", (w * cols, h * max(rows, 1)))
+        for i, (_, im) in enumerate(self.shots):
+            grid.paste(im, ((i % cols) * w, (i // cols) * h))
+        grid.save(path)
+        return path
+
+
+class Run:
+    def __init__(self, rom="build/mm4quote.nes"):
+        self.rom, self.steps = os.path.abspath(rom), []
+
+    def hold(self, frames, *buttons):
+        pad = "{" + ",".join(f"{BUTTON[b]}=true" for b in buttons) + "}"
+        self.steps.append(f'{{"hold",{frames},{pad}}}')
+        return self
+
+    def wait(self, frames): return self.hold(frames)
+    def tap(self, *buttons, after=30): return self.hold(6, *buttons).wait(after)
+
+    def until(self, addr, value, limit=1200, what="condition"):
+        self.steps.append(f'{{"until",{addr},{value},{limit},"{what}"}}')
+        return self
+
+    def snap(self, label=""):
+        self.steps.append(f'{{"snap","{label}"}}')
+        return self
+
+    def read(self, label, *addrs):
+        self.steps.append('{"read","%s",%s}' % (label, ",".join(map(str, addrs))))
+        return self
+
+    def start_stage(self, name):
+        """Same route as emu.Game.start_stage: power-on to Quote standing in the stage."""
+        self.wait(60 * 14)
+        for _ in range(3):
+            self.tap("start", after=90)
+        for d in STAGES[name]:
+            self.tap(d)
+        self.hold(6, "start")
+        self.until(0x30, ST_TELEPORT, what=f"{name}: teleport")
+        return self.until(0x30, ST_STAND, what=f"{name}: landing")
+
+    def go(self, timeout=600):
+        if not os.path.exists(MESEN):
+            sys.exit("Mesen not installed: run tools/setup.sh (Linux)")
+        env = dict(os.environ, LD_PRELOAD=LIBSTDCXX, HOME=os.path.dirname(MESEN))
+        xvfb = None
+        if not env.get("DISPLAY"):
+            env["DISPLAY"] = ":97"
+            xvfb = subprocess.Popen(["Xvfb", ":97", "-screen", "0", "640x480x24"],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1)
+        with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as f:
+            f.write(LUA_HEAD.replace("STEPS", "{" + ",\n".join(self.steps) + "}", 1))
+        try:
+            p = subprocess.run([MESEN, "--testrunner", self.rom, f.name], env=env,
+                               capture_output=True, text=True, timeout=timeout)
+        finally:
+            os.unlink(f.name)
+            if xvfb: xvfb.terminate()
+        return Result(p.stdout, p.returncode)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    opt = lambda k, d: a[a.index(k) + 1] if k in a else d
+    stage, rom = a[0], opt("--rom", "build/mm4quote.nes")
+    r = Run(rom).start_stage(stage).snap("landed")
+    r.hold(40, "right").snap("run").hold(20, "right", "a").snap("jump").hold(3, "b").wait(6).snap("fire")
+    res = r.go()
+    if res.timeout: sys.exit(f"timed out waiting for {res.timeout}")
+    print(res.save_grid(opt("--out", f"build/shots/mesen_{stage}.png")))

@@ -216,7 +216,7 @@ Agreed with the user:
   - Every weapon keeps its own level and EXP (save RAM `$6030`/`$6040`). `Quote_SyncWeapon` swaps the equipped weapon's values in and out; it runs from the HUD, EXP gain/loss, firing and saving.
   - Saves store all weapons' levels and EXP (`$6050`/`$6060`). Tests are in `tools/test_save.py`.
   - The 8 slots still hold MM4's weapons until Phase 8 replaces them one by one.
-- **Emulator testing (done, 2026-10-28):** `tools/emu.py` plays the ROM headless on the cynes emulator (patched for 1 MB MMC3 by `tools/setup.sh`): scripted pad input, RAM reads, screenshot grids. `tools/test_game.py` boots vanilla and all 8 stages, then checks landing, firing, momentum and jumping. cynes is less accurate than Mesen, so anything odd gets checked on `build/vanilla.nes` first; feel and sound are still judged by the user in Mesen.
+- **Emulator testing (done, 2026-10-28):** `tools/emu.py` plays the ROM headless on the cynes emulator (patched for 1 MB MMC3 by `tools/setup.sh`): scripted pad input, RAM reads, screenshot grids. `tools/test_game.py` boots vanilla and all 8 stages, then checks landing, firing, momentum and jumping. `tools/mesen.py` runs the same routes in Mesen 2 itself (headless on Xvfb); `tools/test_mesen.py` boots all 8 stages on both ROMs in Mesen and checks cynes matches Mesen frame for frame. Feel and sound are still judged by the user.
 
 ## Next moves
 Each step ends with the unit tests plus `tools/test_game.py` passing, screenshots checked, and a ROM sent to the user.

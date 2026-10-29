@@ -27,4 +27,17 @@ if ! python3 -I tools/emu.py --check-emulator >/dev/null 2>&1; then
   rm -rf "$SRC"
   python3 -I tools/emu.py --check-emulator
 fi
+
+# Mesen 2 for tools/mesen.py (Linux only; on macOS use the Mesen app directly).
+# settings.json beside the binary = portable mode, which skips the first-run wizard;
+# port 1 must be set because Mesen only auto-picks a pad for ROMs in its database.
+if [ "$(uname)" = Linux ] && [ ! -x tools/mesen/Mesen ]; then
+  mkdir -p tools/mesen
+  curl -sSL -o tools/mesen/mesen.zip \
+    https://github.com/SourMesen/Mesen2/releases/download/2.1.1/Mesen_2.1.1_Linux_x64.zip
+  (cd tools/mesen && unzip -q -o mesen.zip && rm mesen.zip)
+  echo '{"Nes":{"Port1":{"Type":"NesController"}}}' > tools/mesen/settings.json
+  command -v Xvfb >/dev/null || echo "note: tools/mesen.py also needs Xvfb (apt install xvfb)"
+  echo "installed tools/mesen/Mesen"
+fi
 echo "setup done"
