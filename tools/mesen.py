@@ -135,14 +135,17 @@ class Run:
         self.steps.append(f'{{"chr","{label}",{start},{end},"{memtype}"}}')
         return self
 
-    def start_stage(self, name, checkpoint=0):
-        """Same route as emu.Game.start_stage: power-on to Quote standing in the stage."""
+    def start_stage(self, name, checkpoint=0, stage=None):
+        """Same route as emu.Game.start_stage: power-on to Quote standing in the stage.
+        stage: load that stage number ($22) instead (8-11 Dr. Cossack, 12+ Dr. Wily)."""
         self.wait(60 * 14)
         for _ in range(3):
             self.tap("start", after=90)
         for d in STAGES[name]:
             self.tap(d)
         self.tap("start", after=60).write(0x1F, checkpoint)
+        if stage is not None:
+            self.write(0x22, stage)
         self.until(0x30, ST_TELEPORT, what=f"{name}: teleport")
         return self.until(0x30, ST_STAND, what=f"{name}: landing")
 

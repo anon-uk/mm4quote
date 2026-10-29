@@ -178,6 +178,7 @@ def spur_cells():
     for name, x, y in (("t1h", 192, 32), ("t1v", 192, 40), ("t2h", 216, 32), ("t2v", 216, 40), ("t3", 240, 32)):
         cells[f"spur_{name}0"] = (x, y, SPUR8)          # (frame 1, the fade, left out: page space)
     return cells
+BALROG = {"sheet": "Npc/NpcGuest.pbm", "size": (40, 24), "min_px": 9}
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
     "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
@@ -194,6 +195,13 @@ WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> ce
     "blade3": (BLADE_PAL, {"blade3_k": (272, 0, B24_6),                                   # Lv3 King's blade
                            "edge_a": (24, 64, B24_12), "edge_b": (72, 64, B24_12)}),           # its slashes (2 of 5 frames)
     "spur1": (SPUR_PAL, spur_cells()),
+    # Balrog (Npc/NpcGuest.pbm, ActNpc356 "Balrog rescue" rcRight, 2 frames), in Rush Jet's
+    # set: Cossack 2's Rush Jet section (user). Palette E (docs/balrog_preview.png):
+    # outline and navy -> black, greys and white -> white, orange / red -> orange
+    "balrog1": ({97: 1, 98: 1, 99: 2, 100: 2, 101: 2, 102: 3, 103: 3},
+                {"balrog_0": (240, 128, BALROG),
+                 "balrog_1": (240, 152, {**BALROG, "alt": (128, (0,))})}),   # (16 tiles: only the
+                                                    # left wing flaps; specks under 9 px left out)
 }
 # the weapon each page belongs to ($A0): its HUD icon (ArmsImage.pbm cell) goes in tiles
 # $9A-$9D of every page (hud.asm), so a page holds 10 tiles of its own
@@ -216,7 +224,7 @@ def icon_tiles(a0):
         return 3
     return [tuple(tuple(c(tx + x, ty + y) for x in range(8)) for y in range(8)) for ty in (0, 8) for tx in (0, 8)]
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1", 0x3B: "spur1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+WEAPON_SETS = {0x33: "balrog1", 0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1", 0x3B: "spur1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
@@ -261,6 +269,8 @@ EXTRA_ANIMS[0xA7] = (8, ["edge_b"])
 for i, n in enumerate(("t1h0", "t1h1", "t1v0", "t1v1", "t2h0", "t2h1", "t2v0", "t2v1", "t30", "t31")):
     EXTRA_ANIMS[0xAD + i] = (8, [f"spur_{n[:-1]}0"])
 EXTRA_ANIMS[0xB7] = (8, ["spur1_blank"])
+# Rush Jet ($26, MM4's single frame) -> Balrog flapping every 5 Cave Story frames (6 here)
+EXTRA_ANIMS[0x26] = (6, ["balrog_0", "balrog_1"])
 # Spur laser heads ($BB-$C0, unused by MM4): Bullet.cpp's rects are the Polar Star's
 EXTRA_ANIMS.update({0xBB + i: (8, [n]) for i, n in enumerate(SHOTS)})
 
@@ -400,7 +410,7 @@ def main():
                 if variant in ids:
                     i, f = ids[variant]
                     return i, f ^ bits
-            if len(data) >= PAGE_OWN:
+            if len(data) >= (PAGE_OWN if page in PAGE_WEAPON else 16):
                 sys.exit(f"quote2chr: weapon page {page} needs more than {PAGE_OWN} tiles (4 are its HUD icon, 2 the boss label)")
             ids[rows] = (WEAPON_TILE0 + len(data), 0)
             data.append(rows)
@@ -416,6 +426,18 @@ def main():
                 continue
             cm, pal = opt.get("cmap", cmap), opt.get("pal", 0)
             px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 16 and 0 <= y < 16 and sheet.px(bx + x, by + y) else 0
+            if opt.get("size") == (40, 24):  # a 40x24 cell (Balrog): 5x3 tiles around its centre
+                alt_y, alt_cols = opt.get("alt", (by, ()))   # tile columns read from another frame
+                px = lambda x, y: cm.get(sheet.px(bx + x, (by if x // 8 in alt_cols else alt_y) + y), 0) if 0 <= x < 40 and 0 <= y < 24 else 0
+                lst = []
+                for dy in (-12, -4, 4):
+                    for dx in (-20, -12, -4, 4, 12):
+                        rows = tuple(tuple(px(20 + dx + x, 12 + dy + y) for x in range(8)) for y in range(8))
+                        if sum(1 for r in rows for v in r if v) >= opt.get("min_px", 1):
+                            t, f = wtile(rows)
+                            lst.append((t, f | pal, dy, dx))
+                weapon_lists[name] = lst
+                continue
             if opt.get("size") == 24:       # a 24x24 cell: 3x3 tiles around its centre
                 px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 24 and 0 <= y < 24 and sheet.px(bx + x, by + y) else 0
                 grid = [(dy, dx) for dy in (-12, -4, 4) for dx in (-12, -4, 4)]
@@ -445,7 +467,10 @@ def main():
                     lst.append((t, f | pal, dy, dx))
             weapon_lists[name] = lst
         weapon_lists[f"{page}_blank"] = [(BLANK_TILE, 0, -4, -4)]
-        data += [()] * (PAGE_OWN - len(data)) + icon_tiles(PAGE_WEAPON[page]) + [text_tile(p) for p in LABEL_PAIRS]
+        if page in PAGE_WEAPON:
+            data += [()] * (PAGE_OWN - len(data)) + icon_tiles(PAGE_WEAPON[page]) + [text_tile(p) for p in LABEL_PAIRS]
+        else:                               # (an MM4 slot's page: all 16 tiles its own)
+            data += [()] * (16 - len(data))
         weapon_pages[page] = data
 
     tile_ids, tile_data = {}, []        # rows -> (slot, flip bits)

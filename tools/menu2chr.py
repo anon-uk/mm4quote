@@ -174,7 +174,11 @@ for k in range(5):
 # MM4's own items for now; Cave Story's (Booster 2.0 23, Air Tank 21, Arms Barrier 19,
 # Whimsical Star 38) join as they're built.
 # Rush Coil / Rush Jet: replaced by the Booster 2.0 (booster.asm, passive; user 2026-10-29)
-ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
+guest = Bmp(CS + "Npc/NpcGuest.pbm")
+# Balrog takes Rush Jet's slot ($A0 3) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned);
+# his icon: the top of his flying frame (NpcGuest.pbm, ActNpc356), 32x16 as Cave Story's items,
+# coloured as his sprite (palette E) in the text palette: black, white, yellow
+ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), ((guest, 244, 132, {97: 1, 98: 1, 99: 2, 100: 2, 101: 2, 102: 3, 103: 3}, 1), "BALROG", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
 COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
 def placeholder(label):
@@ -191,7 +195,11 @@ def placeholder(label):
                     px[(k * 7 + 1 + x, 4 + y)] = 3
     return px
 for (lab, *_), (c, r) in zip(ITEMS, ITEM_POS):
-    if isinstance(lab, int):
+    if isinstance(lab, tuple):          # (sheet, x, y, {colour: 1-3}, palette): a 32x16 cut of an NPC sheet
+        b, sx, sy, cmap, p = lab
+        put_image({(x, y): cmap[b.px(sx + x, sy + y)] for y in range(16) for x in range(32)
+                   if cmap.get(b.px(sx + x, sy + y))}, c, r, p)
+    elif isinstance(lab, int):
         sx, sy = (lab % 8) * 32, (lab // 8) * 16
         p = best_pal(items, sx, sy, 32, 16)
         put_image(cs_image(items, sx, sy, 32, 16, p), c, r, p)

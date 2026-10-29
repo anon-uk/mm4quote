@@ -13,7 +13,10 @@ define QMCNT $05F4              ; E-tanks and lives last drawn (redraw when they
 define QMLIV $05F5
 define QMFR  $05F7              ; frames (cursor blink)
 define MQ    $0F                ; queue position while building it
-define NT1   $2800              ; the menu's nametable (MM4 shows $2800; $2400 mirrors the stage's)
+define NT1   $2800              ; the menu's nametable, as addresses are written here: Menu_Open finds
+                                ; the real one (QMNT), the one the stage isn't on that MM4's pause shows
+define QMNT  $610F              ; its high byte: $28 (horizontal mirroring) or $24 (vertical: Dr. Cossack 2,
+                                ; Dr. Wily 1, climbing parts)
 define QMPART $6104             ; Menu_Draw: bit 0 = the top half (name, Lv, EXP, ammo), bit 1 = the rest
 define QMSAVE $6200             ; the stage's tiles the menu borrows, kept here meanwhile ($6200-$6431)
 
@@ -59,6 +62,29 @@ Quote47_Table:                  ; entries must stay at $8800 + 3n
 
 ; Rendering is off (MM4's Pause_Menu, after graphics set $14): load the screen.
 Menu_Open:
+  ; which nametable is the stage's other one? (rendering is off) Vertical mirroring makes
+  ; $2800 the same as $2000: then it's $2400
+  LDA #$24
+  STA {QMNT}
+  LDA #$28
+  JSR Menu_PeekAt
+  STA $02                       ; $2800's byte
+  LDA #$20
+  JSR Menu_PeekAt
+  STA $03                       ; $2000's
+  EOR #$FF
+  LDX #$28
+  JSR Menu_PokeAt               ; $2800 := not $2000's
+  LDA #$20
+  JSR Menu_PeekAt
+  CMP $03
+  BNE +                         ; $2000 changed with it: vertical
+  LDA #$28
+  STA {QMNT}
++
+  LDA $02
+  LDX #$28
+  JSR Menu_PokeAt               ; ($2800 as it was)
   ; keep the stage's tiles the menu borrows (MM4 reloads only $00-$7F of the background
   ; and nothing of the sprites): background $80-$9F, sprite tiles $F0-$F2
   LDA $2002
@@ -100,7 +126,7 @@ Menu_Open:
   STA $01
   LDX #$0A                      ; 10 pages = 160 tiles
   JSR Menu_Copy
-  LDA #{NT1}>>8                 ; nametable + attributes
+  LDA {QMNT}                    ; nametable + attributes
   STA $2006
   LDA #$00
   STA $2006
@@ -141,7 +167,7 @@ Menu_Open:
   ADC Menu_ItemCol,x
   STA $00
   LDA $01
-  ADC #{NT1}>>8
+  ADC {QMNT}
   STA $01
   JSR .blank2
   LDA $00
@@ -391,8 +417,23 @@ Menu_ArmOwned:
 Menu_ItemOwned:
   LDY Menu_ItemWeapon,x
   BMI .yes                      ; the E-tank: always shown
+  CPY #$03
+  BNE .own
+  LDA $45                       ; Balrog (Rush Jet's slot): only in Dr. Cossack stage 2,
+  CMP #$09                      ; its Rush Jet section (user, 2026-10-29; MM4's pause keeps
+                                ; the stage in $45)
+  BNE .no
+  LDA $B3
+  ORA #$80                      ; he's there for Quote
+  STA $B3
+  AND #$1F
+  BNE .own
+  LDA #$9C                      ; (full, if never filled)
+  STA $B3
+.own:
   LDA $00B0,y
   BMI .yes
+.no:
   CLC
   RTS
 .yes:
@@ -433,7 +474,26 @@ Menu_Slot:
 
 ; --- PPU queue ($0780: hi, lo, count-1, bytes...; $FF ends it) ---
 ; A = hi, X = lo, Y = byte count: start an entry
+; A = PPU page ($xx00): its first byte -> A
+Menu_PeekAt:
+  BIT $2002
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDA $2007                     ; (the read buffer)
+  LDA $2007
+  RTS
+; X = PPU page: its first byte := A
+Menu_PokeAt:
+  BIT $2002
+  STX $2006
+  LDX #$00
+  STX $2006
+  STA $2007
+  RTS
 Menu_QHead:
+  EOR #{NT1}>>8                 ; (the nametable Menu_Open found)
+  ORA {QMNT}
   STY $03
   LDY {MQ}
   STA $0780,y

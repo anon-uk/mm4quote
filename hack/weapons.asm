@@ -236,6 +236,8 @@ org $9B1C                       ; weapon 6's: the Lv1 missile's green
   db $0F, $30, $2A
 org $9B20                       ; weapon 7's: the Lv1 bubbles' green
   db $0F, $30, $2A
+org $9B10                       ; weapon 3's (Rush Jet = Balrog, Cossack 2): black, white, orange
+  db $0F, $30, $27
 org $9B2C                       ; weapon 10's: the blade's blue
   db $0F, $30, $11
 org $9B30                       ; weapon 11's: the Polar Star's (the Spur fires its shots)

@@ -70,7 +70,7 @@ class Game:
         grid.save(path)
         return path
 
-    def start_stage(self, name, checkpoint=0):
+    def start_stage(self, name, checkpoint=0, stage=None):
         """New game from power-on; returns once the player has landed and can be controlled.
         checkpoint 1/2 starts from the stage's mid/late checkpoint ($1F, table $3EC8A7)."""
         self.wait(60 * 14)                            # Capcom logo and story intro
@@ -80,6 +80,8 @@ class Game:
             self.tap(d)
         self.tap("start", after=60)                   # boss intro screen: stage init hasn't run yet
         self.ram[0x1F] = checkpoint
+        if stage is not None:
+            self.ram[0x22] = stage                    # 8-11 Dr. Cossack, 12+ Dr. Wily
         ok = (self.wait_until(lambda g: g.ram[0x30] == ST_TELEPORT)
               and self.wait_until(lambda g: g.ram[0x30] == ST_STAND))
         if not ok:
