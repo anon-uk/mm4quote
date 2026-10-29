@@ -122,3 +122,12 @@ first = low stance, second = ready to launch, third = dash. The preview divides
 the existing 24-frame tell into 12-frame stance and 12-frame ready stages, then
 holds the third pose throughout the 52-frame dash. These source cells are row
 Y104, X128 / X170 / X212. Revised GIF: `boss-attacks-preview-v3.gif`.
+
+Shovel-drop windup correction (user): use the front-facing raised-shovel pose
+from source cell `(2,3142,56,3178)`. Reduce only its oversized blade-head region
+from 18x22 to 10x12 with nearest-neighbour sampling, preserving its shaft
+connection. Body, horns, hands and shaft stay at source scale. Use this pose
+before the initial drop, low-HP double drop and between bounces. Dash poses and
+all timing stay unchanged. Latest preview: `boss-attacks-preview-v4.gif`; close
+view of the corrected NES pose: `drop-ready-nes.png`. Still a mockup, not ROM
+integration or in-game validation.

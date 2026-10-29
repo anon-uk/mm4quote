@@ -16,15 +16,25 @@ COLORS=[(0,0,0),(0,30,116),(8,76,196),(0,102,120),
 BLACK,NAVY,BLUE,TEAL,CYAN,WHITE,ORANGE=COLORS
 
 
+def drop_ready_pose(sheet):
+    # User-selected raised-shovel stance. Only the oversized blade head is
+    # reduced; the helmet, horns, body, hands and shaft keep their source scale.
+    cell=sheet.crop((2,3142,56,3178)).convert('RGB')
+    head=cell.crop((0,0,18,22)).resize((10,12),Image.Resampling.NEAREST)
+    cell.paste((0,255,0),(0,0,18,22))
+    cell.paste(head,(7,10))       # preserve the connection at the shaft end
+    return convert(cell,max_width=None)[0]
+
+
 def build(sheet):
     poses={n:convert(sheet.crop(box))[0] for n,box in CELLS}
+    poses['Drop ready']=drop_ready_pose(sheet)
     # Keep extended shovel reach: compact only the standing/body poses. These
     # attack cells are a motion study; sprite packing remains integration work.
     for name,box in [('Raise',(170,575,224,610)),
                      ('Swing high',(114,575,168,610)),
                      ('Swing',(58,575,112,610)),
                      ('Swing low',(2,575,56,610)),
-                     ('Crouch',(41,867,78,901)),
                      ('Dash stance',(128,104,168,138)),
                      ('Dash ready',(170,104,210,138)),
                      ('Dash',(212,104,252,138))]:
@@ -47,16 +57,16 @@ def build(sheet):
         # Locked landing point; the descent never homes toward a moving target.
         section(48,label,pose,x0,x1,y=lambda t:FLOOR-64*4*(t/47)*(1-t/47),
                 face=1 if x1>x0 else -1,hp=hp,target=x1)
-    section(24,'TELL: PREPARE SHOVEL DROP','Crouch',124,target=192)
+    section(24,'TELL: PREPARE SHOVEL DROP','Drop ready',124,target=192)
     jump(124,192)
     section(36,'LANDING RECOVERY','Stand',192,face=-1)
     section(12,'TELL: LOW DASH STANCE','Dash stance',192,face=-1)
     section(12,'TELL: DASH READY','Dash ready',192,face=-1)
     section(52,'DASH','Dash',192,64,face=-1)
     section(36,'DASH RECOVERY','Stand',64)
-    section(24,'LOW HP: TWO SHOVEL DROPS','Crouch',64,hp=12,target=180)
+    section(24,'LOW HP: TWO SHOVEL DROPS','Drop ready',64,hp=12,target=180)
     jump(64,180,hp=12,label='FIRST DROP - TARGET LOCKED')
-    section(12,'BOUNCE: NEXT TARGET','Crouch',180,hp=12,face=-1,target=64)
+    section(12,'BOUNCE: NEXT TARGET','Drop ready',180,hp=12,face=-1,target=64)
     jump(180,64,hp=12,label='SECOND DROP - TARGET LOCKED')
     section(36,'DOUBLE-DROP RECOVERY','Stand',64,hp=12)
     section(36,'LOOP: WALK / SWING / DROP / DASH','Stand',64,hp=12)
@@ -102,7 +112,7 @@ def main():
     print(f'{out}: {len(frames)} source frames; {len(frames)*0.05:.2f}s; {len(phases)} phases; {out.stat().st_size} bytes')
     # Contact sheet for review; it is not a performance or collision test.
     ids=[next(i for i,s in enumerate(states) if s['pose']==p)//3
-         for p in ('Walk A','Raise','Swing','Dash stance','Dash ready','Dash')]
+         for p in ('Drop ready','Shovel drop','Jump','Dash stance','Dash ready','Dash')]
     contact=Image.new('RGB',(768,480))
     for n,k in enumerate(ids):contact.paste(frames[k].resize((256,240),Image.Resampling.NEAREST),((n%3)*256,(n//3)*240))
     contact.save(out.with_suffix('.png'))

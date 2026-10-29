@@ -761,3 +761,20 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   requested phases/poses (12/12/52 frames); decoded GIF duration remains 9.2s
   at 768x720. Updated proposal/log and retained intermediate ignored outputs.
   No ROM or gameplay edits; this remains a labelled art/movement mockup.
+
+## User-selected shovel-drop windup (2026-10-29)
+
+- User selected a raised-shovel stance for preparing the drop, requesting a
+  normal-size shovel. Inspected the full supplied source sheet and matched the
+  exact pose at Y3142 (not the earlier Y826 vertical-shovel pose). Checked origin
+  for concurrent updates: none.
+- Added a reproducible source-cell transform in the motion-preview generator:
+  reduce only the oversized blade-head region 18x22 -> 10x12, anchored to the
+  original shaft; preserve body/horns/hands/shaft scale. Reviewed the source
+  before/after and corrected NES-colour close-up.
+- Applied Drop ready to initial drop tell, double-drop tell and bounce tell.
+  Regenerated v4 GIF and checked metadata: all drop tells use the new pose,
+  dash still uses stance -> ready -> dash, duration remains 9.2s at 768x720.
+  No timing/ROM/gameplay changes; asset and output files remain ignored.
+  Documented the selection and mirrored this log for Claude; committing and
+  pushing the generator/notes only.
