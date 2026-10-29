@@ -33,7 +33,7 @@ No credentials or secret values are recorded.
 |---|---|---|---|---|
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
-| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, docs/SHOVEL_KNIGHT.md, local build/shovel/ previews; later boss/music files after review | open |
+| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, build.sh, docs/SHOVEL_KNIGHT.md | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -778,3 +778,11 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   No timing/ROM/gameplay changes; asset and output files remain ignored.
   Documented the selection and mirrored this log for Claude; committing and
   pushing the generator/notes only.
+
+## Shovel Knight boss implementation started (2026-10-29)
+
+- User explicitly requested proper boss code after approving moves, music and
+  revised source poses. Read approved proposal, native Drill AI/dispatch/contact
+  and renderer paths, Curly graphics integration and existing test fixtures.
+  Synced origin; expanding the existing claim to boss code/generator/tests and
+  build inclusion before editing. Music arrangement remains a separate step.
