@@ -50,5 +50,18 @@ check("can't-be-hurt enemies stay 0 (shot bounces)", c.ram[0x12] == 0 and c.z ==
 c = hit(10, 0, BOSSES["ring"])
 check("non-Cave-Story weapons keep MM4's value", c.ram[0x12] == buster(BOSSES["ring"]), c.ram[0x12])
 
+# bullet life: hits until $0450,y runs out (called through the fixed-bank stub, as at $3A830C)
+def shot_hit(c):
+    c.call(SYM["Quote_ShotHitStub"])
+    return c.ram[0x300 + 2] != 0
+
+c = CPU(banks=(0x3A, 0x20)); c.ram[0xF5], c.ram[0xF6], c.ram[0x10], c.x = 0x3A, 0x20, 2, 0x17
+c.ram[0x302] = 0x02
+check("MM4 shots (life 0) are deleted on the first hit", not shot_hit(c))
+c.ram[0x302], c.ram[0x452] = 0x02, 3
+alive = [shot_hit(c) for _ in range(3)]
+check("a 3-hit shot survives 2 hits and goes on the 3rd", alive == [True, True, False], alive)
+check("far call puts the enemy's banks back and keeps X", c.banks == [0x3A, 0x20] and c.x == 0x17, (c.banks, c.x))
+
 print("all passed" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

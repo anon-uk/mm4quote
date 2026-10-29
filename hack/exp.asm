@@ -135,9 +135,9 @@ Quote_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Quote_FarLo:
-  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit
 Quote_FarHi:
-  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8
 
 ; The explosion in slot X turns into a crystal ($04F8,x = its EXP).
 Quote_CrystalInit:

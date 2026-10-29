@@ -5,7 +5,8 @@
 ;
 ; Damage has no weaknesses: every weapon reads the buster's table (bank $20,
 ; $B700[enemy type]), so only what can be hurt at all stays MM4's. The hit does
-; that value x the weapon's Cave Story damage at its current level. Slots that
+; that value x the weapon's Cave Story damage at its current level. Shots can hit
+; several times (Cave Story's bullet life, Quote_ShotHit). Slots that
 ; still fire their MM4 weapon use the Cave Story damage of the weapon replacing them.
 
 ; ---------------------------------------------------------------------------
@@ -46,6 +47,20 @@ Quote_DamageBank:
 Quote_DamageEnd:
   warnpc $830C
 
+org $830C                       ; shot hit an enemy: was JSR Obj_DeleteY ($FCCF)
+  JSR Quote_ShotHitStub
+
+; ---------------------------------------------------------------------------
+; Fixed bank $3F (6 bytes after movement.asm)
+; ---------------------------------------------------------------------------
+bank $3F
+org Quote_FixedEnd
+Quote_ShotHitStub:
+  LDA #$06                      ; -> Quote_ShotHit
+  JMP Quote_FarCall
+Quote_Fixed2End:
+  warnpc $FFFA
+
 ; ---------------------------------------------------------------------------
 ; Bank $27
 ; ---------------------------------------------------------------------------
@@ -76,6 +91,21 @@ Quote_Damage:
   LDA #$FF
 .set:
   STA $12
+.rts:
+  RTS
+
+; Cave Story bullet life: a shot hits once per frame while it overlaps, and dies
+; after its number of hits ($0450,y; MM4's shots leave it 0 = one hit).
+Quote_ShotHit:
+  LDY $10                       ; the shot
+  LDA $0450,y
+  BEQ .del
+  SEC
+  SBC #$01
+  STA $0450,y
+  BNE .rts
+.del:
+  JMP $FCCF                     ; Obj_DeleteY
 .rts:
   RTS
 

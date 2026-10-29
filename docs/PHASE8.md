@@ -12,3 +12,9 @@
 - `Quote_ShotDamage` (`$3A814E`): table value × `Quote_CSDamage[$A0][level]` (bank `$27`, via far call 5). Values from CSE2 `gBulTbl`; the missiles use their explosion damage (1 / 2) until they exist.
 - Since the buster table is 0/1, every hit does exactly Cave Story's damage, on every boss (28 HP).
 - Tests: `tools/test_weapons.py` (all 9 weapons × 3 levels × 8 bosses, CPU-level); `tools/verify_damage.py` (Mesen: Polar Star Lv1-3 and slot 1 at Lv3 on all 8 bosses).
+
+## Multi-hit bullets (done)
+- Cave Story (`NpcHit.cpp`): a bullet damages an NPC every frame it overlaps and loses 1 life per touch; it dies at 0. Ordinary NPCs have no hit invulnerability.
+- Here: a shot's remaining hits live in `$0450,y` (enemy HP, unused for shots; `Obj_DeleteY` clears it). `$3A830C` (was `JSR Obj_DeleteY`) calls `Quote_ShotHitStub` (fixed bank `$FFF4`) → far call 6 → `Quote_ShotHit`: 0 = delete (every MM4 shot and the Polar Star), else count down.
+- **Kept from MM4:** bosses' hit invulnerability (`Enemy_TakeDamage`, `$05B8`). A multi-hit bullet still spends a hit each frame it touches an invulnerable boss, so through a boss it does one hit's damage. Without this, multi-hit weapons would kill a 28-HP boss in one shot.
+- Tests: `tools/test_weapons.py` (CPU), `tools/verify_multihit.py` (Mesen).
