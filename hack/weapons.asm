@@ -392,6 +392,7 @@ Quote46_Table:                  ; entries must stay at $8800 + 3n
   JMP Quote_FireballFire        ; 0
   JMP Quote_FireballAI          ; 1
   JMP Quote_WeaponFrame         ; 2
+  JMP Quote_BossBar             ; 3
 
 ; X = 0 (player)
 Quote_FireballFire:
@@ -769,6 +770,128 @@ Quote_WeaponFrame:
   STA $18                       ; NMI: upload the palettes
 .rts:
   RTS
+
+; ===========================================================================
+; Boss bar, as Cave Story's (BossLife.cpp): at the bottom of the screen, a "Boss"
+; label and the boss's life, with a trail that shows the damage just taken: it stays
+; 30 Cave Story frames (36 here), then drains. 8 sprites in a row (the NES limit):
+; label 2 + bar 6 tiles = 24 two-pixel units for MM4's 28 HP. The life takes the
+; boss's own colour (palette 2, as MM4's boss bar), the trail pale yellow (palette 1).
+; The label is in weapon-page tiles $9E/$9F, so it shows only where they hold it.
+; A tile holding both the end of the life and part of the trail shows the trail.
+; ===========================================================================
+define BOSSBAR_X $60
+define BOSSBAR_Y $D0
+; X = OAM index (kept), from the HUD
+Quote_BossBar:
+  LDA $0132                     ; MM4's boss bar on? (bit 7; low bits = its HP slot)
+  BMI .on
+  LDA #$00
+  STA {QBON}
+  RTS
+.on:
+  AND #$7F
+  TAY
+  LDA $00B0,y
+  AND #$1F
+  BNE +
+  RTS                           ; Cave Story hides it once the boss is down
++
+  TAY
+  LDA Quote_Scale24,y
+  STA $0D                       ; life, in units
+  LDA {QBON}
+  BNE +
+  INC {QBON}                    ; first frame of the fight
+  LDA $0D
+  STA {QBR}
++
+  LDA $0D
+  CMP {QBR}
+  BCC .drain
+  STA {QBR}                     ; filling up, or no damage: the trail follows
+  LDA #$00
+  STA {QBC}
+  BEQ .draw
+.drain:
+  INC {QBC}
+  LDA {QBC}
+  CMP #36                       ; Cave Story: count > 30 (at 50 fps)
+  BCC .draw
+  CMP #39
+  BCC .draw
+  LDA #36                       ; then a unit every 3 frames
+  STA {QBC}
+  DEC {QBR}
+
+.draw:
+  LDA #{BOSSBAR_Y}
+  STA $0C
+  LDA #{BOSSBAR_X}
+  STA $0B
+  LDA #$01
+  STA $0A
+  LDY $A0
+  LDA Quote_HasLabel,y
+  BEQ .nolabel
+  LDA #$9E
+  JSR Quote_Spr
+  LDA #$9F
+  JSR Quote_Spr
+  JMP .bar
+.nolabel:
+  LDA #{BOSSBAR_X}+16
+  STA $0B
+.bar:
+  LDA #$00
+  STA $0E                       ; units before this tile
+-
+  LDA {QBR}                     ; trail units in this tile (0-4)
+  JSR .part
+  STA $0F
+  LDA $0D                       ; life units in this tile
+  JSR .part
+  CMP $0F
+  BCS .life
+  LDY $0F                       ; the trail reaches further here: one sprite, one colour,
+  LDA #$01                      ; so the trail's (the bar reads short while it shows)
+  BNE .put
+.life:
+  TAY
+  LDA #$02                      ; the boss's colour
+.put:
+  STA $0A
+  LDA Quote_BarTiles,y
+  JSR Quote_Spr
+  LDA $0E
+  CLC
+  ADC #$04
+  STA $0E
+  CMP #24
+  BNE -
+.rts:
+  RTS
+; A = units -> how many fall in this tile, 0-4 (Z set if 0)
+.part:
+  SEC
+  SBC $0E
+  BCS +
+  LDA #$00
++
+  CMP #$05
+  BCC +
+  LDA #$04
++
+  CMP #$00
+  RTS
+
+Quote_BarTiles:
+  db {HUD_BARS}                 ; 0, 2, 4, 6, 8 px filled
+Quote_Scale24:                  ; boss HP 0-28 -> units of 2 px (24 = full)
+  db 0,1,2,3,3,4,5,6,7,8,9,9,10,11,12,13,14,15,15,16,17,18,19,20,21,21,22,23,24,24,24,24
+; weapon pages with the label in $9E/$9F (quote2chr.py): MM4's pages of 1, 3, 5 are full
+Quote_HasLabel:
+  db 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0
 
 Quote_FirePal:
   db $27, $21, $21              ; Lv1 orange, Lv2/3 light blue

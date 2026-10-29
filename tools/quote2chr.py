@@ -99,6 +99,7 @@ FONT3x5 = {
     "D": ["22.", "2.2", "2.2", "2.2", "22."], "O": ["222", "2.2", "2.2", "2.2", "222"],
     "W": ["2.2", "2.2", "2.2", "222", "2.2"], "N": ["22.", "2.2", "2.2", "2.2", "2.2"],
     "+": ["...", ".2.", "222", ".2.", "..."], " ": ["...", "...", "...", "...", "..."],
+    "B": ["22.", "2.2", "22.", "2.2", "22."], "S": [".22", "2..", ".2.", "..2", "22."],
 }
 def text_tile(pair):
     """two 3x5 letters in one 8x8 tile, white with a black shadow (Cave Story's caret text)"""
@@ -136,6 +137,10 @@ WEAPON_PAGES = {            # page -> frames (name -> Bullet.pbm cell)
     "fire1": {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)},
     "fire2": {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)},
 }
+# The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
+# tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
+LABEL_TILES = (0x9E, 0x9F)
+LABEL_PAIRS = ("BO", "SS")
 # $53-$60 all point at one dummy anim in MM4's bank: free
 EXTRA_ANIMS[0x53] = (1, [f"fire1_{i}" for i in range(4)])          # Lv1 (mirrored when facing right)
 EXTRA_ANIMS[0x54] = (1, [f"fire2_{i}" for i in range(3)])          # Lv2/3 moving left
@@ -277,15 +282,22 @@ def main():
                 if variant in ids:
                     i, f = ids[variant]
                     return i, f ^ bits
-            if len(data) >= 16:
-                sys.exit(f"quote2chr: weapon page {page} needs more than 16 tiles")
+            if len(data) >= 14:
+                sys.exit(f"quote2chr: weapon page {page} needs more than 14 tiles (2 are the boss label)")
             ids[rows] = (WEAPON_TILE0 + len(data), 0)
             data.append(rows)
             return ids[rows]
         for name, (bx, by) in cells.items():
-            px = {(x - 8, y - 8): (FIRE_PAL[bullets.px(bx + x, by + y)], 0)
-                  for y in range(16) for x in range(16) if bullets.px(bx + x, by + y)}
-            weapon_lists[name] = [(t, 0 | f, dy, dx) for dx, dy, rows in tiles_from(px, 0) for t, f in [wtile(rows)]]
+            lst = []                        # cut on the 16x16 cell's own grid (shares more tiles)
+            for dy in (-8, 0):
+                for dx in (-8, 0):
+                    rows = tuple(tuple(FIRE_PAL[bullets.px(bx + 8 + dx + x, by + 8 + dy + y)] if bullets.px(bx + 8 + dx + x, by + 8 + dy + y) else 0
+                                       for x in range(8)) for y in range(8))
+                    if any(any(r) for r in rows):
+                        t, f = wtile(rows)
+                        lst.append((t, f, dy, dx))
+            weapon_lists[name] = lst
+        data += [()] * (14 - len(data)) + [text_tile(p) for p in LABEL_PAIRS]
         weapon_pages[page] = data
 
     tile_ids, tile_data = {}, []        # rows -> (slot, flip bits)
@@ -439,6 +451,18 @@ def main():
     for pair in TEXT_PAIRS:
         L += ["bank $00", f"org ${0x8000 + text_slot[pair] * 16:04X}",
               "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair)))]
+    # boss rooms reload tiles $80-$8F from per-boss pages that start with the same
+    # MM4 bar tiles: the text tiles there go into those pages too
+    vr = open("build/vanilla.nes", "rb").read()[16:]
+    bars = vr[0x0800:0x0850]
+    bases = bank_base()
+    for o in range(0, len(vr), 0x100):
+        if o != 0x0800 and vr[o:o + 0x50] == bars:
+            bank = o // 0x2000
+            for pair in TEXT_PAIRS:
+                if 0x80 <= text_slot[pair] < 0x85:
+                    L += [f"bank ${bank:02X}", f"org ${bases[bank] + (o % 0x2000) + (text_slot[pair] - 0x80) * 16:04X}",
+                          "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair)))]
     t = lambda *ps: ",".join(f"${text_slot[p]:02X}" for p in ps)
     L += [f'define TXT_UP "{t("LE", "VE", "L ", "UP", "! ")}"', f'define TXT_DOWN "{t("LE", "VE", "L ", "DO", "WN")}"',
           f"define TXT_PLUS ${text_slot['+ ']:02X}"]
@@ -469,9 +493,26 @@ def main():
     for k, (page, data) in enumerate(weapon_pages.items()):
         L += [f"org ${0x8000 + k * 0x100:04X}", f"Quote_Page_{page}:"]
         for rows in data:
-            L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(rows)))
-        L.append(f"define PAGE_{page.upper()}_TILES {len(data)}")
+            L.append("  db " + ", ".join(f"${b:02X}" for b in (chr_bytes(rows) if rows else bytes(16))))
     L += ["Quote_PagesEnd:"]
+    # the label in MM4's own weapon pages, where their last two tiles are empty
+    L += ["", "; boss bar label in MM4's weapon pages (sets $30-$38) with tiles $9E/$9F free"]
+    bases = bank_base()
+    for w in range(9):
+        r = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
+        p = r(0xB800 + 0x30 + w) | r(0xB870 + 0x30 + w) << 8
+        bank, _, src = r(p + 1), r(p + 2), r(p + 3)
+        if w == 2:
+            continue                    # the Fireball's pages are above
+        if src >= 0xA0:
+            bank, src = bank + 1, src - 0x20
+        o = bank * 0x2000 + (src - 0x80) * 0x100
+        if any(vrom[o + 0xE0: o + 0x100]):
+            continue                    # MM4 uses them: no label until the slot is converted
+        org = bases[bank] + (src - 0x80) * 0x100 + 0xE0
+        L += [f"bank ${bank:02X}", f"org ${org:04X}  ; weapon {w}"]
+        for pair in LABEL_PAIRS:
+            L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair))))
     # graphics set $32 (weapon 2 = Fireball): its static page is Lv1's
     vrom28 = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
     sp = vrom28(0xB800 + 0x32) | vrom28(0xB870 + 0x32) << 8

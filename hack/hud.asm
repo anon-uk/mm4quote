@@ -113,22 +113,8 @@ Quote_HUD:
   JSR Quote_Bar3
 
 .boss:
-  LDA $0132                     ; boss HP bar: top right, MM4's boss palette
-  BPL .caret
-  AND #$7F
-  TAY
-  LDA $00B0,y
-  AND #$1F
-  TAY
-  LDA Quote_Scale28,y
-  STA $0D
-  LDA #$02
-  STA $0A
-  LDA #$3C                      ; own row below the HUD rows (scanline budget)
-  STA $0C
-  LDA #$D0
-  STA $0B
-  JSR Quote_Bar3
+  LDA #$03                      ; -> Quote_BossBar (weapons.asm): Cave Story's, at the bottom
+  JSR Quote_Bank46
 
 .caret:
   LDA {QCT}                     ; LEVEL UP! / LEVEL DOWN

@@ -49,3 +49,12 @@ From CSE2 `ShootBullet_FireBall` / `ActBullet_FireBall`, 50 â†’ 60 fps (speeds Ã
 - Death resets to the Polar Star and its page (checked in Mesen).
 - Found on the way: MM4's slot-5 weapon (`$8E9D`) only fires on Up+B while standing, but Up has been Quote's aim pose since Phase 4, so it can't fire. Slot 5 becomes the Blade.
 - Tests: `tools/test_weapons.py` (cycle order, ownership, palette, slot clearing, page table vs MM4's sets), `tools/verify_switch.py` (Mesen: all 9 weapons, no jump, palette, tiles, firing).
+
+## Cave Story boss bar (done)
+- Cave Story (`BossLife.cpp`): box at the bottom with "Boss", the life bar, and a trail behind it showing damage just taken: it waits 30 frames after a hit, then drains.
+- NES limit: 8 sprites per scanline, so the bar is the label (2 tiles) + 6 bar tiles = 48 px, 24 units of 2 px for MM4's 28 HP, at the bottom centre (`$60,$D0`). Cave Story's is ~200 px; a full-width version would need a background bar with a screen split (offered, not chosen).
+- Colours: the life takes the boss's own colour (sprite palette 2, as MM4's boss bar); the trail is pale yellow (palette 1). Box black, frame white. Bosses repaint palettes 2/3, so Cave Story's exact red/orange can't be reserved.
+- Trail: 36 frames (Cave Story's 30 at 50 fps), then a unit every 3 frames. Where the end of the life and the trail share a tile, the tile shows the trail, so a hit always shows at once (the bar reads up to a tile short while it does).
+- Label tiles: weapon-page tiles `$9E/$9F` (`LABEL_PAIRS` in `quote2chr.py`), written into every weapon page where they're free. MM4's pages for slots 1, 3 and 5 are full, so with those weapons the bar has no label until they're converted (`Quote_HasLabel`).
+- Fixed on the way: boss rooms reload sprite tiles `$80-$8F` from per-boss pages (bank `$03`), which wiped the LEVEL UP/DOWN text tiles `$80-$84` in 5 of 8 boss fights since Phase 5b. `quote2chr.py` now writes the text tiles into those pages too.
+- Tests: `tools/test_exp.py` (layout, scale, trail timing, label), `tools/verify_bossbar.py` (Mesen, all 8 bosses: position, label, text tiles, trail).

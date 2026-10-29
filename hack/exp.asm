@@ -31,6 +31,9 @@ define QTPOS  $05E4             ; bytes of it sent so far
 define QB46   $05E5             ; Quote_Bank46: routine number
 define QVSET  $05E6             ; RAM terrain probe sets $3E (down, $05E6-8) and $3F (up, $05E9-B)
 define QYS    $05EC             ; Fireball: Y speed before the vertical move ($05EC-D)
+define QBON   $05EE             ; boss bar: 1 once shown this fight
+define QBR    $05EF             ; boss bar: damage trail, in bar units
+define QBC    $05F0             ; boss bar: frames since the boss was last hit
 
 ; ---------------------------------------------------------------------------
 ; Fixed bank: MM4's HUD code moves to bank $27; its 125 bytes hold the stubs

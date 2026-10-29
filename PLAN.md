@@ -221,6 +221,7 @@ Agreed with the user:
 
 - **Phase 8, boss fixture and damage (done, 2026-10-29):** tests start at any boss (`goto_boss`); every weapon does its Cave Story damage to every boss with no weaknesses. Verified in Mesen. Details in `docs/PHASE8.md`.
 - **Phase 8, multi-hit bullets and the Fireball (done, 2026-10-29):** verified in Mesen; see `docs/PHASE8.md`. Next weapon: Snake.
+- **User requests (2026-10-29, done):** Down+A (MM4's slide input) = next weapon; Cave Story-style boss bar at the bottom (compact, 8-sprite limit). See `docs/PHASE8.md`.
 
 ## Next moves
 Each step ends with the unit tests plus `tools/test_mesen.py` (and that step's own checks, in Mesen) passing, screenshots checked, and a ROM sent to the user.
