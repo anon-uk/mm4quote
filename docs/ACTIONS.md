@@ -645,3 +645,16 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   pharaoh flaky again (passes on rerun).
 - Not verified: Eddie's real rooms reached by play (tile slots $E0-$EF assumed his
   alone there, as in vanilla where his frames use $E0-$F8).
+
+## Claude: Shovel Knight boss prep (2026-10-29, user request: Drill Man -> Shovel Knight, stage music "Strike the Earth!")
+
+- Feasibility discussed with the user (fight design, sprite and music sources, battery-RAM
+  space for a second song). User supplied: Shovel Knight sprite sheet (Treasure Trove,
+  playable characters; 560x3514 PNG, 43 colours), the Shovel Knight NSF (Jake Kaufman,
+  51 tracks, VRC6 expansion) and a WAV of "Strike the Earth!". Assets stay out of the
+  repository (user uploads only).
+- tools/nsf.py: NSF runner on the 6502 interpreter (4 KB bank switching, logs 2A03 and
+  VRC6 writes) and a rough WAV renderer. Pitch-class match of all 51 tracks against the
+  WAV: track 4 best (0.72; next 0.59) - likely "Strike the Earth!", not yet confirmed by ear.
+- Nothing in the game changed yet. Next: user's confirmation of the track, fight proposal,
+  Drill Man slot plumbing. Not claimed in the table yet.
