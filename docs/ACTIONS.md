@@ -33,7 +33,7 @@ No credentials or secret values are recorded.
 |---|---|---|---|---|
 | Phase 11 menu polish | Claude | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Claude | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
-| Eddie -> Curly (user) | Claude | 2026-10-29 | tools/quote2chr.py (or a new generator), hack/ (Eddie's sprite data), a new verify script | open |
+| Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
 
@@ -626,3 +626,22 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   verify_spur, verify_multihit pass; a scroll probe shows OAM X now matching the
   shots' screen X.
 - For Codex: any new object that should move with the map needs $0528 bit 4.
+
+## Claude: Curly in place of Eddie (2026-10-29, user request, colours option B)
+
+- Eddie = enemy $31 -> object type $42 (and $32 -> $43), found from the stage spawn
+  lists (bank $20+stage, $B100-$B2FF): only in Ring, Dust, Dive, Skull. AI $3BA2B9:
+  anims $5A walk, $59 give (item type $44 at frame 4), $58 after, $6D teleport out.
+- tools/curly2chr.py -> hack/gen/curly_gfx.asm: Curly's tiles (NpcRegu.pbm, ActNpc117)
+  in bank $4B $9000; sprite tables in bank $4C (anims $58-$5A with Eddie's frame
+  counts/timing, $6D copied); $DFFA entries for types $42/$43 -> $4C.
+  hack/curly.asm (bank $4B, Quote_BankY table $8800): streams her 16 tiles into
+  sprite tiles $E0-$EF through the PPU queue while one is present; called from
+  Quote_HUD. Hair/face palette 1, outfit palette 0 (follows the weapon).
+- tools/verify_curly.py (Mesen, fixture placing an Eddie as the spawner would):
+  tiles streamed, drawn in palettes 0/1, giving anim + item in Ring and Dive. Skull
+  spot unusable (terrain stops Quote, vanilla too). test_spritebank updated for
+  $42/$43. CPU suites, test_mesen, verify_menu, verify_bossmusic pass; verify_bossbar
+  pharaoh flaky again (passes on rerun).
+- Not verified: Eddie's real rooms reached by play (tile slots $E0-$EF assumed his
+  alone there, as in vanilla where his frames use $E0-$F8).

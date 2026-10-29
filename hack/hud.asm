@@ -13,6 +13,9 @@ org Quote_Bank27End2
 Quote_HUD:
   JSR Quote_SyncWeapon          ; weapon changed in the menu: its own level/EXP
   JSR Quote_TileFrame           ; the weapon's tiles for its level (weapons.asm)
+  LDA #$00                      ; -> Curly_Frame (curly.asm): Curly's tiles when Eddie is here
+  LDY #$4B
+  JSR Quote_BankY
   LDA #$02                      ; -> Quote_WeaponFrame: its colour for the level
   JSR Quote_Bank46
   INC {QFR}
