@@ -24,3 +24,6 @@ incsrc ../hack/hud.asm
 
 ; Battery save: level/EXP persist, save at stage select, continue from the title
 incsrc ../hack/save.asm
+
+; Phase 8: Cave Story arsenal (damage, then one weapon at a time)
+incsrc ../hack/weapons.asm

@@ -219,6 +219,8 @@ Agreed with the user:
   - The 8 slots still hold MM4's weapons until Phase 8 replaces them one by one.
 - **Emulator testing (done, 2026-10-28):** `tools/emu.py` plays the ROM headless on the cynes emulator (patched for 1 MB MMC3 by `tools/setup.sh`): scripted pad input, RAM reads, screenshot grids. `tools/test_game.py` boots vanilla and all 8 stages, then checks landing, firing, momentum and jumping. `tools/mesen.py` runs the same routes in Mesen 2 itself (headless on Xvfb); `tools/test_mesen.py` boots all 8 stages on both ROMs in Mesen and checks cynes matches Mesen frame for frame. Feel and sound are still judged by the user.
 
+- **Phase 8, boss fixture and damage (done, 2026-10-29):** tests start at any boss (`goto_boss`); every weapon does its Cave Story damage to every boss with no weaknesses. Verified in Mesen. Details in `docs/PHASE8.md`.
+
 ## Next moves
 Each step ends with the unit tests plus `tools/test_mesen.py` (and that step's own checks, in Mesen) passing, screenshots checked, and a ROM sent to the user.
 1. **Boss-room fixture.** A `Game.goto_boss(stage)` helper that pokes MM4's checkpoint/screen RAM (to be found in the disassembly) so tests reach any boss in seconds. Every later step needs this to check damage on all 8 bosses.

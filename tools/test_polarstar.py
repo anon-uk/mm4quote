@@ -103,20 +103,7 @@ for _ in range(3):
     c.x = 1; c.call(SYM["Quote_ShotAI"])
 check("up shot moves up ~20 px in 3 frames", 19 <= y0 - c.ram[0x379] <= 21, y0 - c.ram[0x379])
 
-# --- damage scaling (bank $3A, buster damage table bank $20 at $A000) ---
-dmg = {t: ROM[0x20 * 0x2000 + 0x1700 + t] for t in range(256)}
-etype = next(t for t, d in dmg.items() if d == 1)
-for weapon, lv, want in ((0, 0, 1), (0, 1, 2), (0, 2, 4), (3, 2, None)):
-    c = CPU(banks=(0x3A, 0x20 + weapon))
-    c.ram[0xA0], c.sram[0x05], c.y = weapon, lv, etype
-    c.call(SYM["Quote_ShotDamage"])
-    base = ROM[(0x20 + weapon) * 0x2000 + 0x1700 + etype]
-    exp = want if want is not None else base
-    check(f"damage weapon {weapon} Lv{lv+1}: {exp}", c.ram[0x12] == exp and c.a == exp, c.ram[0x12])
-zero = next(t for t, d in dmg.items() if d == 0)
-c = CPU(banks=(0x3A, 0x20)); c.sram[0x05], c.y = 2, zero
-c.call(SYM["Quote_ShotDamage"])
-check("zero damage stays 0 (shot is deflected)", c.ram[0x12] == 0 and c.z == 1)
+# damage: tools/test_weapons.py
 
 # --- aim poses ---
 def aim(c, held, state=0, moving=False):

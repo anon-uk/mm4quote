@@ -3,7 +3,7 @@
 ; * B press fires (no charge), at most 2 shots on screen, like Cave Story.
 ; * Up+B fires up (ground or air), Down+B fires down (air only).
 ; * Speed 6.67 px/f, lifetime 10/14/19 frames for Lv1/2/3 (64/96/128 px).
-; * Damage = MM4's buster damage x1/x2/x4 for Lv1/2/3.
+; * Damage: see weapons.asm (MM4's buster damage x Cave Story's 1/2/4).
 ; Shots are MM4's buster objects (type 2, deflected = type 3), drawn from
 ; Quote's sprite bank (anims $44-$49) and run by new AI in bank $27.
 
@@ -255,32 +255,3 @@ Quote_AimPose:
   RTS
 Quote_BusterEnd:
   warnpc $8DD4
-
-; ---------------------------------------------------------------------------
-; Bank $3A: Polar Star level damage (in the old charged-shot pierce check)
-; ---------------------------------------------------------------------------
-bank $3A
-org $82EF
-  BNE $830C                     ; (Z=0 here) skip the charged-shot check
-Quote_ShotDamage:
-  LDA $B700,y                   ; MM4's damage for this weapon/enemy
-  STA $12
-  BEQ .out
-  LDA $A0
-  BNE .out                      ; boss weapons: unchanged
-  LDY {QLV}
-  BEQ .out
-  ASL $12                       ; Lv2 x2
-  DEY
-  BEQ .out
-  ASL $12                       ; Lv3 x4
-.out:
-  LDA $12
-  RTS
-Quote_DamageEnd:
-  warnpc $830C
-
-org $814E                       ; Obj_UpdateAll: shot hit an enemy
-  JSR Quote_ShotDamage
-  NOP
-  NOP

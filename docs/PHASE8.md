@@ -1,0 +1,14 @@
+# Phase 8: Cave Story arsenal
+
+## Findings
+- **Checkpoints:** `$1F` = checkpoint (0 start, 1 mid, 2 late). Stage init (`$3EC558`) reads screen and section from `$3EC8A7 + stage*8 + checkpoint*4`. Checkpoint 2 is the boss corridor in every stage. Poking `$1F` on the boss-intro screen starts there (`Game.goto_boss` / `Run.goto_boss`).
+- **Stage ids (`$22`):** 0 Bright, 1 Toad, 2 Drill, 3 Pharaoh, 4 Ring, 5 Dust, 6 Dive, 7 Skull.
+- **Bosses:** always object slot 23, 28 HP in `$BF` (mirrored in `$0450,x`). Types: Ring `$75`, Dive `$7C`, Skull `$71`, Pharaoh `$84`, Bright `$8B`, Toad `$8D`, Drill `$7E`, Dust `$79`.
+- **Weapon fire routines** (`Player_FireWeapon`, lo `$3C91EB` / hi `$3C91F9` by `$A0`): 0 `$8CCC` (buster → Polar Star), 1-3 `$8DD5` (shared projectile routine), 4 `$8E3B`, 5 `$8E9D` (needs Up+B), 6 `$8F17`, 7-10 `$8F98`, 11 `$9045`, 12 `$914E`, 13 `$91C2`. So `$A0` is not simply stage+1.
+- **Damage:** `Obj_UpdateAll` sets `$11 = $A0`, maps bank `$20+$11` and reads `$B700[enemy type]`. `$11` is only read there for this purpose. MM4's buster table (bank `$20`) holds only 0 (bounce) or 1.
+
+## Damage without weaknesses (done)
+- `Quote_DamageBank` (`$3A8110`): weapons 0-8 use the buster's table; Rush, Wire and Balloon keep theirs.
+- `Quote_ShotDamage` (`$3A814E`): table value × `Quote_CSDamage[$A0][level]` (bank `$27`, via far call 5). Values from CSE2 `gBulTbl`; the missiles use their explosion damage (1 / 2) until they exist.
+- Since the buster table is 0/1, every hit does exactly Cave Story's damage, on every boss (28 HP).
+- Tests: `tools/test_weapons.py` (all 9 weapons × 3 levels × 8 bosses, CPU-level); `tools/verify_damage.py` (Mesen: Polar Star Lv1-3 and slot 1 at Lv3 on all 8 bosses).
