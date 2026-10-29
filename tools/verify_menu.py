@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from mesen import Run
 
 ARMS = [0, 4, 5, 6, 7, 10, 11]          # menu2chr.py ARMS: $A0 per entry
-ITEMS = [1, 2, 3, 12, 13]               # after the E-tank: Rush Coil / Marine / Jet, Wire, Balloon
+ITEMS = [2, 12, 13]                     # after the E-tank: Rush Marine, Wire, Balloon (Coil / Jet: the Booster)
 RUSH_SLOT = 0x304                       # MM4 summons Rush into object slot 4 ($3C8DD5)
 fails = 0
 

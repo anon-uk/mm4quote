@@ -205,6 +205,8 @@ Agreed with the user:
 - **Every boss** can be beaten with any weapon.
 
 ## Decisions (2026-10-29)
+- **Booster 2.0 (user):** passive from the start (Cave Story's: A again in mid-air + a direction). Rush Coil and Rush Jet leave the menu; Rush Marine, Wire and Balloon stay. In Dr. Cossack stage 2's Rush Jet section (reportedly the one place MM4 requires Rush) Quote rides Balrog instead (user, 2026-10-29: as Cave Story's ending): MM4's Rush Jet flight with Balrog's sprite; the Booster's fuel is normal everywhere.
+- **Phase 9 next to-do noted:** Life Capsules give the overheal reserve; the HUD life row has to show it.
 - **Arsenal trimmed (user):** no Nemesis and no Super Missile. Slots 6 and 7 stay empty (`Quote_Arsenal` in save.asm); the Snake stays. Remaining weapons: Missile Launcher, Bubbler, Blade, Spur.
 
 ## Decisions (2026-10-28)

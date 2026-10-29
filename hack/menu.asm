@@ -55,6 +55,7 @@ Quote47_Table:                  ; entries must stay at $8800 + 3n
   JMP Menu_Open                 ; 0
   JMP Menu_Frame                ; 1
   JMP Menu_Close                ; 2
+  JMP Quote_Booster46           ; 3 (booster.asm)
 
 ; Rendering is off (MM4's Pause_Menu, after graphics set $14): load the screen.
 Menu_Open:

@@ -20,13 +20,6 @@ Quote_HUD:
   BNE +
   RTS                           ; OAM full
 +
-  LDA {QFR}                     ; every 256 frames, and while hidden (MM4 reloads its
-  BEQ .again                    ; graphics sets on stage starts, deaths, cutscenes; the
-  LDA $0130                     ; Polar Star's is shared): the weapon's page again
-  BMI +
-.again:
-  LDA #$FF
-  STA {QTILES}
   LDA $0130                     ; MM4 hides its HP bar in cutscenes: hide the HUD too
   BMI +
   JMP .boss
@@ -214,5 +207,9 @@ Quote_TxtTiles:
 ; value -> filled 2px units of a 12-unit bar
 Quote_Scale28:                  ; HP, weapon energy, boss HP (0-28)
   db 0,0,1,1,2,2,3,3,3,4,4,5,5,6,6,6,7,7,8,8,9,9,9,10,10,11,11,12,12,12,12,12
+; far call 14, every air frame (movement.asm Quote_Fall) -> booster.asm
+Quote_BoostTramp:
+  LDA #$03
+  JMP Quote_Bank47
 Quote_HUDEnd:
   warnpc $C000

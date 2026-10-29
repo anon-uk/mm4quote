@@ -253,6 +253,8 @@ org $8353
 ; Player_State01_Air's vertical step with Cave Story gravity: lighter while
 ; rising with A held (no MM4 jump cut), heavier otherwise, max fall 2.5 px/f.
 Quote_Fall:
+  LDA #$0E                      ; -> Quote_BoostTramp: the Booster 2.0 (booster.asm)
+  JSR Quote_FarCall
   LDY #$00
   STY $A4
   LDA $44
@@ -271,8 +273,7 @@ Quote_Fall:
 .heavy:
   LDA $99
   PHA
-  LDA Quote_Grav,y
-  STA $99
+  JSR Quote_GravY               ; (none while boosting)
   LDY #$3B                      ; Quote's feet/head probe sets
   JSR $F0F8                     ; Obj_MoveVertical
   PLA

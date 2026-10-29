@@ -408,10 +408,10 @@ Quote_TileFrame:
 ; By page key: key $A0 x 2 is what the weapon's graphics set loads (its Lv1 look),
 ; $A0 x 2 + 1 a second look, 24 the Blade's Lv3.
 Quote_PageBank:
-  db $48, $48,  $00, $00,  $00, $00,  $00, $00,  $48, $48,  $48, $48
+  db $04, $04,  $00, $00,  $00, $00,  $00, $00,  $48, $48,  $48, $48
   db $48, $48,  $48, $48,  $03, $03,  $03, $03,  $48, $48,  $48, $03,  $48
 Quote_PageSrc:
-  db $8B, $8B,  $89, $89,  $8A, $8A,  $8B, $8B,  $82, $81,  $80, $81
+  db $93, $93,  $89, $89,  $8A, $8A,  $8B, $8B,  $82, $81,  $80, $81
   db $83, $84,  $85, $86,  $8C, $8C,  $8A, $8A,  $87, $88,  $8A, $8B,  $89
 ; the page key per weapon ($A0 x 3 + level)
 Quote_PageKey:

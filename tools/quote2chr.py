@@ -194,13 +194,12 @@ WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> ce
     "blade3": (BLADE_PAL, {"blade3_k": (272, 0, B24_6),                                   # Lv3 King's blade
                            "edge_a": (24, 64, B24_12), "edge_b": (72, 64, B24_12)}),           # its slashes (2 of 5 frames)
     "spur1": (SPUR_PAL, spur_cells()),
-    "polar1": (SPUR_PAL, {}),                          # the Polar Star's: only its HUD icon (its set
-                                                       # $30 is shared: weapons.asm streams this page)
 }
 # the weapon each page belongs to ($A0): its HUD icon (ArmsImage.pbm cell) goes in tiles
 # $9A-$9D of every page (hud.asm), so a page holds 10 tiles of its own
 PAGE_WEAPON = {"fire1": 5, "fire2": 5, "snake1": 4, "missile1": 6, "missile2": 6, "bubbler1": 7, "bubbler2": 7,
-               "blade1": 10, "blade2": 10, "blade3": 10, "spur1": 11, "polar1": 0}
+               "blade1": 10, "blade2": 10, "blade3": 10, "spur1": 11}   # (the Polar Star's
+# icon goes in MM4's own page for it, tiles 10-13 of which are unused)
 ARMS_CELL = {0: 2, 4: 1, 5: 3, 6: 5, 7: 7, 10: 9, 11: 13}
 PAGE_OWN = 10
 BLANK_TILE = 0x6F           # empty in MM4's player page, which keeps it (a spacer some effects use)
@@ -675,11 +674,13 @@ def main():
         if src >= 0xA0:
             bank, src = bank + 1, src - 0x20
         o = bank * 0x2000 + (src - 0x80) * 0x100
-        if any(vrom[o + 0xE0: o + 0x100]):
+        if any(vrom[o + 0xA0: o + 0x100]):
             labels[w] = 0
             continue                    # MM4 uses them: no label until the slot is converted
-        org = bases[bank] + (src - 0x80) * 0x100 + 0xE0
-        L += [f"bank ${bank:02X}", f"org ${org:04X}  ; weapon {w}"]
+        org = bases[bank] + (src - 0x80) * 0x100 + 0xA0
+        L += [f"bank ${bank:02X}", f"org ${org:04X}  ; weapon {w}: HUD icon, boss label"]
+        for rows in icon_tiles(w):
+            L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(rows)))
         for pair in LABEL_PAIRS:
             L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair))))
     L += ['define WEAPON_LABELS "' + ",".join(map(str, labels)) + '"   ; by $A0: page has the label']

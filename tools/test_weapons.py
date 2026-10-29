@@ -90,7 +90,6 @@ def gfx_set(n):
     bank, pages, src, ppu = (r(p + 1 + k) for k in range(4))
     return (bank + 1, src - 0x20) if src >= 0xA0 else (bank, src)
 want = [gfx_set(0x30 + w) for w in range(12)]
-want[0] = (0x48, 0x8B)                                  # the Polar Star: its own page (set $30 is shared with Wire)
 got = [(ROM[0x27 * 0x2000 + (SYM["Quote_PageBank"] & 0x1FFF) + 2 * w], ROM[0x27 * 0x2000 + (SYM["Quote_PageSrc"] & 0x1FFF) + 2 * w]) for w in range(12)]
 check("Rush's graphics sets $31-$33 are MM4's", [gfx_set(0x31 + k) for k in range(3)] == [(0, 0x89), (0, 0x8A), (0, 0x8B)],
       [gfx_set(0x31 + k) for k in range(3)])

@@ -173,8 +173,8 @@ for k in range(5):
 # (icon: ItemImage cell or a 2-letter placeholder, name, $A0 it equips or None = the E-tank)
 # MM4's own items for now; Cave Story's (Booster 2.0 23, Air Tank 21, Arms Barrier 19,
 # Whimsical Star 38) join as they're built.
-ITEMS = [("E", "E TANK", None), ("RC", "RUSH COIL", 1), ("RM", "RUSH MARINE", 2),
-         ("RJ", "RUSH JET", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
+# Rush Coil / Rush Jet: replaced by the Booster 2.0 (booster.asm, passive; user 2026-10-29)
+ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
 COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
 def placeholder(label):
