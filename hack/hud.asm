@@ -53,6 +53,8 @@ Quote_HUD:
   LDY {QLV}
   LDA Quote_Digits+1,y
   JSR Quote_Spr
+  LDA #$0A                      ; -> Quote_AmmoHUD (missile.asm)
+  JSR Quote_Bank46
   ; --- row 2: EXP bar (flashes while collecting, like Cave Story) ---
   LDA {QLV}
   ASL

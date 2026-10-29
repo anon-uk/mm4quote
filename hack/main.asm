@@ -31,3 +31,6 @@ incsrc ../hack/weapons.asm
 ; Phase 11: Cave Story weapon menu
 incsrc ../hack/gen/menu_gfx.asm
 incsrc ../hack/menu.asm
+
+; Phase 8: Missile Launcher (after the menu: its bank $27 entries follow the menu's)
+incsrc ../hack/missile.asm

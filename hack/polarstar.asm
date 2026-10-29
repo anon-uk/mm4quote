@@ -159,7 +159,7 @@ Quote_ShotAI:
   JMP Quote_Bank46
 .snake:
   CMP #$59
-  BCS +
+  BCS .missile
   LDA #$05                      ; -> Quote_SnakeAI
   JSR Quote_Bank46
   LDA $0300,x
@@ -167,6 +167,11 @@ Quote_ShotAI:
   JMP $884B                     ; MM4's breakable-block check, as the Polar Star
 .gone:
   RTS
+.missile:
+  CMP #$6A
+  BCS +
+  LDA #$07                      ; -> Quote_MissileAI (missiles, explosions, smoke)
+  JMP Quote_Bank46
 +
   DEC $0480,x
   BNE .live

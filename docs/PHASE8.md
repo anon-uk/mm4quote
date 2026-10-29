@@ -87,3 +87,28 @@ From CSE2 `ShootBullet_Frontia1` / `ActBullet_Frontia1/2`, 50 → 60 fps:
 - All `$A0`-indexed tables now run 0-11 (12-13 are filtered by `Quote_IsCS`). The menu's ARMS row lists only the 7 Cave Story weapons, in Cave Story's order (`menu2chr.py` `ARMS`), mapped to their slots; the ITEM row equips Rush 1-3, Wire 12 and Balloon 13 by their real MM4 cursor slots (computed from `$3C9B71`).
 - Old saves: levels are stored by `$A0`, so a Snake/Fireball level saved under slots 1/2 doesn't carry over.
 - Tests: `tools/test_weapons.py` (Rush restored, new slots, the `$82B2` patch), `tools/test_save.py`, `tools/verify_switch.py`, `verify_snake.py`, `verify_fireball.py` (equips through the new menu), `verify_damage.py`, `tools/verify_menu.py` (Mesen: every ARMS/ITEM entry equips; Rush 1-3 still summon Rush).
+
+## Missile Launcher ($A0 = 6, `hack/missile.asm`, 2026-10-29)
+Read from CSE2: `Shoot.cpp` ShootBullet_Missile, `Bullet.cpp` ActBullet_Missile / ActBullet_Bom and gBulTbl, `NpcHit.cpp` HitNpCharBullet (the explosion hits every Cave Story frame; a missile that touches anything explodes, without the 'ping'), `NpChar.cpp` SetDestroyNpCharUp, `NpcAct000.cpp` ActNpc004 (smoke), `MycHit.cpp` / `ArmsItem.cpp` (pickups), `Head.tsc` (`<AM+0005:0010`: 10 ammo).
+
+| | Cave Story (50 fps) | here (60 fps) |
+|---|---|---|
+| Fire | B; Lv1/2/3 while at most 0/1/3 missiles and 0/1/3 explosions are out; Lv3 fires 3 | same (Lv3's second volley fits only the free shot slots: 4 at most) |
+| Ammo | 10 (expansions +5); empty: sound 37 + "EMPTY!" | 10, refilled at every stage pick; empty: a click (no text: no tiles) |
+| Acceleration | 0x80/512 px/f² (Lv3: 0x80, 0x40, 0x33 in turn) | $2C/256 ($16, $12) |
+| Top speed | 0xA00 = 5 px/f | $042B = 4.17 px/f |
+| Lv3 | drift ±0x100 away from Quote's centre line, random ±0x200 along its way, pulled back 0x20/f² | ±0.42 px/f, ±0.83 px/f, $0B/256 px/f² |
+| Life | 50/70/90 frames, then gone (no explosion) | 60/84/108 |
+| Hits a wall ahead / anything | explodes | same (wall probe at the map box 2/4/0 px; MM4's ±4 px probe with the missile moved for it) |
+| Missile damage | 0 | 0 (`Quote_Damage`) |
+| Explosion | 11/16/6 frames, 16 px half-size, 1 damage every frame it overlaps, 100 hits, never deflected | 13/19/7 frames, 14 px (`$3FFACE` shape 3), hurts on 5 of 6 frames, 100 hits, never deflected |
+| Smoke | every 3rd frame, 2 puffs around a random point within ±16/32/40 px (each ±16 px more); 1-3 px/f, ×20/21 a frame, a frame every 5 frames from a random one of the first 5 | same in Cave Story frames; 2 of the 7 smoke frames (tile budget), in palette 1; free object slots 8-23 |
+| Pickups | missile drops +1 / +3 (enemies worth > 6 EXP) | MM4's weapon energy capsules: small +1, large +3, whenever a Cave Story weapon is equipped (with Rush/Wire/Balloon MM4 refills them) |
+
+- Graphics: pages `missile1` (thin missile, Lv1 and Lv3; Lv3 is the same shape but for a 1 px tail) and `missile2` (fat, Lv2) in bank `$46`, each with the 2 smoke frames; level colours green `$2A` / blue `$11` / blue `$11`. `Quote_LvLook` now holds a level bitmask (the missile's second page is Lv2 only). Frames past MM4's first frame table go into its second one (`$B900`, anim header bit 7).
+- HUD: the ammo count after the level digit. Menu: `n/10` for the Missile Launcher.
+- MM4 code changed: `$3A8162` (can't-hurt path) calls `Quote_PreDeflect` first; weapon 9's special case at `$3A82BF` is gone (slot 9 is never owned) and holds `Quote_AmmoStub`, called from `$3BBC15` (weapon energy pickup).
+- Not copied: the shoot / exhaust / explosion-flash carets and the EMPTY! text (no tiles or object slots to spare).
+- Boss i-frames: MM4 bosses can't be hurt again for a while after a hit, so an explosion does 1 damage to a boss instead of up to 10/15/5 at Lv1/2/3 (open question for the user, with the boss balance).
+- Bank `$27` is now full: the next weapons' bank `$27` code must move tables into bank `$46` first.
+- Tests: `tools/test_weapons.py` (CPU: fire limits, ammo, speeds, lifetimes, the Lv3 volley, up/down, walls, explosion frames and smoke counts, hit frames, pickups), `tools/verify_missile.py` (Mesen: equip, pages, colours, flight, volley, 10 shots, explosions with smoke hurting Bright Man and Dive Man, menu ammo).

@@ -136,13 +136,30 @@ FIRE_PAL = {5: 2, 10: 3, 11: 3, 9: 2, 8: 3}
 # Snake (Bullet.pbm): Lv1 3 frames of a turning green square (colour 3 = green);
 # Lv2/3 use the Fireball's Lv2/3 page (Cave Story draws both from the same cells).
 SNAKE_PAL = {2: 3, 3: 3, 4: 3}
+# Missile Launcher (Bullet.pbm, ActBullet_Missile rect1-3): one 16x16 cell per direction
+# (left, up, right, down). Lv1 and Lv3 share the thin missile (Lv3 is the same shape but
+# for a 1 px tail; its blue comes from the level colour), Lv2 is the fat one. Outline and
+# dark green -> black, white -> white, the body colour -> the level colour.
+MISSILE_PAL = {7: 1, 3: 1, 5: 2, 9: 2, 4: 3, 8: 3}
+# Explosion smoke (NpcSym.pbm, ActNpc004 rcUp): 2 of its 7 frames fit beside the missile,
+# the full white puff and the breaking one, in palette 1 (black, white, skin): white ->
+# white, the oranges -> skin, brown and dark red -> black.
+SMOKE = {"sheet": "Npc/NpcSym.pbm", "cmap": {15: 2, 4: 3, 3: 3, 2: 1, 12: 1}, "pal": 1}
+MISSILE_DIRS = ("l", "u", "r", "d")
+def missile_page(row):
+    cells = {f"mis{row}{d}": (16 * i, 16 * row, {"cut": "bbox"}) for i, d in enumerate(MISSILE_DIRS)}
+    cells[f"smoke{row}a"] = (80, 48, SMOKE)
+    cells[f"smoke{row}b"] = (32, 128, SMOKE)
+    return cells
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
     "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
     "snake1": (SNAKE_PAL, {"snake1_a": (120, 80), "snake1_b": (136, 64), "snake1_c": (120, 64)}),
+    "missile1": (MISSILE_PAL, missile_page(0)),      # Lv1 / Lv3
+    "missile2": (MISSILE_PAL, missile_page(1)),      # Lv2
 }
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x34: "snake1", 0x35: "fire1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
@@ -158,6 +175,16 @@ EXTRA_ANIMS[0x55] = (1, [f"fire2_{i}" for i in (2, 1, 0)])         # Lv2/3 movin
 EXTRA_ANIMS[0x56] = (1, ["snake1_blank", "snake1_a", "snake1_b", "snake1_c"])  # moving left
 EXTRA_ANIMS[0x57] = (1, ["snake1_c", "snake1_b", "snake1_a", "snake1_blank"])  # moving right / up / down
 EXTRA_ANIMS[0x58] = (1, [f"fire2_{i}" for i in range(3)])          # Lv2/3 (same cells as the Fireball's)
+# Missile Launcher: $59-$5C the thin missile (Lv1/3) left/up/right/down, $5D-$60 the fat
+# one (Lv2); smoke puff frames (weapons.asm picks them by ActNpc004's frame number)
+# $64/$65 on the Lv1/3 page, $66/$67 on the Lv2 page; $68/$69 blank (the explosion
+# itself, which the smoke shows, and the puff's empty first frame)
+for row in (0, 1):
+    for i, d in enumerate(MISSILE_DIRS):
+        EXTRA_ANIMS[0x59 + 4 * row + i] = (8, [f"mis{row}{d}"])
+    EXTRA_ANIMS[0x64 + 2 * row] = (8, [f"smoke{row}a"])
+    EXTRA_ANIMS[0x65 + 2 * row] = (8, [f"smoke{row}b"])
+    EXTRA_ANIMS[0x68 + row] = (8, [f"missile{row + 1}_blank"])
 
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark
@@ -287,7 +314,7 @@ def main():
         frames[name] = {(x - x0, y - y0): (0, CRYSTAL_PAL.get(c, 1)) for (x, y), c in pts.items()}
 
     # weapon pages: their own tile numbering from WEAPON_TILE0, one page each
-    weapon_lists, weapon_pages = {}, {}
+    weapon_lists, weapon_pages, sheets = {}, {}, {"Bullet.pbm": bullets}
     for page, (cmap, cells) in WEAPON_PAGES.items():
         ids, data = {}, []
         def wtile(rows):
@@ -300,15 +327,25 @@ def main():
             ids[rows] = (WEAPON_TILE0 + len(data), 0)
             data.append(rows)
             return ids[rows]
-        for name, (bx, by) in cells.items():
-            lst = []                        # cut on the 16x16 cell's own grid (shares more tiles)
-            for dy in (-8, 0):
-                for dx in (-8, 0):
-                    rows = tuple(tuple(cmap[bullets.px(bx + 8 + dx + x, by + 8 + dy + y)] if bullets.px(bx + 8 + dx + x, by + 8 + dy + y) else 0
-                                       for x in range(8)) for y in range(8))
-                    if any(any(r) for r in rows):
-                        t, f = wtile(rows)
-                        lst.append((t, f, dy, dx))
+        for name, cell in cells.items():
+            bx, by = cell[:2]
+            opt = cell[2] if len(cell) > 2 else {}
+            sheet = sheets.setdefault(opt.get("sheet", "Bullet.pbm"), Bmp(CS + opt.get("sheet", "Bullet.pbm")))
+            cm, pal = opt.get("cmap", cmap), opt.get("pal", 0)
+            px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 16 and 0 <= y < 16 and sheet.px(bx + x, by + y) else 0
+            if opt.get("cut") == "bbox":    # tiles from the drawing's own corner (thin shapes: fewer tiles)
+                pts = [(x, y) for y in range(16) for x in range(16) if px(x, y)]
+                x0, y0 = min(x for x, _ in pts), min(y for _, y in pts)
+                x1, y1 = max(x for x, _ in pts), max(y for _, y in pts)
+                grid = [(y - 8, x - 8) for y in range(y0, y1 + 1, 8) for x in range(x0, x1 + 1, 8)]
+            else:                           # cut on the 16x16 cell's own grid (shares more tiles)
+                grid = [(dy, dx) for dy in (-8, 0) for dx in (-8, 0)]
+            lst = []
+            for dy, dx in grid:
+                rows = tuple(tuple(px(8 + dx + x, 8 + dy + y) for x in range(8)) for y in range(8))
+                if any(any(r) for r in rows):
+                    t, f = wtile(rows)
+                    lst.append((t, f | pal, dy, dx))
             weapon_lists[name] = lst
         if len(data) < 14:
             weapon_lists[f"{page}_blank"] = [(WEAPON_TILE0 + len(data), 0, -4, -4)]   # an unused (empty) tile
@@ -371,7 +408,7 @@ def main():
         repointed = {k for k, v in pose_map.items() if v}
         override = set(extra_anims)
         used = set(range(0xB800, 0xC000))
-        used_norm, used_osets = set(), set()
+        used_norm, used_osets, used_hi = set(), set(), set()
         for a in range(256):
             if a in override:
                 continue
@@ -389,6 +426,8 @@ def main():
                     used_norm.add(f)
                     if f in repointed:
                         continue
+                else:
+                    used_hi.add(f)
                 sp = ptr(tbl, f)
                 if not 0x8000 <= sp < 0xC000:
                     continue
@@ -416,29 +455,43 @@ def main():
             sys.exit("quote2chr: out of space in the sprite bank copy")
 
         free_ids = [i for i in range(1, 256) if i not in used_norm]
+        free_hi = [i for i in range(1, 256) if i not in used_hi]     # MM4's second frame table ($B900)
         free_osets = [k for k in range(0, 255) if k not in used_osets and k + 1 not in used_osets]
         def s(v): return v & 0xFF
 
         names = list(frames)
         frame_def = {}
+        oset_of = {}                    # frames with the same piece offsets share an offset set
         for n in names:
             lst = frames[n]
-            k = free_osets.pop(0)
-            free_osets[:] = [x for x in free_osets if x not in (k, k + 1, k - 1)]
-            setp(0xBC00, k, put(bytes(b for _, _, dy, dx in lst for b in (s(dy), s(dx)))))
-            setp(0xBC00, k + 1, put(bytes(b for _, _, dy, dx in lst for b in (s(dy), s(-dx - 8)))))
+            key = tuple((dy, dx) for _, _, dy, dx in lst)
+            if key not in oset_of:
+                k = free_osets.pop(0)
+                free_osets[:] = [x for x in free_osets if x not in (k, k + 1, k - 1)]
+                setp(0xBC00, k, put(bytes(b for dy, dx in key for b in (s(dy), s(dx)))))
+                setp(0xBC00, k + 1, put(bytes(b for dy, dx in key for b in (s(dy), s(-dx - 8)))))
+                oset_of[key] = k
+            k = oset_of[key]
             frame_def[n] = put(bytes([len(lst) - 1, k]) + bytes(b for t, a, _, _ in lst for b in (t, a)))
         frame_id = {}
         for mm, n in pose_map.items():
             if n:
                 setp(0xB800, mm, frame_def[n])
                 frame_id.setdefault(n, mm)
+        hi = set()                      # frames in the $B900 table (an anim's header bit 7 picks it)
         for n in names:
             if n not in frame_id:
-                frame_id[n] = free_ids.pop(0)
-                setp(0xB800, frame_id[n], frame_def[n])
+                if free_ids:
+                    frame_id[n] = free_ids.pop(0)
+                    setp(0xB800, frame_id[n], frame_def[n])
+                else:
+                    frame_id[n] = free_hi.pop(0)
+                    setp(0xB900, frame_id[n], frame_def[n])
+                    hi.add(n)
         for a, (dur, fr) in extra_anims.items():
-            setp(0xBE00, a, put(bytes([len(fr) - 1, dur]) + bytes(frame_id[n] for n in fr)))
+            inhi = {n in hi for n in fr}
+            assert len(inhi) == 1, f"anim ${a:02X} mixes frame tables"
+            setp(0xBE00, a, put(bytes([(len(fr) - 1) | (0x80 if True in inhi else 0), dur]) + bytes(frame_id[n] for n in fr)))
 
         return copy, frame_id, sum(r[1] - r[0] for r in runs)
 

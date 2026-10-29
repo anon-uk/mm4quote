@@ -21,10 +21,12 @@ def check(name, ok, detail=""):
 
 def buster(t): return ROM[0x20 * 0x2000 + 0x1700 + t]
 
-def hit(weapon, lv, etype):
+def hit(weapon, lv, etype, anim=0x68):
+    """the shot in slot 2 (anim: the Missile Launcher's explosion by default) hits"""
     c = CPU(banks=(0x3A, 0x20))
     c.ram[0xF5], c.ram[0xF6] = 0x3A, 0x20         # what Obj_UpdateAll has mapped
     c.ram[0xA0], c.sram[QLV - 0x6000], c.y, c.x = weapon, lv, etype, 0x17
+    c.ram[0x10], c.ram[0x558 + 2] = 2, anim
     c.call(SYM["Quote_ShotDamage"])
     return c
 
@@ -43,6 +45,9 @@ for w, dmg in CS.items():
         want = dmg[lv] * buster(BOSSES["ring"])
         check(f"weapon {w} Lv{lv + 1}: {want} damage to every boss", set(got.values()) == {want}, got)
 
+for anim in (0x59, 0x5D, 0x60):
+    c = hit(6, 1, BOSSES["toad"], anim)
+    check(f"the missile itself (anim ${anim:02X}) does no damage: it explodes", c.ram[0x12] == 0 and c.z == 1, c.ram[0x12])
 c = hit(4, 2, BOSSES["toad"])
 check("result returned in A with X kept", c.a == c.ram[0x12] and c.x == 0x17 and c.z == 0, (c.a, c.x))
 check("MM4's buster table only says hurt (1) or bounce (0)",
@@ -92,13 +97,13 @@ VAN = open("build/vanilla.nes", "rb").read()[16:]
 b3c = lambda rom, a: rom[0x3C * 0x2000 + (a & 0x1FFF)]
 fire = lambda rom, w: b3c(rom, 0x91EB + w) | b3c(rom, 0x91F9 + w) << 8
 check("Rush fires as in MM4", [fire(ROM, w) for w in (1, 2, 3)] == [fire(VAN, w) for w in (1, 2, 3)] == [0x8DD5] * 3)
-check("weapons 4 and 5 fire through the Cave Story trampoline", fire(ROM, 4) == fire(ROM, 5) == SYM["Quote_CSFireTramp"])
+check("weapons 4-6 fire through the Cave Story trampoline", fire(ROM, 4) == fire(ROM, 5) == fire(ROM, 6) == SYM["Quote_CSFireTramp"])
 check("Rush's hit-test counts and palettes are MM4's",
       ROM[0x3F * 0x2000 + 0x1ABF: 0x3F * 0x2000 + 0x1AC2] == VAN[0x3F * 0x2000 + 0x1ABF: 0x3F * 0x2000 + 0x1AC2] and
       ROM[0x3C * 0x2000 + 0x1B08: 0x3C * 0x2000 + 0x1B14] == VAN[0x3C * 0x2000 + 0x1B08: 0x3C * 0x2000 + 0x1B14])
 check("weapon 5's Up+B anim special is off (CMP #$05 -> CMP #$FF, opcode kept)",
       (b3c(ROM, 0x82B1), b3c(ROM, 0x82B2), b3c(VAN, 0x82B2)) == (0xC9, 0xFF, 0x05))
-check("Cave Story slots 4/5 hit-test slots 1-4", ROM[0x3F * 0x2000 + 0x1AC2: 0x3F * 0x2000 + 0x1AC4] == bytes([4, 4]))
+check("Cave Story slots 4-6 hit-test slots 1-4", ROM[0x3F * 0x2000 + 0x1AC2: 0x3F * 0x2000 + 0x1AC5] == bytes([4, 4, 4]))
 check("weapon tile page table matches MM4's graphics sets", got == want, [(hex(a), hex(b)) for a, b in got])
 
 # Down+A quick switch: next owned weapon among 0 and 4-11, wrapping; Rush etc. left alone
@@ -129,10 +134,99 @@ def objs_after(a0):
     c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
     c.call(SYM["Quote_QuickSwitch"])
     return list(c.ram[0x301:0x305])
-check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(6) == [0, 0, 0, 0], objs_after(6))
+check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(7) == [0, 0, 0, 0], objs_after(7))
 check("Cave Story weapons' bullets keep flying", objs_after(4) == [2, 2, 2, 2] and objs_after(5) == [2, 2, 2, 2])
 check("switch loads the weapon's palette and asks for its tiles",
       bytes(c.ram[0x611:0x614]) == pal and bytes(c.ram[0x631:0x634]) == pal and c.ram[0x5E2] == 0xFF and c.x == 0)
+
+# --- Missile Launcher ($A0 = 6, hack/missile.asm): Cave Story's numbers at 60 fps ---
+AMMO, QARG = 0x6008, 0x5D5
+def mcpu(lv, ammo=10):
+    c = CPU(banks=(0x46, 0x27))
+    c.ram[0xA0], c.sram[QLV - 0x6000], c.sram[0x07], c.sram[AMMO - 0x6000] = 6, lv, 6, ammo
+    c.sram[0x30 + 6] = lv
+    c.ram[0x330], c.ram[0x348], c.ram[0x378], c.ram[0x31], c.ram[0x30] = 0x40, 0, 0x80, 1, 0
+    c.ram[0xB6] = 0x9C
+    c.sounds = []
+    c.stubs[SYM["Sound_Play"]] = lambda c: c.sounds.append(c.a)
+    for t in ("Terrain_ProbeHorizontal", "Terrain_ProbeVertical"):
+        c.stubs[SYM[t]] = lambda c: c.ram.__setitem__(0x10, 0)      # open air
+    return c
+def fire(c, held=0):
+    c.ram[0x14], c.ram[0x16], c.x = 0x40, 0x40 | held, 0
+    c.call(SYM["Quote_MissileFire"])
+def missiles(c, anims=range(0x59, 0x61)):
+    return [s for s in range(1, 5) if c.ram[0x300 + s] and c.ram[0x558 + s] in anims]
+def ai(c, s):
+    c.x = s
+    c.call(SYM["Quote_MissileAI"])
+for lv in range(3):
+    c = mcpu(lv); fire(c)
+    got = missiles(c)
+    check(f"missile Lv{lv + 1}: B fires {3 if lv == 2 else 1}, 1 ammo used",
+          len(got) == (3 if lv == 2 else 1) and c.sram[AMMO - 0x6000] == 9 and 0x21 in c.sounds, (got, c.sram[AMMO - 0x6000]))
+    fire(c); fire(c)
+    check(f"missile Lv{lv + 1}: at most {[1, 2, 4][lv]} out" + (" (Lv3: a 2nd volley while 3 are out, as Cave Story, in the 4 slots)" if lv == 2 else ""),
+          len(missiles(c)) == [1, 2, 4][lv], len(missiles(c)))
+# Lv1 flight forward: +0x80/512 px/f^2 x 25/36 = $2C/256, at most 0xA00 x 5/6 = $042B; life 50 x 6/5
+c = mcpu(0); fire(c); s = missiles(c)[0]
+x0 = (c.ram[0x348 + s] << 16) | (c.ram[0x330 + s] << 8) | c.ram[0x318 + s]
+v, x, ok, frames = 0, x0, True, 0
+while c.ram[0x300 + s]:
+    c.ram[0x348 + s], c.ram[0x330 + s] = 0, 0x40     # kept on screen (only the speed is checked)
+    x = (0 << 16) | (0x40 << 8) | c.ram[0x318 + s]
+    ai(c, s); frames += 1
+    if not c.ram[0x300 + s]: break
+    v = min(v + 0x2C, 0x042B)
+    sp = c.ram[0x3C0 + s] << 8 | c.ram[0x3A8 + s]
+    pos = (c.ram[0x348 + s] << 16) | (c.ram[0x330 + s] << 8) | c.ram[0x318 + s]
+    ok &= sp == v and pos == x + v and c.ram[0x3D8 + s] == c.ram[0x3F0 + s] == 0
+check("missile Lv1: speeds up $2C/256 px/f^2 to $042B, moving by it, straight", ok, (hex(v), hex(sp)))
+check("missile Lv1: 60 frames, then gone without exploding", frames == 61 and not missiles(c, range(0x68, 0x6A)), frames)
+for lv, life in ((1, 84), (2, 108)):
+    c = mcpu(lv); fire(c); s = missiles(c)[0]; frames = 0
+    while c.ram[0x300 + s] and frames < 200:
+        c.ram[0x348 + s], c.ram[0x330 + s], c.ram[0x378 + s] = 0, 0x80, 0x80
+        ai(c, s); frames += 1
+    check(f"missile Lv{lv + 1}: {life} frames", frames == life + 1, frames)
+# Lv3 volley: Shoot.cpp offsets (facing right: (+6,+1), (0,-8), (-4,-1) from Quote's centre,
+# 4 px below MM4's origin), the three accelerations in turn, drifting away from the centre line
+c = mcpu(2); fire(c)
+spots = sorted(((c.ram[0x330 + s] - 0x40, c.ram[0x378 + s] - 0x84, c.ram[0x4C8 + s], c.ram[0x3F0 + s] >> 7) for s in missiles(c)))
+check("missile Lv3: three from Shoot.cpp's spots", [(dx, dy) for dx, dy, _, _ in spots] == [(-4, -1), (0, -8), (6, 1)], spots)
+check("missile Lv3: accelerations 0x80, 0x40, 0x33 x 25/36 in turn", sorted(a for _, _, a, _ in spots) == [0x12, 0x16, 0x2C], spots)
+check("missile Lv3: drifts away from Quote's centre line (below: down)", [up for _, _, _, up in spots] == [1, 1, 0], spots)
+# up / down (down only in the air)
+c = mcpu(0); fire(c, held=0x08); s = missiles(c)[0]
+check("missile up: from (+1,-8), anim up", (c.ram[0x330 + s] - 0x40, c.ram[0x378 + s] - 0x84, c.ram[0x558 + s]) == (1, -8, 0x5A))
+c = mcpu(1); c.ram[0x30] = 1; fire(c, held=0x04); s = missiles(c)[0]
+check("missile down (in the air): from (+1,+8), fat Lv2 anim down", (c.ram[0x330 + s] - 0x40, c.ram[0x378 + s] - 0x84, c.ram[0x558 + s]) == (1, 8, 0x60))
+# out of ammo: Cave Story's click, nothing fired
+c = mcpu(0, ammo=0); fire(c)
+check("missile: no ammo, no missile (a click)", missiles(c) == [] and c.sounds == [0x29], c.sounds)
+# a wall ahead: explodes there
+c = mcpu(0); fire(c); s = missiles(c)[0]
+c.stubs[SYM["Terrain_ProbeHorizontal"]] = lambda c: c.ram.__setitem__(0x10, 0x10)
+ai(c, s)
+check("missile: a wall ahead -> explosion", c.ram[0x558 + s] == 0x68 and c.ram[0x450 + s] == 100 and c.ram[0x408 + s] == 3)
+# explosion: Cave Story frames 11/16/6 = 13/19/7 here; smoke 2 per 3rd Cave Story frame
+for lv, want, puffs in ((0, 13, 8), (1, 19, 12), (2, 7, 4)):
+    c = mcpu(lv); fire(c); s = missiles(c)[0]
+    c.y = s; c.x = 0x17; c.call(SYM["Quote_MisBoom"])
+    frames, hits = 0, 0
+    while c.ram[0x300 + s] and frames < 40:
+        ai(c, s); frames += 1
+        hits += c.ram[0x300 + s] != 0 and c.ram[0x528 + s] >> 7
+    smoke = [k for k in range(8, 24) if c.ram[0x300 + k] == 2 and 0x64 <= c.ram[0x558 + k] <= 0x69]
+    check(f"explosion Lv{lv + 1}: {want} frames, {puffs} smoke puffs", (frames, len(smoke)) == (want, puffs), (frames, len(smoke)))
+    check(f"explosion Lv{lv + 1}: can hurt on 5 of every 6 frames (Cave Story's)", hits == want - 1 - (want - 1) // 6, hits)
+# pickups: weapon energy = missiles with a Cave Story weapon equipped (3 large, 1 small, at most 10)
+def pickup(a0, kind, ammo):
+    c = mcpu(0, ammo); c.ram[0xA0], c.ram[QARG] = a0, kind
+    c.call(SYM["Quote_MisPickup"]); return c.ram[0x0F], c.sram[AMMO - 0x6000]
+check("pickup: large capsule = 3 missiles, small = 1, at most 10, any Cave Story weapon",
+      [pickup(0, 0x1C, 2), pickup(6, 0x1D, 2), pickup(4, 0x1C, 9)] == [(1, 5), (1, 3), (1, 10)])
+check("pickup: with Rush/Wire/Balloon equipped MM4 refills them", [pickup(w, 0x1C, 2) for w in (1, 12)] == [(0, 2), (0, 2)])
 
 # xkas assembles an undefined label as $0000 without a word: the bank $46 jump table
 # must point at real routines

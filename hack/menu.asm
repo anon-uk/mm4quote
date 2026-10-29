@@ -492,11 +492,23 @@ Menu_Draw:
   INX
   CPX #$05
   BNE -
-  ; ammo: unlimited for every weapon so far
+  ; ammo: the Missile Launcher's count / 10 (missile.asm), else unlimited ("--/--")
   LDA #({NT1}+{MENU_LV_ROW}*32+{MENU_AMMO_COL})>>8
   LDX #({NT1}+{MENU_LV_ROW}*32+{MENU_AMMO_COL})&$FF
   LDY #$05
   JSR Menu_QHead
+  LDY {QMARM}
+  LDA Menu_ArmsWeapon,y
+  CMP #$06
+  BNE .nolimit
+  LDA $6008
+  JSR Menu_QNum2
+  LDA Menu_Slash
+  JSR Menu_QByte
+  LDA #10
+  JSR Menu_QNum2
+  JMP .desc
+.nolimit:
   LDA Menu_Dash
   JSR Menu_QByte
   JSR Menu_QByte
@@ -505,6 +517,7 @@ Menu_Draw:
   LDA Menu_Dash
   JSR Menu_QByte
   JSR Menu_QByte
+.desc:
   ; description: the item's name, or "LVn EXP e/n" for a weapon
   LDA #({NT1}+{MENU_DESC_ROW}*32+2)>>8
   LDX #({NT1}+{MENU_DESC_ROW}*32+2)&$FF
