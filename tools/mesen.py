@@ -61,6 +61,10 @@ emu.addEventCallback(function()
         if stuck > 8 and (t // 20) % 2 == 1 then pad.a = true end
         return
       end
+    elseif s[1] == "chr" then
+      local t = {}
+      for a = s[3], s[4] do t[#t + 1] = string.format("%02x", emu.read(a, emu.memType.nesChrRam)) end
+      print("CHR " .. s[2] .. " " .. table.concat(t)); i = i + 1
     elseif s[1] == "snap" then
       print("SNAP " .. s[2] .. " " .. hex(emu.takeScreenshot())); i = i + 1
     elseif s[1] == "read" then
@@ -75,10 +79,12 @@ end, emu.eventType.endFrame)
 
 class Result:
     def __init__(self, out, code):
-        self.code, self.log, self.shots, self.reads = code, out, [], {}
+        self.code, self.log, self.shots, self.reads, self.chr = code, out, [], {}, {}
         for line in out.splitlines():
             if m := re.match(r"SNAP (\S*) ([0-9a-f]+)$", line):
                 self.shots.append((m[1], Image.open(io.BytesIO(bytes.fromhex(m[2]))).convert("RGB")))
+            elif m := re.match(r"CHR (\S+) ([0-9a-f]*)$", line):
+                self.chr[m[1]] = bytes.fromhex(m[2])
             elif m := re.match(r"READ (\S+) (.*)$", line):
                 self.reads[m[1]] = [int(v) for v in m[2].split(",")]
         self.timeout = next((l[8:] for l in out.splitlines() if l.startswith("TIMEOUT ")), None)
@@ -120,6 +126,11 @@ class Run:
 
     def write(self, addr, value):
         self.steps.append(f'{{"write",{addr},{value}}}')
+        return self
+
+    def chr(self, label, start, end):
+        """CHR-RAM bytes start..end (PPU pattern memory) -> res.chr[label]"""
+        self.steps.append(f'{{"chr","{label}",{start},{end}}}')
         return self
 
     def start_stage(self, name, checkpoint=0):

@@ -150,6 +150,14 @@ Quote_ShotAI:
   BEQ +
   JMP Quote_CrystalAI
 +
+  LDA $0558,x                   ; Fireball (weapons.asm)
+  CMP #$53
+  BCC +
+  CMP #$56
+  BCS +
+  LDA #$01                      ; -> Quote_FireballAI
+  JMP Quote_Bank46
++
   DEC $0480,x
   BNE .live
   JMP Obj_Delete

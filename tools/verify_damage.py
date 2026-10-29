@@ -1,16 +1,16 @@
 # Mesen verification of Phase 8 damage (no weaknesses): at each of the 8 bosses, fire
 # and record how much the boss's HP drops per hit. Quote's HP and the weapon's level
 # are re-applied every frame (getting hurt would otherwise drain EXP and drop the level).
-#   python3 -I tools/verify_damage.py [stage ...]          (~6 min for all 8)
+#   python3 -I tools/verify_damage.py [stage ...]          (~8 min for all 8)
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from mesen import Run
 from emu import STAGES
 
-CS = {0: (1, 2, 4), 1: (4, 6, 8)}           # Polar Star; slot 1 (still MM4's weapon) as Snake
-CASES = [(0, 2), (1, 2)]                    # (weapon, level) on every boss
-EXTRA = [(0, 0), (0, 1)]                    # ... and on the first boss only
-FRAMES = 900
+CS = {0: (1, 2, 4), 1: (4, 6, 8), 2: (2, 3, 3)}  # Polar Star; slot 1 (still MM4's weapon) as Snake; Fireball
+CASES = [(0, 2), (1, 2), (2, 0)]                    # (weapon, level) on every boss
+EXTRA = [(0, 0), (0, 1), (2, 2)]                    # ... and on the first boss only
+FRAMES = 1500                               # bosses can dodge for a while
 fails = 0
 
 def check(name, ok, detail=""):

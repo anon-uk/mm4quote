@@ -123,6 +123,24 @@ CRYSTALS = {f"exp{i}": (i * 16, 16) for i in (0, 2, 4)}     # 3 of the 6 spin fr
 CRYSTAL_PAL = {4: 3, 3: 1}         # light orange -> pale yellow, orange edge -> black (palette 1)
 EXTRA_ANIMS[0x4A] = (4, list(CRYSTALS))
 
+# Phase 8 weapons: their bullets use the weapon page, sprite tiles $90-$9F (PPU $1900),
+# which MM4 reloads per weapon (graphics set $30 + weapon, bank $28). A weapon whose
+# levels look different gets one 16-tile page per look; weapons.asm streams the right
+# page in when the level changes. Pages go in bank WEAPON_BANK from $8000.
+WEAPON_BANK = 0x46
+WEAPON_TILE0 = 0x90
+# Fireball (Bullet.pbm): Lv1 4 spin frames; Lv2/3 3 frames. Palette 0 = the weapon's
+# colours: 2 white, 3 the level's fire colour (weapons.asm sets it).
+FIRE_PAL = {5: 2, 10: 3, 11: 3, 9: 2, 8: 3}
+WEAPON_PAGES = {            # page -> frames (name -> Bullet.pbm cell)
+    "fire1": {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)},
+    "fire2": {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)},
+}
+# $53-$60 all point at one dummy anim in MM4's bank: free
+EXTRA_ANIMS[0x53] = (1, [f"fire1_{i}" for i in range(4)])          # Lv1 (mirrored when facing right)
+EXTRA_ANIMS[0x54] = (1, [f"fire2_{i}" for i in range(3)])          # Lv2/3 moving left
+EXTRA_ANIMS[0x55] = (1, [f"fire2_{i}" for i in (2, 1, 0)])         # Lv2/3 moving right (spins back, unmirrored)
+
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark
 # palette 1 = MM4's shared face palette: 1 black, 2 white ($30), 3 skin ($37)
@@ -249,6 +267,26 @@ def main():
         x0 = (min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2      # centre each frame
         y0 = (min(y for _, y in pts) + max(y for _, y in pts) + 1) // 2
         frames[name] = {(x - x0, y - y0): (0, CRYSTAL_PAL.get(c, 1)) for (x, y), c in pts.items()}
+
+    # weapon pages: their own tile numbering from WEAPON_TILE0, one page each
+    weapon_lists, weapon_pages = {}, {}
+    for page, cells in WEAPON_PAGES.items():
+        ids, data = {}, []
+        def wtile(rows):
+            for variant, bits in ((rows, 0), (hflip(rows), 0x40), (vflip(rows), 0x80), (vflip(hflip(rows)), 0xC0)):
+                if variant in ids:
+                    i, f = ids[variant]
+                    return i, f ^ bits
+            if len(data) >= 16:
+                sys.exit(f"quote2chr: weapon page {page} needs more than 16 tiles")
+            ids[rows] = (WEAPON_TILE0 + len(data), 0)
+            data.append(rows)
+            return ids[rows]
+        for name, (bx, by) in cells.items():
+            px = {(x - 8, y - 8): (FIRE_PAL[bullets.px(bx + x, by + y)], 0)
+                  for y in range(16) for x in range(16) if bullets.px(bx + x, by + y)}
+            weapon_lists[name] = [(t, 0 | f, dy, dx) for dx, dy, rows in tiles_from(px, 0) for t, f in [wtile(rows)]]
+        weapon_pages[page] = data
 
     tile_ids, tile_data = {}, []        # rows -> (slot, flip bits)
     slots = free_tile_slots(m)
@@ -377,7 +415,7 @@ def main():
 
         return copy, frame_id, sum(r[1] - r[0] for r in runs)
 
-    copy, frame_id, spare = merge_bank(0x0D, POSE_MAP, EXTRA_ANIMS, sprite_lists)
+    copy, frame_id, spare = merge_bank(0x0D, POSE_MAP, EXTRA_ANIMS, {**sprite_lists, **weapon_lists})
     # cutscenes: Mega Man's standing / arms-raised poses in bank $0B (anims $23/$24)
     cut_frames = {n: sprite_lists[n] for n in sorted(set(CUTSCENE_POSES.values()))}
     cut_copy, _, cut_spare = merge_bank(0x0B, CUTSCENE_POSES, {}, cut_frames)
@@ -426,6 +464,21 @@ def main():
         v, a = dffa(t)
         if v == 0x0B:
             L += [f"bank ${0x3E if a < 0xE000 else 0x3F:02X}", f"org ${a:04X}", f"  db ${CUT_BANK:02X}"]
+    L += ["", f"; weapon tile pages (bank ${WEAPON_BANK:02X}), streamed into sprite tiles ${WEAPON_TILE0:02X}+",
+          f"bank ${WEAPON_BANK:02X}"]
+    for k, (page, data) in enumerate(weapon_pages.items()):
+        L += [f"org ${0x8000 + k * 0x100:04X}", f"Quote_Page_{page}:"]
+        for rows in data:
+            L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(rows)))
+        L.append(f"define PAGE_{page.upper()}_TILES {len(data)}")
+    L += ["Quote_PagesEnd:"]
+    # graphics set $32 (weapon 2 = Fireball): its static page is Lv1's
+    vrom28 = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
+    sp = vrom28(0xB800 + 0x32) | vrom28(0xB870 + 0x32) << 8
+    others = {vrom28(0xB800 + k) | vrom28(0xB870 + k) << 8 for k in range(0x70) if k != 0x32}
+    assert sp not in others and vrom28(sp) & 0x80, "graphics set $32 is shared or has a palette"
+    L += ["", "; graphics set $32 (weapon 2, Fireball): bank, pages, source page, PPU page",
+          "bank $28", f"org ${sp + 1:04X}", f"  db ${WEAPON_BANK:02X}, $01, $80, $19"]
     L += ["", "; Quote's colours as the buster palette (outline, light, dark)"]
     for bank, addr in ((0x3C, 0x9B04),):
         L += [f"bank ${bank:02X}", f"org ${addr:04X}", "  db " + ", ".join(f"${c:02X}" for c in QUOTE_BUSTER_PAL)]

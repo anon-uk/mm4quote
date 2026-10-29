@@ -18,3 +18,25 @@
 - Here: a shot's remaining hits live in `$0450,y` (enemy HP, unused for shots; `Obj_DeleteY` clears it). `$3A830C` (was `JSR Obj_DeleteY`) calls `Quote_ShotHitStub` (fixed bank `$FFF4`) → far call 6 → `Quote_ShotHit`: 0 = delete (every MM4 shot and the Polar Star), else count down.
 - **Kept from MM4:** bosses' hit invulnerability (`Enemy_TakeDamage`, `$05B8`). A multi-hit bullet still spends a hit each frame it touches an invulnerable boss, so through a boss it does one hit's damage. Without this, multi-hit weapons would kill a 28-HP boss in one shot.
 - Tests: `tools/test_weapons.py` (CPU), `tools/verify_multihit.py` (Mesen).
+
+## Fireball, weapon 2 (done)
+From CSE2 `ShootBullet_FireBall` / `ActBullet_FireBall`, 50 → 60 fps (speeds ×5/6, accelerations ×25/36, times ×6/5):
+
+| | Cave Story | Here |
+|---|---|---|
+| On screen | 2 / 3 / 4 (Lv1/2/3) | same |
+| Forward speed | 0x400 = 2 px/f | `$01.AB` = 1.67 px/f |
+| Up / Down throw | Y ∓0x5FF, X = Quote's X speed (+0x80 the way he faces when up) | ∓`$02.80`, Quote's signed speed ±`$35` |
+| Gravity / max fall | 85, 0x3FF | 30/256 px/f², 1.66 px/f |
+| Bounce | floor: up at 0x400; walls: turn round at 0x400 | same (converted); checked in that order, from last frame's contacts, gravity before the move |
+| Life | 100 frames, 2 hits | 121 frames, 2 hits |
+| Damage | 2 / 3 / 3 | same |
+| Map box | 4×2 (Lv1), 4×4 (Lv2/3) half-sizes, one centre probe each way | walls: probe sets `$1E/$1F` (±4); floor/ceiling: RAM probe sets `$3E/$3F` (±2 / ±4) |
+| Can't-hurt target | bullet vanishes | vanishes (all Cave Story weapons; MM4's still bounce) |
+
+- **Graphics:** Lv1 (15 tiles) and Lv2/3 (12 tiles) each get a weapon page in bank `$46`. MM4's menu loads graphics set `$32` (now Lv1's page) into sprite tiles `$90-$9F`; `Quote_EquipGfx` notes it, and `Quote_WeaponFrame` (every frame from the HUD) streams the level's page through MM4's NMI PPU queue (`$0780`, 32 bytes a frame) when it differs. Anims `$53` (Lv1, mirrored by facing), `$54`/`$55` (Lv2/3 left / right: Cave Story spins them the other way rather than mirroring).
+- **Colours:** palette 0 (Quote's weapon palette, table `$3C9B04`): `0F 30 27`; the fire colour is set per level, `$27` orange at Lv1, `$21` light blue at Lv2/3. Quote's shirt takes the same colour, as MM4's weapon recolour does.
+- **HUD / EXP:** `Quote_CSReady` marks converted weapons. They show Lv/EXP (not MM4's energy) and lose EXP when Quote is hurt, as in Cave Story.
+- **Menu:** MM4's menu still shows MM4's names; the Fireball is slot 12 (down, down, right, up from the top). Phase 11 replaces the menu.
+- **Not copied:** the Lv2/3 trail sparks (decoration), breaking when squeezed between two surfaces in one frame, and the exact hit box against enemies (Lv1 uses MM4 hit shape 4, Lv2/3 shape 0; Cave Story's Lv1 box is taller). The bounce plays MM4's buster sound.
+- Tests: `tools/verify_fireball.py` (Mesen: menu equip, speed, bounce, lifetime, limits, tiles, palettes, HUD/EXP), `tools/verify_damage.py` (Fireball on all bosses), `tools/test_weapons.py` (vanish rule).

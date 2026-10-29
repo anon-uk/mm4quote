@@ -1,7 +1,7 @@
 ; Phase 5b: Cave Story-style HUD (docs/PHASE5.md)
 ;
-;   y $10  [icon] Lv 2        (boss weapons: [icon] energy number)
-;   y $18  [=====EXP====]     (boss weapons: energy bar in the weapon's colours)
+;   y $10  [icon] Lv 2        (MM4's weapons: [icon] energy number)
+;   y $18  [=====EXP====]     (MM4's weapons: energy bar in the weapon's colours)
 ;   y $24  17                 HP number
 ;   y $2C  [=====HP=====]
 ;   y $3C, right: boss HP bar while MM4 shows one ($0132)
@@ -19,6 +19,8 @@ org Quote_Bank27End2
 ; Called from MM4's sprite build (Quote_HUDTramp), X/Y free, OAM index in $97.
 Quote_HUD:
   JSR Quote_SyncWeapon          ; weapon changed in the menu: its own level/EXP
+  LDA #$02                      ; -> Quote_WeaponFrame: palette / tiles for the level
+  JSR Quote_Bank46
   INC {QFR}
   LDX $97
   BNE +
@@ -42,8 +44,9 @@ Quote_HUD:
   STA $0A
   LDA #{HUD_ICON}
   JSR Quote_Spr
-  LDA $A0
-  BNE .energy
+  LDY $A0
+  LDA Quote_CSReady,y           ; Cave Story weapons: level and EXP
+  BEQ .energy
   LDA #{HUD_LV}
   JSR Quote_Spr
   LDY {QLV}

@@ -63,5 +63,13 @@ alive = [shot_hit(c) for _ in range(3)]
 check("a 3-hit shot survives 2 hits and goes on the 3rd", alive == [True, True, False], alive)
 check("far call puts the enemy's banks back and keeps X", c.banks == [0x3A, 0x20] and c.x == 0x17, (c.banks, c.x))
 
+# shots that hit what they can't hurt: Cave Story's vanish, MM4's (Rush, Wire...) bounce
+skip = {}
+for w in range(14):
+    c = CPU(banks=(0x3A, 0x20)); c.ram[0xA0] = w
+    c.call(SYM["Quote_Deflect"]); skip[w] = c.c
+check("Cave Story weapons vanish instead of bouncing off", all(skip[w] for w in range(9)), skip)
+check("Rush/Wire still bounce, Balloon as before", [skip[w] for w in range(9, 14)] == [0, 0, 0, 0, 1], skip)
+
 print("all passed" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

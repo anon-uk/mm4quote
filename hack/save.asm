@@ -84,6 +84,8 @@ Quote_Save:
 Quote_Title:
   TXA
   PHA
+  LDA #$FF                      ; weapon tile page unknown (weapons.asm)
+  STA {QTILES}
   JSR Quote_CopyMusic           ; Eyes of Flame -> battery RAM, where the boss theme reads it
   LDA #$2A
   JSR Sound_Play

@@ -24,6 +24,13 @@ define QCY  $05DC
 define QPT  $05DD               ; "+N" timer
 define QPN  $05DE               ; N
 define QFR  $05DF               ; frame counter (blinking)
+; Phase 8 weapons (weapons.asm)
+define QTILES $05E2             ; weapon tile page in PPU $1900 (index in bank $46), $FF = unknown
+define QTWANT $05E3             ; page being streamed in
+define QTPOS  $05E4             ; bytes of it sent so far
+define QB46   $05E5             ; Quote_Bank46: routine number
+define QVSET  $05E6             ; RAM terrain probe sets $3E (down, $05E6-8) and $3F (up, $05E9-B)
+define QYS    $05EC             ; Fireball: Y speed before the vertical move ($05EC-D)
 
 ; ---------------------------------------------------------------------------
 ; Fixed bank: MM4's HUD code moves to bank $27; its 125 bytes hold the stubs
@@ -70,13 +77,10 @@ Quote_ToCrystal:
 
 ; Player_TouchEnemy, Quote survived the hit (Y = enemy type)
 Quote_HurtStub:
-  LDA $A0
-  BNE .snd                      ; only the Polar Star loses EXP
   LDA $8413,y
   STA {QARG}
   LDA #$02                      ; -> Quote_LoseExp
   JSR Quote_FarCall
-.snd:
   LDA #$24                      ; MM4's hurt sound, as before
   JMP Sound_Play
 
@@ -135,9 +139,9 @@ Quote_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Quote_FarLo:
-  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire
 Quote_FarHi:
-  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8
 
 ; The explosion in slot X turns into a crystal ($04F8,x = its EXP).
 Quote_CrystalInit:
@@ -281,8 +285,11 @@ Quote_AddExp:
   LDA #$1F                      ; level up: MM4's 1-up/E-tank sound
   JMP Sound_Play
 
-; {QARG} = damage taken
+; {QARG} = damage taken. Cave Story weapons lose it (weapons.asm, Quote_CSReady).
 Quote_LoseExp:
+  LDY $A0
+  LDA Quote_CSReady,y
+  BEQ .rts
   JSR Quote_SyncWeapon
   LDA {QEXP}
   SEC

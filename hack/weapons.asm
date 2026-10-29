@@ -124,3 +124,563 @@ Quote_CSDamage:
   db 4, 8, 12                   ; Spur
 Quote_WeaponsEnd:
   warnpc $C000
+
+; ===========================================================================
+; Fireball ($A0 = 2), from CSE2 Shoot.cpp ShootBullet_FireBall and Bullet.cpp
+; ActBullet_FireBall, 50 -> 60 fps (speeds x5/6, accelerations x25/36, times x6/5):
+; * B fires; at most 2/3/4 on screen at Lv1/2/3. Up+B throws it up with Quote's own
+;   X speed, Down+B (in the air) throws it down; otherwise it flies forward.
+; * Speed 1.67 px/f; gravity 30/256 px/f^2, falling at most 1.66 px/f. It bounces
+;   off floors (up at 1.67 px/f) and walls, lives 121 frames and 2 hits.
+; * Lv1 orange, Lv2/3 blue (Quote's weapon palette, set per level). Each level's
+;   look has its own weapon tile page, streamed in when the level changes.
+; Not copied: Cave Story's Lv2/3 trail sparks (decoration only), and the break when
+; squeezed between floor and ceiling or two walls in the same frame.
+; ===========================================================================
+define FB_LV1  $53              ; anims (quote2chr.py): Lv1 spin (mirrored by facing)
+define FB_LV2L $54              ; Lv2/3 moving left
+define FB_LV2R $55              ; Lv2/3 moving right (spins the other way, not mirrored)
+define TILE_CHUNK 32            ; tile bytes streamed per frame (2 tiles), well inside vblank
+
+; --- bank $3A ---------------------------------------------------------------
+bank $3A
+org $80A0                       ; Obj_UpdateAll: weapon 4's charged-shot path is unused now
+  db $FF                        ; (CMP #$04 -> CMP #$FF), freeing $80DB-$8107
+
+org $80DB
+; A shot that hits something it can't hurt: MM4 bounces it away (type 3); Cave
+; Story's bullets vanish (NpcHit.cpp). C set = skip the bounce (shot already deleted).
+Quote_Deflect:
+  LDA $A0
+  CMP #$0D
+  BEQ .skip                     ; Balloon: as MM4
+  CMP #$09
+  BCC .skip                     ; Cave Story weapons
+  CLC
+  RTS
+.skip:
+  SEC
+  RTS
+Quote_Free3AEnd:
+  warnpc $8108
+
+org $817D                       ; was LDA $A0 / CMP #$0D / BEQ $81B2
+  JSR Quote_Deflect
+  BCS $81B2
+  NOP
+
+; --- bank $3C ---------------------------------------------------------------
+bank $3C
+org $91ED                       ; Player_FireWeapon, weapon 2
+  db Quote_CSFireTramp
+org $91FB
+  db Quote_CSFireTramp>>8
+
+org $97AD                       ; menu closed: MM4 loads the weapon's graphics set $30+$A0
+  JSR Quote_EquipGfx
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+
+org Quote_BusterEnd             ; rest of the old buster body
+Quote_CSFireTramp:
+  LDA #$07                      ; -> Quote_CSFire
+  JMP Quote_FarCall
+Quote_EquipGfx:
+  LDA $A0
+  ORA #$30
+  TAX
+  JSR $DA05
+  LDA #$00                      ; the set's page is the weapon's first one
+  STA {QTILES}
+  RTS
+Quote_Bank3CEnd:
+  warnpc $8DD4
+
+; --- fixed banks: data only ---------------------------------------------------
+bank $3E
+org $D6DC                       ; terrain probe sets $3E/$3F (unused) -> RAM {QVSET}, set per object
+  db $E6, $E9
+org $D71C
+  db $05, $05
+bank $3F
+org $FAC0                       ; Weapon_HitTest: slots 1-4 for weapon 2
+  db $04
+bank $3C
+org $9B0C                       ; weapon 2's player palette: outline, white, fire colour
+  db $0F, $30, $27
+
+; --- bank $27 -----------------------------------------------------------------
+bank $27
+org Quote_WeaponsEnd
+
+; Player_FireWeapon for the Cave Story weapons in slots 1-8
+Quote_CSFire:
+  LDA $A0
+  CMP #$02
+  BNE +
+  LDA #$00                      ; -> Quote_FireballFire
+  JMP Quote_Bank46
++
+  RTS
+
+; Run routine A of Quote46_Table with bank $46 at $8000, then the caller's $8000
+; bank again. X preserved; A, Y not.
+Quote_Bank46:
+  STA {QB46}
+  ASL
+  ADC {QB46}                    ; x3: a JMP each
+  STA {QPTR}
+  LDA #Quote46_Table>>8
+  STA {QPTR}+1
+  LDA $F5
+  PHA
+  LDA #$46
+  STA $F5
+  JSR Bank_Apply
+  JSR .go
+  PLA
+  STA $F5
+  JMP Bank_Apply
+.go:
+  JMP ({QPTR})
+; 1 = the slot already works as its Cave Story weapon (HUD shows Lv/EXP, hits drain EXP)
+Quote_CSReady:
+  db 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+Quote_Weapons2End:
+  warnpc $C000
+
+; --- bank $46: weapon code (tile pages from $8000, quote2chr.py) --------------
+bank $46
+org $8800
+Quote46_Table:                  ; entries must stay at $8800 + 3n
+  JMP Quote_FireballFire        ; 0
+  JMP Quote_FireballAI          ; 1
+  JMP Quote_WeaponFrame         ; 2
+
+; X = 0 (player)
+Quote_FireballFire:
+  LDA $14
+  AND #$40
+  BNE .go                       ; B newly pressed
+.rts:
+  RTS
+.go:
+  JSR Quote_SyncWeapon
+  LDA #$00
+  STA $00                       ; shots alive
+  STA $01                       ; a free slot
+  LDY #$04
+.scan:
+  LDA $0300,y
+  BEQ .free
+  INC $00
+  BNE .next
+.free:
+  STY $01
+.next:
+  DEY
+  BNE .scan
+  LDA {QLV}
+  CLC
+  ADC #$02                      ; 2/3/4 on screen
+  CMP $00
+  BEQ .rts
+  BCC .rts
+  LDY $01
+  BEQ .rts
+
+  LDA #$00                      ; $02 = 0 forward, 1 up, 2 down
+  STA $02
+  LDA $30
+  CMP #$02
+  BCS .aimed                    ; only standing/walking/jumping can aim
+  LDA $16
+  AND #$08
+  BEQ .notup
+  LDA #$01
+  BNE .set
+.notup:
+  LDA $30
+  BEQ .aimed                    ; down only in the air
+  LDA $16
+  AND #$04
+  BEQ .aimed
+  LDA #$02
+.set:
+  STA $02
+.aimed:
+  ; X speed as signed $04 (lo) / $05 (hi), Y speed $06/$07
+  LDA $02
+  BNE .vert
+  LDA #$AB                      ; forward: 1.67 px/f the way Quote faces
+  STA $04
+  LDA #$01
+  STA $05
+  LDA $31
+  CMP #$01
+  BEQ +
+  JSR .negx
++
+  LDA #$00
+  STA $06
+  STA $07
+  BEQ .spawn
+.vert:
+  LDA {QX_LO}                   ; up/down: Quote's own X speed...
+  STA $04
+  LDA {QX_HI}
+  STA $05
+  LDA #$80                      ; down: 2.5 px/f
+  STA $06
+  LDA #$FD
+  STA $07
+  LDA $02
+  CMP #$01
+  BNE .spawn
+  LDA #$80                      ; up: 2.5 px/f...
+  STA $06
+  LDA #$02
+  STA $07
+  LDA #$35                      ; ...and 0.21 px/f more the way Quote faces
+  LDX $31
+  CPX #$01
+  BEQ +
+  LDA #$CB
+  CLC
+  ADC $04
+  STA $04
+  LDA $05
+  ADC #$FF
+  STA $05
+  JMP .spawn
++
+  CLC
+  ADC $04
+  STA $04
+  LDA $05
+  ADC #$00
+  STA $05
+
+.spawn:
+  LDX #$00
+  LDA #{FB_LV1}
+  JSR $F452                     ; at the player: position, flags, anim (slot Y)
+  LDA #$02
+  STA $0300,y
+  LDA #121
+  STA $0480,y                   ; lifetime
+  LDA #$02
+  STA $0450,y                   ; hits
+  LDA #$00
+  STA $0468,y                   ; contacts / moved
+  STA $03A8,y
+  STA $03C0,y
+  LDA #$04                      ; hit shape: Lv1's box is bigger (see docs/PHASE8.md)
+  LDX {QLV}
+  BEQ +
+  LDA #$00
++
+  STA $0408,y
+  LDA $06
+  STA $03D8,y
+  LDA $07
+  STA $03F0,y
+  LDA #$01                      ; direction: by the X speed's sign (0 = right)
+  LDX $05
+  BPL +
+  JSR .negx
+  LDA #$02
++
+  STA $0420,y
+  LDA $04
+  STA $03A8,y
+  LDA $05
+  STA $03C0,y
+  LDX #$00
+  ; sprite: Lv1 faces its way; Lv2/3 never mirror and pick the anim instead
+  LDA $0528,y
+  AND #$BF
+  LDX {QLV}
+  BNE .lv23
+  LDX $0420,y
+  CPX #$01
+  BNE +
+  ORA #$40
++
+  STA $0528,y
+  JMP .pos
+.lv23:
+  STA $0528,y
+  TYA
+  TAX
+  LDA #{FB_LV2L}
+  LDY $0420,x
+  CPY #$01
+  BNE +
+  LDA #{FB_LV2R}
++
+  JSR Obj_SetAnim
+  TXA
+  TAY
+.pos:
+  ; spawn offsets (CS's from Shoot.cpp, +4 px down for MM4's player origin)
+  LDX $02
+  LDA Quote_FbDX,x
+  LDX $31
+  CPX #$01
+  BEQ +
+  EOR #$FF
+  CLC
+  ADC #$01
++
+  STA $00
+  CLC
+  ADC $0330,y
+  STA $0330,y
+  LDA $00
+  BMI .left
+  LDA $0348,y
+  ADC #$00
+  JMP .setx
+.left:
+  LDA $0348,y
+  ADC #$FF
+.setx:
+  STA $0348,y
+  LDX $02
+  LDA $0378,y
+  CLC
+  ADC Quote_FbDY,x
+  STA $0378,y
+  LDX #$00
+  LDA #$21                      ; MM4's buster sound
+  JMP Sound_Play
+
+; $04/$05 = |$04/$05|
+.negx:
+  LDA $04
+  EOR #$FF
+  CLC
+  ADC #$01
+  STA $04
+  LDA $05
+  EOR #$FF
+  ADC #$00
+  STA $05
+  RTS
+
+Quote_FbDX:
+  db 6, 4, 4                    ; forward, up, down (facing right; mirrored for left)
+Quote_FbDY:
+  db 6, -4, 12
+
+; Type 2 AI for Fireball objects (X = slot), via Quote_ShotAI
+Quote_FireballAI:
+  DEC $0480,x
+  BNE +
+  JMP Obj_Delete
++
+  LDA $0468,x
+  BMI .move
+  ORA #$80                      ; first frame: Cave Story only sets the speeds
+  STA $0468,x
+  RTS
+.move:
+  ; last frame's contacts, as Cave Story: floor, else left wall, else right wall
+  AND #$08
+  BEQ .nofloor
+  LDA #$AB                      ; bounce up at 1.67 px/f
+  STA $03D8,x
+  LDA #$01
+  STA $03F0,x
+  BNE .gravity
+.nofloor:
+  LDA $0468,x
+  AND #$01
+  BEQ .noleft
+  LDA #$01                      ; off a wall on the left: go right
+  BNE .bounce
+.noleft:
+  LDA $0468,x
+  AND #$04
+  BEQ .gravity
+  LDA #$02
+.bounce:
+  STA $0420,x
+  LDA #$AB
+  STA $03A8,x
+  LDA #$01
+  STA $03C0,x
+.gravity:
+  ; before moving, as Cave Story: 30/256 px/f^2, at most 1.66 px/f down
+  LDA $03D8,x
+  SEC
+  SBC #$1E
+  STA $03D8,x
+  LDA $03F0,x
+  SBC #$00
+  STA $03F0,x
+  BPL .gok
+  CMP #$FE
+  BCC .clamp
+  BNE .gok
+  LDA $03D8,x
+  CMP #$56
+  BCS .gok
+.clamp:
+  LDA #$56
+  STA $03D8,x
+  LDA #$FE
+  STA $03F0,x
+.gok:
+  LDA #$80
+  STA $0468,x                   ; contacts cleared
+
+  ; walls: one probe 4 px out (sets $1E/$1F)
+  LDA $03A8,x
+  ORA $03C0,x
+  BEQ .vertical
+  LDY #$1E
+  JSR Obj_MoveHorizontal
+  BCC .vertical
+  LDA #$04                      ; wall on the right...
+  LDY $0420,x
+  CPY #$01
+  BEQ +
+  LDA #$01                      ; ...or on the left
++
+  ORA $0468,x
+  STA $0468,x
+
+.vertical:
+  ; floor/ceiling: one probe 2 px (Lv1) or 4 px (Lv2/3) out, via RAM sets $3E/$3F
+  LDA #$02
+  LDY $0558,x
+  CPY #{FB_LV1}
+  BEQ +
+  LDA #$04
++
+  STA {QVSET}+1
+  EOR #$FF
+  CLC
+  ADC #$01
+  STA {QVSET}+4
+  LDA #$00
+  STA {QVSET}
+  STA {QVSET}+2
+  STA {QVSET}+3
+  STA {QVSET}+5
+  LDA $03D8,x
+  STA {QYS}
+  LDA $03F0,x
+  STA {QYS}+1
+  LDA $99
+  PHA
+  LDA #$00                      ; gravity was applied above
+  STA $99
+  LDY #$3E
+  JSR Obj_MoveVertical
+  PLA
+  STA $99                       ; (PLA keeps C)
+  BCC .air
+  LDA $0468,x                   ; landed
+  ORA #$08
+  STA $0468,x
+  BNE .sound
+.air:
+  LDA {QYS}                     ; no floor: keep the speed (MM4 resets it on a ceiling;
+  STA $03D8,x                   ; Cave Story just holds the bullet under it)
+  LDA {QYS}+1
+  STA $03F0,x
+.sound:
+  LDA $0468,x
+  AND #$0D
+  BEQ .look
+  LDA #$21                      ; Cave Story plays the fire sound on each bounce
+  JSR Sound_Play
+
+.look:
+  LDA $0558,x
+  CMP #{FB_LV1}
+  BEQ .rts                      ; Lv1: MM4 mirrors it by the move direction
+  LDA $0528,x
+  AND #$BF
+  STA $0528,x
+  LDA #{FB_LV2L}
+  LDY $0420,x
+  CPY #$01
+  BNE +
+  LDA #{FB_LV2R}
++
+  CMP $0558,x
+  BEQ .rts
+  JMP Obj_SetAnim
+.rts:
+  RTS
+
+; Every frame from the HUD: the equipped weapon's palette and tile page for its level
+Quote_WeaponFrame:
+  LDA $A0
+  CMP #$02
+  BNE .rts                      ; only the Fireball changes look by level so far
+  LDY {QLV}
+  LDA Quote_FirePal,y
+  CMP $0613
+  BEQ +
+  STA $0613
+  STA $0633
+  LDA #$FF
+  STA $18                       ; NMI: upload the palettes
++
+  LDA {QLV}
+  BEQ +
+  LDA #$01                      ; page 0 = Lv1, 1 = Lv2/3
++
+  CMP {QTILES}
+  BEQ .rts
+  CMP {QTWANT}
+  BEQ +
+  STA {QTWANT}
+  LDA #$00
+  STA {QTPOS}
++
+  LDA $19
+  BNE .rts                      ; MM4's PPU queue is in use this frame
+  LDA #$19                      ; PPU $1900 + position
+  STA $0780
+  LDA {QTPOS}
+  STA $0781
+  STA $00
+  LDA #{TILE_CHUNK}-1
+  STA $0782
+  LDA {QTWANT}
+  CLC
+  ADC #Quote_Page_fire1>>8
+  STA $01
+  LDY #$00
+-
+  LDA ($00),y
+  STA $0783,y
+  INY
+  CPY #{TILE_CHUNK}
+  BNE -
+  LDA #$FF
+  STA $0783,y
+  STA $19
+  LDA {QTPOS}
+  CLC
+  ADC #{TILE_CHUNK}
+  STA {QTPOS}
+  BNE .rts
+  LDA {QTWANT}
+  STA {QTILES}                  ; whole page sent
+.rts:
+  RTS
+
+Quote_FirePal:
+  db $27, $21, $21              ; Lv1 orange, Lv2/3 light blue
+Quote_Bank46End:
+  warnpc $A000
