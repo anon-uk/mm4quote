@@ -1,7 +1,8 @@
 # Shovel Knight replacement: review proposal
 
-Status: preparation only; fight, music arrangement and ROM integration await user
-review required by [Claude's handoff](HANDOFF_CODEX.md). No boss AI, palette,
+Status: user approved the fight proposal and confirmed NSF track 4 on 2026-10-29.
+Art revision is in progress following the user's pose/colour correction; ROM
+integration has not started. See [Claude's handoff](HANDOFF_CODEX.md). No boss AI, palette,
 stage layout, game music or ROM build inputs have changed in this preparation.
 
 ## Proposed fight
@@ -38,21 +39,29 @@ python3 -I tools/shovel_preview.py SOURCE.png build/shovel/nes-color-preview.png
 ```
 
 The sprite ZIP supplied by the user contains the 560x3514 PNG described in the
-handoff. It was unpacked to ignored `build/shovel/source.png`. The generator
-removes only the sheet's green/teal cell backgrounds, trims empty borders and
-compresses the 34-pixel standing width to 32 pixels. Other selected poses fit
-within 32 pixels after trimming. It uses one palette per 8x8 piece, with no
-additional face/horn overlay sprites:
+handoff. It was unpacked to ignored `build/shovel/source.png`. The first preview
+incorrectly selected a back-facing frame as a jump. The user identified row 6
+as jump and row 7 as fall (source cells starting at Y175 and Y211); the revised
+preview has separate jump/fall poses using those cells.
+
+The revised generator removes sheet backgrounds, trims padding and limits width
+to 32 pixels. It preserves the source's defining colour roles: black outlines,
+deep-teal armour shadows, cyan armour, white visor/horn/shovel highlights, and
+orange horns/handle. Two palettes are used:
 
 - Body: `$0F / $1C / $2C` (black, deep teal, cyan).
-- Horns/shovel: `$0F / $30 / $27` (black, white, orange).
+- Accents: `$0F / $30 / $27` (black, white, orange).
 
-The reviewed poses are standing, two walking frames, jumping and shovel drop.
-Stand/walk need at most four sprites per scanline; jump/drop need three. This
-is a resource estimate, not an in-game flicker guarantee: Quote, shots, HUD and
-other effects still share the hardware limit of eight. Palette selection is a
-per-tile colour approximation; it loses some source highlights. The first wider
-study needed five sprites on a row and was revised before review.
+Instead of recolouring a whole 8x8 tile by its majority colour, masked accent
+pieces preserve white/orange pixels where blue pixels share a tile. A grid search
+reduces redundant pieces and puts outline-only/horn regions in one piece where
+possible. The current detailed study peaks at 7/8/8/7/6/5 sprites per scanline
+for stand/walk A/walk B/jump/fall/drop respectively. **This is an art study, not
+an integration-ready NES sprite layout.** Quote and shots still share the limit;
+further packing or small source-faithful sprite edits must reduce that cost before
+in-game validation. Do not claim the prior four-sprite budget for this revision.
+
+Revised review image: `build/shovel/nes-color-preview-v2.png`.
 
 Source art, NSF, WAV sample and preview PNG are intentionally untracked. This
 follows the handoff's asset-handling requirement; the generator is committed.
@@ -64,10 +73,10 @@ The supplied NSF reports Shovel Knight OST / Jake Kaufman, 51 tracks, VRC6.
 `build/shovel/track-04-preview.wav`. It is a rough NSF render for identification,
 including the expansion channels, not the final MM4 arrangement. Claude's earlier
 pitch match identified track 4 as the strongest candidate for Strike the Earth;
-user listening confirmation is still required. No reference WAV was attached in
+the user confirmed this is Strike the Earth on 2026-10-29. No reference WAV was attached in
 this session, so that earlier comparison was not independently repeated.
 
-After confirmation, arrange the lead/harmony/bass/drums for MM4's two pulses,
+Next, arrange the lead/harmony/bass/drums for MM4's two pulses,
 triangle and noise, folding the VRC6 voices into those parts. Preserve the boss
 music and its protected `$6100-$7522` RAM range. First measure encoded song size;
 prefer separate nonoverlapping storage if it fits. If it does not fit, explicitly

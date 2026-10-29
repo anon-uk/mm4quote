@@ -704,3 +704,23 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   pending review questions with local preview and audio links; no dependent
   boss AI or music arrangement coding before the requested confirmation.
   Committing/pushing only the generator, proposal and action log for handoff.
+
+## Shovel Knight art correction and approvals (2026-10-29)
+
+- User confirmed NSF track 4 and approved the fight proposal. They rejected the
+  jump pose and requested more even colours preserving defining details, then
+  specified image-one row 6 as jump and row 7 as fall. Recorded approvals; no
+  renewed fight/music confirmation is needed. Checked origin: no concurrent
+  updates since 796388b; existing task claim remains ours.
+- Re-inspected supplied sheet crops. Corrected jump from the back-facing Y508
+  cell to the user's Y175 pose, added the separate Y211 fall pose. Replaced
+  majority-tile quantization with semantic source-colour roles and masked white/
+  orange accents, retaining the visor, horn highlights, blue shading and shovel.
+- Initial detailed layer split peaked at 8/8/8/8/6/6 sprites per row. Added a
+  grid-alignment search and combined outline/horn-only tiles; revised peaks are
+  7/8/8/7/6/5. Generated the corrected v2 PNG successfully. This preserves details
+  but is NOT integration-ready: sprite-budget optimization with Quote/shots is
+  outstanding. No ROM/gameplay changes, no in-game verification claimed.
+- Updated proposal status, corrected pose/colour documentation and sprite-budget
+  limits. The generator/proposal/log are the only tracked edits; uploaded assets
+  and local preview remain ignored. Saving the revision for Claude and review.
