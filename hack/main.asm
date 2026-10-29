@@ -42,4 +42,5 @@ incsrc ../hack/gen/curly_gfx.asm
 incsrc ../hack/curly.asm        ; Curly in place of Eddie
 incsrc ../hack/rewards.asm      ; Phase 9: boss upgrades, reserve, barrier and stars
 
+incsrc ../hack/gen/shovel_gfx.asm
 incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot

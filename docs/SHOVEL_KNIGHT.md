@@ -1,11 +1,11 @@
 # Shovel Knight replacement: review proposal
 
-Status: the approved fight now has a first in-game AI prototype in
-`hack/shovel.asm`. This is not the completed Shovel Knight conversion: native
-Drill graphics/contact shape and damage remain temporary. Approved artwork,
-attack-specific hitboxes, name/portraits and stage music are not integrated yet.
-The user has approved the move proposal, source poses/colours and NSF track 4.
-See [Claude's handoff](HANDOFF_CODEX.md).
+Status: approved sprites and refined AI are integrated into the actual boss.
+All 14 poses render through atomic, prefetched CHR buffers under standard NES
+limits. Real shovel-tip contact is 4 damage; native body contact remains 8.
+Name/portraits and stage music are still pending. **Stage design and tileset
+mapping are assigned to Claude**, per the user; see
+[HANDOFF_CLAUDE_STAGE.md](HANDOFF_CLAUDE_STAGE.md).
 
 ## Proposed fight
 
@@ -102,7 +102,7 @@ then requests music via `$FF6BC` (which stores `$D9` before queuing sound).
 Drill stage 2 selects track `$03`. This is a static disassembly/vanilla-ROM
 reading; dynamic music-selection verification remains part of implementation.
 Object `$7E` dispatches to `$38:B045` via the bank/pointer tables at
-`$3A85B3 / $3A8683 / $3A8753`; its original drawing bank is `$04`. No dispatch
+`$3A85B3 / $3A8683 / $3A8753`; its original drawing bank is `$0F` (the type-table address crosses into fixed bank `$3F`). No dispatch
 or music table has been patched during preparation.
 
 ## Animated movement/attack preview
@@ -190,3 +190,41 @@ Next implementation work: actual approved art and palettes with a verified
 sprite/CHR budget; real shovel attack shapes and proposed 4-damage attacks
 versus native body contact; intro/select name and portrait; then stage music
 integration. A labelled preview GIF is not evidence of any of those being done.
+
+
+## Integrated sprite and AI checkpoint
+
+Code build: `f1b8a476fad9def4fb8f9bcf80dba4b20064acbc`. The preceding
+prototype section is historical; native Drill stand-in art has now been replaced.
+
+- `tools/shovel2chr.py` packs the approved source poses; optional `SHOVEL_SHEET`
+  regenerates data, otherwise fresh builds retain committed generated assets.
+  Copyrighted character-sheet and NSF uploads are not included.
+- Bank `$4E` contains the loader, metadata and 5,184 CHR bytes. Bank `$4F`
+  contains buffer-specific metasprites, including a valid native spawn anim.
+  The correct object draw entry is fixed bank `$3F:$E078`.
+- Two 48-tile buffers use sprite tiles `$A0-$CF` and `$D0-$FF`. A 64-byte PPU
+  queue stream prepares an inactive buffer while the displayed frame remains
+  intact. Prefetch occurs during tells/recoveries. Ground timers wait for the
+  requested visible pose; airborne movement continues during streaming.
+- Transient cache fields `$60A7-$60AF` are outside protected music RAM. The early
+  HUD hook loads art during spawn/intro; the AI also services the stream.
+- Approach stops at close range before its tell; dash recovers at arena walls.
+  The three user-selected dash poses map to stance, ready and dash. Row-6 jump,
+  row-7 fall, normal-sized drop-ready shovel and the other approved poses render.
+- Only five repeated shaft pixels were removed from the extended swing to keep
+  its boss-only peak at eight sprites/scanline. Other defining details are retained.
+  Standard NES overlap/total-OAM limits still apply; no relaxed emulator setting
+  is required or enabled, and a flicker-free overlapping fight is not claimed.
+- Owned invisible type `$7F` shovel-tip boxes activate only with the matching
+  visible swing, descent or dash. They disappear outside attacks/after owner
+  deletion. Native body damage stays 8; reused tip damage is 4 in both native
+  and reward-aware contact tables.
+
+Final verification: nine CPU suites, **443 passing checks**. Mesen: graphics58,
+fight37, bossmusic2, menu29, Curly6 and all-stage starts17, **149 passing checks**.
+All poses are observed, packed CHR matches before display, every metasprite piece
+reaches OAM, palettes match the approved colours, actual tip/body collision damage
+is checked, and all seven weapons defeat the boss and earn the Whimsical Star.
+See `build/shovel/integration/*-final.log`, `graphics-final.log` and
+`fight-final.log`; earlier failed probes are retained separately.

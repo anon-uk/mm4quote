@@ -78,9 +78,10 @@ check("legacy save migration derives earned upgrades from existing boss bits", (
 c.call(SYM["Reward_New"])
 check("new game clears live upgrades without deleting existing saved rewards", tuple(rd(c, a) for a in (MASK, CAP, HP, FLAGS, MAX, STARS)) == (0, 0, 0, 0, 10, 0) and rd(c, SAVE + 1) == 255)
 
-contact_table = VANILLA[0x3A * 0x2000 + 0x413:0x3A * 0x2000 + 0x513]
+contact_table = bytearray(VANILLA[0x3A * 0x2000 + 0x413:0x3A * 0x2000 + 0x513])
+contact_table[0x7F] = 4  # approved Shovel Knight tip; every other native type unchanged
 copied = ROM[0x49 * 0x2000 + (SYM["Reward_ContactDamage"] & 0x1FFF):][:256]
-check("contact damage source is byte-identical to vanilla", copied == contact_table)
+check("contact damage matches vanilla except the approved shovel tip", copied == contact_table)
 enemy = next(i for i, v in enumerate(contact_table) if v == 4)
 
 

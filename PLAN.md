@@ -6,8 +6,8 @@ Reference: `CSE2/` (Cave Story decompilation; `src/MyChar.cpp`, `Shoot.cpp`, `Bu
 ## Current handoff (2026-10-29)
 
 Shovel Knight: approved move/pose previews now have a first tested AI prototype
-in Drill Man's slot (`hack/shovel.asm`). Native Drill art/contact are temporary;
-actual sprite/hitbox/name/music integration is pending. See
+in Drill Man's slot (`hack/shovel.asm`). Approved sprites and shovel-tip hitboxes
+are integrated and verified; name/portraits and stage music remain pending. See
 [SHOVEL_KNIGHT.md](docs/SHOVEL_KNIGHT.md).
 
 The progress and next-moves sections below contain historical plans. At commit
@@ -272,3 +272,7 @@ Each step ends with the unit tests plus `tools/test_mesen.py` (and that step's o
 6. **Quote on the cutscene and weapon-get screens** (still scrambled Mega Man); now checkable by screenshot.
 
 Main risk: CHR space for eight weapons' bullets and explosions. If it runs out, each weapon's tiles load only while it's equipped.
+
+Stage redesign and Plains tileset mapping are assigned to Claude by the user.
+See `docs/HANDOFF_CLAUDE_STAGE.md` and the supplied assets in `assets/plains/`;
+the initial Codex stage palette study is not approved or integrated.

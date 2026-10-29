@@ -17,6 +17,7 @@ else
   python3 -I tools/eyes_of_flame.py >/dev/null   # regenerates hack/gen/music.asm
   python3 -I tools/menu2chr.py build/menu_preview.png >/dev/null   # regenerates hack/gen/menu_gfx.asm
   python3 -I tools/curly2chr.py >/dev/null   # regenerates hack/gen/curly_gfx.asm
+  python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header

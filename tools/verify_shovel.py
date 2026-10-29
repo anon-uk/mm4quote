@@ -1,12 +1,14 @@
 """Mesen verification of the first Shovel Knight AI prototype.
-Native Drill graphics are stand-ins, not the completed approved sprite conversion.
+Approved sprites stream atomically; player HP/weapon supplies are fixtures.
 Player HP/weapon supplies are test fixtures; boss damage and clear paths are real.
 """
 import os,sys
 sys.path.insert(0,os.path.dirname(__file__))
 import mesen
+import json
 from mesen import Run
 fails=0
+mesen.LUA_HEAD=mesen.LUA_HEAD.replace('local steps, i, left, pad', 'local shovelSeen,shovelLast,shovelStable={},-1,0\nlocal steps, i, left, pad')
 mesen.LUA_HEAD=mesen.LUA_HEAD.replace('elseif s[1] == "write" then', '''elseif s[1] == "shovelHP" then
       emu.write(0x450+rd(0x146),s[2],emu.memType.nesDebug); i=i+1
     elseif s[1] == "shovelFight" then
@@ -27,6 +29,52 @@ mesen.LUA_HEAD=mesen.LUA_HEAD.replace('elseif s[1] == "write" then', '''elseif s
         print("READ combatMeta "..k..","..t..","..rd(0x300+k)..","..rd(0xBF)..","..rd(0xF0)..","..rd(0xF1)..","..rd(0x30))
         pad={};left=-1;i=i+1
       else return end
+    elseif s[1] == "shovelInspect" then
+      local p=rd(0x60A8)
+      if p==shovelLast then shovelStable=shovelStable+1 else shovelStable=0;shovelLast=p end
+      if p<14 and shovelStable>=2 and not shovelSeen[p] and rd(0x317)==0x7E then
+        shovelSeen[p]=true
+        local tag="pose"..p
+        print("READ "..tag.." "..rd(0x60AC)..","..rd(0x56F))
+        local bytes={}
+        local base=0x1A00+rd(0x60AC)*0x300
+        for a=base,base+767 do bytes[#bytes+1]=string.format("%02x",emu.read(a,emu.memType.nesChrRam)) end
+        print("CHR "..tag.." "..table.concat(bytes))
+        local o={}
+        for a=0x200,0x2FF do o[#o+1]=tostring(rd(a)) end
+        print("READ oam"..p.." "..table.concat(o,","))
+        print("SNAP "..tag.." "..hex(emu.takeScreenshot()))
+      end
+      i=i+1
+    elseif s[1] == "shovelTouch" then
+      local found=false
+      local k=rd(0x146)
+      if s[2]=="tip" then
+        for child=8,22 do
+          if rd(0x300+child)==0x7F and (rd(0x480+k)==2 or rd(0x480+k)==8) then
+            local dir=rd(0x420+k)==1 and 1 or -1
+            emu.write(0x330,(rd(0x330+child)+dir*8)&255,emu.memType.nesDebug)
+            emu.write(0x348,rd(0x348+child),emu.memType.nesDebug)
+            emu.write(0x378,rd(0x378+child)-4,emu.memType.nesDebug)
+            found=true;break
+          end
+        end
+      elseif rd(0x480+k)==0 or rd(0x480+k)==3 then
+        emu.write(0x330,rd(0x330+k),emu.memType.nesDebug)
+        emu.write(0x348,rd(0x348+k),emu.memType.nesDebug)
+        emu.write(0x378,rd(0x378+k),emu.memType.nesDebug)
+        found=true
+      end
+      if found then
+        print("READ contactSetup "..rd(0x330)..","..rd(0x378)..","..rd(0x480+k))
+        i=i+1
+      else
+        if left<0 then left=1800 end
+        left=left-1
+        if left<=0 then print("TIMEOUT contact setup");emu.stop(3);return end
+        return
+      end
+      left=-1
     elseif s[1] == "write" then''')
 
 def check(n,ok,d=''):
@@ -74,9 +122,50 @@ def weapon(w):
  check(f'weapon {w}: defeat awards the Drill clear bit and Whimsical Star',len(end)==2 and end[0]&4 and end[1]&2,end)
  res.save_grid(f'build/shots/shovel_weapon_{w}.png',cols=1)
 
+def graphics():
+ r=Run().goto_boss('drill')
+ for f in range(1800):
+  r.write(0xB0,0x9C).wait(1)
+  r.steps.append('{"shovelInspect"}')
+ r.chr('palette',0x10,0x1F,'nesPaletteRam')
+ res=r.go();check('sprite inspection completes in Mesen',res.code==0 and not res.timeout,res.timeout)
+ rom=open('build/mm4quote.nes','rb').read()[16:]
+ def rd(bank,a):return rom[bank*8192+(a&8191)]
+ for pose in range(14):
+  got=res.reads.get('pose'+str(pose),[])
+  check(f'pose {pose}: visible in the real fight',len(got)==2,got)
+  if len(got)!=2:continue
+  base=0x8850
+  addr=rd(0x4E,base+pose)|rd(0x4E,base+14+pose)<<8
+  n=rd(0x4E,base+28+pose)*64
+  expected=rom[0x4E*8192+(addr&8191):][:n]
+  check(f'pose {pose}: complete CHR before display',res.chr.get('pose'+str(pose),b'')[:n]==expected)
+  check(f'pose {pose}: correct buffer-specific animation',got[1]==1+2*pose+got[0])
+  oam=res.reads.get('oam'+str(pose),[]);tile0=0xA0+48*got[0]
+  count=sum(oam[i]<240 and tile0<=oam[i+1]<tile0+48 for i in range(0,len(oam),4))
+  check(f'pose {pose}: all metasprite pieces reach OAM',count==rd(0x4E,base+42+pose),(count,rd(0x4E,base+42+pose)))
+ pal=res.chr.get('palette',b'')
+ check('body and accent palettes match approved NES colours',pal[9:12]==bytes([15,28,44]) and pal[13:16]==bytes([15,48,39]),pal.hex())
+ res.save_grid('build/shots/shovel_actual_poses.png',cols=4)
+
+
+def contact():
+ for which,want in [('tip',24),('body',20)]:
+  r=Run().goto_boss('drill').write(0xB0,0x9C)
+  r.steps.append('{"shovelTouch","'+which+'"}')
+  r.until(0x30,6,limit=60,what='native contact hurt').read('hit',0xB0,0x6073,0x6076).snap('contact-'+which)
+  res=r.go()
+  check(which+': real native collision/hurt executes',res.code==0 and not res.timeout,res.timeout)
+  got=res.reads.get('hit',[])
+  check(which+': correct base damage with no reserve/star',len(got)==3 and got==[0x80|want,0,0],got)
+  res.save_grid('build/shots/shovel_contact_'+which+'.png',cols=1)
+
+
 args=sys.argv[1:] or ['moves','0','4','5','6','7','10','11']
 for arg in args:
  if arg=='moves':movement();movement(True)
+ elif arg=='graphics':graphics()
+ elif arg=='contact':contact()
  else:weapon(int(arg))
 print('all passed' if not fails else f'{fails} FAILED',flush=True)
 sys.exit(bool(fails))

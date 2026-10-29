@@ -1,8 +1,19 @@
 ; Shovel Knight AI prototype: native Drill slot, HP, damage and defeat pipeline.
-; Native graphics/contact box remain temporary until the approved art is packed.
+; Approved source art is streamed atomically through two boss-only pose buffers.
 ; Local state lives in this boss object's unused fields, never song battery RAM.
 ; $0480 state, $0468 timer, $0498 locked X, $04B0 arena ground Y,
 ; $04C8 remaining bounce, $04F8 intro-ready. Flat, unchanged Drill boss arena.
+define SK_REQ   $60A7
+define SK_DISP  $60A8
+define SK_CHUNK $60A9
+define SK_LOAD  $60AA
+define SK_BUF   $60AB
+define SK_VIEW  $60AC
+define SK_CACHE $60AD
+define SK_HINT  $60AE
+define SK_INIT  $60AF
+
+
 bank $3A
 org $8631                       ; object $7E AI bank
   db $4D
@@ -10,6 +21,14 @@ org $8701                       ; initial pointer low/high tables
   db Shovel_Init
 org $87D1
   db Shovel_Init>>8
+org $8632
+  db $4D
+org $8702
+  db Shovel_HitboxInit
+org $87D2
+  db Shovel_HitboxInit>>8
+org $8492                       ; reused Drill projectile = shovel hitbox, 4 damage
+  db $04
 
 bank $4D
 org $A000
@@ -31,10 +50,30 @@ Shovel_Init:
   LDA #60
   STA $0468,x
   JSR Shovel_Face
-  LDA #$2A
-  JMP Obj_SetAnim
+  LDA {SK_INIT}
+  BNE .loaded
+  JSR Shovel_GfxInit
+.loaded:
+  RTS
+
+Shovel_GfxInit:
+  LDA #1
+  STA {SK_INIT}
+  STA {SK_VIEW}
+  LDA #$FF
+  STA {SK_DISP}
+  STA {SK_LOAD}
+  STA {SK_CACHE}
+  LDA #0
+  STA {SK_REQ}
+  STA {SK_HINT}
+  STA {SK_CHUNK}
+  RTS
 
 Shovel_Tick:
+  JSR Shovel_SelectPose
+  JSR Shovel_Gfx
+  JSR Shovel_Attack
   LDA $04F8,x
   BNE .ready
   LDA $BF
@@ -46,6 +85,14 @@ Shovel_Tick:
   INC $04F8,x                   ; only the intro waits; damage never freezes AI
 .ready:
   LDA $0480,x
+  CMP #5
+  BEQ .air
+  LDA {SK_REQ}
+  CMP {SK_DISP}
+  BEQ .visible
+  RTS                            ; tells count only after their pose is visible
+.visible:
+  LDA $0480,x
   CMP #$05
   BEQ .air
   CMP #$00
@@ -56,6 +103,18 @@ Shovel_Tick:
 .air:
   JMP Shovel_Air
 .walk:
+  LDA $0330,x
+  SEC
+  SBC $0330
+  BCS .distance
+  EOR #$FF
+  CLC
+  ADC #1
+.distance:
+  CMP #48
+  BCS .advance
+  JMP Shovel_SwingTell
+.advance:
   LDA #$00
   STA $03A8,x
   LDA #$01
@@ -68,6 +127,13 @@ Shovel_Tick:
   LDA #$02
   STA $03C0,x
   JSR Shovel_MoveX
+  LDA $0330,x
+  CMP #24
+  BEQ .wallstop
+  CMP #232
+  BNE .timer
+.wallstop:
+  JMP Shovel_DashRecover
 .timer:
   DEC $0468,x
   BEQ .next
@@ -88,18 +154,15 @@ Shovel_NextLo:
 Shovel_NextHi:
   db Shovel_SwingTell>>8,Shovel_Swing>>8,Shovel_SwingRecover>>8,Shovel_DropTell>>8,Shovel_Launch>>8,Shovel_Land>>8,Shovel_DashTell>>8,Shovel_Dash>>8,Shovel_DashRecover>>8,Shovel_Walk>>8,Shovel_Launch>>8
 Shovel_SwingTell:
+  JSR Shovel_Face
   LDA #1
   LDY #24
   JMP Shovel_State
 Shovel_Swing:
-  LDA #$30                      ; temporary native Drill animation
-  JSR Shovel_Anim
   LDA #2
   LDY #12
   JMP Shovel_State
 Shovel_SwingRecover:
-  LDA #$2A
-  JSR Shovel_Anim
   LDA #3
   LDY #30
   JMP Shovel_State
@@ -137,8 +200,6 @@ Shovel_Launch:
   STA $03A8,x
   LDA #1
   STA $03C0,x
-  LDA #$2C
-  JSR Shovel_Anim
   LDA #5
   STA $0480,x
   RTS
@@ -165,8 +226,6 @@ Shovel_Air:
   STA $03D8,x
   LDA #$FD
   STA $03F0,x
-  LDA #$2D
-  JSR Shovel_Anim
 .move:
   LDA $0360,x
   SEC
@@ -195,8 +254,6 @@ Shovel_Land:
   STA $03D8,x
   STA $03F0,x
   STA $0360,x
-  LDA #$2A
-  JSR Shovel_Anim
   LDA $04C8,x
   BEQ .recover
   DEC $04C8,x
@@ -232,12 +289,6 @@ Shovel_State:
 Shovel_Face:
   JSR $F4DC
   JMP $F4F6
-Shovel_Anim:
-  CMP $0558,x
-  BEQ .same
-  JMP Obj_SetAnim
-.same:
-  RTS
 Shovel_MoveX:
   LDA $0420,x
   AND #1
@@ -269,5 +320,414 @@ Shovel_MoveX:
 .store:
   STA $0330,x
   RTS
+; Two pose buffers: never overwrite tiles referenced by the displayed frame.
+; Prefetch during tells/recoveries; all scratch stays outside protected music RAM.
+
+Shovel_SelectPose:
+  LDY $0480,x
+  LDA Shovel_StatePose,y
+  STA {SK_REQ}
+  LDA Shovel_StateHint,y
+  STA {SK_HINT}
+  CPY #0
+  BNE .swing
+  LDA $0468,x
+  AND #$10
+  BEQ .walkA
+  LDA #{SK_WALK_B}
+  LDY #{SK_WALK_A}
+  BNE .walkset
+.walkA:
+  LDA #{SK_WALK_A}
+  LDY #{SK_WALK_B}
+.walkset:
+  STA {SK_REQ}
+  STY {SK_HINT}
+  LDA $0468,x
+  CMP #9
+  BCS .rts
+  LDA #{SK_RAISE}
+  STA {SK_HINT}
+  RTS
+.swing:
+  CPY #2
+  BNE .air
+  LDA $0468,x
+  CMP #9
+  BCS .high
+  CMP #5
+  BCS .middle
+  LDA #{SK_SWING_LOW}
+  LDY #{SK_STAND}
+  JMP .walkset2
+.middle:
+  LDA #{SK_SWING}
+  LDY #{SK_SWING_LOW}
+  JMP .walkset2
+.high:
+  LDA #{SK_SWING_HIGH}
+  LDY #{SK_SWING}
+.walkset2:
+  STA {SK_REQ}
+  STY {SK_HINT}
+  RTS
+.air:
+  CPY #5
+  BNE .dash
+  LDA $03F0,x
+  BMI .drop
+  BEQ .fall
+  LDA #{SK_JUMP}
+  LDY #{SK_FALL}
+  JMP .walkset2
+.fall:
+  LDA #{SK_FALL}
+  LDY #{SK_SHOVEL_DROP}
+  JMP .walkset2
+.drop:
+  LDA #{SK_SHOVEL_DROP}
+  LDY #{SK_STAND}
+  JMP .walkset2
+.dash:
+  CPY #7
+  BNE .rts
+  LDA $0468,x
+  CMP #13
+  BCS .rts
+  LDA #{SK_DASH_READY}
+  LDY #{SK_DASH}
+  JMP .walkset2
+.rts:
+  RTS
+Shovel_StatePose:
+  db {SK_WALK_A},{SK_RAISE},{SK_SWING_HIGH},{SK_STAND},{SK_DROP_READY},{SK_JUMP},{SK_STAND},{SK_DASH_STANCE},{SK_DASH},{SK_STAND},{SK_DROP_READY}
+Shovel_StateHint:
+  db {SK_WALK_B},{SK_SWING_HIGH},{SK_SWING},{SK_DROP_READY},{SK_JUMP},{SK_FALL},{SK_DASH_STANCE},{SK_DASH_READY},{SK_STAND},{SK_WALK_B},{SK_JUMP}
+
+Shovel_Gfx:
+  LDA $F5
+  PHA
+  LDA #$4E
+  STA $F5
+  JSR Bank_Apply
+  JSR $8000
+  PLA
+  STA $F5
+  JMP Bank_Apply
+; Reuse Drill's projectile type $7F as an attached, invisible shovel-tip box.
+; Body stays native 8 damage. Tip uses 4 and cannot outlive the attack/owner.
+Shovel_Attack:
+  JSR Shovel_AttackActive
+  BCC .none
+  LDY #22
+.find:
+  LDA $0300,y
+  CMP #$7F
+  BEQ .none
+  DEY
+  CPY #7
+  BNE .find
+  JSR $FB6C
+  BCS .none
+  LDA #$7F
+  STA $0300,y
+  TXA
+  STA $0480,y
+  LDA #Shovel_HitboxTick
+  STA $0588,y
+  LDA #Shovel_HitboxTick>>8
+  STA $05A0,y
+  LDA #$90
+  STA $0528,y
+  LDA #$C0
+  STA $0408,y
+  LDA #1
+  STA $0450,y
+  LDA #0
+  STA $0558,y
+  STA $0390,y
+  STA $03A8,y
+  STA $03C0,y
+  STA $03D8,y
+  STA $03F0,y
+  LDA $0330,x
+  STA $0330,y
+  LDA $0348,x
+  STA $0348,y
+  LDA $0378,x
+  STA $0378,y
+.none:
+  RTS
+Shovel_AttackActive:
+  LDA $0480,x
+  CMP #2
+  BEQ .swing
+  CMP #8
+  BEQ .dash
+  CMP #5
+  BNE .no
+  LDA $03F0,x
+  BPL .no
+  LDA {SK_DISP}
+  CMP #{SK_SHOVEL_DROP}
+  BNE .no
+  SEC
+  RTS
+.dash:
+  LDA {SK_DISP}
+  CMP #{SK_DASH}
+  BNE .no
+  SEC
+  RTS
+.swing:
+  LDA {SK_DISP}
+  CMP #{SK_SWING_HIGH}
+  BCC .no
+  CMP #11
+  BCS .no
+  SEC
+  RTS
+.no:
+  CLC
+  RTS
+Shovel_HitboxInit:
+  LDA $0146
+  STA $0480,x
+  LDA #Shovel_HitboxTick
+  STA $0588,x
+  LDA #Shovel_HitboxTick>>8
+  STA $05A0,x
+  LDA #0
+  STA $0558,x
+Shovel_HitboxTick:
+  TXA
+  PHA
+  LDA $0480,x
+  TAX
+  LDA $0300,x
+  CMP #$7E
+  BNE .gone
+  JSR Shovel_AttackActive
+  BCC .gone
+  STX $00
+  PLA
+  TAX
+  LDY $00
+  LDA $0348,y
+  STA $0348,x
+  LDA $0390,y
+  STA $0390,x
+  LDA $0480,y
+  CMP #5
+  BEQ .down
+  LDA $0420,y
+  AND #1
+  BEQ .left
+  LDA $0330,y
+  CLC
+  ADC #20
+  BCC .x
+  INC $0348,x
+  BNE .x
+.left:
+  LDA $0330,y
+  SEC
+  SBC #20
+  BCS .x
+  DEC $0348,x
+.x:
+  STA $0330,x
+  LDA $0378,y
+  CLC
+  ADC #4
+  STA $0378,x
+  RTS
+.down:
+  LDA $0330,y
+  STA $0330,x
+  LDA $0378,y
+  CLC
+  ADC #14
+  STA $0378,x
+  RTS
+.gone:
+  PLA
+  TAX
+  JMP Obj_Delete
+
 Shovel_CodeEnd:
-  warnpc $B800
+  warnpc $B000
+
+bank $4E
+org $8000
+Shovel_Stream:
+  LDA #$0F
+  STA $0619
+  STA $0639
+  STA $061D
+  STA $063D
+  LDA #$1C
+  STA $061A
+  STA $063A
+  LDA #$2C
+  STA $061B
+  STA $063B
+  LDA #$30
+  STA $061E
+  STA $063E
+  LDA #$27
+  STA $061F
+  STA $063F
+  LDA #$FF
+  STA $18
+  LDA {SK_REQ}
+  CMP {SK_DISP}
+  BEQ .hint
+  CMP {SK_CACHE}
+  BNE .urgent
+  JMP Shovel_Swap
+.urgent:
+  CMP {SK_LOAD}
+  BEQ .stream
+  JMP .start
+.hint:
+  LDA {SK_LOAD}
+  CMP #$FF
+  BNE .stream
+  LDA {SK_HINT}
+  CMP {SK_DISP}
+  BEQ .rts
+  CMP {SK_CACHE}
+  BEQ .rts
+.start:
+  STA {SK_LOAD}
+  LDA #0
+  STA {SK_CHUNK}
+  LDA #$FF
+  STA {SK_CACHE}
+  LDA {SK_VIEW}
+  EOR #1
+  STA {SK_BUF}
+.stream:
+  LDA $19
+  BEQ .send
+.rts:
+  RTS
+.send:
+  LDY {SK_LOAD}
+  LDA {SK_CHUNK}
+  AND #3
+  ASL
+  ASL
+  ASL
+  ASL
+  ASL
+  ASL
+  STA $02
+  LDA {SK_CHUNK}
+  LSR
+  LSR
+  STA $03
+  LDA $02
+  CLC
+  ADC Shovel_TileLo,y
+  STA $02
+  LDA $03
+  ADC Shovel_TileHi,y
+  STA $03
+  ; PPU destination: $1A00 / $1D00 + chunk*64.
+  LDA {SK_CHUNK}
+  AND #3
+  ASL
+  ASL
+  ASL
+  ASL
+  ASL
+  ASL
+  STA $0781
+  LDA {SK_CHUNK}
+  LSR
+  LSR
+  CLC
+  LDY {SK_BUF}
+  ADC Shovel_PPUBase,y
+  STA $0780
+  LDA #63
+  STA $0782
+  LDY #0
+.copy:
+  LDA ($02),y
+  STA $0783,y
+  INY
+  CPY #64
+  BNE .copy
+  LDA #$FF
+  STA $07C3
+  STA $19
+  INC {SK_CHUNK}
+  LDY {SK_LOAD}
+  LDA {SK_CHUNK}
+  CMP Shovel_Chunks,y
+  BCS .complete
+  RTS
+.complete:
+  STY {SK_CACHE}
+  LDA #$FF
+  STA {SK_LOAD}
+  CPY {SK_REQ}
+  BEQ Shovel_Swap
+  RTS
+Shovel_Swap:
+  LDA {SK_DISP}
+  PHA
+  LDA {SK_REQ}
+  STA {SK_DISP}
+  LDA {SK_VIEW}
+  EOR #1
+  STA {SK_VIEW}
+  LDA {SK_DISP}
+  ASL
+  CLC
+  ADC {SK_VIEW}
+  CLC
+  ADC #1
+  JSR Obj_SetAnim
+  PLA
+  STA {SK_CACHE}
+  RTS
+Shovel_PPUBase:
+  db $1A,$1D
+
+
+Shovel_HUDFrame:
+  LDX #23
+.find:
+  LDA $0300,x
+  CMP #$7E
+  BEQ .here
+  DEX
+  CPX #7
+  BNE .find
+  LDA #0
+  STA {SK_INIT}
+  RTS
+.here:
+  LDA {SK_INIT}
+  BNE .run
+  LDA #1
+  STA {SK_INIT}
+  STA {SK_VIEW}
+  LDA #$FF
+  STA {SK_DISP}
+  STA {SK_LOAD}
+  STA {SK_CACHE}
+  LDA #0
+  STA {SK_REQ}
+  STA {SK_HINT}
+  STA {SK_CHUNK}
+.run:
+  JMP Shovel_Stream
+Shovel_LoaderEnd:
+  warnpc $8800
+org $8800
+  JMP Shovel_HUDFrame

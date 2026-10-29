@@ -34,7 +34,7 @@ No credentials or secret values are recorded.
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
 | Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, hack/hud.asm, build.sh, tools/test_spritebank.py, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/test_rewards.py, docs/SHOVEL_KNIGHT.md | open |
-| Shovel Knight Plains stage redesign | Codex | 2026-10-29 | tools/plains2chr.py, hack/plains.asm, hack/gen/plains_gfx.asm, docs/PLAINS_STAGE.md, stage verification scripts; local tileset in build/shovel | open |
+| Shovel Knight Plains stage redesign | Claude (user reassigned) | 2026-10-29 | tools/plains2chr.py, hack/plains.asm, hack/gen/plains_gfx.asm, docs/PLAINS_STAGE.md, stage verification scripts; user source assets in assets/plains/ | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -909,3 +909,49 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - Asked whether the user prefers an original Plains-inspired MM4-length stage
   or a close recreation of Plains of Passage. Began the stage-art/layout claim
   before editing; continue independent source/format investigation meanwhile.
+
+## Stage design handed to Claude; boss integration checkpoint (2026-10-29)
+
+- User chose a close recreation of the original Plains of Passage, then supplied
+  shovel-knight-plains-pc-map.webp.zip. Downloaded/inspected ZIP and unpacked only
+  the WEBP to ignored build/shovel/plains-map.webp (6832x1280). This replaces the
+  need for external map research. Earlier VGMaps index retrieval returned HTTP403;
+  no access bypass was attempted. Source-check skill was used to distinguish a
+  supplied layout reference from an invented Plains-inspired design.
+- User requested a stage colour preview. Created a local palette/attribute study
+  of an opening landscape crop, constrained to four BG palettes, 16x16 attribute
+  regions and 256 background patterns. It approximated 181 rare patterns from
+  437 originals, and overlaid captured Quote/HUD sprites for scale. The initial
+  metadata list/tuple error was corrected and the preview generated successfully.
+  This was a study, never patched into the ROM or treated as a finished level.
+- User said the preview looked wrong and explicitly assigned ALL STAGE DESIGN
+  AND TILESET MAPPING TO CLAUDE. Updated the claim. The stage palette preview is
+  NOT APPROVED; Claude should make their own mapping/design choices from the
+  supplied tileset/map. Boss artwork approval is separate and remains valid.
+- Stopped Codex stage work. Archived the experimental generator in ignored
+  build/shovel/plains_palette_study.py rather than adopting/committing it as the
+  stage pipeline. Original uploads and study outputs remain ignored. Verified
+  stage-2 map/metatile/collision bytes through $B516 still match vanilla exactly.
+  Added docs/HANDOFF_CLAUDE_STAGE.md with user decisions, asset locations and
+  rejection/ownership notes; no direct message to Claude is being claimed.
+- Boss sprite/AI integration final checks pass on SHA1
+  f1b8a476fad9def4fb8f9bcf80dba4b20064acbc: 443 CPU checks (nine suites) and
+  149 Mesen checks: graphics58, fight37, bossmusic2, menu29, Curly6, stage starts17.
+  All 14 approved poses are seen; CHR matches packed source before display, all
+  sprite pieces reach OAM, colours match, tip contact4/body8 are real collision
+  checks, and all seven weapons defeat the boss and grant the Star. Failed
+  intermediate graphics/spawn tests remain in build/shovel/integration.
+- Saving boss code/generator/tests separately from the user-directed Claude
+  handoff. Name/portraits and Strike the Earth arrangement remain unimplemented;
+  no full-stage playthrough or human no-damage/flicker-free fight is claimed.
+- User explicitly requested the Plains tileset/map be stored in their private
+  GitHub repository, then asked to push all remaining work. Attempted visibility
+  verification with gh repo view; GitHub API returned Forbidden, so independent
+  visibility verification was unavailable. User identified the configured repo
+  as private and explicitly reiterated the push. No visibility change made.
+- Added the two unpacked, byte-unchanged image assets to assets/plains/ with
+  README and a Claude handoff. This is the user's explicit exception for these
+  two assets; character-sheet/NSF uploads and rejected palette-study outputs
+  stay untracked. Updated current boss status and ownership notes for Claude.
+- Final whitespace/status and asset-hash review before committing and pushing
+  all remaining tested boss work and the requested stage handoff/assets.

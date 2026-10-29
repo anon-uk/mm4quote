@@ -16,6 +16,9 @@ Quote_HUD:
   LDA #$00                      ; -> Curly_Frame (curly.asm): Curly's tiles when Eddie is here
   LDY #$4B
   JSR Quote_BankY
+  LDA #$00                      ; Shovel Knight intro/pose tile stream
+  LDY #$4E
+  JSR Quote_BankY
   LDA #$02                      ; -> Quote_WeaponFrame: its colour for the level
   JSR Quote_Bank46
   INC {QFR}

@@ -325,7 +325,9 @@ def emit():
     # Contact handler runs in expansion bank $49; keep the original MM4 damage
     # values available there without remapping the caller's $8000 code bank.
     L += ["bank $49", "org $9E00"]
-    db("Reward_ContactDamage", list(rom[0x3A * 0x2000 + 0x413: 0x3A * 0x2000 + 0x513]))
+    contact_damage = list(rom[0x3A * 0x2000 + 0x413: 0x3A * 0x2000 + 0x513])
+    contact_damage[0x7F] = 4       # Shovel Knight tip, native body remains 8
+    db("Reward_ContactDamage", contact_damage)
     os.makedirs(os.path.dirname(OUT_ASM), exist_ok=True)
     open(OUT_ASM, "w").write("\r\n".join(L) + "\r\n")
 

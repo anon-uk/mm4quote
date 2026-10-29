@@ -26,7 +26,7 @@ def drop_ready_pose(sheet):
     return convert(cell,max_width=None)[0]
 
 
-def build(sheet):
+def load_poses(sheet):
     poses={n:convert(sheet.crop(box))[0] for n,box in CELLS}
     poses['Drop ready']=drop_ready_pose(sheet)
     # Keep extended shovel reach: compact only the standing/body poses. These
@@ -39,6 +39,11 @@ def build(sheet):
                      ('Dash ready',(170,104,210,138)),
                      ('Dash',(212,104,252,138))]:
         poses[name]=convert(sheet.crop(box),max_width=None)[0]
+    return poses
+
+
+def build(sheet):
+    poses=load_poses(sheet)
     states=[]
     def section(n,label,pose,x0,x1=None,y=None,face=1,hp=28,target=None):
         x1=x0 if x1 is None else x1
