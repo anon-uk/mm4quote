@@ -1,0 +1,528 @@
+# mm4quote onboarding action log
+
+Collaboration expectation (user stated, 2026-10-29; current): coordinate work
+through shared notes, preserve each other's changes, and tell the user about
+material uncertainties, conflicting changes, blockers, or failed checks. Do not
+promise that no problems can occur or imply direct coordination with Claude
+unless it actually happened. Reconfirm if the collaboration workflow changes.
+
+Date: 2026-10-29. Repository: /workspace/mm4quote, anon-uk/mm4quote, main.
+User instruction: record every action; Claude also works on this project. This
+log is mirrored in docs/ACTIONS.md for the shared repository handoff. Earlier
+actions are reconstructed from the session; subsequent actions are recorded as
+performed. Older checkpoint entries below describe their state at that time.
+No credentials or secret values are recorded.
+
+## Inspection and initial validation
+
+1. Read cloud-environment-onboarding:setup and cloud-environment-runtime skills,
+   onboarding and networking references. Waited for managed environment readiness.
+2. Discovered cloud status/configuration tools; read runtime status, draft settings,
+   and /etc/codex/network-policy.json. Policy was enforced; no app secrets required.
+3. Listed checkout files and searched /workspace for AGENTS.md (none found).
+   Read CLAUDE.md, build.sh, tools/setup.sh, tools/check.sh, .gitignore, assembler
+   Makefile and README, pristine-disassembly README, emulator helpers and tests.
+   Inspected tool versions, OS, installed libraries, apt sources, and Git status.
+   Initial tracked/untracked Git status was clean.
+4. Ran tools/setup.sh in default sandbox: assembler tools/bin/xkas built;
+   Git fetch of pinned cynes failed connecting to proxy:8080.
+5. Created /workspace/.mm4quote-env/{debs,root}. Initial apt-get download of xvfb,
+   xserver-common, libxfont2, x11-xkb-utils failed with unavailable package sources.
+   First attempt used a nonexistent working directory and was corrected by mkdir.
+6. Tested git ls-remote origin HEAD and curl to PyPI in default sandbox: both
+   failed connecting to proxy. Rechecked runtime status (reported connected).
+   Checked Python: Pillow present, cynes absent. Searched for cached emulator/Xvfb
+   artifacts; none usable. No networking settings or credentials were changed.
+7. Ran tools/check.sh: original ROM SHA1 matched
+   2ae9a049dafc8c7577584b4b9256f7ef8932b29c.
+8. Ran ./build.sh: 1 MB hack built, SHA1
+   bf0b85164905d234e82690b6c9154fa5be0b1a31.
+   Generated hack/gen content stayed identical; git status remained clean.
+9. Ran seven CPU suites, capturing logs under build/onboarding. Movement (39),
+   polarstar (27), exp (68), spritebank (72), save (25), weapons (131) passed
+   their reported PASS checks. Music initially failed because build/audio did not
+   exist; created it, reran music successfully, including generated WAV output.
+10. Saved install_script and start_skill draft instructions, then updated them
+    for build/audio and the outstanding emulator setup. Saves confirmed; not
+    published. Repeated default-sandbox Git/PyPI checks after user permission and
+    reported restart; unchanged failures. Suggested a restart before determining
+    the sandbox cause; that diagnosis was premature.
+
+## Network diagnosis and dependency installation
+
+11. Tested Git/PyPI using require_escalated execution: BOTH SUCCEEDED. Git HEAD
+    was 3b1886ed111908aef1042423bef7cc543976053f. The default command sandbox,
+    rather than environment internet configuration, prevented proxy access.
+    Use approved require_escalated for commands requiring network access.
+12. Reran tools/setup.sh with network access. Patched cynes installed into
+    /home/agent/.local, but python3 -I could not import it. Inspected pip show,
+    Python prefix/sys.path and site-packages permissions; chose a workspace venv.
+13. Created an authenticated Debian trixie source and apt list cache under
+    /workspace/.mm4quote-env/apt; ran apt-get update with scoped directory options.
+    Download of all four packages failed because installed xserver-common was
+    newer than the available source. apt-cache policy established other runtime
+    dependencies were already installed. Downloaded xvfb alone successfully via
+    authenticated indexes; extracted .deb into root/ using dpkg-deb -x.
+    ldd Xvfb showed no missing libraries. System packages were not modified.
+14. Created venv with python3 -m venv --system-site-packages
+    /workspace/.mm4quote-env/venv. Activated it, prepended root/usr/bin to PATH,
+    and reran tools/setup.sh with approved network access. Patched cynes passed
+    the 1 MB MMC3 banking check; Mesen 2.1.1 downloaded and installed successfully.
+15. Started python3 -I tools/test_game.py under the venv; output goes to
+    build/onboarding/game.log. Started python3 -I tools/test_mesen.py with venv
+    and local Xvfb PATH; output goes to build/onboarding/mesen.log. Both pending
+    at the time this entry was written; do not infer success from empty logs.
+16. User requested action logging for collaboration with Claude. Read noted
+    skill and searched tool metadata for Library access: no Library tools
+    available. Durable Library preference storage cannot be confirmed; this
+    workspace log records the instruction. Created this retrospective action log.
+17. Polled emulator tests, inspected log tails and process state. Both tests ran;
+    test_game.py completed with all checks passing and generated screenshots.
+    test_mesen.py remains in progress. Process inspection included sandbox wrapper
+    arguments (no secret values); subsequent process checks used names only.
+18. Created install.sh beside this log with workspace venv activation, authenticated
+    local Xvfb bootstrap, repository setup, checksum check, build, and audio mkdir.
+    Executed it again successfully: setup done, checksum matched, hack SHA1 stayed
+    bf0b85164905d234e82690b6c9154fa5be0b1a31. This verifies repeatability.
+19. Saved complete install_script from install.sh and revised start_skill with
+    activation, sandbox diagnosis, logging instruction, and checks. Draft save
+    confirmed; publication remains a user action. No secrets/network policy edits.
+20. Rechecked git status/diff (clean), test_game output (13 PASS checks), generated
+    gameplay screenshots and music WAV. Polled Mesen progress/processes; it is
+    advancing through individual stage launches. No unrelated suites were added.
+21. Mesen suite completed with exit 0: 16 stage landing checks passed (eight on
+    vanilla, eight on hack), plus an 85-frame cynes/Mesen walking/jumping/firing
+    comparison passed. Output: build/onboarding/mesen.log and
+    build/shots/test_mesen.png. Emulator setup blocker is resolved.
+22. Final handoff: current-instance development workflow is ready; assembler,
+    both ROM builds, seven CPU suites, 13 cynes gameplay checks, and 17 Mesen
+    checks passed. Install/start configuration draft saved; user must review/save
+    in environment settings and publish. Fresh-task restoration has not been
+    tested. Feature-specific full weapon verification suites were not run as
+    onboarding did not change features. Tracked repository files remain clean.
+    Library persistence for the collaboration preference is unavailable; this
+    log and saved start_skill carry the instruction for future agents.
+
+## Reproduce current activation
+
+## Continuation after Claude (2026-10-29)
+
+### User authorized reward implementation
+
+- User requested implementing all listed E-tank terminal art and Phase 9
+  boss rewards/overheal work. Inspected save/reset/EXP, HUD, missile, menu,
+  bank-dispatch code, boss-clear/disassembly health/damage hooks and bank sizes.
+  Existing PLAN.md/BOSS_DAMAGE.md edits preserved. No new checkout/worktree.
+- Asked an optional reward-layout preference asynchronously; stated default is
+  four +4 reserve capsules, two +5 missile expansions, Arms Barrier, and a
+  three-hit Whimsical Star replenished by EXP at a full Lv3 weapon bar. Proceeding
+  with those defaults absent steering; no balance-number changes requested.
+- Bank $27 nearly full; plan relocate save/title bodies to new expansion bank
+  with compatible dispatch wrappers, preserving old save semantics. Rewards
+  live at $6070+ (outside music's $6100-$75FF copy). Contact damage must consume
+  star/reserve before base HP and barrier must reduce EXP loss. Boss reward
+  acquisition must be idempotent and save/load/new/password/death tested.
+- User explicitly selected the proposed defaults. Confirmed actual MM4 stage
+  order from weapon-get tables: Bright, Toad, Drill, Pharaoh, Ring, Dust, Dive,
+  Skull. Assigned capsules to Bright/Pharaoh/Ring/Dust, expansions to Toad/Dive,
+  Star to Drill, Barrier to Skull (not the cursor dictionary's iteration order).
+- Changed tools/menu2chr.py: terminal artwork from ActNpc017 frame, passive
+  Barrier/Star icons and metadata, copied contact table in new bank $49. Changed
+  tools/quote2chr.py to emit Whimsical Star art from MyChar.pbm/Star.cpp in old
+  HUD tile $85 and matching boss-room tile pages.
+- Relocated existing save/title bodies to hack/rewards.asm, keeping public $27
+  wrappers and shared helpers. Added idempotent boss-derived upgrades, reserve
+  state/save migration, contact shield/reserve handling, health refill, star EXP
+  recharge, six-sprite reserve HUD row/orbits, E-tank refill and reward text.
+  Hooked boss clear/contact/health/E-tank paths and extended far-call dispatch.
+- Updated HUD/menu/missile/EXP code for reward state, capacity and passive menu
+  items. Started initial build; no readiness claim before validation. Only own
+  earlier documentation edits are present alongside this implementation.
+- Initial build succeeded. Movement/Polar Star/EXP/sprite/save CPU suites passed;
+  weapon suite exposed a zero-capacity fallback for direct/legacy pickup calls.
+  Added a 10-missile fallback and reran weapons successfully. Added test_rewards.py
+  covering all 256 boss masks, idempotence, save migration/corruption clamps,
+  reserve spill/fatal/star damage, barrier rounding, EXP recharge, pickups,
+  nested bank restoration, E-tank spending and unresolved targets: 25 checks pass.
+- Baseline test_mesen.py completed all 17 checks successfully on first reward
+  build. Its launch overlapped a quick rebuild; later final validation will use
+  a completed, fixed build. No failures were hidden or treated as final readiness.
+- Extended terminal art to the actual stage E-tank sprite using four distinct
+  tiles: original E tiles $8E/$8F plus retired HUD tiles $86/$87. Added explicit
+  sprite-bank regression expectation for the converted E-tank; other anims stay
+  checked. Added second-row passive item navigation. Rebuilt successfully.
+- Inspected generated art preview and original item tiles before choosing safe
+  tile replacements. Existing life/energy pickups retain their own tiles.
+- Added verify_rewards.py Mesen integration checks (live boss contact, passive
+  menu, reserve-only tank use, actual boss clear/reward flow), now running.
+  Rerunning changed sprite/save/EXP/new-reward CPU suites on the fixed build.
+- Mesen integration has passed full-upgrade state, passive second-row selection,
+  unchanged weapon after selecting a passive, reserve-only tank refill and no
+  tank consumption when full. Live Bright Man contact correctly dealt 8 damage.
+- CPU EXP/HUD regression found two failed ammo-display checks: adding an anonymous
+  '+' fallback label accidentally captured an earlier forward branch in xkas.
+  Replaced the new label with .missilemax; awaiting running integration completion
+  before rebuilding to avoid changing ROM bytes during a test run.
+- Actual contacts passed all four integration cases: no upgrades HP28->20,
+  +4 reserve HP28->24, Barrier EXP10->6 instead of2, Star HP/EXP unchanged and
+  count3->2. Boss-clear fixture failed because it wrote $BF (displayed boss HP),
+  not the boss object's $0450+slot HP. Corrected fixture to use $0146 boss slot;
+  did not change gameplay to make a test pass. Isolated clear test now rerunning.
+- Audited original sprite references and discovered $85-$87 are the 1-up's
+  sprites, not disposable HUD tiles. Removed that allocation. Asked optional
+  visual preference; after allowing response time, proceeding with compact
+  Lv UP!/Lv DOWN notices (existing Lv glyph reused) to free $82-$84. Terminal now
+  uses $83/$84/$8E/$8F, Star $82; original 1-up $85-$87 preserved. Full notices
+  preference, if supplied, requires revisiting new-art tradeoffs.
+- User explicitly selected compact notices; that preference is now confirmed.
+- Corrected boss-HP fixture reached the real reward screen and granted exactly
+  one +4 capsule. Screenshot shows LIFE CAPSULE in MM4's existing reward-screen
+  font (legacy large Mega Man portrait remains unchanged; outside this reward
+  implementation). Added reset/CONTINUE validation, which exposed that the test
+  had not yet triggered a stage-select save; investigating with screen/state
+  captures rather than assuming persistence works.
+- Added real health/EXP/world-E-tank pickup fixtures and reserve-row/ammo-display
+  assertions. Health fills base then reserve; actual crystal restores star;
+  maximum20 and six-sprite row checks passed. World E-tank still collected but
+  its art assertion failed: pickups draw from original $0C/$0D, not Quote's copy.
+  Patched only the original E-tank metasprite as well; now rebuilding for retest.
+- Actual fatal contact/respawn Mesen checks passed: reserve goes to zero on death,
+  original death state runs, respawn restores base28 and earned reserve4.
+- World fixture finally corrected to native Explosion_DropRoll type $9B; the
+  earlier $9D fixture used a different animation bank. Real health/EXP pickup,
+  all four terminal tiles, and E-tank collection now pass in Mesen.
+- Persistence fixture now moves to an unbeaten stage (MM4 blocks re-entering
+  the cleared Bright stage). Actual stage-pick autosave and reset/CONTINUE both
+  passed, restoring the earned capsule and current reserve. No save bypass used.
+- Tightened reserve refill to a pending-death flag: ordinary teleporter entries
+  cannot grant free health. Added CPU regression for this and an exact 1-up
+  graphics preservation check. Vanilla checksum still matches; final ROM built
+  SHA1 e50b0a5f2cd89f3ede063d588f8243f536ea8662.
+- Final fixed-build validation launched: eight CPU suites; all reward Mesen
+  cases on :97; existing test_mesen, verify_menu, verify_missile and verify_balrog
+  sequentially on owned Xvfb :98, with trap cleanup. No rebuild while these run.
+- Added docs/PHASE9.md, updated SAVE.md and CLAUDE.md for implementation, defaults,
+  memory layout, limitations, tests and collaboration logging. Full playthrough,
+  Booster reachability audit and large reward-screen portrait conversion remain
+  separate work. No ROM distribution, commit or push performed.
+- Final eight CPU suites passed: movement39, Polar Star27, EXP68, sprite73,
+  save25, music10, weapons131, rewards28. New reward Mesen suite passed 30 checks
+  on the fixed build, including autosave/reset/CONTINUE and respawn.
+- Improved the full-E-tank integration assertion to actually reselect E-tank
+  after refill (MM4 leaves the menu open); targeted rerun confirms full pools
+  keep the tank and E-tank selection. No application changes for that test fix.
+- Restored only the generated docs/hud_preview.png side effect of CPU tests to
+  its original bytes; retained current reward screenshots under ignored build/.
+- Copied the complete action log into tracked docs/ACTIONS.md for cross-assistant
+  access. Updated PLAN.md/CLAUDE.md to point at it and describe current bank space
+  accurately. Documentation-only edit after the fixed build; no rebuild needed.
+- Existing menu (27), missile (22), and baseline stage/emulator (17) checks passed.
+  Balrog regression reported 4 passes and 2 failures (no observed summon/ride).
+  Do not mark work fully validated while this is unexplained. Archived only HEAD
+  source/assembly/test files to /workspace/.mm4quote-env/baseline (no .git/worktree,
+  no checkout changes), assembled untouched baseline ROM SHA1 bf0b851... and
+  started its existing Balrog script. Created a separate current-ROM probe with
+  per-frame summon/energy/position fields and screenshots, running on owned :98.
+  An exec transport disconnect during a read-only search was transient; retried
+  after pwd succeeded. No repository reset or user-file replacement performed.
+- Untouched baseline reproduced the exact Balrog failure. Current-ROM probe
+  showed native summon starts, follows water-only AI $3A894B and falls away.
+  Traced native tables: slot2 is Jet (dry-ground summon $891A, flying anim$24,
+  riding AI$8A86), slot3 is Marine (water-only $894B, submarine anim$26, riding
+  AI$8B42). Existing menu labels and Balrog graphics/palette had these reversed.
+- Corrected menu Marine=3 / Balrog=2, stage restriction/energy slot, Balrog
+  graphics set$32/anim$24/palette for slot2, preserving Marine's native graphics
+  and palette. Updated weapon regression expectations to native identities and
+  corrected Balrog/menu integration scripts. Rebuilding; this adjacent fix is
+  needed for the agreed Cossack2 route and Marine playability, not a new design.
+- Corrected slot mapping made the existing six Balrog checks pass. Visual review
+  and passenger probes revealed the old 'rides' check only verified vehicle
+  motion. Added an independent flat-room boarding/carry check: a short forward
+  jump followed by no input keeps Quote exactly 14px above the Jet and moving
+  with it. Cossack's initial low ceiling is not the required Jet section; full
+  route completion remains a separate audit, not claimed by this component test.
+- Added real underwater Marine menu/materialisation/entry checks at Dive's
+  checkpoint. Initial fixture checked entry before walking into Marine; corrected
+  it to check after entering. Temporary probe import path was corrected as well.
+- Also found Rush object type4 still used the original sprite bank, so Balrog's
+  custom frames were not actually rendered despite a correct tile page. Routed
+  type4 to the merged bank, where Coil/Marine remain unchanged. Added explicit
+  dispatch and actual OAM-metasprite assertions. Final build now SHA1
+  61280ded49f68364b21c925e26a5a9a601cb85f7; no further rebuilds planned.
+- Started strengthened Balrog/Marine/carry checks on :97 and final regression
+  queue (stage baseline, menu, missiles, all rewards) on owned :98. Sprite,
+  weapons and reward CPU checks pass; other CPU suites being refreshed. One
+  exploratory boarding probe overlapped the sprite-routing rebuild; it is only
+  used to design input timing, and all final verification runs use the fixed ROM.
+- Strengthened Balrog verification now passes all 11 checks: correct restricted
+  menu slot, actual summon, palette/page, forward flight, all 13 custom OAM pieces,
+  real Quote transport for 60 no-input frames, and native underwater Marine
+  equip/materialisation/entry. Reviewed new Balrog and Marine screenshots.
+- Documented corrected native IDs in CLAUDE.md, PHASE8/PHASE11 and PHASE9 so the
+  older reversed names do not cause another regression. Final remaining Mesen
+  queue is running on the frozen build; no more application edits.
+- Updated the feedback test to select feedback by its screen row, since the Lv
+  glyph is now shared with the HUD. Sprite-bank tests still require unchanged
+  non-Quote/non-terminal frames and explicit terminal layout/timing.
+
+- User authorized continuing where Claude left off. Inspected clean Git status,
+  CLAUDE.md, PLAN.md, PHASE8/PHASE11 notes, recent commits, damage dispatch and
+  table, Booster code, CPU weapon tests and four weapon-specific Mesen scripts.
+- Confirmed HEAD 3b1886e includes Booster/Balrog/menu work beyond stale plan notes.
+  Explicit remaining handoff: prepare boss-damage table for user review before
+  balance changes. No direct conversation with Claude occurred.
+- Read number-check skill for damage units/interpretation; static damage per
+  accepted hit must not be conflated with damage per shot, DPS, or boss-kill time.
+- Started existing full eight-boss Mesen tools/verify_damage.py with activated
+  venv/local Xvfb PATH. Log: build/handoff/damage.log. Pending; does not yet verify
+  success. Its cases cover Polar Star, Snake, Fireball, not all seven weapons.
+- Inspected dynamic Spur/Blade damage and CSE2 gBulTbl; distinguished charge
+  levels, bubble/spine hits, missile/explosion hits, and boss invulnerability.
+  Created docs/BOSS_DAMAGE.md with current values, coverage limits and a proposal
+  for review; no gameplay or damage changes. CPU tools/test_weapons.py rerun
+  passed. Started missile/bubbler/blade/spur Mesen checks sequentially on a separate
+  Xvfb :98 (owned process, shell trap cleanup) while all-eight-boss checks use
+  helper-managed :97. Logs: build/handoff/{missile,bubbler,blade,spur}.log.
+  Checked log progress and git diff --check; documentation is the only new file.
+- Added current handoff section to PLAN.md so historical next steps are not
+  mistaken for missing implementations. Initial patch anchor failed without
+  changes; reapplied with the correct anchor. Inspected E-tank generation: current
+  tools/menu2chr.py uses an E placeholder, confirming terminal art remains future
+  work. Checked documentation diff whitespace and test-log progress. No gameplay
+  files changed.
+- Missile, Bubbler and Blade Mesen scripts completed successfully (captured logs).
+  Visual inspection of missile_bright.png, missile_menu.png, blade_bright.png and
+  bubbler_menu.png confirms rendered gameplay/menu outputs, readable ammo, and
+  existing placeholder E icon. Blade bright fixture measured HP 28 -> 13. Exact
+  all-boss script and Spur checks continue; polled logs without altering the ROM.
+- Spur script also passed (25 checks); totals from current logs: missile 22,
+  bubbler 20, blade 19, CPU weapons 131. Viewed spur_ring.png. Reviewed Git diff
+  and whitespace; only PLAN.md and new docs/BOSS_DAMAGE.md are repository changes.
+- User asked whether the project's scope is understood. Explained Quote/Cave
+  Story gameplay inside playable MM4, seven chosen weapons, source fidelity,
+  Mesen verification, agreed Booster/Balrog/menu/reward decisions, and remaining
+  work. Explained current checkpoint is existing explicit damage-review handoff,
+  with no unrequested balance redesign. Full eight-boss check still in progress.
+- Full eight-boss damage run completed with exit 0 and 27 PASS checks. Parsed
+  its log independently: every case has three HP drops equal to expected damage
+  (no truncated-last-hit exemption needed). Updated docs/BOSS_DAMAGE.md with all
+  six suite outcomes and explicit coverage limits. Total Mesen checks here:
+  27 damage + 22 missile + 20 Bubbler + 19 Blade + 25 Spur = 113, all passed.
+- Inspected menu generator and ActNpc017 source to locate the next E-tank art
+  task (16x16 terminal rect at 288,0 in NpcSym); made no art/code edits. Ran final
+  git diff --check and status. Only PLAN.md and docs/BOSS_DAMAGE.md changed.
+  Owned Mesen/Xvfb processes have exited. No commit, push, ROM distribution or
+  gameplay/balance change. Boss-damage review checkpoint is complete; E-tank
+  terminal artwork and Phase 9 remain future implementation tasks.
+
+```sh
+cd /workspace/mm4quote
+. /workspace/.mm4quote-env/venv/bin/activate
+export PATH=/workspace/.mm4quote-env/root/usr/bin:$PATH
+```
+
+No persistent application service is required. Mesen helper starts/stops Xvfb.
+Read CLAUDE.md: consequential feature verification must use Mesen.
+Never commit ROM outputs. Build outputs and installed emulator paths are ignored.
+
+
+## Final Phase 9 handoff (2026-10-29)
+
+- Corrected the weapons.asm header comments to describe native Rush slots as
+  Coil 1, Jet/Balrog 2 and Marine 3. No runtime code changed after the frozen
+  build identified below.
+- Recounted all eight final CPU logs: movement 39, Polar Star 27, EXP 68,
+  sprite bank 74, save 25, music 10, weapons 131 and rewards 28. Total 402;
+  every log ends with "all passed" and has no FAIL lines. Restored the generated
+  docs/hud_preview.png to its original content after EXP testing.
+- The final Mesen queue finished successfully: all-stage baseline 17, menu 27,
+  missiles 22 and rewards 30. Together with strengthened Balrog/Marine 11,
+  total 107; all five final logs end with "all passed" and contain no FAIL lines.
+  The queue process handle expired before the last polling attempt; inspected
+  the completed logs directly and found no Mesen or Xvfb process still running.
+- Verified current ROM SHA1 61280ded49f68364b21c925e26a5a9a601cb85f7 and vanilla
+  SHA1 2ae9a049dafc8c7577584b4b9256f7ef8932b29c. Final authoritative Mesen logs:
+  build/rewards/{test_mesen,verify_menu,verify_missile,verify_rewards}-final-mesen.log
+  and build/rewards/balrog-final-mesen.log. Earlier failed/probe logs remain as
+  diagnostic history; they are not the final regression results.
+- Reviewed Git status, diff statistics, handoff references and PHASE9 notes;
+  whitespace validation with core.whitespace=cr-at-eol passes. Replaced the
+  pending-validation sentence in PHASE9 with final counts, build identity and
+  exact log names. Mirrored this full log to docs/ACTIONS.md for Claude.
+- Completed terminal art and compact notices, boss upgrades, reserve health,
+  expanded missiles, Barrier/Star, saves, menu/HUD and related verification.
+  Also corrected the preexisting Balrog/Marine slot and sprite-bank mistakes.
+  No commit, push, ROM distribution or boss-damage balance change performed.
+  Large reward-screen portrait conversion, full-game completion and the broader
+  Booster reachability audit remain separate work; they are not claimed tested.
+
+## Reward portrait continuation (2026-10-29)
+
+- User requested continued work. Read CLAUDE.md, PLAN.md, PHASE9 and the action
+  log; searched for AGENTS.md (none). Preserved the existing working-tree changes.
+- Read the resumed-session cloud-runtime skill and checked environment status:
+  connected, current observations, enforced restricted network, no configured
+  secrets or outbound identities. No network or configuration changes needed.
+- Selected the remaining boss-reward portrait conversion. Inspected graphics
+  generators, native reward sequence, sprite decoder and reward Mesen fixture;
+  viewed the existing boss-clear screenshot. Native reward anim $70 must retain
+  its frame progression because the transition waits for frame index 8.
+- Implemented source-derived 48x48 Quote portrait in isolated CHR bank $4A,
+  set $16 sprite-load redirection and consistent red/white body palette records.
+  Initial attempt replaced anim $70 via EXTRA_ANIMS, but freeing those frame IDs
+  changed the allocator and triggered its mixed-table assertion for Bubbler.
+  That build failed; the subsequent old-ROM CPU result was not counted. Changed
+  approach to replace native portrait pose IDs $BF-$C7 while retaining the nine
+  frame IDs and duration. Rebuilt successfully: SHA1
+  42722e0fe8d208b25eb1556e5f8ab95f20a1afe3.
+- Sprite-bank comparison passes, including preservation of other valid native
+  animations. Added explicit timing, sprite-scanline, isolated-load and palette
+  checks. Extended the real boss-clear Mesen fixture to read loaded CHR, visible
+  OAM and palette in addition to its existing reward/save/CONTINUE checks.
+- Real boss-clear Mesen verification passed all eight checks on the new build:
+  isolated portrait CHR loaded, OAM stays within eight sprites/scanline, palette
+  remains Quote colours, capsule grant/idempotence, autosave and reset/CONTINUE.
+  Visually inspected the captured reward screen: Quote faces the intact native
+  reward text and background. Updated PLAN/PHASE9 with source, storage, static
+  pose/timing and pending final regression. Started all-stage and Balrog/Marine
+  Mesen regressions on the frozen portrait build; no ROM edits while running.
+  CPU sprite-bank 77, rewards 28 and weapons 131 checks all pass.
+- Read the existing slide-audit inventory and checked the Booster test coverage
+  to identify the next handoff: broad route completion remains unproved; no
+  PHASE10 notes or dedicated verify_booster.py currently exist. This continuation
+  does not claim that route audit. Confirmed no bank-$4A collision in source.
+- All-stage Mesen regression passed 17 checks, including every robot-master
+  start in vanilla and hack plus an 85-frame movement/fire cross-check. Balrog
+  regression is the last running check. Whitespace validation passes and the
+  frozen ROM hash is unchanged.
+- Final Balrog/Marine Mesen regression passed all 11 checks on the portrait
+  build, including full 13-piece render, 60-frame native passenger transport
+  and underwater Marine entry. Recounted all six continuation logs: 77+28+131
+  = 236 CPU checks and 8+17+11 = 36 Mesen checks. Each log ends with all passed
+  and none contains a FAIL line. Emulator/display helpers exited cleanly.
+- Replaced pending PHASE9 validation with final results, reviewed working-tree
+  status, verified the build hash and whitespace, and mirrored the complete
+  action log to the environment copy. Existing Phase9 and prior edits preserved;
+  no commit/push or ROM distribution. Next open work is the full playthrough
+  and broader Booster route audit, not the now-completed reward portrait.
+
+## Reward portrait GIF (2026-10-29)
+
+- User requested a GIF of the boss-reward portrait. Read the existing real
+  boss-clear fixture and Mesen capture helper. Created ignored capture script
+  build/captures/capture_reward.py using the same shortened Bright Man fight
+  (boss HP fixture) and actual native reward sequence; no ROM changes.
+- Started Mesen capture: wait for reward anim $70, then capture 120 images four
+  frames apart (eight seconds), scaled 2x using nearest-neighbour for the GIF.
+  Output is build/captures/quote-boss-reward.gif; capture outcome pending.
+- Mesen capture completed successfully. GIF is 216,186 bytes, 512x480,
+  eight seconds with looping enabled. Opened its preview to visually confirm
+  Quote and LIFE CAPSULE text, and decoded all GIF frames to verify dimensions
+  and total duration. No game source/build changes. Mirrored this log and
+  supplied the GIF link to the user.
+
+## Reachability continuation (2026-10-29)
+
+- User requested continued work after approving the portrait GIF. Read CLAUDE,
+  the Balrog regression, emulator helpers, map/slide tools, Booster implementation
+  and existing movement tests. Read cloud-runtime skill; current environment
+  observations report ready/connected. No network or configuration changes.
+- Started Cossack 2 route investigation: generated a collision-layout contact
+  sheet and exploratory cynes checkpoint screenshots under build/reachability.
+  This is route discovery only; final pass/fail evidence will come from Mesen.
+- Exploratory input routes established the opening ascent: jump/boost through
+  the centre gap, release/repress A to boost left, land to refill, then jump
+  and boost to the ladder and upper room. Early ordinary-jump attempts could
+  not clear the ledge, and later-room attempts ran into enemies; these are
+  incomplete routes, not evidence of a softlock. The collision contact sheet
+  includes deliberately over-read screens after the real list and is diagnostic
+  only (the Cossack 2 list ends before screen $12).
+- Added tools/verify_booster.py: repeat the controller-only opening route in
+  Mesen and separately spend all fuel against the opening ceiling, retry empty,
+  then land/refill. No movement/health/fuel writes after stage-selection setup.
+  The fixture selects stage 9 before stage initialization, as existing tests do;
+  it does not prove natural fortress unlocking. Mesen verification is running.
+- First Mesen run confirmed the controller-only opening route and all fuel
+  exhaustion/refill checks. One entry-fuel assertion failed: start_stage returns
+  on the landing transition before the first ground update initializes Booster
+  SRAM. The first jump initializes correctly and the route needs no changes.
+  Added two idle frames before that entry sample; preserved the initial log.
+- Extended the suite to boost right onto the opposite ledge, and to switch from
+  up to down in the centre gap, then land/refill. These test actual terrain,
+  natural controls and unmodified health/fuel. Running the expanded Mesen suite.
+- Expanded final Mesen run passed all 21 checks: controller-only opening
+  ascent, four boost directions, release/repress direction changes, sixty-frame
+  exhaustion, empty restart prevention and safe landing/refills. No failed
+  checks remain in booster-final-mesen.log. Reviewed the captured ascent grid
+  to confirm actual terrain, ladder and upper-room transition.
+- Created docs/PHASE10.md with the exact tested input sequence, test fixture
+  limits, source hash, evidence paths and remaining route checklist; updated
+  PLAN and CLAUDE to reference it and the new Mesen script. No game code changed
+  and SHA1 remains 42722e0fe8d208b25eb1556e5f8ab95f20a1afe3. Whitespace check
+  passes. Mirrored the action log for Claude. No commit, push or ROM distribution.
+  Full Cossack 2/Balrog-section traversal and other full-stage routes remain open.
+
+## Cossack 2 clarification (2026-10-29)
+
+- User reaffirmed: reskin Rush Jet as flying Balrog in the required Cossack 2
+  section. Inspected menu slot 2 / stage 9 access and the source-derived flying
+  Balrog graphics set $32 / animation $24. Existing implementation already uses
+  native Rush Jet movement and riding rather than new vehicle physics.
+- Corrected an older PLAN guarantee that implied Booster-only traversal in all
+  Rush sections; explicitly recorded Cossack 2's native-Jet/Balrog exception in
+  PHASE10. No runtime edits or rebuild needed. Existing portrait-build Balrog
+  Mesen regression covers 11 passing checks on the unchanged ROM, including
+  actual rendering and passenger transport. Full-stage traversal remains an
+  audit task, not a reason to replace Jet with the Booster. Mirrored log.
+
+## Continued Cossack 2 route (2026-10-29)
+
+- User requested further work. Re-read PHASE10, the action-log handoff, current
+  Booster Mesen tests and exploratory route. Kept native Jet/Balrog mechanics.
+- Started a persistent exploratory cynes session at the controller-only opening
+  route endpoint. The ignored helper records each pad input and a screenshot
+  under build/reachability; no movement, health or fuel RAM writes are used.
+  Began testing upward firing to clear the first upper-room enemy before climbing.
+
+## Cossack 2 upper-room continuation and wrap-up (2026-10-29)
+
+- Continued route discovery from the upper-room ledge. Several Polar Star/Blade
+  and Spur attempts took contact knockback and fell back down the ladder shaft;
+  preserved those exploratory routes under build/reachability. No runtime
+  changes or artificial invulnerability were introduced.
+- Identified the fortress fixture's missing earned rewards: ordinary fortress
+  entry follows all eight boss clears. Added an alternate exploratory case
+  setting boss mask $FF before stage initialization. Earlier no-upgrade tests
+  remain valid and unchanged. No health/fuel/position writes after initialization.
+- With Blade selected through the actual menu before the opening ascent, found
+  an upward throw and a jumping horizontal throw that clear both $3D enemies.
+  Then boosted up to the next ladder and crossed the upper ceiling corridor
+  above the spike pit. Exploratory endpoint X=755, HP28, reserve16, stars3.
+  Live helper saved pad inputs and screenshots; helpers are stopped.
+- User requested wrap-up. Created tools/verify_cossack2.py to replay this bounded
+  segment in Mesen with the explicit fortress-progress fixture and no further
+  RAM writes; final verification is running. Full-stage/Balrog-section traversal
+  is not claimed. Game ROM remains unchanged.
+- Mesen replay passed four checks with endpoint [243,2,69,156,16,3,10,255]:
+  corridor right-hand exit reached, base HP28/reserve16/stars3 intact, Blade
+  equipped and all earned rewards retained. Viewed the captured screenshot grid.
+  Corrected the check/documentation wording to "ceiling corridor right-hand exit":
+  X=$02F3 is still in the final column of that room, with the next horizontal
+  room scrolling into view; a safe landing there is not yet verified. Also
+  adjusted diagnostic screenshot labels/indices; movement and assertions are
+  unchanged from the passing replay.
+- Updated PHASE10 and CLAUDE with the exact fixture limits, endpoint and next
+  handoff. No ROM/gameplay edits. Stopped exploratory helper, completed Mesen
+  run, checked whitespace/build identity and mirrored notes for Claude. User's
+  wrap-up request is complete; full stage/Balrog-section audit remains open.
+
+## Authorized repository push (2026-10-29)
+
+- User explicitly requested a push. Reviewed working-tree status, origin URL,
+  branch, changed-file statistics, ignored outputs and whitespace validation.
+  Fetched origin: main remains at 3b1886e, identical to local starting HEAD;
+  no concurrent remote changes or merge required.
+- Preparing one commit of the completed source/assets, tests and documentation
+  on local branch work, then pushing HEAD to origin/main without force. ROMs,
+  emulator binaries and build/capture outputs remain excluded. Existing test
+  outcomes and coverage limits are recorded above and in PHASE9/PHASE10.

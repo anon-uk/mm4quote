@@ -840,7 +840,10 @@ Quote_HUD46:
   CMP #$06
   BNE +
   LDA {QAMMO}                   ; Missile Launcher: n / 10
+  LDY {RMAX}
+  BNE .missilemax
   LDY #10
+.missilemax:
   JSR Quote_HUDAmmo2
   JMP .lv
 +

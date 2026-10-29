@@ -16,6 +16,8 @@ Quote_HUD:
   LDA #$02                      ; -> Quote_WeaponFrame: its colour for the level
   JSR Quote_Bank46
   INC {QFR}
+  LDA #$12                      ; reserve HUD, orbiting stars and respawn state
+  JSR Quote_FarCall
   LDX $97
   BNE +
   RTS                           ; OAM full

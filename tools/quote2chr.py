@@ -25,6 +25,7 @@ OUT_PNG = "docs/quote_preview.png"
 
 PLAYER_TYPE = 0x01
 NEW_BANK = 0x41      # $A000 half of Quote's sprite bank pair ($40/$41, expanded ROM)
+REWARD_BANK = 0x4A   # isolated weapon-get sprite CHR, loaded only by set $16
 CUT_BANK = 0x45      # $A000 half of the cutscene sprite bank pair ($44/$45)
 # cutscene Mega Man (bank $0B anims $23 standing, $24 arms raised) -> Quote
 CUTSCENE_POSES = {0x70: "stand", 0x71: "stand", 0x72: "upStand"}
@@ -119,7 +120,9 @@ def text_tile(pair):
                     if y + dy < 8 and x + dx < 8 and px[y + dy][x + dx] == 0:
                         px[y + dy][x + dx] = 1
     return tuple(tuple(r) for r in px)
-TEXT_PAIRS = ["LE", "VE", "L ", "UP", "! ", "DO", "WN", "+ "]
+# The HUD's existing Lv tile supplies the prefix. Compact notices free three
+# old bar tiles for the Star and the terminal's distinct right-hand halves.
+TEXT_PAIRS = ["UP", "! ", "DO", "WN", "+ "]
 HUD_ORDER = [f"d{d}" for d in range(10)] + ["lv"] + [f"bar{f}" for f in range(0, 9, 2)] + ["slash", "dash", "heart"]
 
 # EXP crystal (Npc/NpcSym.pbm row y=16, 6 spinning frames), drawn by crystal objects (type 2)
@@ -224,7 +227,7 @@ def icon_tiles(a0):
         return 3
     return [tuple(tuple(c(tx + x, ty + y) for x in range(8)) for y in range(8)) for ty in (0, 8) for tx in (0, 8)]
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x33: "balrog1", 0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1", 0x3B: "spur1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+WEAPON_SETS = {0x32: "balrog1", 0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1", 0x3A: "blade1", 0x3B: "spur1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
@@ -269,10 +272,13 @@ EXTRA_ANIMS[0xA7] = (8, ["edge_b"])
 for i, n in enumerate(("t1h0", "t1h1", "t1v0", "t1v1", "t2h0", "t2h1", "t2v0", "t2v1", "t30", "t31")):
     EXTRA_ANIMS[0xAD + i] = (8, [f"spur_{n[:-1]}0"])
 EXTRA_ANIMS[0xB7] = (8, ["spur1_blank"])
-# Rush Jet ($26, MM4's single frame) -> Balrog flapping every 5 Cave Story frames (6 here)
-EXTRA_ANIMS[0x26] = (6, ["balrog_0", "balrog_1"])
+# Rush Jet ($24, slot 2) -> Balrog. Slot 3 / anim $26 remains Rush Marine.
+EXTRA_ANIMS[0x24] = (6, ["balrog_0", "balrog_1"])
 # Spur laser heads ($BB-$C0, unused by MM4): Bullet.cpp's rects are the Polar Star's
 EXTRA_ANIMS.update({0xBB + i: (8, [n]) for i, n in enumerate(SHOTS)})
+
+# Reward anim $70 keeps its original nine frame IDs and timing.
+POSE_MAP.update({i: "rewardQuote" for i in range(0xBF, 0xC8)})
 
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark
@@ -473,6 +479,21 @@ def main():
             data += [()] * (16 - len(data))
         weapon_pages[page] = data
 
+    # Large reward-screen Quote: source stand pose at 3x, facing the text.
+    # One palette and at most six pieces/scanline; no face-overlay sprite layer.
+    reward_chr = bytearray(0x1000)
+    reward_list = []
+    for ty in range(6):
+        for tx in range(6):
+            rows = tuple(tuple(Q_BODY.get(q.px(15 - (tx * 8 + x) // 3,
+                                                (ty * 8 + y) // 3), 0)
+                               for x in range(8)) for y in range(8))
+            tile = ty * 6 + tx
+            reward_chr[tile * 16:(tile + 1) * 16] = chr_bytes(rows)
+            if any(any(r) for r in rows):
+                reward_list.append((tile, 0, ty * 8 - 24, tx * 8 - 24))
+    weapon_lists["rewardQuote"] = reward_list
+
     tile_ids, tile_data = {}, []        # rows -> (slot, flip bits)
     slots = free_tile_slots(m)
 
@@ -617,6 +638,11 @@ def main():
         return copy, frame_id, sum(r[1] - r[0] for r in runs)
 
     copy, frame_id, spare = merge_bank(0x0D, POSE_MAP, EXTRA_ANIMS, {**sprite_lists, **weapon_lists})
+    # Existing E-tank metasprite $29 keeps its 16x16 layout but now needs four
+    # distinct terminal tiles, rather than mirrored halves of the MM4 E icon.
+    ep = copy[0x3829] | copy[0x3A29] << 8
+    assert copy[ep - 0x8000] == 3, "E-tank must retain its four-sprite layout"
+    copy[ep - 0x8000 + 2:ep - 0x8000 + 10] = bytes([0x8F, 1, 0x83, 1, 0x8E, 1, 0x84, 1])
     # cutscenes: Mega Man's standing / arms-raised poses in bank $0B (anims $23/$24)
     cut_frames = {n: sprite_lists[n] for n in sorted(set(CUTSCENE_POSES.values()))}
     cut_copy, _, cut_spare = merge_bank(0x0B, CUTSCENE_POSES, {}, cut_frames)
@@ -641,6 +667,19 @@ def main():
     for pair in TEXT_PAIRS:
         L += ["bank $00", f"org ${0x8000 + text_slot[pair] * 16:04X}",
               "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair)))]
+    # One Whimsical Star frame from Star.cpp/MyChar.pbm. $82-$84 are retired
+    # vertical HUD tiles freed by the compact notices; $85-$87 remain MM4's 1-up.
+    star = tuple(tuple(0 if not q.px(192 + x, y) else
+                       3 if max(q.rgb(192 + x, y)) >= 128 else 1 for x in range(8)) for y in range(8))
+    reward_tiles = {0x82: star}
+    for tile_id, sx, sy in ((0x8F, 288, 0), (0x83, 296, 0), (0x8E, 288, 8), (0x84, 296, 8)):
+        reward_tiles[tile_id] = tuple(tuple(0 if not sym.px(sx + x, sy + y) else
+            1 if sum(sym.rgb(sx + x, sy + y)) <= 100 else
+            2 if sum(sym.rgb(sx + x, sy + y)) >= 450 else 3 for x in range(8)) for y in range(8))
+    L += ["define HUD_STAR $82"]
+    for tile_id, rows in reward_tiles.items():
+        L += ["bank $00", f"org ${0x8000 + tile_id * 16:04X}",
+              "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(rows))]
     # boss rooms reload tiles $80-$8F from per-boss pages that start with the same
     # MM4 bar tiles: the text tiles there go into those pages too
     vr = open("build/vanilla.nes", "rb").read()[16:]
@@ -649,12 +688,16 @@ def main():
     for o in range(0, len(vr), 0x100):
         if o != 0x0800 and vr[o:o + 0x50] == bars:
             bank = o // 0x2000
+            for tile_id, rows in reward_tiles.items():
+                L += [f"bank ${bank:02X}", f"org ${bases[bank] + (o % 0x2000) + (tile_id - 0x80) * 16:04X}",
+                      "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(rows))]
             for pair in TEXT_PAIRS:
                 if 0x80 <= text_slot[pair] < 0x85:
                     L += [f"bank ${bank:02X}", f"org ${bases[bank] + (o % 0x2000) + (text_slot[pair] - 0x80) * 16:04X}",
                           "  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair)))]
     t = lambda *ps: ",".join(f"${text_slot[p]:02X}" for p in ps)
-    L += [f'define TXT_UP "{t("LE", "VE", "L ", "UP", "! ")}"', f'define TXT_DOWN "{t("LE", "VE", "L ", "DO", "WN")}"',
+    L += [f'define TXT_UP "${hud_slot["lv"]:02X},{t("UP", "! ")},$6F,$6F"',
+          f'define TXT_DOWN "${hud_slot["lv"]:02X},{t("DO", "WN")},$6F,$6F"',
           f"define TXT_PLUS ${text_slot['+ ']:02X}"]
     L += ["", f"; Quote's sprite bank pair ${NEW_BANK - 1:02X}/${NEW_BANK:02X}: MM4's $0C/$0D with Quote merged in"]
     for half, (bank, org) in enumerate(((NEW_BANK - 1, 0x8000), (NEW_BANK, 0xA000))):
@@ -662,8 +705,13 @@ def main():
         part = copy[half * 0x2000:(half + 1) * 0x2000]
         for i in range(0, 0x2000, 16):
             L.append("  db " + ", ".join(f"${b:02X}" for b in part[i:i + 16]))
-    L += ["", "; object types 1 (player), 2 (shot / EXP crystal) and 3 (deflected shot) draw from it",
-          "bank $3E", f"org ${0xDFFA + PLAYER_TYPE:04X}", f"  db ${NEW_BANK:02X}, ${NEW_BANK:02X}, ${NEW_BANK:02X}"]
+    L += ["", "; player, shots/crystals, deflected shots and Rush/Balrog use the merged bank",
+          "bank $3E", f"org ${0xDFFA + PLAYER_TYPE:04X}", f"  db ${NEW_BANK:02X}, ${NEW_BANK:02X}, ${NEW_BANK:02X}, ${NEW_BANK:02X}"]
+    # World pickups still draw from MM4's original pair $0C/$0D. Update only the
+    # E-tank's tile/attribute pairs there as well; no other metasprite changes.
+    original_ep = m.b1(0xB800 + 0x29) | m.b1(0xBA00 + 0x29) << 8
+    L += ["bank $0C", f"org ${original_ep + 2:04X}",
+          "  db $8F,$01,$83,$01,$8E,$01,$84,$01"]
     L += ["", f"; cutscene sprite bank pair ${CUT_BANK - 1:02X}/${CUT_BANK:02X}: MM4's $0A/$0B, Mega Man's poses -> Quote"]
     for half, (bank, org) in enumerate(((CUT_BANK - 1, 0x8000), (CUT_BANK, 0xA000))):
         L += [f"bank ${bank:02X}", f"org ${org:04X}"]
@@ -709,6 +757,18 @@ def main():
         for pair in LABEL_PAIRS:
             L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair))))
     L += ['define WEAPON_LABELS "' + ",".join(map(str, labels)) + '"   ; by $A0: page has the label']
+    # Reward graphics set $16: preserve its background load, replace only the
+    # sprite load (original bank $04, sixteen pages at $80 -> PPU $1000).
+    assert vrom[0x28 * 0x2000 + 0x1B1F:][:11] == bytes.fromhex("ff 18 10 90 00 04 10 80 10 ff 14")
+    L += ["", "; isolated reward portrait CHR", f"bank ${REWARD_BANK:02X}", "org $8000"]
+    for i in range(0, len(reward_chr), 16):
+        L.append("  db " + ", ".join(f"${b:02X}" for b in reward_chr[i:i + 16]))
+    L += ["bank $28", "org $BB24", f"  db ${REWARD_BANK:02X}"]
+    # Initial portrait palette and all eight boss-colour flash records. Other
+    # sprite palettes, background, font and all transition timing remain native.
+    for record in range(9):
+        L += ["bank $39", f"org ${0x92F0 + record * 16:04X}", "  db $0F,$30,$16"]
+
     # MM4 graphics sets that now load one of the weapon pages (WEAPON_SETS)
     vrom28 = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
     pages = list(WEAPON_PAGES)

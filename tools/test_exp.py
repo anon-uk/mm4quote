@@ -265,8 +265,8 @@ c.ram[0x130] = 0x80; c.ram[0xB0] = 0x9C
 txt_up = tiles("TXT_UP")
 y0 = c.ram[0x5DC]
 spr = run_hud(c)
-text = [s for s in spr if s[1] in txt_up or s[1] in tiles("TXT_DOWN")]
-check("LEVEL UP! drawn as 5 tiles in a row", [s[1] for s in text] == txt_up and len({s[0] for s in text}) == 1, [hex(s[1]) for s in text])
+text = [s for s in spr if s[0] == c.ram[0x05DC] and (s[1] in txt_up or s[1] in tiles("TXT_DOWN"))]
+check("Lv UP! feedback drawn separately from the HUD's Lv tile", [s[1] for s in text] == txt_up and len({s[0] for s in text}) == 1, [hex(s[1]) for s in text])
 run_hud(c, 30)
 check("text rises 24 px then stays", y0 - c.ram[0x5DC] == 24, y0 - c.ram[0x5DC])
 run_hud(c, 70)

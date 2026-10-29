@@ -38,3 +38,4 @@ incsrc ../hack/bubbler.asm      ; Phase 8: Bubbler
 incsrc ../hack/blade.asm        ; Phase 8: Blade
 incsrc ../hack/spur.asm         ; Phase 8: Spur
 incsrc ../hack/booster.asm      ; Phase 10: Booster 2.0
+incsrc ../hack/rewards.asm      ; Phase 9: boss upgrades, reserve, barrier and stars

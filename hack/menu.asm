@@ -351,11 +351,40 @@ Menu_Frame:
   LSR
   BCS .ileft
   LSR
+  BCS .idown
   LSR
   BCS .k6
   JMP .same
 .k6:
+  LDA {QMSEL}
+  AND #$0F
+  CMP #$06
+  BCC .toarms
+  SEC
+  SBC #$06
+  TAX
+  JSR Menu_ItemOwned
+  BCS .itemmove
+.toarms:
   LDA {QMARM}                   ; up: back to the ARMS row
+  STA {QMSEL}
+  JMP .moved
+.idown:
+  LDA {QMSEL}
+  AND #$0F
+  CLC
+  ADC #$06
+  CMP #{MENU_ITEMS}
+  BCC +
+  JMP .same
++
+  TAX
+  JSR Menu_ItemOwned
+  BCS .itemmove
+  JMP .same
+.itemmove:
+  TXA
+  ORA #$10
   STA {QMSEL}
   JMP .moved
 .iright:
@@ -416,20 +445,34 @@ Menu_ArmOwned:
 ; C set if Quote has item X
 Menu_ItemOwned:
   LDY Menu_ItemWeapon,x
-  BMI .yes                      ; the E-tank: always shown
-  CPY #$03
+  CPY #$FF
+  BEQ .yes                      ; E-tank
+  CPY #$80
+  BCC .active
+  LDA {RFLAGS}
+  CPY #$80
+  BNE .star
+  AND #$01
+  BNE .yes
+  BEQ .no
+.star:
+  AND #$02
+  BNE .yes
+  BEQ .no
+.active:
+  CPY #$02
   BNE .own
   LDA $45                       ; Balrog (Rush Jet's slot): only in Dr. Cossack stage 2,
   CMP #$09                      ; its Rush Jet section (user, 2026-10-29; MM4's pause keeps
                                 ; the stage in $45)
   BNE .no
-  LDA $B3
+  LDA $B2
   ORA #$80                      ; he's there for Quote
-  STA $B3
+  STA $B2
   AND #$1F
   BNE .own
   LDA #$9C                      ; (full, if never filled)
-  STA $B3
+  STA $B2
 .own:
   LDA $00B0,y
   BMI .yes
@@ -469,6 +512,25 @@ Menu_Slot:
 +
   AND #$0F
   TAX
+  LDA Menu_ItemWeapon,x
+  CMP #$FF
+  BEQ .normal
+  CMP #$80
+  BCC .normal
+  LDX #$00                      ; passive item: close with current weapon unchanged
+.find:
+  LDA Menu_ArmsWeapon,x
+  CMP $A0
+  BEQ .arm
+  INX
+  CPX #{MENU_ARMS}
+  BCC .find
+  LDA $0138                     ; Rush/item equipped: keep its MM4 cursor slot
+  RTS
+.arm:
+  LDA Menu_ArmsSlot,x
+  RTS
+.normal:
   LDA Menu_ItemSlot,x
   RTS
 
@@ -687,7 +749,7 @@ Menu_Draw:
   JSR Menu_QNum2
   LDA Menu_Slash
   JSR Menu_QByte
-  LDA #10
+  LDA {RMAX}
   JSR Menu_QNum2
   LDA Menu_Blank
   JSR Menu_QByte

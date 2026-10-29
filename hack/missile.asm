@@ -1109,6 +1109,11 @@ Quote_MisPickup:
   INC $0F
   LDA $B6
   BPL .rts                      ; no launcher (Cave Story then gives EXP)
+  LDA {RMAX}
+  BNE +
+  LDA #{AMMO_MAX}                ; legacy/uninitialised live reward state
++
+  STA $03
   LDA #$01
   LDY {QARG}
   CPY #$1C
@@ -1117,9 +1122,9 @@ Quote_MisPickup:
 +
   CLC
   ADC {QAMMO}
-  CMP #{AMMO_OVER}
+  CMP $03
   BCC +
-  LDA #{AMMO_MAX}
+  LDA $03
 +
   STA {QAMMO}
   LDA #$29                      ; (Cave Story: sound 42)

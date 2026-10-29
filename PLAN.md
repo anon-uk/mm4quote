@@ -3,6 +3,28 @@
 Base: `megaman4-disassembly/` (NTSC-U, MMC3, 512 KB PRG, CHR-RAM, xkas-plus)
 Reference: `CSE2/` (Cave Story decompilation; `src/MyChar.cpp`, `Shoot.cpp`, `Bullet.cpp`, `MycParam.cpp`, `game_english/data/MyChar.pbm`)
 
+## Current handoff (2026-10-29)
+
+The progress and next-moves sections below contain historical plans. At commit
+`3b1886e`, all seven retained weapons, the Cave Story HUD/menu, passive Booster
+2.0, and Cossack 2's Balrog ride are implemented. This does not establish a full
+game playthrough or complete Booster reachability audit.
+
+The [boss-damage review](docs/BOSS_DAMAGE.md) records the current values.
+Review them before changing balance; the main open interaction is
+multi-hit weapons versus MM4's boss invulnerability. Phase 9 boss rewards,
+overheal reserve, and terminal artwork are now implemented; see
+[PHASE9.md](docs/PHASE9.md) for the approved defaults, save migration and tests.
+The large boss-reward portrait is also converted to Quote. Full-game completion
+and the broader Booster reachability audit remain open. The controller-only
+Cossack 2 opening route and audit coverage are recorded in [PHASE10.md](docs/PHASE10.md).
+Historical Phase 11
+design notes do not mean the menu is absent.
+
+Collaboration: record every action and outcome in
+`docs/ACTIONS.md` so Claude can resume without overwriting
+work. Flag material uncertainties, blockers and failed checks to the user.
+
 ## Scope (agreed)
 
 | Area | Decision |
@@ -201,7 +223,7 @@ Agreed with the user:
 
 ## Playability guarantee, updated
 - **Wire, Balloon and Rush Marine** still work wherever MM4 needs them.
-- **Every Rush Coil / Rush Jet section** can be cleared with the Booster 2.0.
+- **Rush Coil / Rush Jet sections** remain reachable with Booster 2.0, with the agreed Cossack 2 exception: native Rush Jet reskinned as flying Balrog.
 - **Every boss** can be beaten with any weapon.
 
 ## Decisions (2026-10-29)
@@ -219,6 +241,7 @@ Agreed with the user:
 - **Emulators (2026-10-29):** cynes for exploratory tests only; every verification (feature done, pass/fail, before a ROM goes to the user) runs in Mesen 2.
 
 ## Progress
+- **Phase 9 and E-tank artwork (2026-10-29):** four +4 reserve capsules, two +5 missile packs, Arms Barrier and three-hit Whimsical Star, with save/load, HUD and passive menu support. The user approved compact Lv UP!/Lv DOWN notices to retain the terminal/Star art and preserve MM4's 1-up. See `docs/PHASE9.md`; action history in `docs/ACTIONS.md`. Boss-damage values are unchanged. The large reward-screen portrait is now converted to Quote; full playthrough/Booster reachability audit remain separate work.
 - **Phase 7, part 1 (done):** Quote owns all 8 weapon slots from the first stage pick (new game, password or continue).
   - Every weapon keeps its own level and EXP (save RAM `$6030`/`$6040`). `Quote_SyncWeapon` swaps the equipped weapon's values in and out; it runs from the HUD, EXP gain/loss, firing and saving.
   - Saves store all weapons' levels and EXP (`$6050`/`$6060`). Tests are in `tools/test_save.py`.

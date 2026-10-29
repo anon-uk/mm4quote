@@ -90,12 +90,12 @@ def gfx_set(n):
     bank, pages, src, ppu = (r(p + 1 + k) for k in range(4))
     return (bank + 1, src - 0x20) if src >= 0xA0 else (bank, src)
 want = [gfx_set(0x30 + w) for w in range(12)]
-want[3] = (0, 0x8B)                                     # (Rush Jet: not streamed, MM4's weapon; its set is Balrog's)
+want[2] = (0, 0x8A)                                     # Rush Jet is not streamed; its graphics set is Balrog's
 got = [(ROM[0x27 * 0x2000 + (SYM["Quote_PageBank"] & 0x1FFF) + 2 * w], ROM[0x27 * 0x2000 + (SYM["Quote_PageSrc"] & 0x1FFF) + 2 * w]) for w in range(12)]
-check("Rush Coil / Marine's graphics sets are MM4's; Rush Jet's ($33) is Balrog's page", [gfx_set(0x31 + k) for k in range(3)] == [(0, 0x89), (0, 0x8A), (0x48, 0x8B)],
+check("Rush Coil / Marine's graphics sets are MM4's; Rush Jet's ($32) is Balrog's page", [gfx_set(0x31 + k) for k in range(3)] == [(0, 0x89), (0x48, 0x8B), (0, 0x8B)],
       [gfx_set(0x31 + k) for k in range(3)])
 
-# Rush Coil / Marine / Jet ($A0 1-3) are MM4's: their fire routine, hit-test count and palette
+# Rush Coil / Jet / Marine ($A0 1-3) retain their native MM4 fire routines.
 VAN = open("build/vanilla.nes", "rb").read()[16:]
 b3c = lambda rom, a: rom[0x3C * 0x2000 + (a & 0x1FFF)]
 fire = lambda rom, w: b3c(rom, 0x91EB + w) | b3c(rom, 0x91F9 + w) << 8
@@ -103,8 +103,9 @@ check("Rush fires as in MM4", [fire(ROM, w) for w in (1, 2, 3)] == [fire(VAN, w)
 check("weapons 4-6 fire through the Cave Story trampoline", fire(ROM, 4) == fire(ROM, 5) == fire(ROM, 6) == SYM["Quote_CSFireTramp"])
 check("Rush's hit-test counts are MM4's, Coil / Marine's palettes too; Jet's is Balrog's (0F 30 27)",
       ROM[0x3F * 0x2000 + 0x1ABF: 0x3F * 0x2000 + 0x1AC2] == VAN[0x3F * 0x2000 + 0x1ABF: 0x3F * 0x2000 + 0x1AC2] and
-      ROM[0x3C * 0x2000 + 0x1B08: 0x3C * 0x2000 + 0x1B10] == VAN[0x3C * 0x2000 + 0x1B08: 0x3C * 0x2000 + 0x1B10] and
-      ROM[0x3C * 0x2000 + 0x1B10: 0x3C * 0x2000 + 0x1B13] == bytes([0x0F, 0x30, 0x27]))
+      ROM[0x3C * 0x2000 + 0x1B08: 0x3C * 0x2000 + 0x1B0C] == VAN[0x3C * 0x2000 + 0x1B08: 0x3C * 0x2000 + 0x1B0C] and
+      ROM[0x3C * 0x2000 + 0x1B10: 0x3C * 0x2000 + 0x1B14] == VAN[0x3C * 0x2000 + 0x1B10: 0x3C * 0x2000 + 0x1B14] and
+      ROM[0x3C * 0x2000 + 0x1B0C: 0x3C * 0x2000 + 0x1B0F] == bytes([0x0F, 0x30, 0x27]))
 check("weapon 5's Up+B anim special is off (CMP #$05 -> CMP #$FF, opcode kept)",
       (b3c(ROM, 0x82B1), b3c(ROM, 0x82B2), b3c(VAN, 0x82B2)) == (0xC9, 0xFF, 0x05))
 check("Cave Story slots 4-6 hit-test slots 1-4", ROM[0x3F * 0x2000 + 0x1AC2: 0x3F * 0x2000 + 0x1AC5] == bytes([4, 4, 4]))

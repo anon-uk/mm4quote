@@ -1,6 +1,6 @@
 # Battery save
 
-Source: `hack/save.asm`, `Quote_Reset` in `hack/exp.asm`, header flag in `tools/expand.py`. Tests: `python3 tools/test_save.py` (17 checks, all pass).
+Source: `hack/save.asm`, relocated bodies in `hack/rewards.asm`, `Quote_Reset` in `hack/exp.asm`, header flag in `tools/expand.py`. Tests: `python3 -I tools/test_save.py` and `python3 -I tools/test_rewards.py`.
 
 ## How it plays
 - **Quote's level and EXP live in battery save RAM**, so they carry over between stages, deaths, game overs and resets.
@@ -19,6 +19,17 @@ Mesen writes the save to its own save folder (a `.sav` next to its other data). 
 | `$6005` / `$6006` | live Polar Star level / EXP |
 | `$6010` | 1 = a saved game exists |
 | `$6011-$6026` | saved game: `$A1` lives, `$A2` E-tanks, `$A9` bosses beaten, `$AA` fortress progress, `$B0-$BF` weapons/items/energy, level, EXP |
+| `$6030-$604F` | live per-weapon level and EXP tables |
+| `$6050-$606F` | saved per-weapon level and EXP tables |
+| `$6070-$6077` | live boss upgrades, reserve HP, missile maximum and stars |
+| `$6080-$6082` | reward save version, current reserve and stars |
+
+Phase 9 rewards derive permanent ownership/capacities from the saved boss mask.
+Old saves and passwords therefore gain the upgrades corresponding to their
+cleared bosses. CONTINUE restores reserve/star counts with capacity clamps;
+new-game selection clears live upgrades without deleting the previous save.
+Save/title bodies now run in bank `$49` behind their original `$27` entry points.
+See [PHASE9.md](PHASE9.md) for the reward mapping and full memory layout.
 
 ## Hooks
 | Where | What |

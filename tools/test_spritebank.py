@@ -18,6 +18,8 @@ B = 0x2000
 check("iNES header says 1 MB PRG", hack[4] == 0x40, hack[4])
 check("fixed banks also at $7E/$7F", H[0x7E * B:0x80 * B] == H[0x3E * B:0x40 * B])
 check("MM4's own banks $00-$3D only changed where the hack patches", len(H) == 0x80 * B)
+check("player, shots and Rush/Balrog actually draw from the merged sprite bank",
+      H[0x3E * B + 0x1FFB:0x3E * B + 0x1FFF] == bytes([0x41] * 4))
 
 def reader(rom, b8, ba):
     def rd(a):
@@ -72,26 +74,41 @@ for a in range(256):
     ok = dv[0] == dq[0] and dv[1] == dq[1] and len(dv[2]) == len(dq[2]) and not (dv[0] & 0x80)
     if ok:
         for fv, fq in zip(dv[2], dq[2]):
-            if fv != fq and not (fv and fq and fv[0] == fq[0] and fv[0] in repointed):
+            if fv != fq and not (fv and fq and fv[0] == fq[0] and fv[0] in repointed | {0x29}):
                 ok = False
     if ok:
         quote_only += 1
     else:
         bad.append(a)
 check("every other anim draws exactly as in MM4", not bad, f"{same} identical, {quote_only} only Quote poses differ, {junk} unused entries, bad: {[hex(x) for x in bad][:10]}")
-for a in (0x70, 0x89, 0x8A, 0x8C):
+check("E-tank uses four unmirrored refill terminal tiles with its original timing",
+      decode(q, 0x1F)[1] == decode(v, 0x1F)[1] and
+      decode(q, 0x1F)[2][0][1] == (0x8F, 1, 0x83, 1, 0x8E, 1, 0x84, 1))
+for a in (0x89, 0x8A, 0x8C):
     check(f"weapon-get / stage-select anim ${a:02X} unchanged", decode(v, a) == decode(q, a))
+dv, dq = decode(v, 0x70), decode(q, 0x70)
+check("reward portrait preserves all nine native frame IDs and timing",
+      dv[:2] == dq[:2] and len(dq[2]) == 9 and
+      [f[0] for f in dv[2]] == [f[0] for f in dq[2]])
+check("reward portrait uses at most six sprites per scanline",
+      all(sum((dy if dy < 128 else dy - 256) <= y <
+              (dy if dy < 128 else dy - 256) + 8 for dy in f[2][0][::2]) <= 6
+          for f in dq[2] for y in range(-32, 32)))
+check("reward screen redirects only its sprite CHR load",
+      H[0x28 * B + 0x1B1F:0x28 * B + 0x1B28] == bytes.fromhex("ff 18 10 90 00 4a 10 80 10"))
+check("all boss reward palettes use Quote colours",
+      all(H[0x39 * B + 0x12F0 + k * 16:][:3] == bytes([15,48,22]) for k in range(9)))
 for a in sorted(new_anims):
     d = decode(q, a)
     check(f"new anim ${a:02X} decodes ({len(d[2])} frames)", isinstance(d[0], int) and all(f for f in d[2]))
-# DFFA: types 1-3 use the new bank; others unchanged
+# DFFA: player, shots and Rush/Balrog use the new bank; others unchanged
 def dffa(rom, t):
     a = 0xDFFA + t; b = 0x3E if a < 0xE000 else 0x3F
     return rom[b * B + (a & 0x1FFF)]
-check("types 1-3 draw from bank $41", [dffa(H, t) for t in (1, 2, 3)] == [0x41] * 3)
+check("types 1-4 draw from bank $41", [dffa(H, t) for t in (1, 2, 3, 4)] == [0x41] * 4)
 cut_types = [t for t in range(0xD0) if dffa(V, t) == 0x0B]
 check(f"cutscene types ({len(cut_types)} that drew from $0B) draw from the copy $45", all(dffa(H, t) == 0x45 for t in cut_types))
-check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3) and t not in cut_types))
+check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4) and t not in cut_types))
 
 # --- cutscene bank copy ($44/$45 vs $0A/$0B) ---
 vc = reader(V, 0x0A, 0x0B)

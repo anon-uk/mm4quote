@@ -10,6 +10,16 @@
 ;   can drop a level.
 
 define QEXP  $6006              ; EXP within the current level (battery save RAM, save.asm)
+; Phase 9 live reward state (outside the music/menu scratch area).
+define RVER   $6070
+define RMASK  $6071
+define RCAP   $6072
+define RHP    $6073
+define RFLAGS $6074             ; bit 0 Arms Barrier, bit 1 Whimsical Star
+define RMAX   $6075             ; Missile Launcher capacity, 10/15/20
+define RSTAR  $6076
+define RSTATE $6077             ; pending respawn after a death (not ordinary teleports)
+define RSAVE  $6080             ; version, current reserve, current stars
 define QCUR  $6007              ; weapon whose level/EXP are in QLV/QEXP (Quote_SyncWeapon)
 define LVTAB $6030              ; level of every weapon, indexed by $A0 ($6030-$603F)
 define EXTAB $6040              ; EXP of every weapon ($6040-$604F)
@@ -146,9 +156,9 @@ Quote_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Quote_FarLo:
-  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp
 Quote_FarHi:
-  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8
 
 ; The explosion in slot X turns into a crystal ($04F8,x = its EXP).
 Quote_CrystalInit:
@@ -282,6 +292,8 @@ Quote_AddExp:
   BCC .rts
   LDA Quote_ExpNeed,y
   STA {QEXP}
+  LDA #$13                      ; full Lv3 EXP: replenish one Whimsical Star
+  JSR Quote_FarCall
 .rts:
   RTS
 .grow:
@@ -296,6 +308,14 @@ Quote_AddExp:
 
 ; {QARG} = damage taken. Cave Story weapons lose it (weapons.asm, Quote_CSReady).
 Quote_LoseExp:
+  LDA {RFLAGS}
+  AND #$01
+  BEQ +
+  LDA {QARG}                    ; Arms Barrier: ceil(damage / 2)
+  LSR
+  ADC #$00
+  STA {QARG}
++
   LDY $A0
   LDA Quote_CSReady,y
   BEQ .rts

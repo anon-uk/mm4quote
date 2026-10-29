@@ -174,7 +174,7 @@ for k in range(5):
 # MM4's own items for now; Cave Story's (Booster 2.0 23, Air Tank 21, Arms Barrier 19,
 # Whimsical Star 38) join as they're built.
 # Rush Coil / Rush Jet: replaced by the Booster 2.0 (booster.asm, passive; user 2026-10-29)
-# Balrog takes Rush Jet's slot ($A0 3) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned).
+# Balrog takes Rush Jet's slot ($A0 2) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned).
 # His icon for the 16x16 item box (Cave Story has none; user's pick "A"): his flying frame
 # (NpcGuest.pbm, ActNpc356) at half size, each 2x2 block black if it has 2+ outline pixels,
 # else its commonest colour (palette E in the text palette: 1 black, 2 white, 3 yellow)
@@ -190,7 +190,26 @@ def balrog_icon():
                 rows[y + 2][x] = str(1 if v.count(1) >= 2 else max(set(nz), key=nz.count))
     return ["".join(r) for r in rows]
 BALROG_ICON = balrog_icon()
-ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), (BALROG_ICON, "BALROG", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
+# Health refill terminal, ActNpc017's first 16x16 frame in NpcSym.pbm.
+def terminal_icon():
+    b = Bmp(CS + "Npc/NpcSym.pbm")
+    px = cs_image(b, 288, 0, 16, 16, 1)
+    return ["".join(str(px[x, y]) if (x, y) in px else "." for x in range(16)) for y in range(16)]
+
+def passive_icon(cell):
+    sx, sy = (cell % 8) * 32, (cell // 8) * 16
+    px = cs_image(items, sx, sy, 32, 16, 1)
+    xs, ys = [x for x, y in px], [y for x, y in px]
+    left, top = min(xs), min(ys)
+    w, h = max(xs) - left + 1, max(ys) - top + 1
+    scale = min(1, 16 / w, 16 / h)
+    dw, dh = max(1, round(w * scale)), max(1, round(h * scale))
+    out = {(x + (16 - dw) // 2, y + (16 - dh) // 2): px.get((left + x * w // dw, top + y * h // dh), 0)
+           for y in range(dh) for x in range(dw)}
+    return ["".join(str(out.get((x, y), 0)) if out.get((x, y), 0) else "." for x in range(16)) for y in range(16)]
+
+ITEMS = [(terminal_icon(), "E TANK", None), ("RM", "RUSH MARINE", 3), (BALROG_ICON, "BALROG", 2), ("WI", "WIRE", 12), ("BA", "BALLOON", 13),
+         (passive_icon(19), "ARMS BARRIER", 0x80), (passive_icon(38), "WHIMSICAL STAR", 0x81)]
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
 COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
 def placeholder(label):
@@ -231,7 +250,7 @@ assert len(tiles) <= 256, f"menu needs {len(tiles)} tiles"
 NAMES = [a[1] for a in ARMS]
 SLOT9B71 = list(rom[0x3C * 0x2000 + 0x1B71: 0x3C * 0x2000 + 0x1B81])
 ARMS_SLOT = [SLOT9B71.index(a[2]) for a in ARMS]
-ITEM_SLOT = [SLOT9B71.index(0xFF if it[2] is None else it[2]) for it in ITEMS]
+ITEM_SLOT = [0 if it[2] is not None and it[2] >= 0x80 else SLOT9B71.index(0xFF if it[2] is None else it[2]) for it in ITEMS]
 NAME_ROW, NAME_LEN, DESC_LEN = 7, 18, 28
 
 def emit():
@@ -292,6 +311,10 @@ def emit():
         hi = bytes(sum(((t[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
         L.append("  db " + ", ".join(f"${b:02X}" for b in bytes(8) + hi))
     L.append("Menu_DataEnd:")
+    # Contact handler runs in expansion bank $49; keep the original MM4 damage
+    # values available there without remapping the caller's $8000 code bank.
+    L += ["bank $49", "org $9E00"]
+    db("Reward_ContactDamage", list(rom[0x3A * 0x2000 + 0x413: 0x3A * 0x2000 + 0x513]))
     os.makedirs(os.path.dirname(OUT_ASM), exist_ok=True)
     open(OUT_ASM, "w").write("\r\n".join(L) + "\r\n")
 

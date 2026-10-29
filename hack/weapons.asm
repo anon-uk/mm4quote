@@ -2,8 +2,8 @@
 ;
 ; $A0:  0 Polar Star (MM4's buster), 4 Snake, 5 Fireball, 6 Missile Launcher, 7 Bubbler,
 ;       10 Blade, 11 Spur: MM4's boss-weapon slots 4-11 (Quote_IsCS). 8 and 9 stay empty
-;       (save.asm Quote_Arsenal; MM4 has special cases for them). 1-3 Rush Coil / Marine /
-;       Jet, 12 Wire and 13 Balloon stay MM4's.
+;       (save.asm Quote_Arsenal; MM4 has special cases for them). 1-3 Rush Coil / Jet /
+;       Marine, 12 Wire and 13 Balloon retain MM4's routines (Jet/Balrog is slot 2).
 ;
 ; Damage has no weaknesses: every weapon reads the buster's table (bank $20,
 ; $B700[enemy type]), so only what can be hurt at all stays MM4's. The hit does
@@ -236,7 +236,7 @@ org $9B1C                       ; weapon 6's: the Lv1 missile's green
   db $0F, $30, $2A
 org $9B20                       ; weapon 7's: the Lv1 bubbles' green
   db $0F, $30, $2A
-org $9B10                       ; weapon 3's (Rush Jet = Balrog, Cossack 2): black, white, orange
+org $9B0C                       ; weapon 2's (Rush Jet = Balrog, Cossack 2): black, white, orange
   db $0F, $30, $27
 org $9B2C                       ; weapon 10's: the blade's blue
   db $0F, $30, $11

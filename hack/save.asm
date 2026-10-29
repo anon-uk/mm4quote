@@ -23,134 +23,17 @@ define SAVE_EX  $6060
 bank $27
 org Quote_HUDEnd
 
-; stage select: a stage was picked (replaces MM4's confirm sound)
+; Bodies live in bank $49, with $27 retained at $A000 for shared helpers.
 Quote_Save:
-  TXA
-  PHA
-  JSR Quote_SyncWeapon          ; equipped weapon's values are now in QLV/QEXP...
-  LDY {QCUR}
-  LDA {QLV}                     ; ...and filed in the tables
-  STA {LVTAB},y
-  LDA {QEXP}
-  STA {EXTAB},y
-  LDA #10                       ; a full Missile Launcher (missile.asm AMMO_MAX)...
-  STA $6008
-  LDA #100                      ; ...and Bubbler (bubbler.asm BAMMO_MAX)
-  STA $6009
-  LDX #$0B                      ; Quote has every weapon of the arsenal (Phase 7)...
-.own:
-  LDA Quote_Arsenal,x
-  BMI +                         ; Rush: as MM4
-  BEQ .none
-  LDA $B0,x
-  BMI +
-  LDA #$9C                      ; owned, full
-  STA $B0,x
-  BNE +
-.none:
-  STA $B0,x                     ; ...and none of the slots left out (even if a boss gives it)
-+
-  DEX
-  BNE .own
-  LDX #$0F
-.tabs:
-  LDA {LVTAB},x
-  STA {SAVE_LV},x
-  LDA {EXTAB},x
-  STA {SAVE_EX},x
-  DEX
-  BPL .tabs
-  LDA $A1
-  STA {SAVE}+0
-  LDA $A2
-  STA {SAVE}+1
-  LDA $A9
-  STA {SAVE}+2
-  LDA $AA
-  STA {SAVE}+3
-  LDX #$0F
-.weapons:
-  LDA $B0,x
-  STA {SAVE}+4,x
-  DEX
-  BPL .weapons
-  LDA {QLV}
-  STA {SAVE}+20
-  LDA {QEXP}
-  STA {SAVE}+21
-  LDA #$01
-  STA {SAVE_OK}
-  PLA
-  TAX
-  LDA #$2A                      ; MM4's confirm sound, as before
-  JMP Sound_Play
-
-; title: an option was chosen (replaces MM4's confirm sound). Cursor y:
-;   $97 PRESS START  new game (Quote at Lv1)
-;   $A7 PASS WORD    MM4's password screen (Quote at Lv1)
-;   $B7 CONTINUE     the saved game (or a new game if there is none)
-; MM4's code then goes to stage select for $97 and to the password screen
-; otherwise, so CONTINUE moves the cursor back to $97 once it has loaded.
-Quote_Title:
-  TXA
-  PHA
-  LDA #$FF                      ; weapon tile page unknown (weapons.asm)
-  STA {QTILES}
-  JSR Quote_CopyMusic           ; Eyes of Flame -> battery RAM, where the boss theme reads it
-  LDA #$2A
-  JSR Sound_Play
-  LDA $0200
-  CMP #$B7
-  BNE .fresh
-  LDA #$97                      ; continue -> stage select
-  STA $0200
-  LDA {SAVE_OK}
-  CMP #$01
-  BNE .fresh
-  LDA {SAVE}+0                  ; load the saved game
-  STA $A1
-  LDA {SAVE}+1
-  STA $A2
-  LDA {SAVE}+2
-  STA $A9
-  LDA {SAVE}+3
-  STA $AA
-  LDX #$0F
-.weapons:
-  LDA {SAVE}+4,x
-  STA $B0,x
-  DEX
-  BPL .weapons
-  LDX #$0F
-.tabs:
-  LDA {SAVE_LV},x
-  STA {LVTAB},x
-  LDA {SAVE_EX},x
-  STA {EXTAB},x
-  DEX
-  BPL .tabs
-  LDA {LVTAB}                    ; equipped after loading: the Polar Star (weapon 0)
-  STA {QLV}
-  LDA {EXTAB}
-  STA {QEXP}
-  JMP .cur
-.fresh:
   LDA #$00
-  LDX #$0F
-.clear:
-  STA {LVTAB},x                 ; every weapon back to Lv1
-  STA {EXTAB},x
-  DEX
-  BPL .clear
-  STA {QLV}
-  STA {QEXP}
-.cur:
-  LDA #$00                      ; QLV/QEXP hold weapon 0 (the Polar Star)
-  STA {QCUR}
-.done:
-  PLA
-  TAX
-  RTS
+  JMP Quote_Bank49
+Quote_Title:
+  LDA #$01
+  JMP Quote_Bank49
+Quote_Bank49:
+  LDY #$49
+  JMP Quote_BankY
+
 ; Copy Eyes of Flame (bank {MUSIC_BANK}, gen/music.asm) to battery RAM. MM4's sound
 ; driver reads any address below $C000 directly, so it plays from there unchanged.
 Quote_CopyMusic:

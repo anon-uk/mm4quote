@@ -1,5 +1,9 @@
 # Phase 11: Cave Story weapon menu (design, in progress)
 
+Historical design notes below. The menu is implemented; Phase 9 adds the terminal
+art and passive equipment entries. See `PHASE9.md` for current behaviour and tests.
+Native Rush IDs are Jet=2 and Marine=3 (corrected from earlier reversed labels).
+
 Target: `docs/menu_mockup.png` / `docs/menu_preview.gif` (approved look).
 
 ## MM4's pause menu (what we keep)
