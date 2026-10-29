@@ -423,6 +423,14 @@ Menu_Draw:
   LDA {QEXP}
   STA $05
 +
+  TXA                           ; $0E = weapon x 3 + level (Menu_ExpNeed)
+  ASL
+  STA $0E
+  TXA
+  CLC
+  ADC $0E
+  ADC $04
+  STA $0E
   ; name
   LDA #({NT1}+{MENU_NAME_ROW}*32+2)>>8
   LDX #({NT1}+{MENU_NAME_ROW}*32+2)&$FF
@@ -453,18 +461,12 @@ Menu_Draw:
   LDX $04
   LDA Menu_Digits+1,x
   JSR Menu_QByte
-  ; EXP box: 40 px for the level's EXP (10 -> x4, 20 -> x2, Lv3's 10 -> x4)
+  ; EXP box: 40 px for the level's EXP (the weapon's own, Menu_ExpNeed)
   LDA #({NT1}+{MENU_LV_ROW}*32+{MENU_EXP_COL})>>8
   LDX #({NT1}+{MENU_LV_ROW}*32+{MENU_EXP_COL})&$FF
   LDY #$05
   JSR Menu_QHead
-  LDA $05
-  ASL
-  LDX $04
-  CPX #$01
-  BEQ +
-  ASL
-+
+  JSR Menu_ExpPx
   CMP #41
   BCC +
   LDA #40
@@ -574,7 +576,7 @@ Menu_Draw:
   JSR Menu_QNum2
   LDA Menu_Slash
   JSR Menu_QByte
-  LDX $04
+  LDX $0E
   LDA Menu_ExpNeed,x
   JSR Menu_QNum2
   PLA
@@ -609,8 +611,59 @@ Menu_Px8:
   db 0, 8, 16, 24, 32
 Menu_Box9:
   db 0, 9, 18, 27, 36
+; A = EXP $05 x 40 / the level's EXP, rounded (0 needed: full)
+Menu_ExpPx:
+  LDX $0E
+  LDA Menu_ExpK40Hi,x
+  STA $09
+  LDA Menu_ExpK40Lo,x
+  STA $01
+  ORA $09
+  BNE +
+  LDA #40
+  RTS
++
+  LDA $05
+  STA $00
+  JSR Menu_Mul8
+  STA $03
+  LDA $02
+  CLC
+  ADC #$80
+  LDA $03
+  ADC #$00
+  STA $03
+  LDA $05
+  STA $00
+  LDA $09
+  STA $01
+  JSR Menu_Mul8
+  LDA $02
+  CLC
+  ADC $03
+  RTS
+; $00 x $01 -> A (high), $02 (low)
+Menu_Mul8:
+  LDA #$00
+  LDY #$08
+-
+  LSR $00
+  BCC +
+  CLC
+  ADC $01
++
+  ROR
+  ROR $02
+  DEY
+  BNE -
+  RTS
+; by weapon x 3 + level: EXP to the next level / the Lv3 bar (exp.asm Quote_ExpNeed)
 Menu_ExpNeed:
-  db 10, 20, 10                 ; as the HUD (exp.asm Quote_ExpNeed)
+  db 10, 20, 10, 10, 20, 10, 10, 20, 10, 10, 20, 10, 30, 40, 16, 10, 20, 20, 10, 20, 10, 10, 20, 5, 10, 20, 10, 10, 20, 10, 30, 60, 0, 40, 60, 200
+Menu_ExpK40Lo:                  ; 40 x 256 / it
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $55, $00, $80, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $55, $AB, $00, $00, $AB, $33
+Menu_ExpK40Hi:
+  db $04, $02, $04, $04, $02, $04, $04, $02, $04, $04, $02, $04, $01, $01, $02, $04, $02, $02, $04, $02, $04, $04, $02, $08, $04, $02, $04, $04, $02, $04, $01, $00, $00, $01, $00, $00
 
 ; Cave Story's cursor box (sprites 0-7) around the selection, blinking
 Menu_Cursor:

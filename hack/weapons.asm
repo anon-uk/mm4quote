@@ -60,42 +60,10 @@ Quote_Fixed2End:
 bank $27
 org Quote_SaveEnd
 
-; $12 = $12 x Cave Story damage[$A0][level], at most 255. X preserved.
+; $12 = $12 x Cave Story damage[$A0][level] (bank $46: Quote_Damage46). X preserved.
 Quote_Damage:
-  LDA $A0
-  JSR Quote_IsCS
-  BCC .rts                      ; not a Cave Story weapon
-  CMP #$06
-  BNE .mul
-  LDY $10                       ; the Missile Launcher: only its explosion hurts
-  LDA $0558,y
-  CMP #$68                      ; (missile.asm MS_BOOM)
-  BCS .mul
-  LDA #$00
-  BEQ .set
-.mul:
-  LDA $A0
-  ASL                           ; (C = 0 again)
-  ADC $A0
-  ADC {QLV}
-  TAY
-  LDA Quote_CSDamage,y
-  TAY
-  BEQ .set
-  LDA #$00
-  CLC
--
-  ADC $12
-  BCS .max
-  DEY
-  BNE -
-  BEQ .set
-.max:
-  LDA #$FF
-.set:
-  STA $12
-.rts:
-  RTS
+  LDA #$0B
+  JMP Quote_Bank46
 
 ; Cave Story bullet life: a shot hits once per frame while it overlaps, and dies
 ; after its number of hits ($0450,y; MM4's shots leave it 0 = one hit).
@@ -112,21 +80,21 @@ Quote_ShotHit:
 .rts:
   RTS
 
-; CSE2 Bullet.cpp gBulTbl, damage at Lv1/2/3, by $A0. The Missile's bullet does 0
-; there and its explosion 1 per hit; that value stands in until the Missile exists.
-Quote_CSDamage:
-  db 1, 2, 4                    ; 0 Polar Star
-  db 1, 1, 1                    ; 1-3 Rush (not used)
-  db 1, 1, 1
-  db 1, 1, 1
-  db 4, 6, 8                    ; 4 Snake
-  db 2, 3, 3                    ; 5 Fireball
-  db 1, 1, 1                    ; 6 Missile Launcher (explosion)
-  db 1, 2, 2                    ; 7 Bubbler
-  db 1, 1, 1                    ; 8, 9 empty
-  db 1, 1, 1
-  db 15, 6, 1                   ; 10 Blade
-  db 4, 8, 12                   ; 11 Spur
+; C set: B newly pressed and accepted. Cave Story takes a new press only 4 frames after
+; the last one (Shoot.cpp ShootBullet, soft_rensha): 5 frames here, counted down by the HUD.
+Quote_Trigger:
+  LDA $14
+  AND #$40
+  BEQ .no
+  LDA {QREN}
+  BNE .no
+  LDA #$05
+  STA {QREN}
+  SEC
+  RTS
+.no:
+  CLC
+  RTS
 
 ; A = a weapon ($A0): C set for the Cave Story slots (0, 4-11). A kept.
 Quote_IsCS:
@@ -466,14 +434,14 @@ Quote46_Table:                  ; entries must stay at $8800 + 3n
   JMP Quote_MisDeflect          ; 8
   JMP Quote_MisPickup           ; 9
   JMP Quote_AmmoHUD             ; 10
+  JMP Quote_Damage46            ; 11
 
 ; B newly pressed and fewer than A of the weapon's shots in slots 1-4: C clear,
 ; Y = a free slot, $02 = aim (0 forward, 1 up, 2 down, as the Polar Star's), level synced.
 Quote_ShotSlot:
   STA $03
-  LDA $14
-  AND #$40
-  BEQ .no                       ; B not newly pressed
+  JSR Quote_Trigger
+  BCC .no                       ; B not newly pressed (or too soon)
   JSR Quote_SyncWeapon
   LDA #$00
   STA $00                       ; shots alive
@@ -1152,8 +1120,14 @@ Quote_FireballAI:
 .rts:
   RTS
 
-; Every frame from the HUD: the equipped weapon's colour for its level (palette 0, colour 3)
+; Every frame from the HUD: the EXP bar's fill ({QEXPU}, 0-12 units), then the equipped
+; weapon's colour for its level (palette 0, colour 3)
 Quote_WeaponFrame:
+  LDA {QREN}                    ; fire cooldown (Quote_Trigger)
+  BEQ +
+  DEC {QREN}
++
+  JSR Quote_ExpUnits
   LDA $A0
   JSR Quote_IsCS                ; (bank $27 is at $A000)
   BCC .rts
@@ -1294,6 +1268,53 @@ Quote_Scale24:                  ; boss HP 0-28 -> units of 2 px (24 = full)
 Quote_HasLabel:
   db {WEAPON_LABELS}
 
+; {QEXPU} = round(EXP x 12 / the level's EXP), from Quote_ExpK = 12 x 256 / it
+; (0 = the bar is always full: the Blade's Lv3). X kept.
+Quote_ExpUnits:
+  LDA $A0
+  ASL
+  ADC $A0
+  ADC {QLV}
+  TAY
+  LDA Quote_ExpKHi,y
+  STA $05
+  LDA Quote_ExpKLo,y
+  STA $01
+  ORA $05
+  BNE +
+  LDA #12
+  BNE .set
++
+  LDA {QEXP}
+  STA $00
+  STA $04
+  JSR Quote_Mul8                ; EXP x k (low byte) -> A hi, $02 lo
+  STA $03
+  LDA $02
+  CLC
+  ADC #$80                      ; (rounded)
+  LDA $03
+  ADC #$00
+  STA $03
+  LDA $04
+  STA $00
+  LDA $05
+  STA $01
+  JSR Quote_Mul8                ; EXP x k (high byte): its low byte counts
+  LDA $02
+  CLC
+  ADC $03
+  CMP #13
+  BCC .set
+  LDA #12
+.set:
+  STA {QEXPU}
+  RTS
+Quote_ExpKLo:                   ; by $A0 x 3 + level (exp.asm Quote_ExpNeed)
+  db $33, $9A, $33, $33, $9A, $33, $33, $9A, $33, $33, $9A, $33, $66, $4D, $C0, $33, $9A, $9A, $33, $9A, $33, $33, $9A, $66, $33, $9A, $33, $33, $9A, $33, $66, $33, $00, $4D, $33, $0F
+Quote_ExpKHi:
+  db $01, $00, $01, $01, $00, $01, $01, $00, $01, $01, $00, $01, $00, $00, $00, $01, $00, $00, $01, $00, $01, $01, $00, $02, $01, $00, $01, $01, $00, $01, $00, $00, $00, $00, $00, $00
+
 Quote_LvColour:                 ; per weapon ($A0), Lv1-3 (0 = leave MM4's)
   db 0, 0, 0                    ; 0 Polar Star
   db 0, 0, 0,  0, 0, 0,  0, 0, 0  ; 1-3 Rush
@@ -1301,5 +1322,59 @@ Quote_LvColour:                 ; per weapon ($A0), Lv1-3 (0 = leave MM4's)
   db $27, $21, $21              ; 5 Fireball: orange, light blue
   db $2A, $11, $11              ; 6 Missile Launcher: green, then blue
   db 0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0  ; 7-11
+; Bank $46 table #11 (far call 5 from Obj_UpdateAll, X = the enemy, $10 = the shot):
+; $12 = $12 x Cave Story damage[$A0][level], at most 255. X preserved.
+Quote_Damage46:
+  LDA $A0
+  JSR Quote_IsCS
+  BCC .rts                      ; not a Cave Story weapon
+  CMP #$06
+  BNE .mul
+  LDY $10                       ; the Missile Launcher: only its explosion hurts
+  LDA $0558,y
+  CMP #$68                      ; (missile.asm MS_BOOM)
+  BCS .mul
+  LDA #$00
+  BEQ .set
+.mul:
+  LDA $A0
+  ASL                           ; (C = 0 again)
+  ADC $A0
+  ADC {QLV}
+  TAY
+  LDA Quote_CSDamage,y
+  TAY
+  BEQ .set
+  LDA #$00
+  CLC
+-
+  ADC $12
+  BCS .max
+  DEY
+  BNE -
+  BEQ .set
+.max:
+  LDA #$FF
+.set:
+  STA $12
+.rts:
+  RTS
+
+; CSE2 Bullet.cpp gBulTbl, damage at Lv1/2/3, by $A0. The Missile's bullet does 0
+; there and its explosion 1 per hit; that value stands in until the Missile exists.
+Quote_CSDamage:
+  db 1, 2, 4                    ; 0 Polar Star
+  db 1, 1, 1                    ; 1-3 Rush (not used)
+  db 1, 1, 1
+  db 1, 1, 1
+  db 4, 6, 8                    ; 4 Snake
+  db 2, 3, 3                    ; 5 Fireball
+  db 1, 1, 1                    ; 6 Missile Launcher (explosion)
+  db 1, 2, 2                    ; 7 Bubbler
+  db 1, 1, 1                    ; 8, 9 empty
+  db 1, 1, 1
+  db 15, 6, 1                   ; 10 Blade
+  db 4, 8, 12                   ; 11 Spur
+
 Quote_Bank46End:
   warnpc $A000

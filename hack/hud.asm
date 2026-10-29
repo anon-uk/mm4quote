@@ -56,15 +56,7 @@ Quote_HUD:
   LDA #$0A                      ; -> Quote_AmmoHUD (missile.asm)
   JSR Quote_Bank46
   ; --- row 2: EXP bar (flashes while collecting, like Cave Story) ---
-  LDA {QLV}
-  ASL
-  TAY
-  LDA Quote_ExpScale,y
-  STA $0E
-  LDA Quote_ExpScale+1,y
-  STA $0F
-  LDY {QEXP}
-  LDA ($0E),y
+  LDA {QEXPU}                   ; (weapons.asm Quote_ExpUnits, this frame)
   STA $0D
   LDA #$01
   LDY {QPT}
@@ -291,11 +283,5 @@ Quote_TxtTiles:
 ; value -> filled 2px units of a 12-unit bar
 Quote_Scale28:                  ; HP, weapon energy, boss HP (0-28)
   db 0,0,1,1,2,2,3,3,3,4,4,5,5,6,6,6,7,7,8,8,9,9,9,10,10,11,11,12,12,12,12,12
-Quote_Scale10:                  ; EXP at Lv1 and Lv3
-  db 0,1,2,4,5,6,7,8,10,11,12,12,12,12,12,12,12,12,12,12,12
-Quote_Scale20:                  ; EXP at Lv2
-  db 0,1,1,2,2,3,4,4,5,5,6,7,7,8,8,9,10,10,11,11,12,12,12
-Quote_ExpScale:
-  dw Quote_Scale10, Quote_Scale20, Quote_Scale10
 Quote_HUDEnd:
   warnpc $C000

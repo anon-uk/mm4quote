@@ -110,6 +110,22 @@ check("Lv2 3 EXP, hit for 5: drops to Lv1 with 8/10, dink", lose(c, 1, 3, 5) == 
 check("Lv1 3 EXP, hit for 5: Lv1 0, no sound", lose(c, 0, 3, 5) == (0, 0, []))
 check("Lv3 4 EXP, hit for 30: Lv2 0", lose(c, 2, 4, 30)[:2] == (1, 0))
 
+# per-weapon EXP (CSE2 MycParam.cpp gArmsLevelTable): Snake 30/40/16, Blade Lv3 0, Spur 40/60/200
+NEED = {0: (10, 20, 10), 4: (30, 40, 16), 5: (10, 20, 20), 6: (10, 20, 10), 7: (10, 20, 5), 10: (30, 60, 0), 11: (40, 60, 200)}
+for w, (n1, n2, n3) in NEED.items():
+    c = cpu((0x3C, 0x27)); c.ram[0xA0], c.sram[0x07] = w, w
+    add(c, n1 - 1); a = (c.sram[0x05], c.sram[0x06])
+    add(c, 1); b = (c.sram[0x05], c.sram[0x06])
+    add(c, n2); d = (c.sram[0x05], c.sram[0x06])
+    add(c, 250); e = (c.sram[0x05], c.sram[0x06])
+    check(f"weapon {w}: Lv2 at {n1}, Lv3 at {n2} more, Lv3 bar caps at {n3}", (a, b, d, e) == ((0, n1 - 1), (1, 0), (2, 0), (2, n3)), (a, b, d, e))
+c = cpu((0x3C, 0x27)); c.ram[0xA0], c.sram[0x07] = 4, 4
+check("Snake Lv2 3 EXP, hit for 5: drops to Lv1 with 28/30", lose(c, 1, 3, 5)[:2] == (0, 28), lose(c, 1, 3, 5))
+rom = open("build/mm4quote.nes", "rb").read()[16:]
+tab = lambda bank, name, n: rom[bank * 0x2000 + (SYM[name] & 0x1FFF):][:n]
+check("menu's EXP table = the game's", tab(0x47, "Menu_ExpNeed", 36) == tab(0x27, "Quote_ExpNeed", 36))
+check("EXP table: Cave Story's per weapon", all(tuple(tab(0x27, "Quote_ExpNeed", 36)[3 * w: 3 * w + 3]) == n for w, n in NEED.items()))
+
 # hurt stub: Y = enemy type
 t4 = next(t for t in range(0xD0) if contact(t) == 4)
 for weapon, want in ((0, 6), (3, 10)):
@@ -154,6 +170,11 @@ spr = run_hud(hud_state(weapon=3, energy=9, hp=28))
 by_pos = {(s[3], s[0]): (s[1], s[2]) for s in spr}
 check("boss weapon: icon + energy '9' in weapon palette", [by_pos.get((x, 0x10)) for x in (0x10, 0x20)] == [(ICON, 0), (DIG[9], 0)] and (0x18, 0x10) not in by_pos)
 check("boss weapon: energy bar 9/28 in weapon palette", [by_pos.get((x, 0x18)) for x in (0x10, 0x18)] == [(BARS[4], 0), (BARS[0], 0)])
+for w, lv, exp, units in ((4, 0, 15, 6), (4, 2, 8, 6), (5, 2, 10, 6), (6, 1, 15, 9), (0, 1, 5, 3)):   # level 0-2
+    c = hud_state(level=lv, exp=exp, weapon=w, energy=0); c.sram[0x07] = w   # (energy 0: an empty bar if it were the energy)
+    bar = {(s_[3], s_[0]): s_[1] for s_ in run_hud(c)}
+    want = [BARS[min(4, max(0, units - 4 * k))] for k in range(3)]
+    check(f"EXP bar: weapon {w} Lv{lv + 1} {exp} EXP -> {units}/12 units", [bar.get((x, 0x18)) for x in (0x10, 0x18, 0x20)] == want, [bar.get((x, 0x18)) for x in (0x10, 0x18, 0x20)])
 check("HP 28 -> full bar", [by_pos.get((x, 0x2C))[0] for x in (0x10, 0x18, 0x20)] == [BARS[4]] * 3)
 # Cave Story boss bar: bottom centre, "Boss" label (weapon-page tiles $9E/$9F) + 6 bar tiles
 BAR_Y = 0xD0                                            # OAM y, as the HUD writes it

@@ -153,7 +153,7 @@ def mcpu(lv, ammo=10):
         c.stubs[SYM[t]] = lambda c: c.ram.__setitem__(0x10, 0)      # open air
     return c
 def fire(c, held=0):
-    c.ram[0x14], c.ram[0x16], c.x = 0x40, 0x40 | held, 0
+    c.ram[0x14], c.ram[0x16], c.x, c.ram[0x5FD] = 0x40, 0x40 | held, 0, 0     # (cooldown over)
     c.call(SYM["Quote_MissileFire"])
 def missiles(c, anims=range(0x59, 0x61)):
     return [s for s in range(1, 5) if c.ram[0x300 + s] and c.ram[0x558 + s] in anims]

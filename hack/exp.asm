@@ -35,6 +35,8 @@ define QBON   $05EE             ; boss bar: 1 once shown this fight
 define QBR    $05EF             ; boss bar: damage trail, in bar units
 define QBC    $05F0             ; boss bar: frames since the boss was last hit
 define QBANK  $05F6             ; Quote_BankY: the bank to call into
+define QREN   $05FD             ; fire cooldown frames (weapons.asm Quote_Trigger)
+define QEXPU  $05FC             ; HUD EXP bar fill this frame, 0-12 (weapons.asm Quote_ExpUnits)
 
 ; ---------------------------------------------------------------------------
 ; Fixed bank: MM4's HUD code moves to bank $27; its 125 bytes hold the stubs
@@ -270,12 +272,14 @@ Quote_AddExp:
   CLC
   ADC {QEXP}
   STA {QEXP}
-  LDY {QLV}
-  CPY #$02
+  JSR Quote_NeedIdx              ; (X kept: the crystal)
+  LDA {QLV}
+  CMP #$02
+  LDA {QEXP}
   BCC .grow
-  CMP #10                       ; Lv3: the bar just fills up
+  CMP Quote_ExpNeed,y           ; Lv3: the bar just fills up
   BCC .rts
-  LDA #10
+  LDA Quote_ExpNeed,y
   STA {QEXP}
 .rts:
   RTS
@@ -304,7 +308,9 @@ Quote_LoseExp:
   BEQ .zero                     ; Lv1: just empty the bar
   DEY
   STY {QLV}                     ; level down: fall back into the lower bar
-  ADC Quote_ExpNeed,y           ; (carry is clear)
+  JSR Quote_NeedIdx
+  CLC
+  ADC Quote_ExpNeed,y
   BCS +
   LDA #$00
 +
@@ -319,8 +325,28 @@ Quote_LoseExp:
 .rts:
   RTS
 
+; Y = $A0 x 3 + level (into Quote_ExpNeed). A, X kept.
+Quote_NeedIdx:
+  PHA
+  LDA $A0
+  ASL
+  ADC $A0
+  ADC {QLV}
+  TAY
+  PLA
+  RTS
+; EXP for Lv2, Lv3, and the Lv3 bar, per weapon (CSE2 MycParam.cpp gArmsLevelTable; also
+; in menu.asm Menu_ExpNeed and weapons.asm Quote_ExpK, tools/test_exp.py checks they match)
 Quote_ExpNeed:
-  db 10, 20, 10
+  db 10, 20, 10                 ; 0 Polar Star
+  db 10, 20, 10,  10, 20, 10,  10, 20, 10   ; 1-3 Rush (not shown)
+  db 30, 40, 16                 ; 4 Snake
+  db 10, 20, 20                 ; 5 Fireball
+  db 10, 20, 10                 ; 6 Missile Launcher
+  db 10, 20, 5                  ; 7 Bubbler
+  db 10, 20, 10,  10, 20, 10    ; 8, 9 empty
+  db 30, 60, 0                  ; 10 Blade
+  db 40, 60, 200                ; 11 Spur
 
 ; (the HUD itself is in hud.asm)
 Quote_Bank27End2:

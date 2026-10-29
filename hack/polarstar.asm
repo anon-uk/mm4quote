@@ -19,9 +19,8 @@ org $B7C0
 
 ; Called with X=0 (player) from Weapon_FireBuster's trampoline.
 Quote_Fire:
-  LDA $14
-  AND #$40
-  BNE .go                       ; B newly pressed
+  JSR Quote_Trigger
+  BCS .go                       ; B newly pressed (and the cooldown over)
 .ret:
   RTS
 .go:

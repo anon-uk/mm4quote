@@ -69,9 +69,18 @@ check("holding B does not fire", c.ram[0x301] == 0)
 # 2-shot cap
 c = new_cpu(); player(c)
 for _ in range(4):
+    c.ram[0x5FD] = 0                                # (the fire cooldown has run out)
     fire(c)
 alive = sum(1 for s in (1, 2, 3) if c.ram[0x300 + s])
 check("at most 2 shots on screen", alive == 2, alive)
+# Cave Story's fire cooldown (Shoot.cpp soft_rensha): a press within 4 frames (5 here) is ignored
+c = new_cpu(); player(c); fire(c)
+for k in range(4):
+    c.ram[0x5FD] = max(0, c.ram[0x5FD] - 1)         # (the HUD counts it down each frame)
+fire(c)
+early = sum(1 for s in (1, 2, 3) if c.ram[0x300 + s])
+c.ram[0x5FD] = max(0, c.ram[0x5FD] - 1); fire(c)
+check("a new press 4 frames later is ignored, 5 frames later fires", (early, sum(1 for s in (1, 2, 3) if c.ram[0x300 + s])) == (1, 2))
 # levels
 for lv, anim, life, snd in ((1, 0x46, 14, 0x21), (2, 0x48, 19, 0x3D)):
     c = new_cpu(); player(c); fire(c, level=lv)
