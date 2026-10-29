@@ -33,7 +33,7 @@ No credentials or secret values are recorded.
 |---|---|---|---|---|
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
-| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, docs/SHOVEL_KNIGHT.md, local build/shovel/ previews; later boss/music files after review | open |
+| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, docs/SHOVEL_KNIGHT.md, local build/shovel/ previews; later boss/music files after review | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -724,3 +724,12 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - Updated proposal status, corrected pose/colour documentation and sprite-budget
   limits. The generator/proposal/log are the only tracked edits; uploaded assets
   and local preview remain ignored. Saving the revision for Claude and review.
+
+## Requested Shovel Knight motion GIF (2026-10-29)
+
+- User approved the revised NES-colour study and requested attacks/movement as
+  a GIF. Preparing a clearly labelled fight mockup using the approved colours
+  and row-6 jump / row-7 fall sprites, plus source shovel-swing/drop frames.
+  Inspected source attack rows and repository state. Expanding the existing
+  preparation claim to tools/shovel_motion_preview.py before editing. This is
+  not Mesen footage or a completed boss implementation.
