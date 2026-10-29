@@ -33,7 +33,8 @@ No credentials or secret values are recorded.
 |---|---|---|---|---|
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
-| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, hack/hud.asm, build.sh, tools/test_spritebank.py, docs/SHOVEL_KNIGHT.md | open |
+| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, hack/hud.asm, build.sh, tools/test_spritebank.py, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/test_rewards.py, docs/SHOVEL_KNIGHT.md | open |
+| Shovel Knight Plains stage redesign | Codex | 2026-10-29 | tools/plains2chr.py, hack/plains.asm, hack/gen/plains_gfx.asm, docs/PLAINS_STAGE.md, stage verification scripts; local tileset in build/shovel | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -843,3 +844,68 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   $3F, not $3E. Its native draw bank is $0F, not the previously documented $04.
   Previous AI code did not patch that drawing entry, so this was documentation/
   investigation error only; the new art will patch the correct $3F:$E078 entry.
+- Extracted approved pose loading into load_poses() for reuse by a ROM sprite
+  generator. Regenerated the motion GIF and checked the hash against approved
+  v4 to ensure this refactor does not change artwork, poses or timing.
+- Measured a straightforward exact-colour tile layout: 301 distinct tile patterns
+  before flip deduplication across all approved poses; individual poses use
+  20-30 distinct tiles, while the native boss region provides 96 resident slots.
+  This is a resource estimate, not an implemented loader or proof of infeasibility.
+- User raised a proposed way to address NES limits. Explained scanline/CHR-loading
+  constraints and held the loading-architecture decision pending their idea.
+  No loader architecture or gameplay changes implemented in this continuation.
+
+## Resume standard-NES sprite work (2026-10-29)
+
+- User withdrew the emulator-limit idea and asked to continue. Keep standard NES
+  rendering and emulator settings. Fetched origin; existing pose-loader refactor
+  and action-log edits are ours and preserved.
+- Chosen implementation: two independent 48-tile pose buffers in the existing
+  boss CHR region ($A0-$CF / $D0-$FF). Stream the next pose into the inactive
+  buffer and switch only when complete, retaining the visible pose meanwhile.
+  Ground attack tells wait for their correct pose before counting down; airborne
+  motion continues while jump/fall/drop poses stream. No temporary invulnerability
+  or player freeze is introduced by graphics preparation.
+- Implemented exact-colour pose packing with flipped-tile reuse, independent
+  body/accent pieces and two buffer-specific metasprite tables in bank $4F.
+  CHR data uses bank $4E; the correct $3F:$E078 drawing entry is patched. Initial
+  packing rejected a nine-piece swing scanline; shortened five repeated shaft
+  pixels only, keeping body, horn/visor and blade-head pixels intact. All poses
+  now have a maximum of eight pieces/scanline before other actors overlap.
+- Added committed generated data with optional SHOVEL_SHEET regeneration; fresh
+  checkouts use existing data without needing the copyrighted source upload.
+  Loader uses safe SRAM $60A7-$60AF, two 48-tile buffers and 64-byte PPU chunks.
+  Prefetch prepares the next pose during tells/recoveries and never overwrites
+  the currently drawn pose. Added an early HUD hook for spawn/intro loading.
+- Initial build caught define-order warnings and a long branch; fixed before
+  further verification. CPU stream tests exposed/reviewed source-address carry
+  handling; explicit low/high addition now preserves carries across CHR pages.
+- First Mesen integration run deleted the boss before AI initialization. Cause:
+  the native spawn animation $29 was absent from its replacement sprite bank.
+  Added a valid invisible spawn frame and early intro loader. Subsequent probe
+  shows the actual approved art rendering in the live boss room.
+- Refined approach to stop within 48px before its tell; dash now recovers on wall
+  contact. Added invisible, owner-linked $7F shovel-tip boxes for visible swing,
+  descent and dash; tip contact is 4 damage and body retains 8. Boxes disappear
+  outside attacks or after owner deletion. Updated copied/native contact tables
+  and regression expectation only for that reused Drill projectile type.
+- All nine CPU suites passed on the intermediate integration build. Mesen move
+  cycles pass. A per-pose Mesen CHR/OAM inspection found two missing poses: low
+  swing and downward drop. Cause: a conditional branch after loading hint 0
+  fell through rather than assigning those poses. Replaced the intended jumps
+  with unconditional JMPs. Rebuilding and verifying the correction; no final
+  results claimed yet. Failed/diagnostic runs are retained in build/shovel/integration.
+
+## Plains stage redesign request (2026-10-29)
+
+- User explicitly requested a new stage layout using uploaded plainsOfPassage.png.zip.
+  Treat as Drill/Shovel Knight stage 2, preserving checkpoint/boss progression
+  and Quote-compatible routes. Boss-integration validation remains active on
+  the frozen current ROM; do not mix stage changes into those test results.
+- Downloaded ZIP to workspace attachments, inspected its PNG member and macOS
+  metadata, unpacked only the source PNG to ignored build/shovel/plains-source.png.
+  Source is a 400x400 RGBA tileset with sky/clouds, forest layers, grassy earth
+  and structures. Viewed it. No instructions in the asset were executed.
+- Asked whether the user prefers an original Plains-inspired MM4-length stage
+  or a close recreation of Plains of Passage. Began the stage-art/layout claim
+  before editing; continue independent source/format investigation meanwhile.
