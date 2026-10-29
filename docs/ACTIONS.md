@@ -33,7 +33,7 @@ No credentials or secret values are recorded.
 |---|---|---|---|---|
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
-| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, build.sh, docs/SHOVEL_KNIGHT.md | open |
+| Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, hack/hud.asm, build.sh, tools/test_spritebank.py, docs/SHOVEL_KNIGHT.md | open |
 | Eddie -> Curly (user) | Claude | 2026-10-29 | tools/curly2chr.py, hack/curly.asm, hack/gen/curly_gfx.asm, tools/verify_curly.py | done |
 
 ## Inspection and initial validation
@@ -831,3 +831,15 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   passing across AI, weapons, rewards, movement and music. Native ROM outputs
   remain ignored; no ROM is being distributed or final-release claim made.
   Saving/pushing this first tested AI milestone and shared notes for Claude.
+
+## Shovel Knight sprite/AI integration (2026-10-29)
+
+- User requested actual sprite integration and AI refinement. Read current
+  code, approved source-pose transforms, renderer, Curly tile-stream pattern and
+  build/test instructions. Fetched origin and preserved existing work. Expanding
+  the active claim to HUD loader hook and sprite-bank regression expectations.
+- Corrected an earlier static lookup error while checking native metasprites:
+  object $7E's draw table entry crosses $E000 and must be read from fixed bank
+  $3F, not $3E. Its native draw bank is $0F, not the previously documented $04.
+  Previous AI code did not patch that drawing entry, so this was documentation/
+  investigation error only; the new art will patch the correct $3F:$E078 entry.
