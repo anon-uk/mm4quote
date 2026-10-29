@@ -21,13 +21,13 @@ def distance(a,b):
     return sum((x-y)**2 for x,y in zip(a,b))
 
 
-def convert(cell):
+def convert(cell, max_width=32):
     src = cell.convert('RGB')
     mask=Image.new('1',src.size)
     mask.putdata([src.getpixel((x,y)) not in TRANSPARENT for y in range(src.height) for x in range(src.width)])
     src=src.crop(mask.getbbox())
-    if src.width>32:
-        src=src.resize((32,src.height),Image.Resampling.NEAREST)
+    if max_width and src.width>max_width:
+        src=src.resize((max_width,src.height),Image.Resampling.NEAREST)
     out = Image.new('RGBA',src.size)
     # Preserve defining white visor/shovel highlights instead of letting a whole
     # tile's majority blue or horn colour recolour those pixels. Accent pieces

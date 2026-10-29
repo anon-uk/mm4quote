@@ -1,8 +1,8 @@
 # Shovel Knight replacement: review proposal
 
 Status: user approved the fight proposal and confirmed NSF track 4 on 2026-10-29.
-Art revision is in progress following the user's pose/colour correction; ROM
-integration has not started. See [Claude's handoff](HANDOFF_CODEX.md). No boss AI, palette,
+The user approved the corrected NES-colour preview and requested a motion GIF.
+ROM integration has not started. See [Claude's handoff](HANDOFF_CODEX.md). No boss AI, palette,
 stage layout, game music or ROM build inputs have changed in this preparation.
 
 ## Proposed fight
@@ -102,3 +102,17 @@ reading; dynamic music-selection verification remains part of implementation.
 Object `$7E` dispatches to `$38:B045` via the bank/pointer tables at
 `$3A85B3 / $3A8683 / $3A8753`; its original drawing bank is `$04`. No dispatch
 or music table has been patched during preparation.
+
+## Animated movement/attack preview
+
+`python3 -I tools/shovel_motion_preview.py SOURCE.png build/shovel/boss-attacks-preview.gif`
+creates a looping 9.2-second, 768x720 preview of walking, shovel windup/swing,
+jump/drop, dash, recovery and the below-half-HP double drop. It uses the approved
+row-6 jump and row-7 fall poses and the corrected five-colour rendering.
+The extended swing cells keep their full source width so shovel reach is visible.
+
+This is a labelled motion mockup in a neutral demonstration arena. The HP change
+demonstrates the second phase; it is not a simulated hit. It is not Mesen footage,
+does not implement boss collision/AI, and does not prove NES sprite-budget fit.
+The orange landing marker stays locked during each jump. JSON frame metadata and
+a contact-sheet PNG accompany the ignored GIF.

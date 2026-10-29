@@ -733,3 +733,17 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   Inspected source attack rows and repository state. Expanding the existing
   preparation claim to tools/shovel_motion_preview.py before editing. This is
   not Mesen footage or a completed boss implementation.
+- Added tools/shovel_motion_preview.py using the approved colour converter,
+  corrected jump/fall cells and source swing/crouch/drop frames. Added an optional
+  width parameter to the converter so extended swing/shovel reach is retained.
+  The first isolated-Python launch could not import the sibling module; corrected
+  the tools search path and reran successfully. No ROM or fight AI edits.
+- Generated boss-attacks-preview.gif (768x720, 9.2s, looping) with walk, windups,
+  shovel swing, locked-target jump/drop, dash/recoveries and low-HP double drop.
+  It is labelled as a motion mockup with no emulator-footage claim. Reviewed the
+  contact sheet; decoded every GIF frame, checked total duration, exact NES
+  palette colours, arena bounds and presence of the corrected airborne poses.
+- Documented the user-approved colour study and the new mockup/limitations.
+  GIF/source/metadata remain ignored; only scripts and shared notes are committed
+  and pushed. Full sprite packing, collision, boss AI and Mesen validation are
+  still future implementation work. Mirrored this log for Claude.
