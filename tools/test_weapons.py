@@ -134,7 +134,7 @@ def objs_after(a0):
     c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
     c.call(SYM["Quote_QuickSwitch"])
     return list(c.ram[0x301:0x305])
-check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(7) == [0, 0, 0, 0], objs_after(7))
+check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(10) == [0, 0, 0, 0], objs_after(10))
 check("Cave Story weapons' bullets keep flying", objs_after(4) == [2, 2, 2, 2] and objs_after(5) == [2, 2, 2, 2])
 check("switch loads the weapon's palette and asks for its tiles",
       bytes(c.ram[0x611:0x614]) == pal and bytes(c.ram[0x631:0x634]) == pal and c.ram[0x5E2] == 0xFF and c.x == 0)
@@ -227,6 +227,103 @@ def pickup(a0, kind, ammo):
 check("pickup: large capsule = 3 missiles, small = 1, at most 10, any Cave Story weapon",
       [pickup(0, 0x1C, 2), pickup(6, 0x1D, 2), pickup(4, 0x1C, 9)] == [(1, 5), (1, 3), (1, 10)])
 check("pickup: with Rush/Wire/Balloon equipped MM4 refills them", [pickup(w, 0x1C, 2) for w in (1, 12)] == [(0, 2), (0, 2)])
+
+# --- Bubbler ($A0 = 7, hack/bubbler.asm) ---
+BAMMO = 0x6009
+def bcpu(lv, ammo=100):
+    c = mcpu(lv); c.ram[0xA0], c.sram[0x07], c.sram[BAMMO - 0x6000] = 7, 7, ammo
+    c.sram[0x30 + 7] = lv
+    c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
+    return c
+def bframe(c, new=0, held=0):
+    """one frame of Player_FireWeapon with the Bubbler"""
+    c.ram[0x14], c.ram[0x16], c.x = new, held, 0
+    c.call(SYM["Quote_BubFire"])
+    c.ram[0x5FD] = max(0, c.ram[0x5FD] - 1)          # (the HUD's cooldown count)
+def bubbles(c, anims=range(0x6A, 0x6D)): return missiles(c, anims)
+def bai(c, s):
+    c.x = s; c.call(SYM["Quote_BubAI"])
+# Lv1: one per press, at most 4, 1 ammo each
+c = bcpu(0)
+for k in range(6):
+    bframe(c, new=0x40, held=0x40)
+    for _ in range(5): bframe(c)
+check("Bubbler Lv1: one per press, at most 4 out, 1 ammo each", (len(bubbles(c)), c.sram[BAMMO - 0x6000]) == (4, 96), (len(bubbles(c)), c.sram[BAMMO - 0x6000]))
+# Lv1 recharge: +1 every 21 Cave Story frames (25.2 here) while B isn't pressed (and fewer than 4 out)
+c = bcpu(0, ammo=50)
+for _ in range(252): bframe(c)
+check("Bubbler Lv1: +1 ammo every 21 Cave Story frames (10 in 252 frames)", c.sram[BAMMO - 0x6000] == 60, c.sram[BAMMO - 0x6000])
+# Lv2/3: B held fires every 7 Cave Story frames (8.4 here); released: +1 every 2 Cave Story frames
+for lv in (1, 2):
+    c = bcpu(lv); shots = []
+    bframe(c)                                            # B released first (rensha = 6)
+    for f in range(43):
+        before = len(bubbles(c)); bframe(c, held=0x40)
+        if len(bubbles(c)) > before: shots.append(f)
+        for s_ in bubbles(c): c.ram[0x300 + s_] = 0        # (cleared: only the rate is checked)
+    check(f"Bubbler Lv{lv + 1}: holding B fires at once, then every 7 Cave Story frames (8-9 frames)",
+          shots[0] <= 1 and all(d in (8, 9) for d in (b - a for a, b in zip(shots, shots[1:]))) and len(shots) == 6, shots)
+    c = bcpu(lv, ammo=10)
+    for _ in range(60): bframe(c)
+    check(f"Bubbler Lv{lv + 1}: released, +1 ammo every 2 Cave Story frames (25 in 60 frames)", c.sram[BAMMO - 0x6000] == 35, c.sram[BAMMO - 0x6000])
+c = bcpu(0, ammo=0); bframe(c, new=0x40, held=0x40)
+check("Bubbler: no ammo, no bubble (a click)", bubbles(c) == [] and 0x29 in c.sounds)
+# Lv1 flight: 2.5 px/f, slowing $0F/256 a frame (0x2A x 25/36), 49 frames; gone on any wall
+c = bcpu(0); bframe(c, new=0x40, held=0x40); s = bubbles(c)[0]
+v, ok, n = 0x0280, True, 0
+while c.ram[0x300 + s] and n < 80:
+    c.ram[0x348 + s], c.ram[0x330 + s] = 0, 0x80
+    bai(c, s); n += 1
+    if c.ram[0x300 + s]:
+        v -= 0x0F
+        sp = (c.ram[0x3C0 + s] << 8 | c.ram[0x3A8 + s]) - (0x10000 if c.ram[0x3C0 + s] > 127 else 0)
+        ok &= sp == v
+check("Bubbler Lv1: 2.5 px/f slowing $0F/256 each frame, 49 frames", ok and n == 50, (n, v, sp))
+c = bcpu(0); bframe(c, new=0x40, held=0x40); s = bubbles(c)[0]
+c.stubs[SYM["Terrain_ProbeVertical"]] = lambda c: c.ram.__setitem__(0x10, 0x10)
+bai(c, s)
+check("Bubbler Lv1: gone on touching a wall (floor/ceiling)", c.ram[0x300 + s] == 0)
+c = bcpu(0); bframe(c, new=0x40, held=0x40); s = bubbles(c)[0]
+c.stubs[SYM["Terrain_ProbeHorizontal"]] = lambda c: c.ram.__setitem__(0x10, 0x10)
+bai(c, s)
+check("Bubbler Lv1: gone on touching a wall (side)", c.ram[0x300 + s] == 0)
+# Lv2: 73 frames, random sideways drift within +/-0.42 px/f, a wall behind or to the side doesn't stop it
+drift = set()
+for k in range(12):
+    c = bcpu(1); c.ram[0x5F8], c.ram[0x5F9] = (k * 37 + 1) & 0xFF, k
+    bframe(c)
+    while not bubbles(c): bframe(c, held=0x40)
+    s = bubbles(c)[0]
+    drift.add(c.ram[0x3F0 + s] << 8 | c.ram[0x3D8 + s])
+signed = sorted(d - 0x10000 if d > 0x7FFF else d for d in drift)
+check("Bubbler Lv2: sideways speed random within +/-0.42 px/f", signed[0] < 0 < signed[-1] and -107 <= signed[0] and signed[-1] <= 107, signed)
+c = bcpu(1); bframe(c)
+while not bubbles(c): bframe(c, held=0x40)
+s = bubbles(c)[0]; n = 0
+c.stubs[SYM["Terrain_ProbeVertical"]] = lambda c: c.ram.__setitem__(0x10, 0x10)
+while c.ram[0x300 + s] and n < 100:
+    c.ram[0x348 + s], c.ram[0x330 + s], c.ram[0x378 + s] = 0, 0x80, 0x80
+    bai(c, s); n += 1
+check("Bubbler Lv2: 73 frames; a wall to the side doesn't stop it", n == 74, n)
+# Lv3: pulled towards Quote; B released -> a spine the way he aims, 38 frames, 3 damage
+c = bcpu(2); bframe(c)
+while not bubbles(c): bframe(c, held=0x40)
+s = bubbles(c)[0]
+c.ram[0x330 + s], c.ram[0x378 + s] = 0x20, 0x84            # left of Quote (x $40), level with his centre
+xv = [c.ram[0x3C0 + s] << 8 | c.ram[0x3A8 + s]]
+c.ram[0x16] = 0x40; bai(c, s); xv.append(c.ram[0x3C0 + s] << 8 | c.ram[0x3A8 + s])
+check("Bubbler Lv3: pulled towards Quote by $0B/256 a frame", (xv[1] - xv[0]) & 0xFFFF == 0x0B, [hex(v) for v in xv])
+c.ram[0x16], c.ram[0x31] = 0, 1; bai(c, s)
+check("Bubbler Lv3: B released -> a spine going the way Quote faces", (c.ram[0x558 + s], c.ram[0x510 + s]) == (0xA1, 2), (hex(c.ram[0x558 + s]), c.ram[0x510 + s]))
+sp = c.ram[0x3C0 + s] << 8 | c.ram[0x3A8 + s]
+check("spine: 4.17-6.67 px/f (Random(10,16)/2 x 5/6)", 0x042B <= sp <= 0x06AB, hex(sp))
+n = 0
+while c.ram[0x300 + s] and n < 60:
+    c.ram[0x348 + s], c.ram[0x330 + s] = 0, 0x80
+    bai(c, s); n += 1
+check("spine: 38 frames (gone on the 39th)", n == 39, n)
+check("Bubbler damage: 1/2/2, spines 3 (gBulTbl)", [hit(7, lv, BOSSES["ring"], 0x6A + lv).ram[0x12] for lv in range(3)] + [hit(7, 2, BOSSES["ring"], 0xA1).ram[0x12]] ==
+      [d * buster(BOSSES["ring"]) for d in (1, 2, 2, 3)])
 
 # xkas assembles an undefined label as $0000 without a word: the bank $46 jump table
 # must point at real routines

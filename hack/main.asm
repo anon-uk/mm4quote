@@ -34,3 +34,4 @@ incsrc ../hack/menu.asm
 
 ; Phase 8: Missile Launcher (after the menu: its bank $27 entries follow the menu's)
 incsrc ../hack/missile.asm
+incsrc ../hack/bubbler.asm      ; Phase 8: Bubbler

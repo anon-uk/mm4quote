@@ -168,9 +168,27 @@ Quote_ShotAI:
   RTS
 .missile:
   CMP #$6A
-  BCS +
+  BCS .bubbler
   LDA #$07                      ; -> Quote_MissileAI (missiles, explosions, smoke)
   JMP Quote_Bank46
+.bubbler:
+  CMP #$6D
+  BCC .bub
+  CMP #$A1
+  BCC +
+  CMP #$A3
+  BCS +
+.bub:
+  LDA #$0D                      ; -> Quote_BubAI (bubbles, spines)
+  JSR Quote_Bank46
+  LDA $0558,x
+  CMP #$A1
+  BCC .gone2
+  LDA $0300,x
+  BEQ .gone2
+  JMP $884B                     ; spines break blocks (gBulTbl bbits 0x20), as the Polar Star
+.gone2:
+  RTS
 +
   DEC $0480,x
   BNE .live

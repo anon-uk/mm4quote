@@ -41,6 +41,8 @@ def decode(rd, a):
         if not 0x8000 <= sp < 0xC000:
             return ("invalid", a)
         cnt = rd(sp) + 1; o = rd(sp + 1)
+        if cnt > 64:
+            return ("invalid", a)       # not a real frame (MM4's anim $D6 points at one with 253 sprites)
         tiles = tuple(rd(sp + 2 + j) for j in range(2 * cnt))
         offs = []
         for k in (o, (o + 1) & 0xFF):

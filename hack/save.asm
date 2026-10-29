@@ -33,8 +33,10 @@ Quote_Save:
   STA {LVTAB},y
   LDA {QEXP}
   STA {EXTAB},y
-  LDA #10                       ; a full Missile Launcher (missile.asm AMMO_MAX)
+  LDA #10                       ; a full Missile Launcher (missile.asm AMMO_MAX)...
   STA $6008
+  LDA #100                      ; ...and Bubbler (bubbler.asm BAMMO_MAX)
+  STA $6009
   LDX #$0B                      ; Quote has every weapon of the arsenal (Phase 7)...
 .own:
   LDA Quote_Arsenal,x

@@ -381,6 +381,36 @@ Menu_QByte:
   STA $0780,y
   INC {MQ}
   RTS
+; A = 0-199 -> three digits (blank hundreds, then as Menu_QNum2 but tens kept when 100+)
+Menu_QNum3:
+  CMP #100
+  BCC +
+  SBC #100
+  PHA
+  LDA Menu_Digits+1
+  JSR Menu_QByte
+  PLA
+  LDX #$00
+-
+  CMP #10
+  BCC .tens
+  SBC #10
+  INX
+  BNE -
+.tens:
+  PHA
+  LDA Menu_Digits,x
+  JSR Menu_QByte
+  PLA
+  TAX
+  LDA Menu_Digits,x
+  JMP Menu_QByte
++
+  PHA
+  LDA Menu_Blank
+  JSR Menu_QByte
+  PLA
+  JMP Menu_QNum2
 ; A = 0-99 -> two digits (blank tens)
 Menu_QNum2:
   LDX #$00
@@ -494,21 +524,35 @@ Menu_Draw:
   INX
   CPX #$05
   BNE -
-  ; ammo: the Missile Launcher's count / 10 (missile.asm), else unlimited ("--/--")
+  ; ammo, 7 cells: Bubbler "nnn/100", Missile Launcher " nn/10 ", else unlimited "--/--  "
   LDA #({NT1}+{MENU_LV_ROW}*32+{MENU_AMMO_COL})>>8
   LDX #({NT1}+{MENU_LV_ROW}*32+{MENU_AMMO_COL})&$FF
-  LDY #$05
+  LDY #$07
   JSR Menu_QHead
   LDY {QMARM}
   LDA Menu_ArmsWeapon,y
+  CMP #$07
+  BNE +
+  LDA $6009                     ; Bubbler (bubbler.asm)
+  JSR Menu_QNum3
+  LDA Menu_Slash
+  JSR Menu_QByte
+  LDA #100
+  JSR Menu_QNum3
+  JMP .desc
++
   CMP #$06
   BNE .nolimit
+  LDA Menu_Blank
+  JSR Menu_QByte
   LDA $6008
   JSR Menu_QNum2
   LDA Menu_Slash
   JSR Menu_QByte
   LDA #10
   JSR Menu_QNum2
+  LDA Menu_Blank
+  JSR Menu_QByte
   JMP .desc
 .nolimit:
   LDA Menu_Dash
@@ -517,6 +561,9 @@ Menu_Draw:
   LDA Menu_Slash
   JSR Menu_QByte
   LDA Menu_Dash
+  JSR Menu_QByte
+  JSR Menu_QByte
+  LDA Menu_Blank
   JSR Menu_QByte
   JSR Menu_QByte
 .desc:

@@ -112,3 +112,18 @@ Read from CSE2: `Shoot.cpp` ShootBullet_Missile, `Bullet.cpp` ActBullet_Missile 
 - Boss i-frames: MM4 bosses can't be hurt again for a while after a hit, so an explosion does 1 damage to a boss instead of up to 10/15/5 at Lv1/2/3 (open question for the user, with the boss balance).
 - Bank `$27` is now full: the next weapons' bank `$27` code must move tables into bank `$46` first.
 - Tests: `tools/test_weapons.py` (CPU: fire limits, ammo, speeds, lifetimes, the Lv3 volley, up/down, walls, explosion frames and smoke counts, hit frames, pickups), `tools/verify_missile.py` (Mesen: equip, pages, colours, flight, volley, 10 shots, explosions with smoke hurting Bright Man and Dive Man, menu ammo).
+
+## Cross-cutting fixes (2026-10-29)
+- Per-weapon EXP (CSE2 `MycParam.cpp gArmsLevelTable`): `exp.asm Quote_ExpNeed` (by `$A0` x 3 + level) for level-ups, level-downs and the Lv3 cap; the HUD bar from `Quote_ExpUnits` (bank `$46`, round(EXP x 12 / need)); the menu's box and "EXP e/n" from `Menu_ExpNeed`. Tests: `tools/test_exp.py`.
+- Fire cooldown (CSE2 `Shoot.cpp ShootBullet`, `soft_rensha`): a B press within 4 Cave Story frames (5 here) of the last accepted one is ignored (`Quote_Trigger`, every weapon). Tests: `tools/test_polarstar.py`.
+- Still as Phase 5 decided: hits drain the weapon's EXP by MM4's contact damage, where Cave Story drains damage x 2 (in its own HP scale).
+
+## Bubbler ($A0 = 7, `hack/bubbler.asm`, 2026-10-29)
+Read from CSE2 `Shoot.cpp` ShootBullet_Bubblin1/2, `Bullet.cpp` ActBullet_Bubblin1-3 / Spine and gBulTbl, `Comu.tsc` (`<AM+0007:0100`). Numbers in `docs/WEAPONS_RESEARCH.md`; at 60 fps:
+- Ammo 100, refilled at every stage pick; recharge in Cave Story frames (Lv1 +1 per 21 while B isn't pressed, Lv2/3 +1 per 2 while released). HUD shows 3 digits, the menu `nnn/100`.
+- Lv1: press to fire, at most 4 out; 2.5 px/f slowing $0F/256 a frame (it drifts back, as Cave Story's); 49 frames; gone on any wall within its 2 px box.
+- Lv2: held B fires every 7 Cave Story frames (8-9 here); random +/-0.42 px/f sideways; slows $06/256; 73 frames; gone on a wall ahead.
+- Lv3: same fire; random start, pulled $0B/256 a frame towards Quote, bounces off walls at 1.67 px/f; B released or 121 frames: a spine the way Quote aims, 4.17-6.67 px/f, 38 frames, gone on a floor, breaks blocks.
+- Damage 1/2/2, spines 3 (`Quote_Damage46`). Tiles: pages `bubbler1` (Lv1 + Lv2) and `bubbler2` (Lv3 + spines); colours green / blue / green.
+- Not copied: 16 bubbles at Lv2/3 (4 shot slots; when they're full no shot and no ammo used), pop / dissipation carets, EMPTY! text.
+- Tests: `tools/test_weapons.py` (CPU), `tools/verify_bubbler.py` (Mesen).

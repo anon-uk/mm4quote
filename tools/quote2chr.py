@@ -151,15 +151,25 @@ def missile_page(row):
     cells[f"smoke{row}a"] = (80, 48, SMOKE)
     cells[f"smoke{row}b"] = (32, 128, SMOKE)
     return cells
+# Bubbler (Bullet.pbm, ActBullet_Bubblin1-3 / Spine rects): 8x8 frames. Lv1 green rings and
+# Lv2 blue bubbles on one page, Lv3's bubbles and the spines on the other. Dark green
+# -> black, white and pale blue -> white, the light green / blue -> the level colour.
+BUBBLE_PAL = {3: 1, 4: 3, 5: 2, 8: 3, 9: 2}
+B8 = {"size": 8}
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
     "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
     "snake1": (SNAKE_PAL, {"snake1_a": (120, 80), "snake1_b": (136, 64), "snake1_c": (120, 64)}),
     "missile1": (MISSILE_PAL, missile_page(0)),      # Lv1 / Lv3
     "missile2": (MISSILE_PAL, missile_page(1)),      # Lv2
+    "bubbler1": (BUBBLE_PAL, {**{f"bub1_{i}": (192 + 8 * i, 0, B8) for i in range(4)},
+                              **{f"bub2_{i}": (192 + 8 * i, 8, B8) for i in range(4)}}),
+    "bubbler2": (BUBBLE_PAL, {**{f"bub3_{i}": (240 + 8 * (i % 2), 16 + 8 * (i // 2), B8) for i in range(4)},
+                              "spineh_0": (224, 0, B8), "spineh_1": (232, 0, B8),
+                              "spinev_0": (224, 8, B8), "spinev_1": (232, 8, B8)}),
 }
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+WEAPON_SETS = {0x34: "snake1", 0x35: "fire1", 0x36: "missile1", 0x37: "bubbler1"}   # graphics set $30 + $A0 (hack/weapons.asm)
 CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
@@ -185,6 +195,13 @@ for row in (0, 1):
     EXTRA_ANIMS[0x64 + 2 * row] = (8, [f"smoke{row}a"])
     EXTRA_ANIMS[0x65 + 2 * row] = (8, [f"smoke{row}b"])
     EXTRA_ANIMS[0x68 + row] = (8, [f"missile{row + 1}_blank"])
+# Bubbler: a frame every 4 Cave Story frames (5 here), the last one held for the bubble's
+# life (Lv1 49, Lv2 73, Lv3 up to 121 frames); spines flip every 2 Cave Story frames
+EXTRA_ANIMS[0x6A] = (5, ["bub1_0", "bub1_1", "bub1_2"] + ["bub1_3"] * 8)
+EXTRA_ANIMS[0x6B] = (5, ["bub2_0", "bub2_1", "bub2_2"] + ["bub2_3"] * 13)
+EXTRA_ANIMS[0x6C] = (5, ["bub3_0", "bub3_1", "bub3_2"] + ["bub3_3"] * 23)
+EXTRA_ANIMS[0xA1] = (2, ["spineh_0", "spineh_1"])
+EXTRA_ANIMS[0xA2] = (2, ["spinev_0", "spinev_1"])
 
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark
@@ -333,7 +350,10 @@ def main():
             sheet = sheets.setdefault(opt.get("sheet", "Bullet.pbm"), Bmp(CS + opt.get("sheet", "Bullet.pbm")))
             cm, pal = opt.get("cmap", cmap), opt.get("pal", 0)
             px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 16 and 0 <= y < 16 and sheet.px(bx + x, by + y) else 0
-            if opt.get("cut") == "bbox":    # tiles from the drawing's own corner (thin shapes: fewer tiles)
+            if opt.get("size") == 8:        # an 8x8 cell: one tile, centred
+                px = lambda x, y: cm[sheet.px(bx + x - 4, by + y - 4)] if 4 <= x < 12 and 4 <= y < 12 and sheet.px(bx + x - 4, by + y - 4) else 0
+                grid = [(-4, -4)]
+            elif opt.get("cut") == "bbox":  # tiles from the drawing's own corner (thin shapes: fewer tiles)
                 pts = [(x, y) for y in range(16) for x in range(16) if px(x, y)]
                 x0, y0 = min(x for x, _ in pts), min(y for _, y in pts)
                 x1, y1 = max(x for x, _ in pts), max(y for _, y in pts)

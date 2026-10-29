@@ -1112,6 +1112,10 @@ Quote_MisPickup:
 ; the Missile Launcher's ammo, as Cave Story's number by the weapon icon
 Quote_AmmoHUD:
   LDA $A0
+  CMP #$07
+  BNE +
+  JMP Quote_BubAmmoHUD          ; (bubbler.asm)
++
   CMP #$06
   BNE +
   LDA $0B
