@@ -6,7 +6,7 @@
 - Play/screenshot by script: `tools/emu.py` (cynes, step by step, Python can react each frame) or `tools/mesen.py` (Mesen 2, the user's emulator: steps queued, then run in one go).
 - **Emulator rule (user's decision):** cynes only for exploratory, non-consequential tests (probing, iterating). Anything that verifies a feature, decides pass/fail, or comes before sending the user a ROM must be checked in Mesen. If they disagree, Mesen is right. Check oddities on `build/vanilla.nes` before calling them bugs.
 - Plan, decisions, progress and next moves: `PLAN.md`; per-phase notes in `docs/`.
-- Rules: emulator-only 1 MB ROM with battery save; MM4 must stay playable; never change the CAPCOM text; never commit ROMs; send the user a ROM after each weapon.
+- Rules: emulator-only 1 MB ROM with battery save; MM4 must stay playable; never change the CAPCOM text; never commit ROMs; verify each weapon (CPU tests + its Mesen script + the full suite) before moving on to the next (user, 2026-10-29: no ROM needed after each weapon).
 - Weapon code and per-level tile pages live in bank `$46` (`Quote_Bank46`); `Quote_CSReady` (weapons.asm) marks converted weapon slots.
 - xkas silently assembles undefined labels as `$0000`: check new jump/far tables in tests. `warnpc X` fails when the code reaches X (an exact fit needs X+1); `#$5D+4` doesn't parse (use a define); it reports long branches without a line.
 - Bank `$27` is full: move tables to bank `$46` before adding bank `$27` code.
