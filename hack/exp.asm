@@ -34,6 +34,7 @@ define QYS    $05EC             ; Fireball: Y speed before the vertical move ($0
 define QBON   $05EE             ; boss bar: 1 once shown this fight
 define QBR    $05EF             ; boss bar: damage trail, in bar units
 define QBC    $05F0             ; boss bar: frames since the boss was last hit
+define QBANK  $05F6             ; Quote_BankY: the bank to call into
 
 ; ---------------------------------------------------------------------------
 ; Fixed bank: MM4's HUD code moves to bank $27; its 125 bytes hold the stubs

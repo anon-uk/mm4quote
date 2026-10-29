@@ -63,7 +63,8 @@ emu.addEventCallback(function()
       end
     elseif s[1] == "chr" then
       local t = {}
-      for a = s[3], s[4] do t[#t + 1] = string.format("%02x", emu.read(a, emu.memType.nesChrRam)) end
+      local mt = emu.memType[s[5] or "nesChrRam"]
+      for a = s[3], s[4] do t[#t + 1] = string.format("%02x", emu.read(a, mt)) end
       print("CHR " .. s[2] .. " " .. table.concat(t)); i = i + 1
     elseif s[1] == "snap" then
       print("SNAP " .. s[2] .. " " .. hex(emu.takeScreenshot())); i = i + 1
@@ -128,9 +129,10 @@ class Run:
         self.steps.append(f'{{"write",{addr},{value}}}')
         return self
 
-    def chr(self, label, start, end):
-        """CHR-RAM bytes start..end (PPU pattern memory) -> res.chr[label]"""
-        self.steps.append(f'{{"chr","{label}",{start},{end}}}')
+    def chr(self, label, start, end, memtype="nesChrRam"):
+        """bytes start..end of a Mesen memory type (default CHR-RAM, i.e. PPU pattern
+        memory; e.g. "nesNametableRam", "nesPaletteRam") -> res.chr[label]"""
+        self.steps.append(f'{{"chr","{label}",{start},{end},"{memtype}"}}')
         return self
 
     def start_stage(self, name, checkpoint=0):

@@ -133,10 +133,16 @@ WEAPON_TILE0 = 0x90
 # Fireball (Bullet.pbm): Lv1 4 spin frames; Lv2/3 3 frames. Palette 0 = the weapon's
 # colours: 2 white, 3 the level's fire colour (weapons.asm sets it).
 FIRE_PAL = {5: 2, 10: 3, 11: 3, 9: 2, 8: 3}
-WEAPON_PAGES = {            # page -> frames (name -> Bullet.pbm cell)
-    "fire1": {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)},
-    "fire2": {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)},
+# Snake (Bullet.pbm): Lv1 3 frames of a turning green square (colour 3 = green);
+# Lv2/3 use the Fireball's Lv2/3 page (Cave Story draws both from the same cells).
+SNAKE_PAL = {2: 3, 3: 3, 4: 3}
+WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
+    "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
+    "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
+    "snake1": (SNAKE_PAL, {"snake1_a": (120, 80), "snake1_b": (136, 64), "snake1_c": (120, 64)}),
 }
+# MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
+WEAPON_SETS = {0x31: "snake1", 0x32: "fire1"}
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
 LABEL_TILES = (0x9E, 0x9F)
@@ -145,6 +151,12 @@ LABEL_PAIRS = ("BO", "SS")
 EXTRA_ANIMS[0x53] = (1, [f"fire1_{i}" for i in range(4)])          # Lv1 (mirrored when facing right)
 EXTRA_ANIMS[0x54] = (1, [f"fire2_{i}" for i in range(3)])          # Lv2/3 moving left
 EXTRA_ANIMS[0x55] = (1, [f"fire2_{i}" for i in (2, 1, 0)])         # Lv2/3 moving right (spins back, unmirrored)
+# Snake Lv1: Cave Story's rcLeft / rcRight, unmirrored, with its empty frame (None)
+# (frame id 0 ends an MM4 anim and deletes the object, so the empty frame is a real
+# frame of one blank tile from the Snake's page)
+EXTRA_ANIMS[0x56] = (1, ["snake1_blank", "snake1_a", "snake1_b", "snake1_c"])  # moving left
+EXTRA_ANIMS[0x57] = (1, ["snake1_c", "snake1_b", "snake1_a", "snake1_blank"])  # moving right / up / down
+EXTRA_ANIMS[0x58] = (1, [f"fire2_{i}" for i in range(3)])          # Lv2/3 (same cells as the Fireball's)
 
 # --- palettes ------------------------------------------------------------
 # palette 0 = body, recoloured per weapon: 1 outline, 2 light, 3 dark
@@ -275,7 +287,7 @@ def main():
 
     # weapon pages: their own tile numbering from WEAPON_TILE0, one page each
     weapon_lists, weapon_pages = {}, {}
-    for page, cells in WEAPON_PAGES.items():
+    for page, (cmap, cells) in WEAPON_PAGES.items():
         ids, data = {}, []
         def wtile(rows):
             for variant, bits in ((rows, 0), (hflip(rows), 0x40), (vflip(rows), 0x80), (vflip(hflip(rows)), 0xC0)):
@@ -291,12 +303,14 @@ def main():
             lst = []                        # cut on the 16x16 cell's own grid (shares more tiles)
             for dy in (-8, 0):
                 for dx in (-8, 0):
-                    rows = tuple(tuple(FIRE_PAL[bullets.px(bx + 8 + dx + x, by + 8 + dy + y)] if bullets.px(bx + 8 + dx + x, by + 8 + dy + y) else 0
+                    rows = tuple(tuple(cmap[bullets.px(bx + 8 + dx + x, by + 8 + dy + y)] if bullets.px(bx + 8 + dx + x, by + 8 + dy + y) else 0
                                        for x in range(8)) for y in range(8))
                     if any(any(r) for r in rows):
                         t, f = wtile(rows)
                         lst.append((t, f, dy, dx))
             weapon_lists[name] = lst
+        if len(data) < 14:
+            weapon_lists[f"{page}_blank"] = [(WEAPON_TILE0 + len(data), 0, -4, -4)]   # an unused (empty) tile
         data += [()] * (14 - len(data)) + [text_tile(p) for p in LABEL_PAIRS]
         weapon_pages[page] = data
 
@@ -502,8 +516,8 @@ def main():
         r = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
         p = r(0xB800 + 0x30 + w) | r(0xB870 + 0x30 + w) << 8
         bank, _, src = r(p + 1), r(p + 2), r(p + 3)
-        if w == 2:
-            continue                    # the Fireball's pages are above
+        if 0x30 + w in WEAPON_SETS:
+            continue                    # the weapon's own pages (above) have the label
         if src >= 0xA0:
             bank, src = bank + 1, src - 0x20
         o = bank * 0x2000 + (src - 0x80) * 0x100
@@ -513,13 +527,15 @@ def main():
         L += [f"bank ${bank:02X}", f"org ${org:04X}  ; weapon {w}"]
         for pair in LABEL_PAIRS:
             L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair))))
-    # graphics set $32 (weapon 2 = Fireball): its static page is Lv1's
+    # MM4 graphics sets that now load one of the weapon pages (WEAPON_SETS)
     vrom28 = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
-    sp = vrom28(0xB800 + 0x32) | vrom28(0xB870 + 0x32) << 8
-    others = {vrom28(0xB800 + k) | vrom28(0xB870 + k) << 8 for k in range(0x70) if k != 0x32}
-    assert sp not in others and vrom28(sp) & 0x80, "graphics set $32 is shared or has a palette"
-    L += ["", "; graphics set $32 (weapon 2, Fireball): bank, pages, source page, PPU page",
-          "bank $28", f"org ${sp + 1:04X}", f"  db ${WEAPON_BANK:02X}, $01, $80, $19"]
+    pages = list(WEAPON_PAGES)
+    for st, page in WEAPON_SETS.items():
+        sp = vrom28(0xB800 + st) | vrom28(0xB870 + st) << 8
+        others = {vrom28(0xB800 + k) | vrom28(0xB870 + k) << 8 for k in range(0x70) if k != st}
+        assert sp not in others and vrom28(sp) & 0x80, f"graphics set ${st:02X} is shared or has a palette"
+        L += ["", f"; graphics set ${st:02X} (weapon {st - 0x30}): bank, pages, source page, PPU page",
+              "bank $28", f"org ${sp + 1:04X}", f"  db ${WEAPON_BANK:02X}, $01, ${0x80 + pages.index(page):02X}, $19"]
     L += ["", "; Quote's colours as the buster palette (outline, light, dark)"]
     for bank, addr in ((0x3C, 0x9B04),):
         L += [f"bank ${bank:02X}", f"org ${addr:04X}", "  db " + ", ".join(f"${c:02X}" for c in QUOTE_BUSTER_PAL)]

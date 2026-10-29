@@ -1,0 +1,644 @@
+; Phase 11: the Cave Story weapon menu (docs/PHASE11.md)
+;
+; MM4's pause menu keeps its logic (Start/A selects, the E-tank, Rush, exit), but its
+; screen is replaced: our own background tiles, nametable and palette (tools/menu2chr.py,
+; hack/gen/menu_gfx.asm, bank $47), an ARMS row and an ITEM row with Cave Story's
+; blinking cursor, and the selected weapon's name, Lv, EXP and ammo. Moving the cursor
+; keeps MM4's cursor slot $0138 on the matching entry, so MM4's own selection code
+; equips it, uses the E-tank or calls Rush.
+
+define QMSEL $05F2              ; cursor: 0-8 = ARMS, $10+n = ITEM n
+define QMARM $05F3              ; the ARMS entry shown (last one on the ARMS row)
+define QMCNT $05F4              ; E-tanks and lives last drawn (redraw when they change)
+define QMLIV $05F5
+define QMFR  $05F7              ; frames (cursor blink)
+define MQ    $0F                ; queue position while building it
+define NT1   $2400              ; the menu's nametable
+
+; --- bank $3C: MM4's menu calls us -----------------------------------------
+bank $3C
+org $9665                       ; Pause_Menu: instead of drawing MM4's menu screen
+  LDA #$09                      ; -> Quote_MenuOpen
+  JSR Quote_FarCall
+  JMP $96B6                     ; rendering back on, as MM4
+org $9922                       ; every frame the menu is shown (was MM4's cursor)
+  LDA #$0A                      ; -> Quote_MenuFrame
+  JMP Quote_FarCall
+org $9885                       ; MM4's slot drawing (the E-tank refill calls it)
+  RTS
+org $98D0                       ; MM4's E-tank / lives numbers
+  RTS
+org $9992                       ; MM4's cursor highlight
+  RTS
+
+; --- bank $27: far-call entries ------------------------------------------------
+bank $27
+org Quote_Weapons2End
+Quote_MenuOpen:
+  LDA #$00                      ; -> Menu_Open
+  JMP Quote_Bank47
+Quote_MenuFrame:
+  LDA #$01                      ; -> Menu_Frame
+  JMP Quote_Bank47
+Quote_MenuEnd:
+  warnpc $C000
+
+; --- bank $47: the menu (data from $8000 / $9000, gen/menu_gfx.asm) ------------
+bank $47
+org $8800
+Quote47_Table:                  ; entries must stay at $8800 + 3n
+  JMP Menu_Open                 ; 0
+  JMP Menu_Frame                ; 1
+
+; Rendering is off (MM4's Pause_Menu, after graphics set $14): load the screen.
+Menu_Open:
+  LDA $2002
+  LDA #$00                      ; background tiles from $0000
+  STA $2006
+  STA $2006
+  LDA #Menu_Tiles
+  STA $00
+  LDA #Menu_Tiles>>8
+  STA $01
+  LDX #$0A                      ; 10 pages = 160 tiles
+  JSR Menu_Copy
+  LDA #{NT1}>>8                 ; nametable + attributes
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDA #Menu_Screen
+  STA $00
+  LDA #Menu_Screen>>8
+  STA $01
+  LDX #$04
+  JSR Menu_Copy
+  LDA #$1F                      ; cursor: sprite tiles $F0-$F2 (the stage's, reloaded on exit)
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDY #$00
+-
+  LDA Menu_CursorTiles,y
+  STA $2007
+  INY
+  CPY #48
+  BNE -
+  ; items Quote doesn't have: blank
+  LDX #{MENU_ITEMS}-1
+.items:
+  JSR Menu_ItemOwned
+  BCS .have
+  LDA Menu_ItemRow,x            ; address = NT1 + row x 32 + col
+  STA $00
+  LDA #$00
+  STA $01
+  LDY #$05
+-
+  ASL $00
+  ROL $01
+  DEY
+  BNE -
+  LDA $00
+  CLC
+  ADC Menu_ItemCol,x
+  STA $00
+  LDA $01
+  ADC #{NT1}>>8
+  STA $01
+  JSR .blank2
+  LDA $00
+  CLC
+  ADC #$20
+  STA $00
+  LDA $01
+  ADC #$00
+  STA $01
+  JSR .blank2
+.have:
+  DEX
+  BPL .items
+  ; palette (MM4 fades in towards $0620)
+  LDY #$1F
+-
+  LDA Menu_Palette,y
+  STA $0600,y
+  STA $0620,y
+  DEY
+  BPL -
+  LDA #$FF
+  STA $18
+  ; sprites off
+  LDA #$F8
+  LDX #$00
+-
+  STA $0200,x
+  INX
+  INX
+  INX
+  INX
+  BNE -
+  ; the cursor starts on the equipped weapon
+  LDA $A0
+  CMP #$09
+  BCC +
+  LDA #$00
++
+  STA {QMSEL}
+  STA {QMARM}
+  JSR Menu_Draw
+  JSR $C330                     ; MM4's PPU-queue writer, now (rendering is off)
+  JMP Menu_Cursor
+.blank2:
+  LDA $2002
+  LDA $01
+  STA $2006
+  LDA $00
+  STA $2006
+  LDA Menu_Blank
+  STA $2007
+  STA $2007
+  RTS
+
+; $00/$01 = source, X pages -> $2007
+Menu_Copy:
+  LDY #$00
+-
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE -
+  INC $01
+  DEX
+  BNE -
+  RTS
+
+; Every frame while the menu shows (rendering on)
+Menu_Frame:
+  INC {QMFR}
+  JSR Menu_Slot                 ; MM4's code moved its cursor (the E-tank puts it on 0)?
+  CMP $0138
+  BEQ .input
+  LDA #$00
+  STA {QMSEL}
+  STA {QMARM}
+  BEQ .changed
+.input:
+  LDA $14
+  AND #$0F
+  BEQ .same
+  LDY {QMSEL}
+  CPY #$10
+  BCS .item
+  ; ARMS row
+  LSR
+  BCS .aright
+  LSR
+  BCS .aleft
+  LSR
+  BCC .same                     ; (up: nothing above)
+  LDX #$FF                      ; down: the first item Quote has
+  JSR Menu_NextItem
+  BCC .same
+  TXA
+  ORA #$10
+  STA {QMSEL}
+  BNE .moved
+.aright:
+  LDX {QMSEL}
+-
+  INX
+  CPX #$09
+  BCC +
+  LDX #$00
++
+  JSR Menu_ArmOwned
+  BCC -
+  BCS .arm
+.aleft:
+  LDX {QMSEL}
+-
+  DEX
+  BPL +
+  LDX #$08
++
+  JSR Menu_ArmOwned
+  BCC -
+.arm:
+  STX {QMSEL}
+  STX {QMARM}
+  JMP .moved
+.item:
+  ; ITEM row
+  LSR
+  BCS .iright
+  LSR
+  BCS .ileft
+  LSR
+  LSR
+  BCC .same
+  LDA {QMARM}                   ; up: back to the ARMS row
+  STA {QMSEL}
+  JMP .moved
+.iright:
+  LDA {QMSEL}
+  AND #$0F
+  TAX
+  JSR Menu_NextItem
+  BCC .same
+  TXA
+  ORA #$10
+  STA {QMSEL}
+  JMP .moved
+.ileft:
+  LDA {QMSEL}
+  AND #$0F
+  TAX
+-
+  DEX
+  BPL +
+  LDX #{MENU_ITEMS}-1
++
+  JSR Menu_ItemOwned
+  BCC -
+  TXA
+  ORA #$10
+  STA {QMSEL}
+.moved:
+  LDA #$29                      ; MM4's tick (Cave Story: a cursor click)
+  JSR Sound_Play
+.changed:
+  JSR Menu_Draw
+  LDA #$01
+  STA $19
+  JMP Menu_Cursor
+.same:
+  LDA $A2                       ; E-tanks or lives changed: redraw
+  CMP {QMCNT}
+  BNE .changed
+  LDA $A1
+  CMP {QMLIV}
+  BNE .changed
+  JMP Menu_Cursor
+
+; C set if Quote has weapon X (0-8)
+Menu_ArmOwned:
+  CPX #$00
+  BEQ .yes
+  LDA $B0,x
+  BMI .yes
+  CLC
+  RTS
+.yes:
+  SEC
+  RTS
+
+; C set if Quote has item X
+Menu_ItemOwned:
+  LDY Menu_ItemWeapon,x
+  BMI .yes                      ; the E-tank: always shown
+  LDA $00B0,y
+  BMI .yes
+  CLC
+  RTS
+.yes:
+  SEC
+  RTS
+
+; X = an item (or $FF): the next one Quote has, wrapping. C clear if none.
+Menu_NextItem:
+  LDA #{MENU_ITEMS}
+  STA $02
+-
+  INX
+  CPX #{MENU_ITEMS}
+  BCC +
+  LDX #$00
++
+  JSR Menu_ItemOwned
+  BCS .rts
+  DEC $02
+  BNE -
+  CLC
+.rts:
+  RTS
+
+; A = MM4's cursor slot for the selection
+Menu_Slot:
+  LDA {QMSEL}
+  CMP #$10
+  BCS +
+  TAX
+  LDA Menu_ArmsSlot,x
+  RTS
++
+  AND #$0F
+  TAX
+  LDA Menu_ItemSlot,x
+  RTS
+
+; --- PPU queue ($0780: hi, lo, count-1, bytes...; $FF ends it) ---
+; A = hi, X = lo, Y = byte count: start an entry
+Menu_QHead:
+  STY $03
+  LDY {MQ}
+  STA $0780,y
+  TXA
+  STA $0781,y
+  LDX $03
+  DEX
+  TXA
+  STA $0782,y
+  INY
+  INY
+  INY
+  STY {MQ}
+  RTS
+; A -> the entry
+Menu_QByte:
+  LDY {MQ}
+  STA $0780,y
+  INC {MQ}
+  RTS
+; A = 0-99 -> two digits (blank tens)
+Menu_QNum2:
+  LDX #$00
+-
+  CMP #10
+  BCC +
+  SBC #10
+  INX
+  BNE -
++
+  PHA
+  LDA Menu_Blank
+  CPX #$00
+  BEQ +
+  LDA Menu_Digits,x
++
+  JSR Menu_QByte
+  PLA
+  TAX
+  LDA Menu_Digits,x
+  JMP Menu_QByte
+
+; Queue the name, Lv, EXP, ammo, description and counts; MM4's cursor slot to match.
+Menu_Draw:
+  JSR Menu_Slot
+  STA $0138
+  LDA #$00
+  STA {MQ}
+  ; the ARMS entry's level ($04) and EXP ($05): live ones if it's the equipped weapon
+  LDX {QMARM}
+  LDA {LVTAB},x
+  STA $04
+  LDA {EXTAB},x
+  STA $05
+  CPX {QCUR}
+  BNE +
+  LDA {QLV}
+  STA $04
+  LDA {QEXP}
+  STA $05
++
+  ; name
+  LDA #({NT1}+{MENU_NAME_ROW}*32+2)>>8
+  LDX #({NT1}+{MENU_NAME_ROW}*32+2)&$FF
+  LDY #{MENU_NAME_LEN}
+  JSR Menu_QHead
+  LDA {QMARM}                   ; x18
+  ASL
+  STA $06
+  ASL
+  ASL
+  ASL
+  CLC
+  ADC $06
+  TAX
+  LDA #{MENU_NAME_LEN}
+  STA $06
+-
+  LDA Menu_Names,x
+  JSR Menu_QByte
+  INX
+  DEC $06
+  BNE -
+  ; Lv digit
+  LDA #({NT1}+{MENU_LV_ROW}*32+{MENU_LV_COL})>>8
+  LDX #({NT1}+{MENU_LV_ROW}*32+{MENU_LV_COL})&$FF
+  LDY #$01
+  JSR Menu_QHead
+  LDX $04
+  LDA Menu_Digits+1,x
+  JSR Menu_QByte
+  ; EXP box: 40 px for the level's EXP (10 -> x4, 20 -> x2, Lv3's 10 -> x4)
+  LDA #({NT1}+{MENU_LV_ROW}*32+{MENU_EXP_COL})>>8
+  LDX #({NT1}+{MENU_LV_ROW}*32+{MENU_EXP_COL})&$FF
+  LDY #$05
+  JSR Menu_QHead
+  LDA $05
+  ASL
+  LDX $04
+  CPX #$01
+  BEQ +
+  ASL
++
+  CMP #41
+  BCC +
+  LDA #40
++
+  STA $07                       ; px filled
+  LDX #$00
+-
+  LDA $07
+  SEC
+  SBC Menu_Px8,x
+  BCS +
+  LDA #$00
++
+  CMP #$09
+  BCC +
+  LDA #$08
++
+  CLC
+  ADC Menu_Box9,x
+  TAY
+  LDA Menu_ExpTiles,y
+  STX $06
+  JSR Menu_QByte
+  LDX $06
+  INX
+  CPX #$05
+  BNE -
+  ; ammo: unlimited for every weapon so far
+  LDA #({NT1}+{MENU_LV_ROW}*32+{MENU_AMMO_COL})>>8
+  LDX #({NT1}+{MENU_LV_ROW}*32+{MENU_AMMO_COL})&$FF
+  LDY #$05
+  JSR Menu_QHead
+  LDA Menu_Dash
+  JSR Menu_QByte
+  JSR Menu_QByte
+  LDA Menu_Slash
+  JSR Menu_QByte
+  LDA Menu_Dash
+  JSR Menu_QByte
+  JSR Menu_QByte
+  ; description: the item's name, or "LVn EXP e/n" for a weapon
+  LDA #({NT1}+{MENU_DESC_ROW}*32+2)>>8
+  LDX #({NT1}+{MENU_DESC_ROW}*32+2)&$FF
+  LDY #{MENU_DESC_LEN}
+  JSR Menu_QHead
+  LDA {MQ}
+  CLC
+  ADC #{MENU_DESC_LEN}
+  STA $06                       ; where the entry ends
+  LDA {QMSEL}
+  CMP #$10
+  BCC .armdesc
+  AND #$0F
+  TAX
+  LDA Menu_ItemNameLen,x
+  STA $07
+  TXA                           ; x18
+  ASL
+  STA $08
+  ASL
+  ASL
+  ASL
+  CLC
+  ADC $08
+  TAX
+-
+  LDA Menu_ItemNames,x
+  JSR Menu_QByte
+  INX
+  DEC $07
+  BNE -
+  JMP .pad
+.armdesc:                       ; (the name is just above)
+  LDA $06
+  PHA
+  LDX #$00
+-
+  LDA Menu_LvText,x
+  JSR Menu_QByte
+  INX
+  CPX #$03
+  BNE -
+  LDX $04
+  LDA Menu_Digits+1,x
+  JSR Menu_QByte
+  LDX #$00
+-
+  LDA Menu_ExpText,x
+  JSR Menu_QByte
+  INX
+  CPX #$05
+  BNE -
+  LDA $05
+  JSR Menu_QNum2
+  LDA Menu_Slash
+  JSR Menu_QByte
+  LDX $04
+  LDA Menu_ExpNeed,x
+  JSR Menu_QNum2
+  PLA
+  STA $06
+.pad:
+  LDA Menu_Blank
+  LDY {MQ}
+  CPY $06
+  BCS +
+  JSR Menu_QByte
+  JMP .pad
++
+  ; E-tanks (next to the E-tank) and lives (REST)
+  LDA #({NT1}+13*32+2+{MENU_COUNT_COL})>>8
+  LDX #({NT1}+13*32+2+{MENU_COUNT_COL})&$FF
+  LDY #$02
+  JSR Menu_QHead
+  LDA $A2
+  STA {QMCNT}
+  JSR Menu_QNum2
+  LDA #({NT1}+{MENU_REST_ROW}*32+10)>>8
+  LDX #({NT1}+{MENU_REST_ROW}*32+10)&$FF
+  LDY #$02
+  JSR Menu_QHead
+  LDA $A1
+  STA {QMLIV}
+  JSR Menu_QNum2
+  LDA #$FF
+  JMP Menu_QByte
+
+Menu_Px8:
+  db 0, 8, 16, 24, 32
+Menu_Box9:
+  db 0, 9, 18, 27, 36
+Menu_ExpNeed:
+  db 10, 20, 10                 ; as the HUD (exp.asm Quote_ExpNeed)
+
+; Cave Story's cursor box (sprites 0-7) around the selection, blinking
+Menu_Cursor:
+  LDA {QMSEL}
+  CMP #$10
+  BCS +
+  TAX
+  LDA Menu_ArmsCol,x
+  LDY #{MENU_ARMS_ROW}
+  BNE .pos
++
+  AND #$0F
+  TAX
+  LDY Menu_ItemRow,x
+  LDA Menu_ItemCol,x
+.pos:
+  ASL
+  ASL
+  ASL
+  SEC
+  SBC #$04
+  STA $00                       ; box x
+  TYA
+  ASL
+  ASL
+  ASL
+  SEC
+  SBC #$05                      ; box y (OAM y is one line above)
+  STA $01
+  LDA {QMFR}
+  LSR
+  AND #$01
+  STA $02                       ; palette 0 / 1: light blue / white
+  LDX #$00
+  LDY #$00
+-
+  LDA $01
+  CLC
+  ADC Menu_CurDY,y
+  STA $0200,x
+  LDA Menu_CurTile,y
+  STA $0201,x
+  LDA Menu_CurFlip,y
+  ORA $02
+  STA $0202,x
+  LDA $00
+  CLC
+  ADC Menu_CurDX,y
+  STA $0203,x
+  INX
+  INX
+  INX
+  INX
+  INY
+  CPY #$08
+  BNE -
+  RTS
+Menu_CurDX:
+  db 0, 8, 16, 0, 16, 0, 8, 16
+Menu_CurDY:
+  db 0, 0, 0, 8, 8, 16, 16, 16
+Menu_CurTile:
+  db $F0, $F1, $F0, $F2, $F2, $F0, $F1, $F0
+Menu_CurFlip:
+  db $00, $00, $40, $00, $40, $80, $80, $C0
+Quote_MenuCodeEnd:
+  warnpc $9000

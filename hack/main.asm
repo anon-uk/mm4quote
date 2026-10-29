@@ -27,3 +27,7 @@ incsrc ../hack/save.asm
 
 ; Phase 8: Cave Story arsenal (damage, then one weapon at a time)
 incsrc ../hack/weapons.asm
+
+; Phase 11: Cave Story weapon menu (in progress, not yet assembled)
+; incsrc ../hack/gen/menu_gfx.asm
+; incsrc ../hack/menu.asm

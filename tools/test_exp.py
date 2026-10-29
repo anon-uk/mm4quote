@@ -168,8 +168,8 @@ for s in spr:
         rows[y] = rows.get(y, 0) + 1
 check("boss bar row is 8 sprites (the NES limit); other HUD rows at most 3",
       max(rows[y] for y in range(BAR_Y + 1, BAR_Y + 9)) == 8 and max(v for y, v in rows.items() if not BAR_Y < y <= BAR_Y + 8) <= 3, rows)
-check("no label where the weapon page has none (slot 1, still MM4's)",
-      [t for t, _ in boss_row(run_hud(hud_state(boss=14, weapon=1, energy=28)))][:1] == [BARS[4]])
+check("no label where the weapon page has none (slot 3, still MM4's)",
+      [t for t, _ in boss_row(run_hud(hud_state(boss=14, weapon=3, energy=28)))][:1] == [BARS[4]])
 # damage trail: hit from 28 to 14 HP -> pale-yellow (palette 1) trail where the life was,
 # held 36 frames, then shrinking a unit every 3 frames
 c = hud_state(boss=28); run_hud(c, 2)

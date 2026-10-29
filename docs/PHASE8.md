@@ -58,3 +58,21 @@ From CSE2 `ShootBullet_FireBall` / `ActBullet_FireBall`, 50 → 60 fps (speeds �
 - Label tiles: weapon-page tiles `$9E/$9F` (`LABEL_PAIRS` in `quote2chr.py`), written into every weapon page where they're free. MM4's pages for slots 1, 3 and 5 are full, so with those weapons the bar has no label until they're converted (`Quote_HasLabel`).
 - Fixed on the way: boss rooms reload sprite tiles `$80-$8F` from per-boss pages (bank `$03`), which wiped the LEVEL UP/DOWN text tiles `$80-$84` in 5 of 8 boss fights since Phase 5b. `quote2chr.py` now writes the text tiles into those pages too.
 - Tests: `tools/test_exp.py` (layout, scale, trail timing, label), `tools/verify_bossbar.py` (Mesen, all 8 bosses: position, label, text tiles, trail).
+
+## Snake, weapon 1 (done)
+From CSE2 `ShootBullet_Frontia1` / `ActBullet_Frontia1/2`, 50 → 60 fps:
+
+| | Cave Story | Here |
+|---|---|---|
+| On screen | 4 | 4 |
+| Lv1 | straight, 0x600 = 3 px/f, 20 frames | 2.5 px/f (`$02.80`), 24 frames |
+| Lv2/3 | 0x200 along its way +0x80/f, ±0x400 sideways flipping every 5 frames (each shot starts the other side), 23 / 30 frames | 0.83 px/f +0.17 px/f², ±1.67 px/f sideways flipping every 6 frames, 28 / 36 frames |
+| Walls | passes through (bbits 4), breaks blocks | moves itself (no terrain probes); MM4's block check `$3A884B` after each step |
+| Damage, hits | 4 / 6 / 8, one hit | same |
+| Look | Lv1: 3 turning green squares + an empty frame; Lv2/3: the Fireball's Lv2/3 cells | same; green (`$2A`) at Lv1, light blue at Lv2/3 |
+
+- Speeds are signed (the Snake moves itself), lifetime `$0480`, frame count `$04B0`, zigzag phase `$04E0`, kind `$0498` (bit 0 up/down, bit 7 zigzag).
+- **Differences:** MM4 deletes objects that leave the screen, so a fast Lv3 Snake can end a few frames early near the edge. Frame id 0 ends an MM4 animation (and deletes the object), so Cave Story's empty frame is a frame of one blank tile.
+- Shared with the Fireball now: `Quote_ShotSlot` (B pressed, free slot under the limit, aim), per-weapon tables `Quote_FireCode`, `Quote_LvColour`, `Quote_LvLook`, page tables.
+- Found on the way: xkas assembles an undefined label as `$0000` without an error; `tools/test_weapons.py` now checks the bank `$46` jump table.
+- Tests: `tools/verify_snake.py` (Mesen: Down+A equip, pages, colours, speeds, zigzag, lifetimes, limit, Up+B), `tools/verify_damage.py` (slot 1 at Lv3 = 8 on all bosses).

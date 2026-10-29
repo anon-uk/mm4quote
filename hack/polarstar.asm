@@ -150,13 +150,23 @@ Quote_ShotAI:
   BEQ +
   JMP Quote_CrystalAI
 +
-  LDA $0558,x                   ; Fireball (weapons.asm)
+  LDA $0558,x                   ; Cave Story weapons (weapons.asm), by anim
   CMP #$53
   BCC +
   CMP #$56
-  BCS +
+  BCS .snake
   LDA #$01                      ; -> Quote_FireballAI
   JMP Quote_Bank46
+.snake:
+  CMP #$59
+  BCS +
+  LDA #$05                      ; -> Quote_SnakeAI
+  JSR Quote_Bank46
+  LDA $0300,x
+  BEQ .gone
+  JMP $884B                     ; MM4's breakable-block check, as the Polar Star
+.gone:
+  RTS
 +
   DEC $0480,x
   BNE .live

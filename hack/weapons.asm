@@ -171,10 +171,10 @@ org $817D                       ; was LDA $A0 / CMP #$0D / BEQ $81B2
 
 ; --- bank $3C ---------------------------------------------------------------
 bank $3C
-org $91ED                       ; Player_FireWeapon, weapon 2
-  db Quote_CSFireTramp
-org $91FB
-  db Quote_CSFireTramp>>8
+org $91EC                       ; Player_FireWeapon, weapons 1 and 2
+  db Quote_CSFireTramp, Quote_CSFireTramp
+org $91FA
+  db Quote_CSFireTramp>>8, Quote_CSFireTramp>>8
 
 org $97AD                       ; menu closed: MM4 loads the weapon's graphics set $30+$A0
   JSR Quote_EquipGfx
@@ -212,9 +212,11 @@ org $D6DC                       ; terrain probe sets $3E/$3F (unused) -> RAM {QV
 org $D71C
   db $05, $05
 bank $3F
-org $FAC0                       ; Weapon_HitTest: slots 1-4 for weapon 2
-  db $04
+org $FABF                       ; Weapon_HitTest: slots 1-4 for weapons 1 and 2
+  db $04, $04
 bank $3C
+org $9B08                       ; weapon 1's player palette: outline, white, Snake green
+  db $0F, $30, $2A
 org $9B0C                       ; weapon 2's player palette: outline, white, fire colour
   db $0F, $30, $27
 
@@ -224,26 +226,33 @@ org Quote_WeaponsEnd
 
 ; Player_FireWeapon for the Cave Story weapons in slots 1-8
 Quote_CSFire:
-  LDA $A0
-  CMP #$02
-  BNE +
-  LDA #$00                      ; -> Quote_FireballFire
+  LDY $A0
+  LDA Quote_FireCode,y          ; routine in bank $46, $FF = MM4's own
+  BMI +
   JMP Quote_Bank46
 +
   RTS
+Quote_FireCode:
+  db $FF, $04, $00, $FF, $FF, $FF, $FF, $FF, $FF
 
-; Run routine A of Quote46_Table with bank $46 at $8000, then the caller's $8000
-; bank again. X preserved; A, Y not.
+; Run routine A of Quote46_Table with bank $46 at $8000 (Quote_Bank47: bank $47's),
+; then the caller's $8000 bank again. X preserved; A, Y not.
+Quote_Bank47:                   ; (the same for bank $47's table, menu.asm)
+  LDY #$47
+  BNE Quote_BankY
 Quote_Bank46:
+  LDY #$46
+Quote_BankY:
+  STY {QBANK}
   STA {QB46}
   ASL
   ADC {QB46}                    ; x3: a JMP each
   STA {QPTR}
-  LDA #Quote46_Table>>8
+  LDA #$88                      ; both tables are at $8800
   STA {QPTR}+1
   LDA $F5
   PHA
-  LDA #$46
+  LDA {QBANK}
   STA $F5
   JSR Bank_Apply
   JSR .go
@@ -308,16 +317,15 @@ Quote_QuickSwitch:
 
 ; Every frame from the HUD: keep sprite tiles $90-$9F (PPU $1900) = the equipped
 ; weapon's page for its level, streamed TILE_CHUNK bytes a frame through MM4's NMI
-; PPU queue ($0780). Key = weapon x 2 (+1 = the Fireball's Lv2/3 page).
+; PPU queue ($0780). Key = weapon x 2 (+1 = the Lv2/3 page, Quote_LvLook).
 Quote_TileFrame:
   LDA $A0
   CMP #$09
   BCS .rts                      ; Rush etc.: MM4's own graphics
   ASL
   TAY
-  LDA $A0
-  CMP #$02
-  BNE +
+  LDA Quote_LvLook,y            ; (Y = weapon x 2) a second look for Lv2/3?
+  BEQ +
   LDA {QLV}
   BEQ +
   INY
@@ -371,17 +379,20 @@ Quote_TileFrame:
 .rts:
   RTS
 
-; Weapon tile pages, as MM4's graphics sets $30-$38 load them (set $32 is now the
-; Fireball's), seen from $8000: bank, page. A page at $A000+ is the next bank's.
+; Weapon tile pages, as MM4's graphics sets $30-$38 load them (sets $31/$32 are now the
+; Snake's and Fireball's), seen from $8000: bank, page. A page at $A000+ is the next bank's.
 ; tools/test_weapons.py checks these against the sets.
 Quote_PageBank:
-  db $04, $04,  $00, $00,  $46, $46,  $00, $00,  $03, $03,  $03, $03,  $03, $03,  $03, $03,  $03, $03
+  db $04, $04,  $46, $46,  $46, $46,  $00, $00,  $03, $03,  $03, $03,  $03, $03,  $03, $03,  $03, $03
 Quote_PageSrc:
-  db $93, $93,  $89, $89,  $80, $81,  $8B, $8B,  $89, $89,  $90, $90,  $91, $91,  $8E, $8E,  $8C, $8C
+  db $93, $93,  $82, $81,  $80, $81,  $8B, $8B,  $89, $89,  $90, $90,  $91, $91,  $8E, $8E,  $8C, $8C
+; weapons with a different look at Lv2/3 (indexed by weapon x 2, like the page tables)
+Quote_LvLook:
+  db 0, 0,  1, 0,  1, 0,  0, 0,  0, 0,  0, 0,  0, 0,  0, 0,  0, 0
 
 ; 1 = the slot already works as its Cave Story weapon (HUD shows Lv/EXP, hits drain EXP)
 Quote_CSReady:
-  db 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  db 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 Quote_Weapons2End:
   warnpc $C000
 
@@ -393,15 +404,16 @@ Quote46_Table:                  ; entries must stay at $8800 + 3n
   JMP Quote_FireballAI          ; 1
   JMP Quote_WeaponFrame         ; 2
   JMP Quote_BossBar             ; 3
+  JMP Quote_SnakeFire           ; 4
+  JMP Quote_SnakeAI             ; 5
 
-; X = 0 (player)
-Quote_FireballFire:
+; B newly pressed and fewer than A of the weapon's shots in slots 1-4: C clear,
+; Y = a free slot, $02 = aim (0 forward, 1 up, 2 down, as the Polar Star's), level synced.
+Quote_ShotSlot:
+  STA $03
   LDA $14
   AND #$40
-  BNE .go                       ; B newly pressed
-.rts:
-  RTS
-.go:
+  BEQ .no                       ; B not newly pressed
   JSR Quote_SyncWeapon
   LDA #$00
   STA $00                       ; shots alive
@@ -417,20 +429,16 @@ Quote_FireballFire:
 .next:
   DEY
   BNE .scan
-  LDA {QLV}
-  CLC
-  ADC #$02                      ; 2/3/4 on screen
-  CMP $00
-  BEQ .rts
-  BCC .rts
+  LDA $00
+  CMP $03
+  BCS .no
   LDY $01
-  BEQ .rts
-
-  LDA #$00                      ; $02 = 0 forward, 1 up, 2 down
+  BEQ .no
+  LDA #$00
   STA $02
   LDA $30
   CMP #$02
-  BCS .aimed                    ; only standing/walking/jumping can aim
+  BCS .ok                       ; only standing/walking/jumping can aim
   LDA $16
   AND #$08
   BEQ .notup
@@ -438,14 +446,343 @@ Quote_FireballFire:
   BNE .set
 .notup:
   LDA $30
-  BEQ .aimed                    ; down only in the air
+  BEQ .ok                       ; down only in the air
   LDA $16
   AND #$04
-  BEQ .aimed
+  BEQ .ok
   LDA #$02
 .set:
   STA $02
-.aimed:
+.ok:
+  LDY $01
+  CLC
+  RTS
+.no:
+  SEC
+  RTS
+
+; ===========================================================================
+; Snake ($A0 = 1), from CSE2 ShootBullet_Frontia1 / ActBullet_Frontia1/2, 50 -> 60 fps:
+; * up to 4 on screen; it passes through walls (bbits 4) but breaks blocks.
+; * Lv1: straight at 2.5 px/f for 24 frames (Cave Story 3 px/f, 20).
+; * Lv2/3: starts at 0.83 px/f and speeds up 0.17 px/f^2 along its way, zigzagging
+;   1.67 px/f sideways, the side flipping every 6 frames (Cave Story every 5); each
+;   shot starts to the other side from the last. 28 / 36 frames (Cave Story 23 / 30).
+; Speeds here are signed ($03A8/$03C0 X, $03D8/$03F0 Y, down positive): the Snake
+; moves itself, not with MM4's movers. $0498: bit 0 = up/down shot, bit 7 = zigzag;
+; $04B0 = frames alive; $04E0 = zigzag phase (0-5).
+; ===========================================================================
+define SN_LV1L $56              ; anims (quote2chr.py): Lv1 moving left
+define SN_LV1R $57              ; Lv1 otherwise
+define SN_LV23 $58              ; Lv2/3
+define QSNK $05F1               ; the side the last Lv2/3 shot started to (bit 0)
+
+Quote_SnakeFire:
+  LDA #$04
+  JSR Quote_ShotSlot
+  BCC +
+  RTS
++
+  LDX #$00
+  LDA #{SN_LV1R}
+  JSR $F452                     ; at the player (slot Y)
+  LDA #$02
+  STA $0300,y
+  LDA #$00
+  STA $0408,y                   ; hit shape: as the Polar Star (Cave Story: 4x4)
+  STA $0450,y                   ; one hit
+  STA $0468,y                   ; not moved yet
+  STA $03A8,y
+  STA $03C0,y
+  STA $03D8,y
+  STA $03F0,y
+  LDA $0528,y                   ; never mirrored: Cave Story has its own frames each way
+  AND #$BF
+  STA $0528,y
+  LDX {QLV}
+  LDA Quote_SnakeLife,x
+  STA $0480,y
+  ; direction: $0420 = the way it flies (1 right, 2 left, 4 down, 8 up)
+  LDX $02
+  LDA Quote_SnakeDir,x
+  BNE +
+  LDA $31                       ; forward: the way Quote faces
++
+  STA $0420,y
+  LDX #$00
+  LSR
+  LSR
+  BEQ +
+  INX                           ; up/down shot
++
+  TXA
+  LDX {QLV}
+  BEQ +
+  ORA #$80                      ; Lv2/3: zigzag
++
+  STA $0498,y
+  ; speed along the way: Lv1 2.5 px/f, Lv2/3 0.83 px/f
+  LDA {QLV}
+  BEQ +
+  LDA #$01
++
+  TAX
+  LDA Quote_SnakeV0Lo,x
+  STA $04
+  LDA Quote_SnakeV0Hi,x
+  STA $05
+  LDA $0420,y
+  AND #$0A                      ; left or up: negative
+  BEQ +
+  JSR Quote_Neg45
++
+  LDA $0498,y
+  AND #$01
+  TAX                           ; X = 0: along X, 1: along Y
+  LDA $04
+  STA $03A8,y                   ; ($03A8 + $30 = $03D8)
+  CPX #$00
+  BEQ +
+  STA $03D8,y
+  LDA #$00
+  STA $03A8,y
++
+  LDA $05
+  CPX #$00
+  BNE +
+  STA $03C0,y
+  BEQ .side
++
+  STA $03F0,y
+.side:
+  ; Lv2/3: 1.67 px/f to one side, the other side each shot
+  LDA $0498,y
+  BPL .anim
+  LDA {QSNK}
+  EOR #$01
+  STA {QSNK}
+  LSR
+  LDA #$AB
+  STA $04
+  LDA #$01
+  STA $05
+  BCC +
+  JSR Quote_Neg45
++
+  LDA $0498,y
+  AND #$01
+  BNE +
+  LDA $04                       ; along X: sideways = Y
+  STA $03D8,y
+  LDA $05
+  STA $03F0,y
+  JMP .anim
++
+  LDA $04                       ; along Y: sideways = X
+  STA $03A8,y
+  LDA $05
+  STA $03C0,y
+.anim:
+  LDA #{SN_LV23}
+  LDX {QLV}
+  BNE +
+  LDA #{SN_LV1R}
+  LDX $0420,y
+  CPX #$02
+  BNE +
+  LDA #{SN_LV1L}
++
+  JSR $F490                     ; anim A on slot Y
+  ; spawn offsets (Cave Story's, +4 px down for MM4's player origin)
+  LDX $02
+  LDA Quote_SnakeDX,x
+  LDX $31
+  CPX #$01
+  BEQ +
+  EOR #$FF
+  CLC
+  ADC #$01
++
+  STA $00
+  CLC
+  ADC $0330,y
+  STA $0330,y
+  LDA $00
+  BMI .left
+  LDA $0348,y
+  ADC #$00
+  JMP .setx
+.left:
+  LDA $0348,y
+  ADC #$FF
+.setx:
+  STA $0348,y
+  LDX $02
+  LDA $0378,y
+  CLC
+  ADC Quote_SnakeDY,x
+  STA $0378,y
+  LDX #$00
+  LDA #$21                      ; MM4's buster sound (Cave Story: 33)
+  JMP Sound_Play
+
+; $04/$05 = -$04/$05
+Quote_Neg45:
+  LDA $04
+  EOR #$FF
+  CLC
+  ADC #$01
+  STA $04
+  LDA $05
+  EOR #$FF
+  ADC #$00
+  STA $05
+  RTS
+
+Quote_SnakeLife:
+  db 24, 28, 36                 ; frames (Cave Story 20, 23, 30)
+Quote_SnakeDir:
+  db 0, $08, $04                ; forward (Quote's facing), up, down
+Quote_SnakeV0Lo:
+  db $80, $D5                   ; Lv1 2.5 px/f, Lv2/3 0.83 px/f
+Quote_SnakeV0Hi:
+  db $02, $00
+Quote_SnakeDX:
+  db 6, 3, 3                    ; forward, up, down (facing right; mirrored for left)
+Quote_SnakeDY:
+  db 6, -6, 14
+
+; Type 2 AI for Snake objects (X = slot), via Quote_ShotAI (which then checks blocks)
+Quote_SnakeAI:
+  DEC $0480,x
+  BNE +
+  JMP Obj_Delete
++
+  INC $04B0,x
+  LDA $0468,x
+  BMI .move
+  LDA #$80                      ; first frame: Cave Story only sets the speeds
+  STA $0468,x
+  RTS
+.move:
+  LDA $0498,x
+  BPL .step
+  ; Lv2/3: speed up along the way...
+  AND #$01
+  TAY                           ; 0: along X ($03A8), 1: along Y ($03D8)
+  LDA $0420,x
+  AND #$0A
+  BEQ .plus
+  LDA #$D4                      ; -0.17 px/f^2
+  STA $04
+  LDA #$FF
+  BNE .acc
+.plus:
+  LDA #$2C                      ; +0.17 px/f^2
+  STA $04
+  LDA #$00
+.acc:
+  STA $05
+  CPY #$00
+  BNE .accy
+  LDA $03A8,x
+  CLC
+  ADC $04
+  STA $03A8,x
+  LDA $03C0,x
+  ADC $05
+  STA $03C0,x
+  JMP .zig
+.accy:
+  LDA $03D8,x
+  CLC
+  ADC $04
+  STA $03D8,x
+  LDA $03F0,x
+  ADC $05
+  STA $03F0,x
+.zig:
+  ; ...and every 6 frames swing to the other side
+  INC $04E0,x
+  LDA $04E0,x
+  CMP #$06
+  BCC +
+  LDA #$00
+  STA $04E0,x
++
+  CMP #$02
+  BNE .step
+  CPY #$00
+  BNE .zigx
+  LDA $03F0,x                   ; along X: flip the Y speed to +/-1.67
+  JSR .flip
+  STA $03F0,x
+  LDA $04
+  STA $03D8,x
+  JMP .step
+.zigx:
+  LDA $03C0,x
+  JSR .flip
+  STA $03C0,x
+  LDA $04
+  STA $03A8,x
+.step:
+  ; move by the signed speeds, through walls
+  LDA $0318,x
+  CLC
+  ADC $03A8,x
+  STA $0318,x
+  LDA $0330,x
+  ADC $03C0,x
+  STA $0330,x
+  LDA $03C0,x
+  BMI .xneg
+  LDA $0348,x
+  ADC #$00
+  JMP .xset
+.xneg:
+  LDA $0348,x
+  ADC #$FF
+.xset:
+  STA $0348,x
+  LDA $0360,x
+  CLC
+  ADC $03D8,x
+  STA $0360,x
+  LDA $0378,x
+  ADC $03F0,x
+  STA $0378,x
+  LDA $03F0,x                   ; off the top or bottom of the screen: gone
+  BMI .yneg
+  BCS .gone
+  RTS
+.yneg:
+  BCC .gone
+  RTS
+.gone:
+  JMP Obj_Delete
+; A = the old sideways speed's high byte -> the new one (+/-1.67 px/f), $04 = its low byte
+.flip:
+  BMI +
+  LDA #$55                      ; was going + : now -1.67
+  STA $04
+  LDA #$FE
+  RTS
++
+  LDA #$AB
+  STA $04
+  LDA #$01
+  RTS
+
+; X = 0 (player)
+Quote_FireballFire:
+  LDA {QLV}
+  CLC
+  ADC #$02                      ; 2/3/4 on screen
+  JSR Quote_ShotSlot
+  BCC .go
+  RTS
+.go:
   ; X speed as signed $04 (lo) / $05 (hi), Y speed $06/$07
   LDA $02
   BNE .vert
@@ -755,13 +1092,17 @@ Quote_FireballAI:
 .rts:
   RTS
 
-; Every frame from the HUD: the equipped weapon's fire colour for its level
+; Every frame from the HUD: the equipped weapon's colour for its level (palette 0, colour 3)
 Quote_WeaponFrame:
   LDA $A0
-  CMP #$02
-  BNE .rts                      ; only the Fireball changes colour by level so far
-  LDY {QLV}
-  LDA Quote_FirePal,y
+  CMP #$09
+  BCS .rts
+  ASL
+  ADC $A0
+  ADC {QLV}
+  TAY
+  LDA Quote_LvColour,y
+  BEQ .rts                      ; the weapon keeps MM4's colour
   CMP $0613
   BEQ .rts
   STA $0613
@@ -889,11 +1230,14 @@ Quote_BarTiles:
   db {HUD_BARS}                 ; 0, 2, 4, 6, 8 px filled
 Quote_Scale24:                  ; boss HP 0-28 -> units of 2 px (24 = full)
   db 0,1,2,3,3,4,5,6,7,8,9,9,10,11,12,13,14,15,15,16,17,18,19,20,21,21,22,23,24,24,24,24
-; weapon pages with the label in $9E/$9F (quote2chr.py): MM4's pages of 1, 3, 5 are full
+; weapon pages with the label in $9E/$9F (quote2chr.py): MM4's pages of 3 and 5 are full
 Quote_HasLabel:
-  db 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0
+  db 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0
 
-Quote_FirePal:
-  db $27, $21, $21              ; Lv1 orange, Lv2/3 light blue
+Quote_LvColour:                 ; per weapon, Lv1-3 (0 = leave MM4's)
+  db 0, 0, 0                    ; Polar Star
+  db $2A, $21, $21              ; Snake: green, then the blue Lv2/3 cells
+  db $27, $21, $21              ; Fireball: orange, light blue
+  db 0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0
 Quote_Bank46End:
   warnpc $A000

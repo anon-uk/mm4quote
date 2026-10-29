@@ -108,10 +108,23 @@ def objs_after(a0):
     c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
     c.call(SYM["Quote_QuickSwitch"])
     return list(c.ram[0x301:0x305])
-check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(1) == [0, 0, 0, 0], objs_after(1))
-check("Cave Story weapons' bullets keep flying", objs_after(2) == [2, 2, 2, 2], objs_after(2))
+check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(3) == [0, 0, 0, 0], objs_after(3))
+check("Cave Story weapons' bullets keep flying", objs_after(1) == [2, 2, 2, 2] and objs_after(2) == [2, 2, 2, 2])
 check("switch loads the weapon's palette and asks for its tiles",
       bytes(c.ram[0x611:0x614]) == pal and bytes(c.ram[0x631:0x634]) == pal and c.ram[0x5E2] == 0xFF and c.x == 0)
+
+# xkas assembles an undefined label as $0000 without a word: the bank $46 jump table
+# must point at real routines
+tbl = SYM["Quote46_Table"]
+ends = sorted(v for k, v in SYM.items() if v > tbl and v < 0xA000 and "." not in k)
+targets = []
+for k in range(16):
+    o = 0x46 * 0x2000 + (tbl & 0x1FFF) + 3 * k
+    if ROM[o] != 0x4C: break
+    targets.append(ROM[o + 1] | ROM[o + 2] << 8)
+names = {v: k for k, v in SYM.items() if "." not in k}
+check("bank $46 jump table: every entry is a routine", targets and all(t in names and t > 0x8800 for t in targets),
+      [names.get(t, hex(t)) for t in targets])
 
 print("all passed" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)
