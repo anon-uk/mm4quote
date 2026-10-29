@@ -18,7 +18,7 @@ define NT1   $2800              ; the menu's nametable, as addresses are written
 define QMNT  $610F              ; its high byte: $28 (horizontal mirroring) or $24 (vertical: Dr. Cossack 2,
                                 ; Dr. Wily 1, climbing parts)
 define QMPART $6104             ; Menu_Draw: bit 0 = the top half (name, Lv, EXP, ammo), bit 1 = the rest
-define QMSAVE $6200             ; the stage's tiles the menu borrows, kept here meanwhile ($6200-$6431)
+define QMSAVE $6200             ; the stage's tiles the menu borrows, kept here meanwhile ($6200-$64CF)
 
 ; --- bank $3C: MM4's menu calls us -----------------------------------------
 bank $3C
@@ -114,7 +114,7 @@ Menu_Open:
   LDA $2007
   STA {QMSAVE}+$200,y
   INY
-  CPY #48
+  CPY #208                      ; $F0-$FC: the cursor and the count's digits
   BNE -
   LDA $2002
   LDA #$00                      ; background tiles from $0000
@@ -147,6 +147,60 @@ Menu_Open:
   INY
   CPY #48
   BNE -
+  ; the E-tank count's digits, sprite tiles $F3-$FC: the menu font's (background tiles
+  ; just loaded), its white body (high plane) as colour 1, black on the terminal's screen
+  LDX #$00
+.dig:
+  LDA Menu_Digits,x
+  STA $00
+  LDA #$00
+  ASL $00                       ; tile x 16 + 8: its high plane
+  ROL
+  ASL $00
+  ROL
+  ASL $00
+  ROL
+  ASL $00
+  ROL
+  BIT $2002
+  STA $2006
+  LDA $00
+  ORA #$08
+  STA $2006
+  LDA $2007                     ; (the read buffer)
+  LDY #$00
+-
+  LDA $2007
+  STA $0008,y                   ; ($08-$0F)
+  INY
+  CPY #$08
+  BNE -
+  TXA                           ; -> $1F30 + 16x
+  ASL
+  ASL
+  ASL
+  ASL
+  CLC
+  ADC #$30
+  BIT $2002
+  LDY #$1F
+  STY $2006
+  STA $2006
+  LDY #$00
+-
+  LDA $0008,y
+  STA $2007
+  INY
+  CPY #$08
+  BNE -
+  LDA #$00
+-
+  STA $2007
+  DEY
+  BNE -
+  INX
+  CPX #10
+  BNE .dig
   ; items Quote doesn't have: blank
   LDX #{MENU_ITEMS}-1
 .items:
@@ -238,6 +292,9 @@ Menu_Open:
 ; From Quote_EquipGfx as the menu closes (rendering off, the stage's graphics loaded):
 ; the stage's tiles the menu borrowed go back
 Menu_Close:
+  LDA $FE                       ; MM4's left-column clipping back
+  AND #$F9
+  STA $FE
   LDA $2002
   LDA #$08
   STA $2006
@@ -262,7 +319,7 @@ Menu_Close:
   LDA {QMSAVE}+$200,y
   STA $2007
   INY
-  CPY #48
+  CPY #208
   BNE -
   RTS
 
@@ -281,6 +338,23 @@ Menu_Copy:
 
 ; Every frame while the menu shows (rendering on)
 Menu_Frame:
+  LDA $A2                       ; E-tanks on the terminal's screen: OAM sprite 12, digit
+  CMP #10                       ; tile $F3 + n, palette 4 (its colour 1: black)
+  BCC +
+  LDA #9
++
+  CLC
+  ADC #$F3
+  STA $0231
+  LDA #{MENU_ETANK_Y}
+  STA $0230
+  LDA #$00
+  STA $0232
+  LDA #{MENU_ETANK_X}
+  STA $0233
+  LDA $FE                       ; show the leftmost 8 px too (MM4 clips them to hide the
+  ORA #$06                      ; scroll seam, which left a backdrop-coloured bar beside
+  STA $FE                       ; the frame); Menu_Close clips again
   INC {QMFR}
   JSR Menu_Slot                 ; MM4's code moved its cursor (the E-tank puts it on 0)?
   CMP $0138
@@ -449,6 +523,8 @@ Menu_ItemOwned:
   BEQ .yes                      ; E-tank
   CPY #$80
   BCC .active
+  CPY #$82
+  BCS .yes                      ; Booster 2.0, Air Tank: always Quote's (passive)
   LDA {RFLAGS}
   CPY #$80
   BNE .star
@@ -462,11 +538,7 @@ Menu_ItemOwned:
 .active:
   CPY #$02
   BNE .own
-  LDA $45                       ; Balrog (Rush Jet's slot): only in Dr. Cossack stage 2,
-  CMP #$09                      ; its Rush Jet section (user, 2026-10-29; MM4's pause keeps
-                                ; the stage in $45)
-  BNE .no
-  LDA $B2
+  LDA $B2                       ; Balrog (Rush Jet's slot): always there (user, 2026-10-29)
   ORA #$80                      ; he's there for Quote
   STA $B2
   AND #$1F
@@ -842,14 +914,9 @@ Menu_Draw:
   JSR Menu_QByte
   JMP .pad
 +
-  ; E-tanks (next to the E-tank) and lives (REST)
-  LDA #({NT1}+13*32+2+{MENU_COUNT_COL})>>8
-  LDX #({NT1}+13*32+2+{MENU_COUNT_COL})&$FF
-  LDY #$02
-  JSR Menu_QHead
+  ; lives (REST); the E-tank count is a sprite on the terminal (Menu_Frame)
   LDA $A2
   STA {QMCNT}
-  JSR Menu_QNum2
   LDA #({NT1}+{MENU_REST_ROW}*32+10)>>8
   LDX #({NT1}+{MENU_REST_ROW}*32+10)&$FF
   LDY #$02

@@ -1,5 +1,5 @@
 # Mesen verification of Balrog (Rush Jet's slot, $A0 2) in Dr. Cossack stage 2: the ITEM
-# menu offers him there and nowhere else, B calls him, he flies as MM4's Rush Jet with
+# menu offers him (in every stage since 2026-10-29), B calls him, he flies as MM4's Rush Jet with
 # Cave Story's frames (page balrog1, anim $24) in palette E, and Quote rides him.
 #   python3 -I tools/verify_balrog.py          (~2 min)
 import os, sys
@@ -33,7 +33,7 @@ got9, res = items(9)
 check("Cossack 2: the ITEM row offers Balrog ($A0 2)", 2 in got9, got9)
 res.save_grid("build/shots/balrog_menu.png", cols=1)
 got, _ = items(0)
-check("Bright Man's stage: no Balrog", 2 not in got, got)
+check("Bright Man's stage: Balrog too (always available, user 2026-10-29)", 2 in got, got)
 
 # pick him in the menu, call him with B, then hop on and ride
 k = got9.index(2) + 1 if 2 in got9 else 1

@@ -174,7 +174,7 @@ for k in range(5):
 # MM4's own items for now; Cave Story's (Booster 2.0 23, Air Tank 21, Arms Barrier 19,
 # Whimsical Star 38) join as they're built.
 # Rush Coil / Rush Jet: replaced by the Booster 2.0 (booster.asm, passive; user 2026-10-29)
-# Balrog takes Rush Jet's slot ($A0 2) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned).
+# Balrog takes Rush Jet's slot ($A0 2), always available (user, 2026-10-29; menu.asm Menu_ItemOwned).
 # His icon for the 16x16 item box (Cave Story has none; user's pick "A"): his flying frame
 # (NpcGuest.pbm, ActNpc356) at half size, each 2x2 block black if it has 2+ outline pixels,
 # else its commonest colour (palette E in the text palette: 1 black, 2 white, 3 yellow)
@@ -194,6 +194,9 @@ BALROG_ICON = balrog_icon()
 def terminal_icon():
     b = Bmp(CS + "Npc/NpcSym.pbm")
     px = cs_image(b, 288, 0, 16, 16, 1)
+    for y in range(4, 12):                  # its screen without the heart: the E-tank count
+        for x in range(3, 12):              # goes there (a sprite, menu.asm Menu_Frame)
+            px[x, y] = 3
     return ["".join(str(px[x, y]) if (x, y) in px else "." for x in range(16)) for y in range(16)]
 
 def passive_icon(cell):
@@ -209,9 +212,10 @@ def passive_icon(cell):
     return ["".join(str(out.get((x, y), 0)) if out.get((x, y), 0) else "." for x in range(16)) for y in range(16)]
 
 ITEMS = [(terminal_icon(), "E TANK", None), ("RM", "RUSH MARINE", 3), (BALROG_ICON, "BALROG", 2), ("WI", "WIRE", 12), ("BA", "BALLOON", 13),
-         (passive_icon(19), "ARMS BARRIER", 0x80), (passive_icon(38), "WHIMSICAL STAR", 0x81)]
+         (passive_icon(19), "ARMS BARRIER", 0x80), (passive_icon(38), "WHIMSICAL STAR", 0x81),
+         (passive_icon(23), "BOOSTER 2.0", 0x82), (passive_icon(21), "AIR TANK", 0x83)]   # always owned (booster.asm; Air Tank: PLAN)
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
-COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
+COUNT_COL = 2                                             # tank counts (2 cells): right of the icon, in an attribute area of their own
 def placeholder(label):
     """16x16 icon frame (green) on black with a 2-letter label (white), palette 2"""
     px = {}
@@ -234,6 +238,13 @@ for (lab, *_), (c, r) in zip(ITEMS, ITEM_POS):
         put_image(cs_image(items, sx, sy, 32, 16, p), c, r, p)
     else:
         put_image(placeholder(lab), c, r, 2)
+
+# the tank count's own attribute area: the text palette (white digits), not the frame's
+for (lab, _, w), (c, r) in zip(ITEMS, ITEM_POS):
+    if w is None:
+        for k in range(2):
+            assert (c + COUNT_COL + k) // 2 == (c + COUNT_COL) // 2 != c // 2, "count shares an attribute area"
+        attr[(r + 1) // 2][(c + COUNT_COL) // 2] = 1
 
 # divider and the bottom lines
 for c in range(2, 30):
@@ -283,7 +294,7 @@ def emit():
     L += [f"define MENU_ITEMS {len(ITEMS)}", f"define MENU_ARMS {len(ARMS)}", f"define MENU_ARMS_ROW {ARMS_ROW}", f"define MENU_NAME_ROW {NAME_ROW}",
           f"define MENU_LV_ROW {LV_ROW}", f"define MENU_LV_COL {LV_COL + 2}", f"define MENU_EXP_COL {EXP_COL}",
           f"define MENU_AMMO_COL {AMMO_COL}", f"define MENU_DESC_ROW {DESC_ROW}", f"define MENU_REST_ROW {REST_ROW}",
-          f"define MENU_COUNT_COL {COUNT_COL}", f"define MENU_NAME_LEN {NAME_LEN}", f"define MENU_DESC_LEN {DESC_LEN}",
+          f"define MENU_COUNT_COL {COUNT_COL}", f"define MENU_ETANK_X {ITEM_POS[0][0] * 8 + 3}", f"define MENU_ETANK_Y {ITEM_POS[0][1] * 8 + 4 - 1}", f"define MENU_NAME_LEN {NAME_LEN}", f"define MENU_DESC_LEN {DESC_LEN}",
           f"define MENU_TILES {len(tiles)}"]
     L += ["", "; background tiles $00+ (all of the pattern table's left half while the menu shows)", "org $9000", "Menu_Tiles:"]
     for t in tiles:

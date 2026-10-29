@@ -568,3 +568,17 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   found. Not separately checked in every stage.
 - Not changed by this review: boss-damage scaling (user's per-weapon scaling
   request still awaits a table for approval); full-game / Booster route audit.
+
+## Claude: menu polish batch 1 + Balrog everywhere (2026-10-29)
+
+- Menu: show the leftmost 8 px while open ($FE |= 6 in Menu_Frame, cleared in
+  Menu_Close) - the backdrop-coloured bar the user reported at the left edge.
+- Menu: Booster 2.0 and Air Tank as passive, always-owned ITEM entries ($82, $83).
+- Menu: E-tank count drawn as a sprite (OAM 12) on the terminal's screen; heart
+  removed from the icon; digits copied at open from the menu font into sprite
+  tiles $F3-$FC (saved/restored with $F0-$F2: QMSAVE now $6200-$64CF).
+- Balrog (slot 2) in every stage's ITEM menu (user request); the Cossack-2-only
+  check is gone. verify_balrog / verify_menu expectations updated accordingly.
+- CPU suites all pass. Mesen: verify_menu, verify_balrog, verify_rewards,
+  test_mesen all pass (verify_menu's B-summons-Rush check now covers Balrog in
+  Bright Man's stage). Not run this batch: the other per-weapon Mesen scripts.
