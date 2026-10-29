@@ -1,5 +1,5 @@
 # Mesen verification of Down+A quick weapon switching (weapons.asm, Quote_QuickSwitch)
-# through the arsenal (save.asm Quote_Arsenal: slots 6 and 7 left out):
+# through the arsenal (save.asm Quote_Arsenal: slots 8 and 9 left out):
 # from the ground, Down+A goes to the next weapon without jumping, loads its palette,
 # and its tiles reach PPU $1900 within a few frames; the weapon then fires.
 #   python3 -I tools/verify_switch.py          (~30 s)
@@ -22,7 +22,7 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
     fails += 0 if ok else 1
 
-ARSENAL = [1, 2, 3, 4, 5, 8, 0]                          # Down+A order (6, 7 are not in the arsenal)
+ARSENAL = [4, 5, 6, 7, 10, 11, 0]                        # Down+A order (Rush 1-3 menu only; 8, 9 not in the arsenal)
 r = Run().start_stage("bright").wait(10)
 for k in range(len(ARSENAL)):
     r.read(f"pre{k}", 0x378, 0xA0)
@@ -38,15 +38,13 @@ for k in range(len(ARSENAL)):
     pre, mid = res.reads[f"pre{k}"], res.reads[f"mid{k}"]
     want = ARSENAL[k]
     pal = list(ROM[0x3C * 0x2000 + 0x1B04 + 4 * want: 0x3C * 0x2000 + 0x1B04 + 4 * want + 3])
-    if want == 2:
+    if want == 5:
         pal[2] = 0x27                                     # the Fireball's Lv1 fire colour
     check(f"Down+A: weapon {pre[1]} -> {want}, no jump", mid[1] == want and mid[0] == pre[0] and mid[2] == 0,
           f"A0 {mid[1]}, y {pre[0]}->{mid[0]}, state {mid[2]}")
     check(f"weapon {want}: its palette", mid[3:6] == pal, [hex(v) for v in mid[3:6]])
     check(f"weapon {want}: its tiles at PPU $1900", res.chr[f"chr{k}"] == page(want))
     before, after = res.reads[f"idle{k}"], res.reads[f"shot{k}"]
-    if want == 5:
-        continue    # MM4's slot-5 weapon needs Up+B in the standing pose; Up is Quote's aim pose (docs/PHASE8.md)
     check(f"weapon {want}: fires after the switch", any(a and not b for a, b in zip(after[:4], before[:4])), f"{before} -> {after}")
 
 print("all passed" if not fails else f"{fails} FAILED")

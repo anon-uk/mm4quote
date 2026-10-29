@@ -7,7 +7,7 @@
 ; keeps MM4's cursor slot $0138 on the matching entry, so MM4's own selection code
 ; equips it, uses the E-tank or calls Rush.
 
-define QMSEL $05F2              ; cursor: 0-8 = ARMS, $10+n = ITEM n
+define QMSEL $05F2              ; cursor: n = ARMS entry n (Menu_ArmsWeapon), $10+n = ITEM n
 define QMARM $05F3              ; the ARMS entry shown (last one on the ARMS row)
 define QMCNT $05F4              ; E-tanks and lives last drawn (redraw when they change)
 define QMLIV $05F5
@@ -137,12 +137,16 @@ Menu_Open:
   INX
   INX
   BNE -
-  ; the cursor starts on the equipped weapon
-  LDA $A0
-  CMP #$09
-  BCC +
-  LDA #$00
+  ; the cursor starts on the equipped weapon (the Polar Star for Rush etc.)
+  LDX #{MENU_ARMS}-1
+-
+  LDA Menu_ArmsWeapon,x
+  CMP $A0
+  BEQ +
+  DEX
+  BNE -
 +
+  TXA
   STA {QMSEL}
   STA {QMARM}
   JSR Menu_Draw
@@ -217,7 +221,7 @@ Menu_Frame:
   LDX {QMSEL}
 -
   INX
-  CPX #$09
+  CPX #{MENU_ARMS}
   BCC +
   LDX #$00
 +
@@ -229,7 +233,7 @@ Menu_Frame:
 -
   DEX
   BPL +
-  LDX #$08
+  LDX #{MENU_ARMS}-1
 +
   JSR Menu_ArmOwned
   BCC -
@@ -298,11 +302,11 @@ Menu_Frame:
 .k9:
   JMP Menu_Cursor
 
-; C set if Quote has weapon X (0-8)
+; C set if Quote has ARMS entry X
 Menu_ArmOwned:
-  CPX #$00
-  BEQ .yes
-  LDA $B0,x
+  LDY Menu_ArmsWeapon,x
+  BEQ .yes                      ; the Polar Star
+  LDA $00B0,y
   BMI .yes
   CLC
   RTS
@@ -406,7 +410,8 @@ Menu_Draw:
   LDA #$00
   STA {MQ}
   ; the ARMS entry's level ($04) and EXP ($05): live ones if it's the equipped weapon
-  LDX {QMARM}
+  LDY {QMARM}
+  LDX Menu_ArmsWeapon,y
   LDA {LVTAB},x
   STA $04
   LDA {EXTAB},x

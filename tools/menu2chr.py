@@ -148,10 +148,13 @@ put_image(cs_image(tb, 80, 48, 64, 8, 1), 2, 3, 1)       # --ARMS--
 put_image(cs_image(tb, 80, 56, 64, 8, 1), 2, 11, 1)      # --ITEM--
 
 # weapon row: 9 icons, 3 tiles apart (every icon gets attribute areas of its own)
-WEAPONS = [2, 1, 3, 5, 7, 9, 10, 12, 13]                  # ArmsImage cells in $A0 order
-ARMS_COL = [2 + 3 * i for i in range(9)]
+# the ARMS row, in Cave Story's order: (ArmsImage cell, name, $A0 slot; hack/weapons.asm)
+ARMS = [(2, "POLAR STAR", 0), (1, "SNAKE", 4), (3, "FIREBALL", 5), (5, "MISSILE LAUNCHER", 6),
+        (7, "BUBBLER", 7), (9, "BLADE", 10), (13, "SPUR", 11)]
+WEAPONS = [a[0] for a in ARMS]
+ARMS_COL = [2 + 3 * i for i in range(len(ARMS))]
 ARMS_ROW = 4
-WARM = {3, 10}                                            # Fireball, Super Missile: the orange palette
+WARM = {3}                                                # Fireball: the orange palette
 for i, cell in enumerate(WEAPONS):
     p = 3 if cell in WARM else best_pal(arms, cell * 16, 0, 16, 16)
     put_image(cs_image(arms, cell * 16, 0, 16, 16, p), ARMS_COL[i], ARMS_ROW, p)
@@ -167,11 +170,11 @@ for k in range(5):
                       for f in range(9)])
 
 # item grid: 6 per row, 5 tiles apart, rows 12 and 16
-# (icon: ItemImage cell or a 2-letter placeholder, name, MM4 weapon id or None, MM4 menu cursor slot)
+# (icon: ItemImage cell or a 2-letter placeholder, name, $A0 it equips or None = the E-tank)
 # MM4's own items for now; Cave Story's (Booster 2.0 23, Air Tank 21, Arms Barrier 19,
 # Whimsical Star 38) join as they're built.
-ITEMS = [("E", "E TANK", None, 7), ("RC", "RUSH COIL", 9, 3), ("RM", "RUSH MARINE", 10, 6),
-         ("RJ", "RUSH JET", 11, 4), ("WI", "WIRE", 12, 1), ("BA", "BALLOON", 13, 9)]
+ITEMS = [("E", "E TANK", None), ("RC", "RUSH COIL", 1), ("RM", "RUSH MARINE", 2),
+         ("RJ", "RUSH JET", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
 COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
 def placeholder(label):
@@ -206,10 +209,11 @@ put_image({(x, y): QC.get(quote.px(x, y), 1) for y in range(10) for x in range(1
 
 assert len(tiles) <= 256, f"menu needs {len(tiles)} tiles"
 
-# weapons in $A0 order: name; MM4 menu cursor slot that equips it ($3C9B71 inverse)
-NAMES = ["POLAR STAR", "SNAKE", "FIREBALL", "MISSILE LAUNCHER", "BUBBLER", "BLADE", "SUPER MISSILE", "NEMESIS", "SPUR"]
+# MM4 menu cursor slot that equips each entry ($3C9B71: slot -> $A0, $FF = the E-tank)
+NAMES = [a[1] for a in ARMS]
 SLOT9B71 = list(rom[0x3C * 0x2000 + 0x1B71: 0x3C * 0x2000 + 0x1B81])
-ARMS_SLOT = [SLOT9B71.index(w) for w in range(9)]
+ARMS_SLOT = [SLOT9B71.index(a[2]) for a in ARMS]
+ITEM_SLOT = [SLOT9B71.index(0xFF if it[2] is None else it[2]) for it in ITEMS]
 NAME_ROW, NAME_LEN, DESC_LEN = 7, 18, 28
 
 def emit():
@@ -231,14 +235,15 @@ def emit():
     db("Menu_Blank", [BLANK])
     db("Menu_ExpTiles", sum(EXP_TILES, []))
     db("Menu_ArmsSlot", ARMS_SLOT)
+    db("Menu_ArmsWeapon", [a[2] for a in ARMS])
     db("Menu_ArmsCol", ARMS_COL)
     db("Menu_ItemWeapon", [it[2] if it[2] is not None else 0xFF for it in ITEMS])
-    db("Menu_ItemSlot", [it[3] for it in ITEMS])
+    db("Menu_ItemSlot", ITEM_SLOT)
     db("Menu_ItemCol", [c for c, _ in ITEM_POS])
     db("Menu_ItemRow", [r for _, r in ITEM_POS])
     db("Menu_Palette", [BG, *PALS[0], BG, *PALS[1], BG, *PALS[2], BG, *PALS[3],
                         BG, 0x0F, 0x31, 0x30, BG, 0x0F, 0x30, 0x31, BG, 0x0F, 0x30, 0x16, BG, 0x0F, 0x30, 0x16])
-    L += [f"define MENU_ITEMS {len(ITEMS)}", f"define MENU_ARMS_ROW {ARMS_ROW}", f"define MENU_NAME_ROW {NAME_ROW}",
+    L += [f"define MENU_ITEMS {len(ITEMS)}", f"define MENU_ARMS {len(ARMS)}", f"define MENU_ARMS_ROW {ARMS_ROW}", f"define MENU_NAME_ROW {NAME_ROW}",
           f"define MENU_LV_ROW {LV_ROW}", f"define MENU_LV_COL {LV_COL + 2}", f"define MENU_EXP_COL {EXP_COL}",
           f"define MENU_AMMO_COL {AMMO_COL}", f"define MENU_DESC_ROW {DESC_ROW}", f"define MENU_REST_ROW {REST_ROW}",
           f"define MENU_COUNT_COL {COUNT_COL}", f"define MENU_NAME_LEN {NAME_LEN}", f"define MENU_DESC_LEN {DESC_LEN}",

@@ -224,6 +224,7 @@ Agreed with the user:
 
 - **Phase 8, boss fixture and damage (done, 2026-10-29):** tests start at any boss (`goto_boss`); every weapon does its Cave Story damage to every boss with no weaknesses. Verified in Mesen. Details in `docs/PHASE8.md`.
 - **Phase 8, multi-hit bullets and the Fireball (done, 2026-10-29):** verified in Mesen; see `docs/PHASE8.md`. Snake done too (2026-10-29). Next weapon: Missile Launcher (then Bubbler, Blade, Spur; Super Missile and Nemesis dropped). The Cave Story menu (Phase 11) is in progress: `docs/PHASE11.md`.
+- **Slot remap (2026-10-29):** the Snake and Fireball had been put in `$A0` 1-2, which are Rush Coil/Marine. Moved to boss slots 4/5; Rush restored. Layout in `docs/PHASE8.md` ('Slot remap').
 - **User requests (2026-10-29, done):** Down+A (MM4's slide input) = next weapon; Cave Story-style boss bar at the bottom (compact, 8-sprite limit). See `docs/PHASE8.md`.
 
 ## Next moves

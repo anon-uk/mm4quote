@@ -1,5 +1,5 @@
-# Mesen verification of the Fireball (weapon 2, weapons.asm), equipped through MM4's
-# pause menu: speeds, bounce, lifetime, on-screen limits, tiles and palette per level.
+# Mesen verification of the Fireball (weapon 5, weapons.asm), equipped through the
+# Cave Story pause menu (menu.asm): speeds, bounce, lifetime, on-screen limits, tiles and palette per level.
 #   python3 -I tools/verify_fireball.py          (~1 min)
 import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -8,7 +8,7 @@ from mesen import Run
 SYM = {m.group(2): int(m.group(1), 16) for m in re.finditer(r"base \$([0-9a-f]+); ([\w.]+):", open("build/mm4quote.sym").read())}
 ROM = open("build/mm4quote.nes", "rb").read()[16:]
 PAGE = {0: ROM[0x46 * 0x2000: 0x46 * 0x2000 + 0x100], 1: ROM[0x46 * 0x2000 + 0x100: 0x46 * 0x2000 + 0x200]}
-MENU_TO_FIREBALL = ("down", "down", "right", "up")      # MM4's menu cursor, slot 12 = weapon 2
+MENU_TO_FIREBALL = ("right", "right")                    # ARMS row: Polar Star, Snake, Fireball
 SHOT = (0x301, 0x302, 0x303, 0x304)
 fails = 0
 
@@ -18,7 +18,7 @@ def check(name, ok, detail=""):
     fails += 0 if ok else 1
 
 def equip(level):
-    r = Run().start_stage("bright").write(0x6032, level)     # weapon 2's saved level
+    r = Run().start_stage("bright").write(0x6035, level)     # weapon 5's saved level
     r.tap("start", after=60)
     for d in MENU_TO_FIREBALL:
         r.tap(d, after=12)
@@ -34,7 +34,7 @@ r = equip(0).read("eq", 0xA0, SYM.get("QTILES", 0x5E2), 0x613).chr("page", 0x190
 r.hold(2, "b")
 res = track(r, 140).go()
 eq = res.reads.get("eq")
-check("menu equips weapon 2 (Fireball)", eq and eq[0] == 2, eq)
+check("menu equips weapon 5 (Fireball)", eq and eq[0] == 5, eq)
 check("Lv1: Lv1 tile page loaded at PPU $1900", res.chr.get("page") == PAGE[0])
 check("Lv1: orange fire colour", eq and eq[2] == 0x27, eq and hex(eq[2]))
 rows = [res.reads[f"t{f}"] for f in range(140)]

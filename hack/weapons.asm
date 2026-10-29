@@ -1,7 +1,9 @@
 ; Phase 8: the Cave Story arsenal in MM4's 8 boss-weapon slots (PLAN.md, 'Revised scope')
 ;
-; $A0:  0 Polar Star, 1 Snake, 2 Fireball, 3 Missile Launcher, 4 Bubbler,
-;       5 Blade, 8 Spur (6 and 7, Super Missile and Nemesis, left out: save.asm Quote_Arsenal)
+; $A0:  0 Polar Star (MM4's buster), 4 Snake, 5 Fireball, 6 Missile Launcher, 7 Bubbler,
+;       10 Blade, 11 Spur: MM4's boss-weapon slots 4-11 (Quote_IsCS). 8 and 9 stay empty
+;       (save.asm Quote_Arsenal; MM4 has special cases for them). 1-3 Rush Coil / Marine /
+;       Jet, 12 Wire and 13 Balloon stay MM4's.
 ;
 ; Damage has no weaknesses: every weapon reads the buster's table (bank $20,
 ; $B700[enemy type]), so only what can be hurt at all stays MM4's. The hit does
@@ -35,15 +37,6 @@ Quote_ShotDamage:
 .out:
   RTS
 
-; A = bank $20 + table: the boss weapons use the buster's; Rush, Wire and Balloon keep theirs
-Quote_DamageBank:
-  LDA $11
-  CMP #$09
-  BCS +
-  LDA #$00
-+
-  ORA #$20
-  RTS
 Quote_DamageEnd:
   warnpc $830C
 
@@ -70,9 +63,9 @@ org Quote_SaveEnd
 ; $12 = $12 x Cave Story damage[$A0][level], at most 255. X preserved.
 Quote_Damage:
   LDA $A0
-  CMP #$09
-  BCS .rts                      ; not a Cave Story weapon
-  ASL
+  JSR Quote_IsCS
+  BCC .rts                      ; not a Cave Story weapon
+  ASL                           ; (C = 0 again)
   ADC $A0
   ADC {QLV}
   TAY
@@ -109,24 +102,42 @@ Quote_ShotHit:
 .rts:
   RTS
 
-; CSE2 Bullet.cpp gBulTbl, damage at Lv1/2/3. The missiles' bullets do 0 there and
-; their explosions 1 (Missile) / 2 (Super Missile) per hit; those values stand in
-; until the missiles exist.
+; CSE2 Bullet.cpp gBulTbl, damage at Lv1/2/3, by $A0. The Missile's bullet does 0
+; there and its explosion 1 per hit; that value stands in until the Missile exists.
 Quote_CSDamage:
-  db 1, 2, 4                    ; Polar Star
-  db 4, 6, 8                    ; Snake
-  db 2, 3, 3                    ; Fireball
-  db 1, 1, 1                    ; Missile Launcher (explosion)
-  db 1, 2, 2                    ; Bubbler
-  db 15, 6, 1                   ; Blade
-  db 2, 2, 2                    ; Super Missile Launcher (explosion)
-  db 4, 4, 1                    ; Nemesis
-  db 4, 8, 12                   ; Spur
+  db 1, 2, 4                    ; 0 Polar Star
+  db 1, 1, 1                    ; 1-3 Rush (not used)
+  db 1, 1, 1
+  db 1, 1, 1
+  db 4, 6, 8                    ; 4 Snake
+  db 2, 3, 3                    ; 5 Fireball
+  db 1, 1, 1                    ; 6 Missile Launcher (explosion)
+  db 1, 2, 2                    ; 7 Bubbler
+  db 1, 1, 1                    ; 8, 9 empty
+  db 1, 1, 1
+  db 15, 6, 1                   ; 10 Blade
+  db 4, 8, 12                   ; 11 Spur
+
+; A = a weapon ($A0): C set for the Cave Story slots (0, 4-11). A kept.
+Quote_IsCS:
+  CMP #$0C
+  BCS .no
+  CMP #$04
+  BCS .rts
+  CMP #$01
+  BCC .yes
+.no:
+  CLC
+  RTS
+.yes:
+  SEC
+.rts:
+  RTS
 Quote_WeaponsEnd:
   warnpc $C000
 
 ; ===========================================================================
-; Fireball ($A0 = 2), from CSE2 Shoot.cpp ShootBullet_FireBall and Bullet.cpp
+; Fireball ($A0 = 5), from CSE2 Shoot.cpp ShootBullet_FireBall and Bullet.cpp
 ; ActBullet_FireBall, 50 -> 60 fps (speeds x5/6, accelerations x25/36, times x6/5):
 ; * B fires; at most 2/3/4 on screen at Lv1/2/3. Up+B throws it up with Quote's own
 ;   X speed, Down+B (in the air) throws it down; otherwise it flies forward.
@@ -144,7 +155,7 @@ define TILE_CHUNK 32            ; tile bytes streamed per frame (2 tiles), well 
 
 ; --- bank $3A ---------------------------------------------------------------
 bank $3A
-org $80A0                       ; Obj_UpdateAll: weapon 4's charged-shot path is unused now
+org $80A0                       ; Obj_UpdateAll: weapon 4's charged-shot path (Pharaoh Shot) is unused now
   db $FF                        ; (CMP #$04 -> CMP #$FF), freeing $80DB-$8107
 
 org $80DB
@@ -154,12 +165,28 @@ Quote_Deflect:
   LDA $A0
   CMP #$0D
   BEQ .skip                     ; Balloon: as MM4
-  CMP #$09
-  BCC .skip                     ; Cave Story weapons
+  CMP #$0C
+  BCS .mm4                      ; Wire
+  CMP #$04
+  BCS .skip                     ; Cave Story weapons in the boss slots...
+  CMP #$01
+  BCC .skip                     ; ...and the Polar Star
+.mm4:
   CLC
   RTS
 .skip:
   SEC
+  RTS
+; A = bank $20 + table: the boss weapons use the buster's; Rush, Wire and Balloon keep theirs
+Quote_DamageBank:
+  LDA $11
+  CMP #$04
+  BCC +                         ; buster, Rush
+  CMP #$0C
+  BCS +                         ; Wire, Balloon
+  LDA #$00
++
+  ORA #$20
   RTS
 Quote_Free3AEnd:
   warnpc $8108
@@ -171,10 +198,12 @@ org $817D                       ; was LDA $A0 / CMP #$0D / BEQ $81B2
 
 ; --- bank $3C ---------------------------------------------------------------
 bank $3C
-org $91EC                       ; Player_FireWeapon, weapons 1 and 2
+org $91EF                       ; Player_FireWeapon, weapons 4 and 5
   db Quote_CSFireTramp, Quote_CSFireTramp
-org $91FA
+org $91FD
   db Quote_CSFireTramp>>8, Quote_CSFireTramp>>8
+org $82B2                       ; after firing weapon 5 with Up held MM4 sets an anim (Ring
+  db $FF                        ; Boomerang's): CMP #$05 -> CMP #$FF, never
 
 org $97AD                       ; menu closed: MM4 loads the weapon's graphics set $30+$A0
   JSR Quote_EquipGfx
@@ -212,19 +241,22 @@ org $D6DC                       ; terrain probe sets $3E/$3F (unused) -> RAM {QV
 org $D71C
   db $05, $05
 bank $3F
-org $FABF                       ; Weapon_HitTest: slots 1-4 for weapons 1 and 2
+org $FAC2                       ; Weapon_HitTest: slots 1-4 for weapons 4 and 5
   db $04, $04
 bank $3C
-org $9B08                       ; weapon 1's player palette: outline, white, Snake green
+org $9B14                       ; weapon 4's player palette: outline, white, Snake green
   db $0F, $30, $2A
-org $9B0C                       ; weapon 2's player palette: outline, white, fire colour
+org $9B18                       ; weapon 5's player palette: outline, white, fire colour
   db $0F, $30, $27
+bank $3D
+org $A5B9                       ; hits weapon 4 counts on the enemy at $3DA4A8 (0 = none):
+  db $01                        ; the buster's, so the Snake can break it
 
 ; --- bank $27 -----------------------------------------------------------------
 bank $27
 org Quote_WeaponsEnd
 
-; Player_FireWeapon for the Cave Story weapons in slots 1-8
+; Player_FireWeapon for the Cave Story weapons in slots 4-11
 Quote_CSFire:
   LDY $A0
   LDA Quote_FireCode,y          ; routine in bank $46, $FF = MM4's own
@@ -233,7 +265,7 @@ Quote_CSFire:
 +
   RTS
 Quote_FireCode:
-  db $FF, $04, $00, $FF, $FF, $FF, $FF, $FF, $FF
+  db $FF, $FF, $FF, $FF, $04, $00, $FF, $FF, $FF, $FF, $FF, $FF
 
 ; Run routine A of Quote46_Table with bank $46 at $8000 (Quote_Bank47: bank $47's),
 ; then the caller's $8000 bank again. X preserved; A, Y not.
@@ -261,20 +293,23 @@ Quote_BankY:
   JMP Bank_Apply
 .go:
   JMP ({QPTR})
-; Down+A: the next weapon Quote owns among the Polar Star and slots 1-8, with what
+; Down+A: the next weapon Quote owns among the Polar Star and slots 4-11, with what
 ; MM4's menu does on closing (palette; the graphics are streamed by Quote_TileFrame).
 ; X = 0 on return.
 Quote_QuickSwitch:
-  LDY $A0
-  CPY #$09
-  BCS .rts                      ; Rush / Wire / Balloon out: use the menu
+  LDA $A0
+  JSR Quote_IsCS
+  BCC .rts                      ; Rush / Wire / Balloon out: use the menu
+  TAY
 -
   INY
-  CPY #$09
+  CPY #$0C
   BCC +
-  LDY #$00
+  LDY #$00                      ; the Polar Star is always there
+  BEQ .take
 +
-  BEQ .take                     ; the Polar Star is always there
+  CPY #$04
+  BCC -                         ; Rush: menu only
   LDA $00B0,y
   BPL -                         ; not owned
 .take:
@@ -320,8 +355,8 @@ Quote_QuickSwitch:
 ; PPU queue ($0780). Key = weapon x 2 (+1 = the Lv2/3 page, Quote_LvLook).
 Quote_TileFrame:
   LDA $A0
-  CMP #$09
-  BCS .rts                      ; Rush etc.: MM4's own graphics
+  JSR Quote_IsCS
+  BCC .rts                      ; Rush etc.: MM4's own graphics
   ASL
   TAY
   LDA Quote_LvLook,y            ; (Y = weapon x 2) a second look for Lv2/3?
@@ -379,20 +414,22 @@ Quote_TileFrame:
 .rts:
   RTS
 
-; Weapon tile pages, as MM4's graphics sets $30-$38 load them (sets $31/$32 are now the
+; Weapon tile pages, as MM4's graphics sets $30-$3B load them (sets $34/$35 are now the
 ; Snake's and Fireball's), seen from $8000: bank, page. A page at $A000+ is the next bank's.
-; tools/test_weapons.py checks these against the sets.
+; Two per weapon: Lv1, Lv2/3. tools/test_weapons.py checks these against the sets.
 Quote_PageBank:
-  db $04, $04,  $46, $46,  $46, $46,  $00, $00,  $03, $03,  $03, $03,  $03, $03,  $03, $03,  $03, $03
+  db $04, $04,  $00, $00,  $00, $00,  $00, $00,  $46, $46,  $46, $46
+  db $03, $03,  $03, $03,  $03, $03,  $03, $03,  $03, $03,  $03, $03
 Quote_PageSrc:
-  db $93, $93,  $82, $81,  $80, $81,  $8B, $8B,  $89, $89,  $90, $90,  $91, $91,  $8E, $8E,  $8C, $8C
+  db $93, $93,  $89, $89,  $8A, $8A,  $8B, $8B,  $82, $81,  $80, $81
+  db $91, $91,  $8E, $8E,  $8C, $8C,  $8A, $8A,  $8D, $8D,  $8B, $8B
 ; weapons with a different look at Lv2/3 (indexed by weapon x 2, like the page tables)
 Quote_LvLook:
-  db 0, 0,  1, 0,  1, 0,  0, 0,  0, 0,  0, 0,  0, 0,  0, 0,  0, 0
+  db 0, 0,  0, 0,  0, 0,  0, 0,  1, 0,  1, 0,  0, 0,  0, 0,  0, 0,  0, 0,  0, 0,  0, 0
 
 ; 1 = the slot already works as its Cave Story weapon (HUD shows Lv/EXP, hits drain EXP)
 Quote_CSReady:
-  db 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  db 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 Quote_Weapons2End:
   warnpc $C000
 
@@ -462,7 +499,7 @@ Quote_ShotSlot:
   RTS
 
 ; ===========================================================================
-; Snake ($A0 = 1), from CSE2 ShootBullet_Frontia1 / ActBullet_Frontia1/2, 50 -> 60 fps:
+; Snake ($A0 = 4), from CSE2 ShootBullet_Frontia1 / ActBullet_Frontia1/2, 50 -> 60 fps:
 ; * up to 4 on screen; it passes through walls (bbits 4) but breaks blocks.
 ; * Lv1: straight at 2.5 px/f for 24 frames (Cave Story 3 px/f, 20).
 ; * Lv2/3: starts at 0.83 px/f and speeds up 0.17 px/f^2 along its way, zigzagging
@@ -1095,9 +1132,9 @@ Quote_FireballAI:
 ; Every frame from the HUD: the equipped weapon's colour for its level (palette 0, colour 3)
 Quote_WeaponFrame:
   LDA $A0
-  CMP #$09
-  BCS .rts
-  ASL
+  JSR Quote_IsCS                ; (bank $27 is at $A000)
+  BCC .rts
+  ASL                           ; (C = 0 again)
   ADC $A0
   ADC {QLV}
   TAY
@@ -1230,14 +1267,15 @@ Quote_BarTiles:
   db {HUD_BARS}                 ; 0, 2, 4, 6, 8 px filled
 Quote_Scale24:                  ; boss HP 0-28 -> units of 2 px (24 = full)
   db 0,1,2,3,3,4,5,6,7,8,9,9,10,11,12,13,14,15,15,16,17,18,19,20,21,21,22,23,24,24,24,24
-; weapon pages with the label in $9E/$9F (quote2chr.py): MM4's pages of 3 and 5 are full
+; weapon pages with the label in $9E/$9F (quote2chr.py; some MM4 pages are full)
 Quote_HasLabel:
-  db 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0
+  db {WEAPON_LABELS}
 
-Quote_LvColour:                 ; per weapon, Lv1-3 (0 = leave MM4's)
-  db 0, 0, 0                    ; Polar Star
-  db $2A, $21, $21              ; Snake: green, then the blue Lv2/3 cells
-  db $27, $21, $21              ; Fireball: orange, light blue
-  db 0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0
+Quote_LvColour:                 ; per weapon ($A0), Lv1-3 (0 = leave MM4's)
+  db 0, 0, 0                    ; 0 Polar Star
+  db 0, 0, 0,  0, 0, 0,  0, 0, 0  ; 1-3 Rush
+  db $2A, $21, $21              ; 4 Snake: green, then the blue Lv2/3 cells
+  db $27, $21, $21              ; 5 Fireball: orange, light blue
+  db 0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0  ; 6-11
 Quote_Bank46End:
   warnpc $A000

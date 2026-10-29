@@ -33,9 +33,10 @@ Quote_Save:
   STA {LVTAB},y
   LDA {QEXP}
   STA {EXTAB},y
-  LDX #$08                      ; Quote has every weapon of the arsenal (Phase 7)...
+  LDX #$0B                      ; Quote has every weapon of the arsenal (Phase 7)...
 .own:
   LDA Quote_Arsenal,x
+  BMI +                         ; Rush: as MM4
   BEQ .none
   LDA $B0,x
   BMI +
@@ -176,9 +177,9 @@ Quote_CopyMusic:
   PLA
   STA $F5
   JMP Bank_Apply
-; slots in the arsenal (weapons.asm's order); Nemesis (7) and Super Missile (6) left out
+; $A0 slots in the arsenal (weapons.asm); 8 and 9 left out, $FF = Rush (MM4's)
 Quote_Arsenal:
-  db 1, 1, 1, 1, 1, 1, 0, 0, 1
+  db 1, $FF, $FF, $FF, 1, 1, 1, 1, 0, 0, 1, 1
 Quote_SaveEnd:
   warnpc $C000
 

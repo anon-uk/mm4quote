@@ -2478,13 +2478,9 @@ Quote_Page_snake1:
   db $00, $11, $77, $AA, $55, $33, $EE, $00, $00, $66, $88, $44, $22, $CC, $00, $00
 Quote_PagesEnd:
 
-; boss bar label in MM4's weapon pages (sets $30-$38) with tiles $9E/$9F free
+; boss bar label in the Cave Story slots' MM4 weapon pages with tiles $9E/$9F free
 bank $04
 org $93E0  ; weapon 0
-  db $00, $21, $55, $35, $55, $31, $EF, $00, $00, $CE, $AA, $CA, $AA, $CE, $00, $00
-  db $00, $11, $77, $AA, $55, $33, $EE, $00, $00, $66, $88, $44, $22, $CC, $00, $00
-bank $03
-org $A9E0  ; weapon 4
   db $00, $21, $55, $35, $55, $31, $EF, $00, $00, $CE, $AA, $CA, $AA, $CE, $00, $00
   db $00, $11, $77, $AA, $55, $33, $EE, $00, $00, $66, $88, $44, $22, $CC, $00, $00
 bank $03
@@ -2496,18 +2492,19 @@ org $AEE0  ; weapon 7
   db $00, $21, $55, $35, $55, $31, $EF, $00, $00, $CE, $AA, $CA, $AA, $CE, $00, $00
   db $00, $11, $77, $AA, $55, $33, $EE, $00, $00, $66, $88, $44, $22, $CC, $00, $00
 bank $03
-org $ACE0  ; weapon 8
+org $ADE0  ; weapon 10
   db $00, $21, $55, $35, $55, $31, $EF, $00, $00, $CE, $AA, $CA, $AA, $CE, $00, $00
   db $00, $11, $77, $AA, $55, $33, $EE, $00, $00, $66, $88, $44, $22, $CC, $00, $00
+define WEAPON_LABELS "1,0,0,0,1,1,1,1,0,0,1,0,0,0,0,0"   ; by $A0: page has the label
 
-; graphics set $31 (weapon 1): bank, pages, source page, PPU page
+; graphics set $34 (weapon 4): bank, pages, source page, PPU page
 bank $28
-org $BBD5
+org $BBE4
   db $46, $01, $82, $19
 
-; graphics set $32 (weapon 2): bank, pages, source page, PPU page
+; graphics set $35 (weapon 5): bank, pages, source page, PPU page
 bank $28
-org $BBDA
+org $BBE9
   db $46, $01, $80, $19
 
 ; Quote's colours as the buster palette (outline, light, dark)

@@ -4,7 +4,7 @@
 - **Checkpoints:** `$1F` = checkpoint (0 start, 1 mid, 2 late). Stage init (`$3EC558`) reads screen and section from `$3EC8A7 + stage*8 + checkpoint*4`. Checkpoint 2 is the boss corridor in every stage. Poking `$1F` on the boss-intro screen starts there (`Game.goto_boss` / `Run.goto_boss`).
 - **Stage ids (`$22`):** 0 Bright, 1 Toad, 2 Drill, 3 Pharaoh, 4 Ring, 5 Dust, 6 Dive, 7 Skull.
 - **Bosses:** always object slot 23, 28 HP in `$BF` (mirrored in `$0450,x`). Types: Ring `$75`, Dive `$7C`, Skull `$71`, Pharaoh `$84`, Bright `$8B`, Toad `$8D`, Drill `$7E`, Dust `$79`.
-- **Weapon fire routines** (`Player_FireWeapon`, lo `$3C91EB` / hi `$3C91F9` by `$A0`): 0 `$8CCC` (buster → Polar Star), 1-3 `$8DD5` (shared projectile routine), 4 `$8E3B`, 5 `$8E9D` (needs Up+B), 6 `$8F17`, 7-10 `$8F98`, 11 `$9045`, 12 `$914E`, 13 `$91C2`. So `$A0` is not simply stage+1.
+- **Weapon fire routines** (`Player_FireWeapon`, lo `$3C91EB` / hi `$3C91F9` by `$A0`): 0 `$8CCC` (buster → Polar Star), 1-3 `$8DD5` (**Rush Coil / Marine / Jet**: summons Rush into object slot 4; see 'Slot remap' below), 4 `$8E3B`, 5 `$8E9D` (needs Up+B), 6 `$8F17`, 7-10 `$8F98`, 11 `$9045`, 12 `$914E`, 13 `$91C2`. So `$A0` is not simply stage+1.
 - **Damage:** `Obj_UpdateAll` sets `$11 = $A0`, maps bank `$20+$11` and reads `$B700[enemy type]`. `$11` is only read there for this purpose. MM4's buster table (bank `$20`) holds only 0 (bounce) or 1.
 
 ## Damage without weaknesses (done)
@@ -79,3 +79,11 @@ From CSE2 `ShootBullet_Frontia1` / `ActBullet_Frontia1/2`, 50 → 60 fps:
 
 ## Arsenal (2026-10-29)
 - The user dropped the Nemesis and the Super Missile: slots 6 and 7 are never owned (`Quote_Arsenal`, applied at every stage select, so a boss can't give them either). Down+A cycles 0, 1, 2, 3, 4, 5, 8. Tests: `tools/test_save.py`, `tools/verify_switch.py`.
+
+## Slot remap (2026-10-29)
+- **Error found:** `$A0` 1-3 are Rush Coil, Rush Marine and Rush Jet, not boss weapons (a new game owns `$B1`; MM4's menu shows R.COIL there). The boss weapons are `$A0` 4-11; 12 Wire, 13 Balloon. The Snake (slot 1) and the Fireball (slot 2) had replaced Rush Coil and Rush Marine, so those builds broke MM4's Rush sections.
+- **New layout** (`hack/weapons.asm` header, `Quote_IsCS`): 0 Polar Star, 4 Snake, 5 Fireball, 6 Missile Launcher, 7 Bubbler, 10 Blade, 11 Spur. 8 and 9 stay empty (`Quote_Arsenal`): MM4 has special cases for them (`$3A8167`, `$3A82B9`, `$3C9036`, object `$3B`). Rush 1-3, Wire and Balloon are MM4's again: fire routine, hit-test count (`$3FFABF`), palettes (`$3C9B08`/`$9B0C`), graphics sets `$31`/`$32`.
+- Per-slot specials handled: weapon 4's pierce path (`$3A80A0`, already off); weapon 5's Up+B anim (`$3C82B2`: `CMP #$05` → `CMP #$FF`); the enemy at `$3DA4A8` counts hits per weapon from `$3DA5B5` (weapon 4 was 0 = immune) → 1, as the buster.
+- All `$A0`-indexed tables now run 0-11 (12-13 are filtered by `Quote_IsCS`). The menu's ARMS row lists only the 7 Cave Story weapons, in Cave Story's order (`menu2chr.py` `ARMS`), mapped to their slots; the ITEM row equips Rush 1-3, Wire 12 and Balloon 13 by their real MM4 cursor slots (computed from `$3C9B71`).
+- Old saves: levels are stored by `$A0`, so a Snake/Fireball level saved under slots 1/2 doesn't carry over.
+- Tests: `tools/test_weapons.py` (Rush restored, new slots, the `$82B2` patch), `tools/test_save.py`, `tools/verify_switch.py`, `verify_snake.py`, `verify_fireball.py` (equips through the new menu), `verify_damage.py`, `tools/verify_menu.py` (Mesen: every ARMS/ITEM entry equips; Rush 1-3 still summon Rush).

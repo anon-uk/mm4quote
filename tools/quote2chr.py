@@ -142,7 +142,8 @@ WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> ce
     "snake1": (SNAKE_PAL, {"snake1_a": (120, 80), "snake1_b": (136, 64), "snake1_c": (120, 64)}),
 }
 # MM4 graphics sets now loading one of these pages (the weapon's Lv1 look)
-WEAPON_SETS = {0x31: "snake1", 0x32: "fire1"}
+WEAPON_SETS = {0x34: "snake1", 0x35: "fire1"}   # graphics set $30 + $A0 (hack/weapons.asm)
+CS_SLOTS = [0, 4, 5, 6, 7, 10, 11]                # $A0 of the Cave Story weapons
 # The boss bar's "Boss" label (Cave Story's caret-text style) sits in the last two
 # tiles of every weapon page that has them free; weapons.asm's Quote_HasLabel says which.
 LABEL_TILES = (0x9E, 0x9F)
@@ -510,23 +511,27 @@ def main():
             L.append("  db " + ", ".join(f"${b:02X}" for b in (chr_bytes(rows) if rows else bytes(16))))
     L += ["Quote_PagesEnd:"]
     # the label in MM4's own weapon pages, where their last two tiles are empty
-    L += ["", "; boss bar label in MM4's weapon pages (sets $30-$38) with tiles $9E/$9F free"]
+    L += ["", "; boss bar label in the Cave Story slots' MM4 weapon pages with tiles $9E/$9F free"]
     bases = bank_base()
-    for w in range(9):
+    labels = [0] * 16
+    for w in CS_SLOTS:
         r = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
         p = r(0xB800 + 0x30 + w) | r(0xB870 + 0x30 + w) << 8
         bank, _, src = r(p + 1), r(p + 2), r(p + 3)
+        labels[w] = 1
         if 0x30 + w in WEAPON_SETS:
             continue                    # the weapon's own pages (above) have the label
         if src >= 0xA0:
             bank, src = bank + 1, src - 0x20
         o = bank * 0x2000 + (src - 0x80) * 0x100
         if any(vrom[o + 0xE0: o + 0x100]):
+            labels[w] = 0
             continue                    # MM4 uses them: no label until the slot is converted
         org = bases[bank] + (src - 0x80) * 0x100 + 0xE0
         L += [f"bank ${bank:02X}", f"org ${org:04X}  ; weapon {w}"]
         for pair in LABEL_PAIRS:
             L.append("  db " + ", ".join(f"${b:02X}" for b in chr_bytes(text_tile(pair))))
+    L += ['define WEAPON_LABELS "' + ",".join(map(str, labels)) + '"   ; by $A0: page has the label']
     # MM4 graphics sets that now load one of the weapon pages (WEAPON_SETS)
     vrom28 = lambda a: vrom[0x28 * 0x2000 + (a & 0x1FFF)]
     pages = list(WEAPON_PAGES)

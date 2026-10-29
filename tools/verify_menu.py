@@ -1,0 +1,54 @@
+# Mesen verification of the Cave Story pause menu (menu.asm): every ARMS entry and
+# every ITEM equips through MM4's own selection code, and Rush Coil / Marine / Jet
+# ($A0 1-3, MM4's) still summon Rush.
+#   python3 -I tools/verify_menu.py          (~1 min)
+import os, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from mesen import Run
+
+ARMS = [0, 4, 5, 6, 7, 10, 11]          # menu2chr.py ARMS: $A0 per entry
+ITEMS = [1, 2, 3, 12, 13]               # after the E-tank: Rush Coil / Marine / Jet, Wire, Balloon
+RUSH_SLOT = 0x304                       # MM4 summons Rush into object slot 4 ($3C8DD5)
+fails = 0
+
+def check(name, ok, detail=""):
+    global fails
+    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
+    fails += 0 if ok else 1
+
+def stage():
+    r = Run().start_stage("bright").wait(10)
+    for w in ITEMS:
+        r.write(0xB0 + w, 0x9C)          # Quote has every item
+    return r
+
+# ARMS: open, one step right, close: the cursor starts on the equipped weapon each time
+r = stage()
+for k in range(1, len(ARMS) + 1):
+    r.tap("start", after=60).tap("right", after=12)
+    if k == 1:
+        r.snap("arms")
+    r.tap("start", after=120).read(f"arm{k}", 0xA0)
+res = r.go()
+for k in range(1, len(ARMS) + 1):
+    want = ARMS[k % len(ARMS)]
+    got = res.reads.get(f"arm{k}")
+    check(f"ARMS entry {k % len(ARMS)} equips weapon {want}", got == [want], got)
+
+# ITEMs: down to the E-tank, right to the item; Rush is called with B
+for i, w in enumerate(ITEMS):
+    r = stage().tap("start", after=60).tap("down", after=12)
+    for _ in range(i + 1):
+        r.tap("right", after=12)
+    if i == 0:
+        r.snap("items")
+    r.tap("start", after=120).read("eq", 0xA0).hold(2, "b").wait(40).read("rush", RUSH_SLOT)
+    res = r.go()
+    check(f"ITEM {i + 1} equips weapon {w}", res.reads.get("eq") == [w], res.reads.get("eq"))
+    if w <= 3:
+        check(f"weapon {w}: B calls Rush (object slot 4)", res.reads.get("rush", [0])[0] != 0, res.reads.get("rush"))
+    if res.shots:
+        res.save_grid(f"build/shots/menu_item{i + 1}.png")
+
+print("all passed" if not fails else f"{fails} FAILED")
+sys.exit(1 if fails else 0)

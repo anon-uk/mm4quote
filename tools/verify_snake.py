@@ -1,4 +1,4 @@
-# Mesen verification of the Snake (weapon 1, weapons.asm), equipped with Down+A:
+# Mesen verification of the Snake (weapon 4, weapons.asm), equipped with Down+A:
 # speeds, zigzag, lifetimes, on-screen limit, tiles and colour per level.
 #   python3 -I tools/verify_snake.py          (~1 min)
 import os, re, sys
@@ -15,7 +15,7 @@ def check(name, ok, detail=""):
     fails += 0 if ok else 1
 
 def equip(level):
-    r = Run().start_stage("bright").write(0x6031, level).wait(10)
+    r = Run().start_stage("bright").write(0x6034, level).wait(10)
     return r.hold(4, "down").hold(2, "down", "a").hold(2, "down").wait(20)   # Down+A: Polar Star -> Snake
 
 def track(r, frames):
@@ -33,7 +33,7 @@ for lv in (0, 1, 2):
     rows = [res.reads[f"t{f}"] for f in range(50)]
     alive = [f for f in range(50) if rows[f][0] == 2]
     pts = [pos(rows[f]) for f in alive]
-    check(f"Lv{lv + 1}: Down+A equips the Snake", eq[0] == 1, eq)
+    check(f"Lv{lv + 1}: Down+A equips the Snake", eq[0] == 4, eq)
     check(f"Lv{lv + 1}: its tile page", res.chr["page"] == PAGE[1 if lv == 0 else 2])
     check(f"Lv{lv + 1}: colour", eq[1] == (0x2A if lv == 0 else 0x21), hex(eq[1]))
     life = len(alive) + 1                          # + the spawn frame, before the first read
