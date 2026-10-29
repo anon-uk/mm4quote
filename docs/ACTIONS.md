@@ -31,7 +31,8 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
-| (none open) | | | | |
+| Phase 11 menu polish | Claude | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
+| Booster 2.0 polish | Claude | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
 
 ## Inspection and initial validation
 
