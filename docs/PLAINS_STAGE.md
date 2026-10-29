@@ -1,0 +1,33 @@
+# Plains of Passage as Drill Man's stage (stage 2) - Claude
+
+User: close recreation of Shovel Knight's Plains of Passage replacing stage 2, from
+`assets/plains/` (see `docs/HANDOFF_CLAUDE_STAGE.md`). Decisions (2026-10-29):
+- **Scope:** "Take creative liberties and keep what you think should stay and trim off
+  whatever is unnecessary." (MM4 holds one linear chain of at most 48 screens; the boss
+  gate/corridor/arena, stage-2 screens 20-22, stay for Codex's Shovel Knight fight.)
+- **Backdrop:** static scenery (sky, cloud band, pine treeline drawn into the one
+  background layer).
+
+## Findings
+- Map: 6832x1280 = 427x80 cells of 16 px; void colour (28,96,126); about 49 NES screens
+  of level. Shovel Knight's colours are NES palette colours.
+- **Tile counts rule out a pixel conversion:** 4,320 distinct 8x8 tiles over the level
+  (NES background: 256); 1,030 of them have more than 4 colours. After mapping to 4 BG
+  palettes, each 1024-px stretch still needs 550-1,755 distinct tiles. Preview of the
+  palette mapping (looks right) and of forcing 240 tiles (blocky): `tools/plains_preview.py`.
+  So the stage is rebuilt as an NES-style tileset (repeating terrain/scenery pieces drawn
+  from the source art) on the map's own layout.
+- Palette plan (backdrop $21): sky $30/$31/$1C, forest $0C/$1C/$0F, dirt $07/$17/$0F,
+  grass $09/$2A/$0F.
+
+## MM4 stage format (bank $20 + stage; stage 2 = bank $22)
+- Metatiles (16x16): tiles $A000/$A100/$A200/$A300 (TL, TR, BL, BR); $A400 = collision
+  (& $F0: $10 solid, $30 spikes, $40 ladder, $60 water; $50 Drill's quicksand-like) |
+  palette (& $03). Blocks (32x32) $A500 + 4 x id. Screens $A900 + $40 x id (8x8 blocks).
+  Screen list $B500 (stage 2: 23 screens $00-$16; 0-19 stage, 20-22 boss gate/corridor/arena).
+- $B530: per room/section, low nibble = length in screens, bits $30/$C0 = scroll/transition
+  type ($C0: vertical, sets mirroring). $B540: 4-byte checkpoint/warp entries. $B590/$B5A0:
+  palette set per section ($48). Enemy lists $B100-$B2FF, $B300 = first enemy per screen.
+  $B700: weapon damage table for weapon 2 (keep).
+- Still to decode before building: exact $B530 bit meanings, background CHR set loading
+  per section, checkpoints.

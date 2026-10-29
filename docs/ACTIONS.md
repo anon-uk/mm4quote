@@ -955,3 +955,11 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   stay untracked. Updated current boss status and ownership notes for Claude.
 - Final whitespace/status and asset-hash review before committing and pushing
   all remaining tested boss work and the requested stage handoff/assets.
+
+## Claude: Plains stage, start (2026-10-29)
+
+- Took the stage claim Codex assigned (docs/HANDOFF_CLAUDE_STAGE.md). User decisions:
+  creative liberties on scope; static scenery backdrop. Findings and MM4 format notes in
+  docs/PLAINS_STAGE.md; preview tool tools/plains_preview.py. A straight pixel conversion
+  can't fit (550-1,755 tiles per 1024 px vs 256); rebuilding as an NES-style tileset on the
+  map's layout. No ROM change yet.
