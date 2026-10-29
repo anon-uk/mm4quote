@@ -84,5 +84,28 @@ for w in (0, 6):
     check(f"weapon {w}: after the menu the backdrop and sprite palettes are back",
           res.chr["palA"][0] == res.chr["palB"][0] and res.chr["palA"][16:] == res.chr["palB"][16:], (res.chr["palA"].hex(), res.chr["palB"].hex()))
 
+# the vertically scrolling stages (Dr. Cossack 2, Dr. Wily 1: vertical mirroring) show the
+# menu too, and closing it gives the stage back (menu.asm finds the nametable, QMNT)
+def diff(a, b, box):
+    a, b = a.crop(box), b.crop(box)
+    pa, pb = a.load(), b.load()
+    return sum(1 for y in range(a.size[1]) for x in range(a.size[0]) if pa[x, y] != pb[x, y]) / (a.size[0] * a.size[1])
+menus = {}
+for st in (None, 9, 12):
+    r = Run().start_stage("bright", stage=st).wait(20).snap("before")
+    r.tap("start", after=80).snap("menu").tap("start", after=150).snap("after")
+    res = r.go()
+    shots = dict(res.shots)
+    if "after" not in shots:
+        check(f"stage {st}: menu opened and closed", False, res.timeout); continue
+    menus[st] = shots["menu"]
+    res.save_grid(f"build/shots/menu_stage{st}.png", cols=3)
+    check(f"stage {st}: after the menu the stage looks as before", diff(shots["before"], shots["after"], (0, 56, 256, 240)) < 0.05,
+          round(diff(shots["before"], shots["after"], (0, 56, 256, 240)), 3))
+for st in (9, 12):
+    if st in menus and None in menus:
+        d = diff(menus[None], menus[st], (0, 0, 256, 100))
+        check(f"stage {st}: the menu is drawn (its top as in Bright Man's)", d < 0.01, round(d, 3))
+
 print("all passed" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

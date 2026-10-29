@@ -174,11 +174,27 @@ for k in range(5):
 # MM4's own items for now; Cave Story's (Booster 2.0 23, Air Tank 21, Arms Barrier 19,
 # Whimsical Star 38) join as they're built.
 # Rush Coil / Rush Jet: replaced by the Booster 2.0 (booster.asm, passive; user 2026-10-29)
-guest = Bmp(CS + "Npc/NpcGuest.pbm")
-# Balrog takes Rush Jet's slot ($A0 3) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned);
-# his icon: the top of his flying frame (NpcGuest.pbm, ActNpc356), 32x16 as Cave Story's items,
-# coloured as his sprite (palette E) in the text palette: black, white, yellow
-ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), ((guest, 244, 132, {97: 1, 98: 1, 99: 2, 100: 2, 101: 2, 102: 3, 103: 3}, 1), "BALROG", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
+# Balrog takes Rush Jet's slot ($A0 3) in Dr. Cossack stage 2 only (menu.asm Menu_ItemOwned).
+# His icon, drawn for the 16x16 item box (Cave Story has none; his sprite is 40x24): the
+# white box face with its T eyes, yellow stripes and mouth, in the text palette
+# (1 black, 2 white, 3 yellow)
+BALROG_ICON = ["................",
+               ".11111111111111.",
+               "1222232222322221",
+               "1222232222322221",
+               "1211112222111121",
+               "1222132222312221",
+               "1222232222322221",
+               "1222232222322221",
+               "1222222222222221",
+               "1222221111222221",
+               "1222222222222221",
+               ".11111111111111.",
+               "..1111....1111..",
+               "...11......11...",
+               "................",
+               "................"]
+ITEMS = [("E", "E TANK", None), ("RM", "RUSH MARINE", 2), (BALROG_ICON, "BALROG", 3), ("WI", "WIRE", 12), ("BA", "BALLOON", 13)]
 ITEM_POS = [(2 + 5 * (i % 6), 12 + 4 * (i // 6)) for i in range(len(ITEMS))]
 COUNT_COL = 3                                             # tank counts: 3 tiles right of the icon (its own attribute area)
 def placeholder(label):
@@ -195,10 +211,8 @@ def placeholder(label):
                     px[(k * 7 + 1 + x, 4 + y)] = 3
     return px
 for (lab, *_), (c, r) in zip(ITEMS, ITEM_POS):
-    if isinstance(lab, tuple):          # (sheet, x, y, {colour: 1-3}, palette): a 32x16 cut of an NPC sheet
-        b, sx, sy, cmap, p = lab
-        put_image({(x, y): cmap[b.px(sx + x, sy + y)] for y in range(16) for x in range(32)
-                   if cmap.get(b.px(sx + x, sy + y))}, c, r, p)
+    if isinstance(lab, list):           # 16x16 pixel art, text palette
+        put_image({(x, y): int(ch) for y, row in enumerate(lab) for x, ch in enumerate(row) if ch != "."}, c, r, 1)
     elif isinstance(lab, int):
         sx, sy = (lab % 8) * 32, (lab // 8) * 16
         p = best_pal(items, sx, sy, 32, 16)

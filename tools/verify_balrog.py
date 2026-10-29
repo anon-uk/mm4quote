@@ -29,14 +29,18 @@ def items(stage):
     res = r.go()
     return [res.reads.get(f"eq{k}", [None])[0] for k in range(1, 5)], res
 
-got, res = items(9)
-check("Cossack 2: the ITEM row offers Balrog ($A0 3)", 3 in got, got)
+got9, res = items(9)
+check("Cossack 2: the ITEM row offers Balrog ($A0 3)", 3 in got9, got9)
 res.save_grid("build/shots/balrog_menu.png", cols=1)
 got, _ = items(0)
 check("Bright Man's stage: no Balrog", 3 not in got, got)
 
-# call him: B with $A0 3 (as the menu sets it), then hop on and ride
-r = Run().start_stage("bright", stage=9).wait(10).write(0xA0, 3).write(0xB3, 0x9C).wait(30)
+# pick him in the menu, call him with B, then hop on and ride
+k = got9.index(3) + 1 if 3 in got9 else 1
+r = Run().start_stage("bright", stage=9).wait(10).tap("start", after=60).tap("down", after=12)
+for _ in range(k):
+    r.tap("right", after=12)
+r.tap("start", after=120).read("eq", 0xA0).wait(10)
 r.hold(2, "b")
 for f in range(90):
     r.wait(1).read(f"r{f}", 0x300 + RUSH, 0x558 + RUSH, 0x30, 0x378, 0x378 + RUSH)

@@ -48,6 +48,16 @@ def new_cpu(state=0, water=False, wall=False):
         c.ram[0x378], c.ram[0x360] = y >> 8, y & 0xFF
     c.stubs[SYM["Obj_MoveHorizontal"]] = move_h
     c.stubs[0xF0F8] = move_v
+    c.sounds = []
+    c.stubs[SYM["Sound_Play"]] = lambda c: c.sounds.append(c.a)
+    def far(c):                                     # Quote_FarCall 14 -> booster.asm in bank $47
+        assert c.a == 0x0E, c.a
+        regs, banks = (c.a, c.x, c.y), list(c.banks)
+        c.banks = [0x47, 0x27]
+        c.call(SYM["Quote_Booster46"])
+        c.banks = banks
+        c.a, c.x, c.y = regs
+    c.stubs[SYM["Quote_FarCall"]] = far
     return c
 
 def frames(c, n, pad=0, routine="Quote_MoveX"):
@@ -134,6 +144,51 @@ check("gravity register restored for enemies", c.ram[0x99] == 0x40)
 
 v0w, hw, _, _, _ = jump(True, water=True)
 check("water jump impulse $01.0B", v0w == 0x10B, hex(v0w))
+
+# --- Booster 2.0 (booster.asm, CSE2 MyChar.cpp at 60 fps) ---
+QBSW, QBCNT, QFR = 0x10C, 0x10D, 0x5DF
+def air(c, n, new=0, held=0, state=1):
+    rows = []
+    for i in range(n):
+        c.ram[QFR] = (c.ram[QFR] + 1) & 0xFF        # (the HUD's frame counter)
+        c.ram[0x30], c.ram[0x14], c.ram[0x16] = state, new if i == 0 else 0, held
+        c.x = 0
+        c.call(SYM["Quote_Fall"])
+        rows.append((speed(c), yspeed(c), c.sram[QBSW], c.sram[QBCNT]))
+    return rows
+def booster(held, n=70, y=0x60):
+    c = new_cpu(state=0)
+    c.ram[0x31] = 2 if held & 0x02 else 1           # facing (MM4's d-pad code sets it)
+    air(c, 1, state=0)                              # on the ground: fuel full
+    c.ram[0x378] = y                                # (in mid-air: no landing)
+    c.call(SYM["Quote_Jump"])
+    return c, air(c, n, new=0x80, held=0x80 | held)
+c, r = booster(0x01)
+check("Booster right: 2.5 px/f ($0280) at once, level flight (no gravity)", r[0][0] == 0x280 and r[0][2] == 1 and {x[1] for x in r[:59]} == {0}, r[:2])
+check("Booster: 60 frames of fuel (50 Cave Story frames)", [x[3] for x in r[:2]] == [59, 58] and next(i for i, x in enumerate(r) if x[2] == 0) == 60, [x[3] for x in r[58:62]])
+check("Booster right: out of fuel, x speed halves and gravity returns", r[60][0] == 0x140 and r[61][1] < 0, r[59:62])
+check("Booster: its sound on starting, then every 4 frames", c.sounds[0] == 0x2A and 14 <= len(c.sounds) <= 17, len(c.sounds))
+c, r = booster(0x02)
+check("Booster left: -2.5 px/f", r[0][0] == -0x280, hex(r[0][0] & 0xFFFF))
+c, r = booster(0x00, n=40, y=0xB0)
+check("Booster up (no direction): 2.5 px/f up, no gravity, kept at the top speed", r[0][1] == 0x280 and r[30][1] == 0x280, (r[0], r[30]))
+c, r = booster(0x08, n=40, y=0xB0)
+check("Booster up (Up held): the same", r[0][1] == 0x280 and r[0][2] == 2)
+c, r = booster(0x04, n=21, y=0x20)
+check("Booster down: 2.5 px/f down, no force", r[0][1] == -0x280 and r[20][1] == -0x280 and r[0][2] == 3, (r[0], r[20]))
+c = new_cpu(state=0); air(c, 1, state=0); c.ram[0x378] = 0x60
+c.call(SYM["Quote_Jump"])
+r = air(c, 1, new=0x80, held=0x80) + air(c, 1, held=0x80)
+c2 = new_cpu(state=0); c2.ram[QFR] = 5; c2.ram[0x30], c2.ram[0x14], c2.ram[0x16] = 0, 0x80, 0x80
+c2.x = 0; c2.call(SYM["Quote_Fall"])                # the ground state's own call, this frame
+c2.ram[0x30] = 1; c2.ram[0x378] = 0x60; c2.call(SYM["Quote_Jump"]); c2.x = 0; c2.call(SYM["Quote_Fall"])
+check("the jump's own A press doesn't boost", c2.sram[QBSW] == 0 and yspeed(c2) > 0x100, (c2.sram[QBSW], hex(yspeed(c2))))
+c, r = booster(0x01, n=10)
+air(c, 1, state=0)
+check("Booster: back on the ground, fuel full again", c.sram[QBCNT] == 60 and c.sram[QBSW] == 0)
+c, r = booster(0x00, n=10)
+r = air(c, 1, held=0)
+check("Booster up: A let go, the up speed halves", r[0][1] < 0x150 and r[0][2] == 0, r[0])
 
 # --- fixed-bank hooks ---
 c = CPU()
