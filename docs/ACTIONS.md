@@ -529,3 +529,21 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - Commit 6e44e62 created (31 source/test/documentation files); push to origin/main
   succeeded as a normal fast-forward from 3b1886e. Recording this confirmed
   outcome in a follow-up documentation commit for Claude's durable handoff.
+
+## Claude review of 6e44e62 / be6cc84 (2026-10-29)
+
+- Pulled origin/main (fast-forward to be6cc84). Rebuilt: SHA1
+  42722e0fe8d208b25eb1556e5f8ab95f20a1afe3; tools/check.sh OK.
+- CPU suites all passed: movement, polarstar, exp, spritebank, save, music,
+  weapons, rewards.
+- Mesen, all passed: verify_balrog, verify_booster, verify_cossack2,
+  verify_rewards, verify_menu, verify_spur, verify_missile.
+- Confirmed the Rush ID correction from MM4's own data: Rush AI anim table
+  $3A8B1C gives slot 2 anim $24 (two frames, exhaust tile), slot 3 anim $26,
+  which leads into $27-$2A (Mega Man inside the sub). So 2 = Jet, 3 = Marine;
+  Claude's earlier Balrog (set $33 / anim $26) had replaced Rush Marine.
+- Checked the E-tank tiles $8E/$8F: MM4 code setting anim $1E/$1F at $38AF23 /
+  $3BBA68 belongs to enemies drawing from their own sprite banks; no conflict
+  found. Not separately checked in every stage.
+- Not changed by this review: boss-damage scaling (user's per-weapon scaling
+  request still awaits a table for approval); full-game / Booster route audit.
