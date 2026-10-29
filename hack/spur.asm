@@ -22,9 +22,9 @@ define SP_TAIL  $AD             ; anims (quote2chr.py): trail level 1-3 x (h, v)
 define SP_BOX   $B7             ; the invisible hit box
 define SP_HEAD  $BB             ; laser heads: level 1-3 x (h, v)
 define SP_END   $C1
-define QSPC     $6105           ; spur_charge != 0 (B held)
-define QSPT     $6106           ; Cave Story frame clock for the charge
-define QSPS     $6110           ; the beam's 3 hit boxes ($6110-2) and 3 sprites ($6113-5)
+define QSPC     $6095           ; spur_charge != 0 (B held)
+define QSPT     $6096           ; Cave Story frame clock for the charge
+define QSPS     $60A0           ; the beam's 3 hit boxes ($60A0-2) and 3 sprites ($60A3-5)
 
 ; --- bank $46 ($8000-$87FF: free since the weapon pages moved to bank $48) ----------
 bank $46
@@ -765,11 +765,11 @@ Quote_SpurEnd:
 ; The icon, ammo, Lv and EXP slide in from 16 px right on a weapon change
 ; (gArmsEnergyX). MM4's weapons (Rush, Wire, Balloon): no icon, energy number + bar.
 ; ===========================================================================
-define QHX   $6107              ; gArmsEnergyX
-define QHA   $6108              ; the weapon it was drawn for
-define QLBR  $6109              ; gMC.lifeBr (the trail)
-define QLBC  $610A              ; gMC.lifeBr_count
-define QHTK  $610B              ; Cave Story frame clock
+define QHX   $6097              ; gArmsEnergyX
+define QHA   $6098              ; the weapon it was drawn for
+define QLBR  $6099              ; gMC.lifeBr (the trail)
+define QLBC  $609A              ; gMC.lifeBr_count
+define QHTK  $609B              ; Cave Story frame clock
 Quote_HUD46:
   LDA $A0
   CMP {QHA}

@@ -12,9 +12,9 @@
 ; Not copied: the exhaust carets; Cave Story's water speed limit; the boost sound is
 ; MM4's (BOOST_SND), every 3 Cave Story frames as Cave Story's 113.
 ; ===========================================================================
-define QBSW   $610C             ; gMC.boost_sw: 0 off, 1 sideways, 2 up, 3 down
-define QBCNT  $610D             ; gMC.boost_cnt (frames of fuel)
-define QBLF   $610E             ; QFR when last on the ground (the jump's frame: no boost)
+define QBSW   $609C             ; gMC.boost_sw: 0 off, 1 sideways, 2 up, 3 down
+define QBCNT  $609D             ; gMC.boost_cnt (frames of fuel)
+define QBLF   $609E             ; QFR when last on the ground (the jump's frame: no boost)
 define BOOST_FUEL 60            ; 50 Cave Story frames
 define MAXLO  $80               ; 0x5FF: 2.5 px/f ($0280; -: $FD80)
 define MAXHI  $02

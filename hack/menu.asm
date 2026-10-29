@@ -15,10 +15,11 @@ define QMFR  $05F7              ; frames (cursor blink)
 define MQ    $0F                ; queue position while building it
 define NT1   $2800              ; the menu's nametable, as addresses are written here: Menu_Open finds
                                 ; the real one (QMNT), the one the stage isn't on that MM4's pause shows
-define QMNT  $610F              ; its high byte: $28 (horizontal mirroring) or $24 (vertical: Dr. Cossack 2,
+define QMNT  $609F              ; its high byte: $28 (horizontal mirroring) or $24 (vertical: Dr. Cossack 2,
                                 ; Dr. Wily 1, climbing parts)
-define QMPART $6104             ; Menu_Draw: bit 0 = the top half (name, Lv, EXP, ammo), bit 1 = the rest
-define QMSAVE $6200             ; the stage's tiles the menu borrows, kept here meanwhile ($6200-$64CF)
+define QMPART $6094             ; Menu_Draw: bit 0 = the top half (name, Lv, EXP, ammo), bit 1 = the rest
+define QMSAVE $7600             ; the stage's tiles the menu borrows, kept here meanwhile ($7600-$78CF;
+                                ; $6100-$7522 is the boss theme's copy, tools/eyes_of_flame.py)
 
 ; --- bank $3C: MM4's menu calls us -----------------------------------------
 bank $3C

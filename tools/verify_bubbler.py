@@ -85,7 +85,8 @@ for stage in ("bright", "dive"):
     check(f"{stage}: Lv2 bubbles hurt the boss", hp1 < hp0, f"{hp0} -> {hp1}")
 
 # menu: "nnn/100"
-r = switch4(Run().start_stage("bright").write(LV7, 0).wait(10)).hold(2, "b").wait(10)
+# (the recharge timer runs even while full, as Cave Story's: zeroed so the refill can't come at once)
+r = switch4(Run().start_stage("bright").write(LV7, 0).wait(10)).write(0x6090, 0).hold(2, "b").wait(10)
 r.tap("start", after=60).chr("nt", 0x400 + 8 * 32 + 13, 0x400 + 8 * 32 + 19, "nesNametableRam").snap("menu")
 res = r.go()
 dig = ROM[0x47 * 0x2000 + (SYM["Menu_Digits"] & 0x1FFF):][:10]

@@ -157,7 +157,7 @@ GFX = open("hack/gen/quote_gfx.asm").read()
 def tiles(name): return [int(x, 16) for x in re.search(r'define %s "?([^"\n]*)' % name, GFX).group(1).replace("$", "").split(",")]
 DIG, BARS = tiles("HUD_DIGITS"), tiles("HUD_BARS")
 LV, SLASH, DASH, HEART = (tiles(n)[0] for n in ("HUD_LV", "HUD_SLASH", "HUD_DASH", "HUD_HEART"))
-QHX, QHA, QLBR = 0x107, 0x108, 0x109                     # (sram offsets: spur.asm)
+QHX, QHA, QLBR = 0x97, 0x98, 0x99                     # (sram offsets: spur.asm)
 def settled(c, weapon=0, hp=28):
     c.sram[QHX], c.sram[QHA], c.sram[QLBR] = 16, weapon, hp
     return c

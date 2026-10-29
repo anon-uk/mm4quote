@@ -20,9 +20,9 @@
 ; ===========================================================================
 define QBAMMO   $6009           ; Bubbler ammo (battery RAM, refilled at the stage pick)
 define BAMMO_MAX 100
-define QBWAIT   $6100           ; Shoot.cpp's static 'wait' (recharge), Cave Story frames
-define QBREN    $6101           ; gMC.rensha (Lv2/3 auto-fire)
-define QBTICK   $6102           ; Cave Story frame clock for the two above
+define QBWAIT   $6090           ; Shoot.cpp's static 'wait' (recharge), Cave Story frames
+define QBREN    $6091           ; gMC.rensha (Lv2/3 auto-fire)
+define QBTICK   $6092           ; Cave Story frame clock for the two above
 define BB_LV1   $6A             ; anims (quote2chr.py)
 define BB_LV2   $6B
 define BB_LV3   $6C

@@ -45,7 +45,7 @@ define QBON   $05EE             ; boss bar: 1 once shown this fight
 define QBR    $05EF             ; boss bar: damage trail, in bar units
 define QBC    $05F0             ; boss bar: frames since the boss was last hit
 define QBANK  $05F6             ; Quote_BankY: the bank to call into
-define QGATE  $6103             ; blade.asm: a hit zeroed only because it wasn't a Cave Story frame
+define QGATE  $6093             ; blade.asm: a hit zeroed only because it wasn't a Cave Story frame
 define QREN   $05FD             ; fire cooldown frames (weapons.asm Quote_Trigger)
 define QEXPU  $05FC             ; HUD EXP bar fill this frame, 0-12 (weapons.asm Quote_ExpUnits)
 

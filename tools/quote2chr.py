@@ -181,7 +181,10 @@ def spur_cells():
     for name, x, y in (("t1h", 192, 32), ("t1v", 192, 40), ("t2h", 216, 32), ("t2v", 216, 40), ("t3", 240, 32)):
         cells[f"spur_{name}0"] = (x, y, SPUR8)          # (frame 1, the fade, left out: page space)
     return cells
-BALROG = {"sheet": "Npc/NpcGuest.pbm", "size": (40, 24), "min_px": 9}
+# Mirrored: Rush Jet's unflipped frame faces left (MM4 flips it going right), the sheet's
+# rcRight faces right. 8 px lower: his head where Rush's back was, so Quote stands on it
+# (MM4's own riding height; user's recording, 2026-10-29)
+BALROG = {"sheet": "Npc/NpcGuest.pbm", "size": (40, 24), "min_px": 9, "flipx": True, "down": 8}
 WEAPON_PAGES = {            # page -> (Bullet.pbm colour map, frames: name -> cell), in bank order from $8000
     "fire1": (FIRE_PAL, {f"fire1_{i}": (128 + 16 * i, 0) for i in range(4)}),
     "fire2": (FIRE_PAL, {f"fire2_{i}": (192 + 16 * i, 16) for i in range(3)}),
@@ -434,14 +437,20 @@ def main():
             px = lambda x, y: cm[sheet.px(bx + x, by + y)] if 0 <= x < 16 and 0 <= y < 16 and sheet.px(bx + x, by + y) else 0
             if opt.get("size") == (40, 24):  # a 40x24 cell (Balrog): 5x3 tiles around its centre
                 alt_y, alt_cols = opt.get("alt", (by, ()))   # tile columns read from another frame
-                px = lambda x, y: cm.get(sheet.px(bx + x, (by if x // 8 in alt_cols else alt_y) + y), 0) if 0 <= x < 40 and 0 <= y < 24 else 0
+                mir = opt.get("flipx", False)               # the sheet's frame faces the other way
+                def px(x, y):
+                    if not (0 <= x < 40 and 0 <= y < 24):
+                        return 0
+                    sx = 39 - x if mir else x
+                    return cm.get(sheet.px(bx + sx, (by if sx // 8 in alt_cols else alt_y) + y), 0)
+                down = opt.get("down", 0)                   # drawn this many px lower
                 lst = []
                 for dy in (-12, -4, 4):
                     for dx in (-20, -12, -4, 4, 12):
                         rows = tuple(tuple(px(20 + dx + x, 12 + dy + y) for x in range(8)) for y in range(8))
                         if sum(1 for r in rows for v in r if v) >= opt.get("min_px", 1):
                             t, f = wtile(rows)
-                            lst.append((t, f | pal, dy, dx))
+                            lst.append((t, f | pal, dy + down, dx))
                 weapon_lists[name] = lst
                 continue
             if opt.get("size") == 24:       # a 24x24 cell: 3x3 tiles around its centre

@@ -582,3 +582,32 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - CPU suites all pass. Mesen: verify_menu, verify_balrog, verify_rewards,
   test_mesen all pass (verify_menu's B-summons-Rush check now covers Balrog in
   Bright Man's stage). Not run this batch: the other per-weapon Mesen scripts.
+
+## Claude: boss theme sped up - battery RAM collision (2026-10-29)
+
+- User report: boss music sped up. Cause: Eyes of Flame is copied to battery RAM
+  $6100-$7522 at the title and played from there, but weapon/HUD/Booster/menu
+  state had been put at $6100-$6115 and the menu's tile buffer at $6200-$64CF,
+  overwriting the song (its tempo command is at the start of channel 1).
+- Fix: those variables moved to $6090-$60A5, the menu buffer to $7600-$78CF
+  (map in docs/SAVE.md). New guards: tools/test_music.py fails if any battery-RAM
+  define falls inside the song; tools/verify_bossmusic.py (Mesen) compares the
+  copy byte for byte after a boss fight with menu, Booster and firing.
+- Mesen: verify_bossmusic fails on the previous ROM f874b70 (from $6104 on) and
+  passes on the fix. CPU suites all pass. Wider Mesen run in progress (log below
+  when done).
+- For Codex: please don't place new battery-RAM state in $6100-$7522.
+
+## Claude: Balrog art fix + audit (2026-10-29)
+
+- User recording: Balrog faced backwards and Quote stood sunk into him. Fix in
+  tools/quote2chr.py (BALROG cell): frames mirrored ("flipx": Rush Jet's
+  unflipped frame faces left, MM4 flips it going right) and drawn 8 px lower
+  ("down": his head at vanilla Rush Jet's back, dy -2..-5). Mesen screenshots:
+  Quote stands on his head in flight; verify_balrog all passed.
+- RAM audit (all hack defines that are stored to): no overlaps among the 74; vanilla
+  never touches $05D0-$05FF; MQ ($0F) shares MM4's scratch byte but is reset by
+  Menu_Draw before use.
+- verify_bubbler's menu check made deterministic (recharge timer zeroed: Cave Story
+  counts it even while full, so "100/100" was legitimate). verify_bossbar pharaoh
+  failed once, passed on rerun (MM4 boss randomness).

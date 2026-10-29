@@ -18,6 +18,17 @@ c.stubs[SYM["Sound_Play"]] = lambda c: None
 c.ram[0x200] = 0xA7
 c.a = 4; c.call(SYM["Quote_FarCall"])
 check("title copies the song into battery RAM at $6100", bytes(c.sram[0x100:0x100 + len(blob)]) == blob, len(blob))
+# the copy is the driver's song data for every boss fight: no battery-RAM variable may live there
+# (2026-10-29: game state at $6100-$6115 and the menu's tile buffer at $6200 had overwritten it,
+# its tempo included, so the boss theme played wrong)
+song = range(E.SRAM_ADDR, E.SRAM_ADDR + len(blob))
+inside = []
+for f in os.listdir("hack"):
+    if f.endswith(".asm"):
+        for m in re.finditer(r"define\s+(\w+)\s+\$([67][0-9A-F]{3})\b", open(os.path.join("hack", f)).read()):
+            if int(m.group(2), 16) in song:
+                inside.append(f"{f}:{m.group(1)}")
+check(f"no battery-RAM variable inside the song (${song.start:04X}-${song.stop - 1:04X})", not inside, inside)
 check("banks restored after the copy", c.banks == [0x39, 0x3D])
 rom = open("build/mm4quote.nes", "rb").read()[16:]
 h = 0x1F * 0x2000 + (E.HEADER - 0xA000)

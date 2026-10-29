@@ -146,7 +146,7 @@ v0w, hw, _, _, _ = jump(True, water=True)
 check("water jump impulse $01.0B", v0w == 0x10B, hex(v0w))
 
 # --- Booster 2.0 (booster.asm, CSE2 MyChar.cpp at 60 fps) ---
-QBSW, QBCNT, QFR = 0x10C, 0x10D, 0x5DF
+QBSW, QBCNT, QFR = 0x9C, 0x9D, 0x5DF
 def air(c, n, new=0, held=0, state=1):
     rows = []
     for i in range(n):

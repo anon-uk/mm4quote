@@ -401,7 +401,7 @@ HEADS, PARTS = range(0xBB, 0xC1), range(0xAD, 0xB8)
 def spcpu(lv=0, exp=0):
     c = blcpu(0); c.ram[0xA0], c.sram[0x07] = 11, 11
     c.sram[QLV - 0x6000], c.sram[QEXP - 0x6000], c.sram[SPUR_LV - 0x6000] = lv, exp, lv
-    c.sram[0x105] = 0
+    c.sram[0x95] = 0
     c.stubs[0xFCCF] = lambda c: c.ram.__setitem__(0x300 + c.y, 0)
     return c
 def spframe(c, new=0, held=0):
@@ -430,36 +430,36 @@ check("Spur: letting go at full fires the level 3 laser (bullet 39), the level b
       len(heads) == 1 and c.ram[0x4E0 + heads[0]] == 3 and c.ram[0x480 + heads[0]] == 12 and (c.sram[QLV - 0x6000], c.sram[QEXP - 0x6000]) == (0, 0),
       (heads, [c.ram[0x4E0 + s] for s in heads]))
 for lv, exp, want, anim in ((1, 0, 1, 0xBB), (2, 0, 2, 0xBD), (2, 199, 2, 0xBD)):
-    c = spcpu(lv, exp); c.sram[0x105] = 1
+    c = spcpu(lv, exp); c.sram[0x95] = 1
     spframe(c, 0, 0); h = missiles(c, HEADS)
     check(f"Spur: let go at Lv{lv + 1} ({exp} EXP): laser level {want}, {4 * want} hits",
           len(h) == 1 and (c.ram[0x4E0 + h[0]], c.ram[0x480 + h[0]], c.ram[0x558 + h[0]]) == (want, 4 * want, anim), [(c.ram[0x4E0 + s], c.ram[0x480 + s], hex(c.ram[0x558 + s])) for s in h])
     parts = [s for s in range(1, 24) if c.ram[0x300 + s] and c.ram[0x558 + s] in PARTS]
     check(f"Spur level {want}: 3 hit boxes in shot slots, 3 trail sprites in 8-23", sorted(parts)[:3] == [s for s in range(1, 5) if s != h[0]] and len(parts) == 6, parts)
-    c.sram[0x105] = 1; spframe(c, 0x40, 0x40); spframe(c, 0, 0)
+    c.sram[0x95] = 1; spframe(c, 0x40, 0x40); spframe(c, 0, 0)
     check(f"Spur level {want}: nothing more fires while it is out", len(missiles(c, HEADS)) == 1 and not missiles(c, range(0x44, 0x4A)))
 # the laser: 6.67 px/f after a still first frame, 36 frames; offsets (+6, +3) facing right
 c = spcpu(2); c.ram[0x330], c.ram[0xFC] = 0x88, 0x80                # (the screen: x $80-$17F)
-c.sram[0x105] = 1; spframe(c, 0, 0); s = missiles(c, HEADS)[0]
+c.sram[0x95] = 1; spframe(c, 0, 0); s = missiles(c, HEADS)[0]
 check("Spur: the laser starts 6 px ahead, 3 down from Quote's centre", (c.ram[0x330 + s] - 0x88, c.ram[0x378 + s] - 0x84) == (6, 3), (c.ram[0x330 + s], c.ram[0x378 + s]))
 xs, n, shown = [], 0, []
 while c.ram[0x300 + s] and n < 130:
     x0 = c.ram[0x348 + s] << 16 | c.ram[0x330 + s] << 8 | c.ram[0x318 + s]
     spai(c); n += 1
     if c.ram[0x528 + s] & 0x80: xs.append((c.ram[0x348 + s] << 16 | c.ram[0x330 + s] << 8 | c.ram[0x318 + s]) - x0)
-    shown.append(sum(1 for k in range(3, 6) if c.ram[0x528 + c.sram[0x110 + k]] & 0x80))
+    shown.append(sum(1 for k in range(3, 6) if c.ram[0x528 + c.sram[0xA0 + k]] & 0x80))
 check("Spur: 6.67 px/f (0x1000) from its 2nd frame, 36 frames (30 Cave Story)", xs[0] == 0 and set(xs[1:]) == {0x06AB} and len(xs) == 36, (len(xs), [hex(v) for v in xs[:3]]))
 check("Spur: the trail lasts 26 frames longer than the head, its 3 sprites shown along the way",
       60 <= n <= 64 and max(shown) == 3 and shown[-2] <= 1, (n, shown))
 check("Spur: the trail over, every part is gone", not [k for k in range(1, 24) if c.ram[0x300 + k] and c.ram[0x558 + k] in range(0xAD, 0xC1)])
 # the trail's boxes sit on what is inside it; damage: head = its hits left, trail 3 / 6 / 11
-c = spcpu(2, 200); c.sram[0x105] = 1; spframe(c, 0, 0); s = missiles(c, HEADS)[0]
+c = spcpu(2, 200); c.sram[0x95] = 1; spframe(c, 0, 0); s = missiles(c, HEADS)[0]
 for k in range(20): spai(c)
 e = 12
 c.ram[0x300 + e], c.ram[0x528 + e], c.ram[0x408 + e] = 1, 0x80, 0
 c.ram[0x330 + e], c.ram[0x348 + e], c.ram[0x378 + e] = 0x70, 0, c.ram[0x378 + s] + 8
 spai(c)
-boxes = [c.sram[0x110 + k] for k in range(3)]
+boxes = [c.sram[0xA0 + k] for k in range(3)]
 on = [b for b in boxes if c.ram[0x528 + b] & 0x80]
 check("Spur: a hit box is put on an enemy 8 px off the line, inside the trail", len(on) == 1 and (c.ram[0x330 + on[0]], c.ram[0x378 + on[0]]) == (0x70, c.ram[0x378 + e]), (on, boxes))
 c.ram[0x378 + e] += 20; spai(c)
