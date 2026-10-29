@@ -166,11 +166,11 @@ Quote_ChargeEnd:
 
 ; freed: $8156-$81D5 (Player_StartSlide)
 org $8147
-  NOP                           ; Down+A no longer starts a slide
-  NOP
+  BNE $814F                     ; Down+A: quick weapon switch (was the slide, weapons.asm)
 org $8149
   JSR Quote_Jump                ; Cave Story jump impulse
   JMP Player_State01_Air
+  JMP Quote_SwitchTramp         ; $814F
 org $8156
 Quote_Friction:
   LDA $30                       ; no friction in the air

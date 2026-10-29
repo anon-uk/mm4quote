@@ -40,3 +40,12 @@ From CSE2 `ShootBullet_FireBall` / `ActBullet_FireBall`, 50 → 60 fps (speeds �
 - **Menu:** MM4's menu still shows MM4's names; the Fireball is slot 12 (down, down, right, up from the top). Phase 11 replaces the menu.
 - **Not copied:** the Lv2/3 trail sparks (decoration), breaking when squeezed between two surfaces in one frame, and the exact hit box against enemies (Lv1 uses MM4 hit shape 4, Lv2/3 shape 0; Cave Story's Lv1 box is taller). The bounce plays MM4's buster sound.
 - Tests: `tools/verify_fireball.py` (Mesen: menu equip, speed, bounce, lifetime, limits, tiles, palettes, HUD/EXP), `tools/verify_damage.py` (Fireball on all bosses), `tools/test_weapons.py` (vanish rule).
+
+## Quick weapon switch: Down+A (done)
+- The user's idea: MM4's slide input (Down+A on the ground) now switches to the next weapon, Polar Star → slots 1-8 → Polar Star, skipping ones Quote doesn't own. Rush, Wire and Balloon stay in the menu. Ground only, so it never clashes with jumping or the Booster.
+- `$3C8147` (the old slide branch) → `Quote_SwitchTramp` → far call 8 `Quote_QuickSwitch`: sets `$A0`, the weapon palette (`$3C9B04`), plays MM4's menu sound `$30`, and continues the ground state without a jump.
+- Graphics without turning the screen off: `Quote_TileFrame` (every frame, from the HUD) keeps PPU `$1900` equal to the equipped weapon's page (`Quote_PageBank/Src`, matching MM4's sets `$30-$38`; the Fireball's Lv2/3 page as variant 1), 32 bytes a frame through MM4's NMI queue. A switch takes 8 frames to finish loading.
+- Leaving a weapon that still runs MM4 code clears object slots 1-4 and `$04C8`, as MM4's menu does (some MM4 weapons leave objects that block others). Cave Story weapons' bullets keep flying, as in Cave Story.
+- Death resets to the Polar Star and its page (checked in Mesen).
+- Found on the way: MM4's slot-5 weapon (`$8E9D`) only fires on Up+B while standing, but Up has been Quote's aim pose since Phase 4, so it can't fire. Slot 5 becomes the Blade.
+- Tests: `tools/test_weapons.py` (cycle order, ownership, palette, slot clearing, page table vs MM4's sets), `tools/verify_switch.py` (Mesen: all 9 weapons, no jump, palette, tiles, firing).

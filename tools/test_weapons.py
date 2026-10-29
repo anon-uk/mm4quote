@@ -71,5 +71,47 @@ for w in range(14):
 check("Cave Story weapons vanish instead of bouncing off", all(skip[w] for w in range(9)), skip)
 check("Rush/Wire still bounce, Balloon as before", [skip[w] for w in range(9, 14)] == [0, 0, 0, 0, 1], skip)
 
+# Quote_PageBank/Src = what MM4's graphics sets $30-$38 load into PPU $1900, seen from $8000
+def gfx_set(n):
+    r = lambda a: ROM[0x28 * 0x2000 + (a & 0x1FFF)]
+    p = r(0xB800 + n) | r(0xB870 + n) << 8
+    bank, pages, src, ppu = (r(p + 1 + k) for k in range(4))
+    return (bank + 1, src - 0x20) if src >= 0xA0 else (bank, src)
+want = [gfx_set(0x30 + w) for w in range(9)]
+got = [(ROM[0x27 * 0x2000 + (SYM["Quote_PageBank"] & 0x1FFF) + 2 * w], ROM[0x27 * 0x2000 + (SYM["Quote_PageSrc"] & 0x1FFF) + 2 * w]) for w in range(9)]
+check("weapon tile page table matches MM4's graphics sets", got == want, [(hex(a), hex(b)) for a, b in got])
+
+# Down+A quick switch: next owned weapon among 0-8, wrapping; Rush etc. left alone
+def switch(a0, owned):
+    c = CPU(banks=(0x3C, 0x27)); c.ram[0xA0] = a0
+    for w in range(1, 14):
+        c.ram[0xB0 + w] = 0x9C if w in owned else 0x1C
+    c.stubs[SYM["Sound_Play"]] = lambda c: None
+    c.stubs[SYM["Quote_SyncWeapon"]] = lambda c: None
+    c.call(SYM["Quote_QuickSwitch"])
+    return c
+seq, a = [], 0
+for _ in range(10):
+    a = switch(a, set(range(1, 9))).ram[0xA0]; seq.append(a)
+check("Down+A cycles Polar Star -> 1 ... 8 -> Polar Star", seq == [1, 2, 3, 4, 5, 6, 7, 8, 0, 1], seq)
+check("weapons Quote doesn't own are skipped", switch(2, {5}).ram[0xA0] == 5 and switch(5, {5}).ram[0xA0] == 0)
+check("not from Rush/Wire/Balloon", switch(10, set(range(1, 14))).ram[0xA0] == 10)
+c = switch(1, set(range(1, 9)))
+pal = bytes(ROM[0x3C * 0x2000 + 0x1B04 + 8: 0x3C * 0x2000 + 0x1B04 + 11])
+c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
+def objs_after(a0):
+    c = CPU(banks=(0x3C, 0x27)); c.ram[0xA0] = a0
+    for w in range(1, 9): c.ram[0xB0 + w] = 0x9C
+    for k in range(1, 5): c.ram[0x300 + k] = 0x02
+    c.stubs[SYM["Sound_Play"]] = lambda c: None
+    c.stubs[SYM["Quote_SyncWeapon"]] = lambda c: None
+    c.stubs[SYM["Obj_Delete"]] = lambda c: c.ram.__setitem__(0x300 + c.x, 0)
+    c.call(SYM["Quote_QuickSwitch"])
+    return list(c.ram[0x301:0x305])
+check("switching away from an MM4 weapon clears slots 1-4, as MM4's menu", objs_after(1) == [0, 0, 0, 0], objs_after(1))
+check("Cave Story weapons' bullets keep flying", objs_after(2) == [2, 2, 2, 2], objs_after(2))
+check("switch loads the weapon's palette and asks for its tiles",
+      bytes(c.ram[0x611:0x614]) == pal and bytes(c.ram[0x631:0x634]) == pal and c.ram[0x5E2] == 0xFF and c.x == 0)
+
 print("all passed" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

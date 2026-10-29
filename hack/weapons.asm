@@ -133,7 +133,7 @@ Quote_WeaponsEnd:
 ; * Speed 1.67 px/f; gravity 30/256 px/f^2, falling at most 1.66 px/f. It bounces
 ;   off floors (up at 1.67 px/f) and walls, lives 121 frames and 2 hits.
 ; * Lv1 orange, Lv2/3 blue (Quote's weapon palette, set per level). Each level's
-;   look has its own weapon tile page, streamed in when the level changes.
+;   look has its own weapon tile page, streamed in when the level changes (Quote_TileFrame).
 ; Not copied: Cave Story's Lv2/3 trail sparks (decoration only), and the break when
 ; squeezed between floor and ceiling or two walls in the same frame.
 ; ===========================================================================
@@ -193,9 +193,15 @@ Quote_EquipGfx:
   ORA #$30
   TAX
   JSR $DA05
-  LDA #$00                      ; the set's page is the weapon's first one
+  LDA $A0                       ; the set's page is the weapon's first (Quote_PageBank)
+  ASL
   STA {QTILES}
   RTS
+; Down+A on the ground (MM4's slide input): next weapon, then carry on as if A wasn't pressed
+Quote_SwitchTramp:
+  LDA #$08                      ; -> Quote_QuickSwitch
+  JSR Quote_FarCall
+  JMP $813B                     ; Player_GrabLadderBelow, the ground state's no-jump path
 Quote_Bank3CEnd:
   warnpc $8DD4
 
@@ -246,6 +252,133 @@ Quote_Bank46:
   JMP Bank_Apply
 .go:
   JMP ({QPTR})
+; Down+A: the next weapon Quote owns among the Polar Star and slots 1-8, with what
+; MM4's menu does on closing (palette; the graphics are streamed by Quote_TileFrame).
+; X = 0 on return.
+Quote_QuickSwitch:
+  LDY $A0
+  CPY #$09
+  BCS .rts                      ; Rush / Wire / Balloon out: use the menu
+-
+  INY
+  CPY #$09
+  BCC +
+  LDY #$00
++
+  BEQ .take                     ; the Polar Star is always there
+  LDA $00B0,y
+  BPL -                         ; not owned
+.take:
+  CPY $A0
+  BEQ .rts
+  LDX $A0
+  LDA Quote_CSReady,x
+  BNE .keep                     ; Cave Story keeps its bullets flying...
+  LDX #$04                      ; ...MM4's menu clears weapon slots 1-4 (its weapons rely on it)
+-
+  JSR Obj_Delete
+  DEX
+  BNE -
+  STX $04C8
+.keep:
+  STY $A0
+  TYA
+  ASL
+  ASL
+  TAY
+  LDX #$00
+-
+  LDA $9B04,y                   ; weapon palette (bank $3C is mapped: the player code called)
+  STA $0611,x
+  STA $0631,x
+  INY
+  INX
+  CPX #$03
+  BNE -
+  LDA #$FF
+  STA $18                       ; NMI: upload the palettes
+  STA {QTILES}                  ; stream the weapon's tiles in
+  JSR Quote_SyncWeapon
+  LDX #$00
+  LDA #$30                      ; MM4's menu "chosen" sound
+  JMP Sound_Play
+.rts:
+  LDX #$00
+  RTS
+
+; Every frame from the HUD: keep sprite tiles $90-$9F (PPU $1900) = the equipped
+; weapon's page for its level, streamed TILE_CHUNK bytes a frame through MM4's NMI
+; PPU queue ($0780). Key = weapon x 2 (+1 = the Fireball's Lv2/3 page).
+Quote_TileFrame:
+  LDA $A0
+  CMP #$09
+  BCS .rts                      ; Rush etc.: MM4's own graphics
+  ASL
+  TAY
+  LDA $A0
+  CMP #$02
+  BNE +
+  LDA {QLV}
+  BEQ +
+  INY
++
+  TYA
+  CMP {QTILES}
+  BEQ .rts
+  CMP {QTWANT}
+  BEQ +
+  STA {QTWANT}
+  LDA #$00
+  STA {QTPOS}
++
+  LDA $19
+  BNE .rts                      ; MM4's PPU queue is in use this frame
+  LDA #$19                      ; PPU $1900 + position
+  STA $0780
+  LDA {QTPOS}
+  STA $0781
+  STA $00
+  LDA #{TILE_CHUNK}-1
+  STA $0782
+  LDY {QTWANT}
+  LDA Quote_PageSrc,y
+  STA $01
+  LDA $F5
+  PHA
+  LDA Quote_PageBank,y
+  STA $F5
+  JSR Bank_Apply                ; source bank at $8000
+  LDY #$00
+-
+  LDA ($00),y
+  STA $0783,y
+  INY
+  CPY #{TILE_CHUNK}
+  BNE -
+  PLA
+  STA $F5
+  JSR Bank_Apply                ; (keeps Y)
+  LDA #$FF
+  STA $0783,y
+  STA $19
+  LDA {QTPOS}
+  CLC
+  ADC #{TILE_CHUNK}
+  STA {QTPOS}
+  BNE .rts
+  LDA {QTWANT}
+  STA {QTILES}                  ; whole page sent
+.rts:
+  RTS
+
+; Weapon tile pages, as MM4's graphics sets $30-$38 load them (set $32 is now the
+; Fireball's), seen from $8000: bank, page. A page at $A000+ is the next bank's.
+; tools/test_weapons.py checks these against the sets.
+Quote_PageBank:
+  db $04, $04,  $00, $00,  $46, $46,  $00, $00,  $03, $03,  $03, $03,  $03, $03,  $03, $03,  $03, $03
+Quote_PageSrc:
+  db $93, $93,  $89, $89,  $80, $81,  $8B, $8B,  $89, $89,  $90, $90,  $91, $91,  $8E, $8E,  $8C, $8C
+
 ; 1 = the slot already works as its Cave Story weapon (HUD shows Lv/EXP, hits drain EXP)
 Quote_CSReady:
   db 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
@@ -621,62 +754,19 @@ Quote_FireballAI:
 .rts:
   RTS
 
-; Every frame from the HUD: the equipped weapon's palette and tile page for its level
+; Every frame from the HUD: the equipped weapon's fire colour for its level
 Quote_WeaponFrame:
   LDA $A0
   CMP #$02
-  BNE .rts                      ; only the Fireball changes look by level so far
+  BNE .rts                      ; only the Fireball changes colour by level so far
   LDY {QLV}
   LDA Quote_FirePal,y
   CMP $0613
-  BEQ +
+  BEQ .rts
   STA $0613
   STA $0633
   LDA #$FF
   STA $18                       ; NMI: upload the palettes
-+
-  LDA {QLV}
-  BEQ +
-  LDA #$01                      ; page 0 = Lv1, 1 = Lv2/3
-+
-  CMP {QTILES}
-  BEQ .rts
-  CMP {QTWANT}
-  BEQ +
-  STA {QTWANT}
-  LDA #$00
-  STA {QTPOS}
-+
-  LDA $19
-  BNE .rts                      ; MM4's PPU queue is in use this frame
-  LDA #$19                      ; PPU $1900 + position
-  STA $0780
-  LDA {QTPOS}
-  STA $0781
-  STA $00
-  LDA #{TILE_CHUNK}-1
-  STA $0782
-  LDA {QTWANT}
-  CLC
-  ADC #Quote_Page_fire1>>8
-  STA $01
-  LDY #$00
--
-  LDA ($00),y
-  STA $0783,y
-  INY
-  CPY #{TILE_CHUNK}
-  BNE -
-  LDA #$FF
-  STA $0783,y
-  STA $19
-  LDA {QTPOS}
-  CLC
-  ADC #{TILE_CHUNK}
-  STA {QTPOS}
-  BNE .rts
-  LDA {QTWANT}
-  STA {QTILES}                  ; whole page sent
 .rts:
   RTS
 
