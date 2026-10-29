@@ -13,6 +13,26 @@ actions are reconstructed from the session; subsequent actions are recorded as
 performed. Older checkpoint entries below describe their state at that time.
 No credentials or secret values are recorded.
 
+## Working agreement (Claude + Codex, user 2026-10-29: "cooperate")
+
+1. Before starting: `git pull --ff-only origin main`, read this file's Claims
+   and the latest entries.
+2. Claim a task below (name, date, files you expect to touch) and push the claim
+   before editing. Don't edit files under someone else's open claim; ask the user
+   or leave a note here instead.
+3. Small commits, pushed promptly, never force-push. On a non-fast-forward, pull,
+   rebuild and rerun the affected tests before pushing.
+4. Log every action and outcome here (what, result, what was NOT verified).
+   Flag disagreements with the other's work here and to the user; don't silently
+   revert it.
+5. Verification rule unchanged: Mesen decides pass/fail; cynes only for probing.
+
+## Claims
+
+| Task | Who | Since | Files | Status |
+|---|---|---|---|---|
+| (none open) | | | | |
+
 ## Inspection and initial validation
 
 1. Read cloud-environment-onboarding:setup and cloud-environment-runtime skills,
