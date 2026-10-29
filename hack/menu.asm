@@ -13,7 +13,7 @@ define QMCNT $05F4              ; E-tanks and lives last drawn (redraw when they
 define QMLIV $05F5
 define QMFR  $05F7              ; frames (cursor blink)
 define MQ    $0F                ; queue position while building it
-define NT1   $2400              ; the menu's nametable
+define NT1   $2800              ; the menu's nametable (MM4 shows $2800; $2400 mirrors the stage's)
 
 ; --- bank $3C: MM4's menu calls us -----------------------------------------
 bank $3C
@@ -181,11 +181,15 @@ Menu_Frame:
   LDA #$00
   STA {QMSEL}
   STA {QMARM}
-  BEQ .changed
+  BNE .k1
+  JMP .changed
+.k1:
 .input:
   LDA $14
   AND #$0F
-  BEQ .same
+  BNE .k2
+  JMP .same
+.k2:
   LDY {QMSEL}
   CPY #$10
   BCS .item
@@ -195,14 +199,20 @@ Menu_Frame:
   LSR
   BCS .aleft
   LSR
-  BCC .same                     ; (up: nothing above)
+  BCS .k3
+  JMP .same
+.k3:
   LDX #$FF                      ; down: the first item Quote has
   JSR Menu_NextItem
-  BCC .same
+  BCS .k4
+  JMP .same
+.k4:
   TXA
   ORA #$10
   STA {QMSEL}
-  BNE .moved
+  BEQ .k5
+  JMP .moved
+.k5:
 .aright:
   LDX {QMSEL}
 -
@@ -235,7 +245,9 @@ Menu_Frame:
   BCS .ileft
   LSR
   LSR
-  BCC .same
+  BCS .k6
+  JMP .same
+.k6:
   LDA {QMARM}                   ; up: back to the ARMS row
   STA {QMSEL}
   JMP .moved
@@ -244,7 +256,9 @@ Menu_Frame:
   AND #$0F
   TAX
   JSR Menu_NextItem
-  BCC .same
+  BCS .k7
+  JMP .same
+.k7:
   TXA
   ORA #$10
   STA {QMSEL}
@@ -274,10 +288,14 @@ Menu_Frame:
 .same:
   LDA $A2                       ; E-tanks or lives changed: redraw
   CMP {QMCNT}
-  BNE .changed
+  BEQ .k8
+  JMP .changed
+.k8:
   LDA $A1
   CMP {QMLIV}
-  BNE .changed
+  BEQ .k9
+  JMP .changed
+.k9:
   JMP Menu_Cursor
 
 ; C set if Quote has weapon X (0-8)
