@@ -210,6 +210,7 @@ Agreed with the user:
 - **Boss rewards:** Life Capsules, Arms Barrier (halves EXP lost when hit), Whimsical Star (orbiting stars absorb hits) and Missile Expansions (more missile ammo).
 - **Air Tank is permanent** from the start and can't be removed. MM4 has no drowning, so Quote simply never runs out of air.
 - **Order: weapons first** (Phases 7 → 8), then boss rewards, Booster 2.0, and the menu.
+- **Emulators (2026-10-29):** cynes for exploratory tests only; every verification (feature done, pass/fail, before a ROM goes to the user) runs in Mesen 2.
 
 ## Progress
 - **Phase 7, part 1 (done):** Quote owns all 8 weapon slots from the first stage pick (new game, password or continue).
@@ -219,7 +220,7 @@ Agreed with the user:
 - **Emulator testing (done, 2026-10-28):** `tools/emu.py` plays the ROM headless on the cynes emulator (patched for 1 MB MMC3 by `tools/setup.sh`): scripted pad input, RAM reads, screenshot grids. `tools/test_game.py` boots vanilla and all 8 stages, then checks landing, firing, momentum and jumping. `tools/mesen.py` runs the same routes in Mesen 2 itself (headless on Xvfb); `tools/test_mesen.py` boots all 8 stages on both ROMs in Mesen and checks cynes matches Mesen frame for frame. Feel and sound are still judged by the user.
 
 ## Next moves
-Each step ends with the unit tests plus `tools/test_game.py` passing, screenshots checked, and a ROM sent to the user.
+Each step ends with the unit tests plus `tools/test_mesen.py` (and that step's own checks, in Mesen) passing, screenshots checked, and a ROM sent to the user.
 1. **Boss-room fixture.** A `Game.goto_boss(stage)` helper that pokes MM4's checkpoint/screen RAM (to be found in the disassembly) so tests reach any boss in seconds. Every later step needs this to check damage on all 8 bosses.
 2. **Weakness-free damage.** Patch `$3A8110` so lookups always use the buster table (bank `$20`); make `Quote_ShotDamage` (`$3A82F1`) multiply by the weapon/level's Cave Story damage. Test: every weapon does the same damage to all 8 bosses.
 3. **Multi-hit bullets** (Cave Story bullet "life"): hook the shot delete at `$3A830C` so a bullet survives until its hit count runs out.
