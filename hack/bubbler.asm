@@ -151,7 +151,7 @@ Quote_BubSpawn:
   STA $03C0,y
   STA $03D8,y
   STA $03F0,y
-  LDA #$80
+  LDA #$90                      ; shown, on the map (bit 4: drawn relative to the camera)
   STA $0528,y
   LDA {QLV}
   TAX

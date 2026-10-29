@@ -509,7 +509,7 @@ Quote_SpurBoxes:
   STA $0348,x
   LDA $0378,y
   STA $0378,x
-  LDA #$80
+  LDA #$90
   STA $0528,x
   LDX $0D
   INC $0C
@@ -734,10 +734,10 @@ Quote_SpurSprites:
   STA $0540,y
   STA $0570,y
 +
-  LDA #$80
+  LDA #$90
   LDY $0510,x
   BEQ +
-  LDA #$C0                      ; mirrored unless going left
+  LDA #$D0                      ; mirrored unless going left
 +
   LDY $0F
 .show:

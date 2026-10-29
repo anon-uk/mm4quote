@@ -220,7 +220,7 @@ Quote_MisSpawn:
   STA $03C0,y
   STA $03D8,y
   STA $03F0,y
-  LDA #$80                      ; shown, not mirrored (each way has its own frame)
+  LDA #$90                      ; shown, not mirrored (each way has its own frame), on the map
   STA $0528,y
   LDX {QLV}
   TXA
@@ -706,7 +706,7 @@ Quote_MisBoom:
   STA $0480,x                   ; act_wait
   LDA #$01
   STA $0498,x                   ; Cave Story frame clock (ticks this frame)
-  LDA #$80
+  LDA #$90
   STA $0528,x
   LDA #$26                      ; (Cave Story: sound 44)
   JSR Sound_Play
@@ -721,7 +721,7 @@ Quote_BoomAI:
   STA $0528,x
   RTS
 +
-  LDA #$80
+  LDA #$90
   STA $0528,x
   ; every 3rd act_wait: 2 smoke puffs around a random point
   LDA $0480,x
@@ -766,7 +766,7 @@ Quote_BoomAI:
   STA $0450,y
   STA $0318,y
   STA $0360,y
-  LDA #$80
+  LDA #$90
   STA $0528,y
   LDA $04E0,x
   CMP #$01

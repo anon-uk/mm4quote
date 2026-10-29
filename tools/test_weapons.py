@@ -472,6 +472,19 @@ check("Spur damage: level 3's trail 11, its head 12, 11, ... 1 (its hits left), 
 spai(c)
 check("Spur: out of hits, the head goes (hidden, no hits) and its trail lives on", c.ram[0x300 + s] and not c.ram[0x528 + s] & 0x80)
 
+# every shown weapon object is drawn relative to the camera: $0528 bit 4 (MM4's Obj_Draw
+# treats it as screen-fixed otherwise, so it slid while the screen scrolled; user 2026-10-29)
+def shown_flags(c):
+    return [c.ram[0x528 + s] for s in range(1, 24) if c.ram[0x300 + s] == 2 and c.ram[0x528 + s] & 0x80]
+c = mcpu(2); fire(c); m = shown_flags(c)
+c2 = bcpu(0); bframe(c2, new=0x40, held=0x40); b = shown_flags(c2)
+c3 = blcpu(0); blfire(c3); bl = shown_flags(c3)
+c4 = spcpu(2); c4.sram[0x95] = 1; spframe(c4, 0, 0)
+for _ in range(10): spai(c4)
+sp = shown_flags(c4)
+check("Missile, Bubbler, Blade, Spur objects are on the map (bit 4), not screen-fixed",
+      all(f & 0x10 for f in m + b + bl + sp) and m and b and bl and sp, [hex(f) for f in m + b + bl + sp])
+
 # xkas assembles an undefined label as $0000 without a word: the bank $46 jump table
 # must point at real routines
 tbl = SYM["Quote46_Table"]

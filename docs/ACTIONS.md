@@ -611,3 +611,17 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - verify_bubbler's menu check made deterministic (recharge timer zeroed: Cave Story
   counts it even while full, so "100/100" was legitimate). verify_bossbar pharaoh
   failed once, passed on rerun (MM4 boss randomness).
+
+## Claude: weapon shots slid while the screen scrolled (2026-10-29)
+
+- User report: Missile, Spur, Bubbler and Blade shots looked misplaced while moving;
+  they found it happened when the screen scrolls. Cause: MM4's object draw
+  ($3EDB72) only subtracts the camera when $0528 bit 4 is set; the Cave Story
+  weapons wrote $80/$C0 there (Polar Star / Fireball / Snake copy the player's
+  flags, so they were fine). Every shown $0528 write in missile/bubbler/blade/spur
+  now includes $10 ($90/$D0).
+- New CPU check in tools/test_weapons.py: all shown Missile, Bubbler, Blade and
+  Spur objects have bit 4. Mesen: verify_missile, verify_bubbler, verify_blade,
+  verify_spur, verify_multihit pass; a scroll probe shows OAM X now matching the
+  shots' screen X.
+- For Codex: any new object that should move with the map needs $0528 bit 4.

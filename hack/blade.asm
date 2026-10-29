@@ -141,10 +141,10 @@ Quote_BladeInit:
   STA $0498,y                   ; Cave Story frame clock (ticks at once)
   LDA $03
   STA $0510,y
-  LDA #$80
+  LDA #$90                      ; shown, on the map (bit 4: drawn relative to the camera)
   LDX $03
   BEQ +
-  LDA #$C0                      ; mirrored: Cave Story's right-hand frames
+  LDA #$D0                      ; mirrored: Cave Story's right-hand frames
 +
   STA $0528,y
   RTS
@@ -301,7 +301,7 @@ Quote_KingAI:
   LDA $0480,x
   AND #$01
   BNE +
-  LDA #$80
+  LDA #$90
   ORA $00
   STA $00
 +
