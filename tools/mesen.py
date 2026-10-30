@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MESEN = os.path.join(ROOT, "tools", "mesen", "Mesen")
 LIBSTDCXX = "/usr/lib/x86_64-linux-gnu/libstdc++.so.6"   # Mesen 2.1.1's own clashes at load
 sys.path.insert(0, os.path.dirname(__file__))
-from emu import STAGES, ST_TELEPORT, ST_STAND, BOSS_WALK_LIMIT
+from emu import STAGES, CUT, ST_TELEPORT, ST_STAND, BOSS_WALK_LIMIT
 
 BUTTON = {"a": "a", "b": "b", "select": "select", "start": "start",
           "up": "up", "down": "down", "left": "left", "right": "right"}
@@ -144,6 +144,7 @@ class Run:
         for d in STAGES[name]:
             self.tap(d)
         self.tap("start", after=60).write(0x1F, checkpoint)
+        if stage is None: stage = CUT.get(name)
         if stage is not None:
             self.write(0x22, stage)
         self.until(0x30, ST_TELEPORT, what=f"{name}: teleport")

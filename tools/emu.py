@@ -22,6 +22,11 @@ PAD = {"a": 0x80, "b": 0x40, "select": 0x20, "start": 0x10,   # same bits as MM4
 STAGES = {"ring": ("up", "left"), "dive": ("up",), "skull": ("up", "right"),
           "pharaoh": ("left",), "bright": ("right",),
           "toad": ("down", "left"), "drill": ("down",), "dust": ("down", "right")}
+# Four bosses (user, 2026-10-30): Bright, Ring, Dust and Dive Man are cut and their slots
+# can't be picked. Test fixture: pick Drill's slot, then load the cut stage ($22) before
+# stage init, as for the fortress stages. Their content is still in the ROM.
+CUT = {"bright": 0, "ring": 4, "dust": 5, "dive": 6}
+for _name in CUT: STAGES[_name] = STAGES["drill"]
 ST_TELEPORT, ST_STAND = 0x0A, 0x00          # player state $30
 BOSS_HP = 0xBF
 BOSS_WALK_LIMIT = 3000                       # frames; every stage takes about 550
@@ -80,6 +85,7 @@ class Game:
             self.tap(d)
         self.tap("start", after=60)                   # boss intro screen: stage init hasn't run yet
         self.ram[0x1F] = checkpoint
+        if stage is None: stage = CUT.get(name)
         if stage is not None:
             self.ram[0x22] = stage                    # 8-11 Dr. Cossack, 12+ Dr. Wily
         ok = (self.wait_until(lambda g: g.ram[0x30] == ST_TELEPORT)

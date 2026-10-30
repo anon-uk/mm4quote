@@ -179,6 +179,15 @@ Shovel_RowLo:
 Shovel_NameQueue:               ; PPU address, count - 1, tiles
   db $23, $2D, $05, $92, $87, $8E, $95, $84, $8B   ; row 25, cols 13-18: SHOVEL
   db $23, $4D, $05, $8A, $8D, $88, $86, $87, $93   ; row 26, cols 13-18: KNIGHT
+; the cut bosses' names (blank tile $10, cols as MM4's name cells)
+  db $21, $23, $05, $10, $10, $10, $10, $10, $10   ; Ring (rows 9-10, cols 3-8)
+  db $21, $43, $05, $10, $10, $10, $10, $10, $10
+  db $21, $2D, $05, $10, $10, $10, $10, $10, $10   ; Dive (cols 13-18)
+  db $21, $4D, $05, $10, $10, $10, $10, $10, $10
+  db $22, $37, $05, $10, $10, $10, $10, $10, $10   ; Bright (rows 17-18, cols 23-28)
+  db $22, $57, $05, $10, $10, $10, $10, $10, $10
+  db $23, $37, $05, $10, $10, $10, $10, $10, $10   ; Dust (rows 25-26, cols 23-28)
+  db $23, $57, $05, $10, $10, $10, $10, $10, $10
   db $FF
 incsrc ../hack/gen/shovel_select.asm   ; (last in bank $49: it switches to bank $39)
   warnpc $9E00

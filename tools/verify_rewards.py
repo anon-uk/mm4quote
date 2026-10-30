@@ -1,4 +1,7 @@
-"""Mesen checks of Phase 9 upgrades, real contact damage, menu and boss clear."""
+"""Mesen checks of Phase 9 upgrades, real contact damage, menu and boss clear.
+Four bosses (user, 2026-10-30): Bright/Ring/Dust/Dive are cut (always beaten, not
+selectable), so the cases use Pharaoh Man (stage 3, $A9 bit $08: capsule + missile
+pack, contact damage 4). Reward_Reconcile adds the cut bits $71 to any mask."""
 import os
 import re
 import sys
@@ -19,13 +22,13 @@ def check(name, ok, detail=""):
     fails += not ok
 
 
-# Fixture only: position Quote at the live Bright Man object's collision box.
+# Fixture only: position Quote at the live Pharaoh Man object's collision box.
 # Actual collision, protection, HP, EXP and hurt-state code all run normally.
 mesen.LUA_HEAD = mesen.LUA_HEAD.replace('elseif s[1] == "write" then', r'''
     elseif s[1] == "overlapBoss" then
       local found = false
       for k = 8, 23 do
-        if rd(0x300+k) == 0x8B then
+        if rd(0x300+k) == 0x84 then
           emu.write(0x330, rd(0x330+k), emu.memType.nesDebug)
           emu.write(0x348, rd(0x348+k), emu.memType.nesDebug)
           emu.write(0x378, rd(0x378+k), emu.memType.nesDebug)
@@ -73,7 +76,7 @@ def result(r, name):
 
 
 def stage(mask=0):
-    return Run().start_stage("bright").write(0xA9, mask).wait(3)
+    return Run().start_stage("pharaoh").write(0xA9, mask).wait(3)
 
 
 def verify_menu():
@@ -103,7 +106,7 @@ def verify_menu():
 
 def verify_tank():
     # Spend a tank when base HP is full but the reserve is empty. Repeat when full.
-    r = stage(1).write(0x6073, 0).write(0xA2, 2).tap("start", after=80)
+    r = stage(8).write(0x6073, 0).write(0xA2, 2).tap("start", after=80)
     r.tap("down", after=12).tap("start", after=240).read("refilled", 0xB0, 0x6073, 0xA2)
     # MM4 stays in the menu after refill, with its cursor back on the first arm.
     r.tap("down", after=12).tap("start", after=80).read("stillFull", 0xA2, 0x5F2)
@@ -114,11 +117,11 @@ def verify_tank():
 
 
 def verify_contact():
-    # Bright Man contact damage is 8. Give no artificial invulnerability or damage
+    # Pharaoh Man contact damage is 4. Give no artificial invulnerability or damage
     # modification; move Quote onto his live object once per frame until hurt.
-    for mask, reserve, stars, hp, exp, left in ((0, 0, 0, 20, 2, 0), (1, 4, 0, 24, 2, 0),
-                                               (128, 0, 0, 20, 6, 0), (4, 0, 3, 28, 10, 2)):
-        r = Run().goto_boss("bright").write(0xA9, mask).wait(3)
+    for mask, reserve, stars, hp, exp, left in ((0, 0, 0, 24, 6, 0), (8, 4, 0, 28, 6, 0),
+                                               (128, 0, 0, 24, 8, 0), (4, 0, 3, 28, 10, 2)):
+        r = Run().goto_boss("pharaoh").write(0xA9, mask).wait(3)
         for a, value in ((0xB0, 0x9C), (0x6073, reserve), (0x6076, stars), (0x6005, 2),
                          (0x6030, 2), (0x6006, 10), (0x6040, 10), (0x3C, 0)):
             r.write(a, value)
@@ -135,23 +138,23 @@ def verify_contact():
 
 
 def verify_clear():
-    # Defeat Bright Man in his actual boss room; the existing clear sequence must
-    # award the capsule, show its name and return to stage select without a new gun.
-    r = Run().goto_boss("bright")
+    # Defeat Pharaoh Man in his actual boss room; the existing clear sequence must
+    # award the capsule and missile pack, show both names and return to stage select.
+    r = Run().goto_boss("pharaoh")
     r.steps.append('{"weakenBoss"}')
-    for f in range(480):
+    for f in range(600):                # jump and fire: he stands on the raised floor
         r.write(0xB0, 0x9C)
-        r.hold(1, "b") if f % 12 < 2 else r.wait(1)
-    r.until(0xA9, 1, limit=1800, what="Bright Man clear").wait(520)
+        r.hold(1, *(["a"] if f % 40 < 16 else []) + (["b"] if f % 6 < 2 else []))
+    r.until(0xA9, 0x79, limit=1800, what="Pharaoh Man clear").wait(520)
     r.read("reward", 0xA9, 0x6072, 0x6073, 0x6075).snap("life-capsule-reward")
     r.chr("rewardChr", 0x1000, 0x1FFF)
     r.read("rewardOam", *range(0x200, 0x300)).read("rewardPalette", 0x611, 0x612, 0x613)
     r.wait(800).read("progress", 0xA9, 0x6072, 0x6075)
     r.snap("before-stage-selection")
     r.tap("start",after=180).snap("stage-selection")
-    # Cleared stages cannot be selected again in MM4. Leave Bright's square and
-    # choose an unbeaten stage, so this exercises the actual stage-pick save.
-    r.tap("left",after=12).tap("up",after=12).tap("start",after=400)
+    # Leave Pharaoh's square for Toad's (below) and pick it, so this exercises the
+    # actual stage-pick save.
+    r.tap("down",after=12).tap("start",after=400)
     r.read("saved",0x6010,0x6013,0x6080,0x6081)
     r.write(0xA9,0).write(0x6073,0)
     r.steps.append('{"resetFixture"}')
@@ -166,10 +169,10 @@ def verify_clear():
     check("reward portrait renders without exceeding eight sprites on any scanline",
           bool(pieces) and all(sum(y <= scan < y + 8 for y, t, a, x in pieces) <= 8 for scan in range(240)))
     check("reward portrait keeps Quote's red and white palette", res.reads.get("rewardPalette") == [15,48,22], res.reads.get("rewardPalette"))
-    check("Bright Man grants one +4 capsule", res.reads.get("reward") == [1, 4, 4, 10], res.reads.get("reward"))
-    check("reward sequence preserves progress and does not duplicate upgrades", res.reads.get("progress") == [1, 4, 10], res.reads.get("progress"))
-    check("stage selection auto-saves the earned capsule",res.reads.get("saved")==[1,1,0xD9,4],res.reads.get("saved"))
-    check("reset and title CONTINUE restore the earned capsule",res.reads.get("continued")==[1,4,4,10],res.reads.get("continued"))
+    check("Pharaoh Man grants a +4 capsule and a +5 missile pack", res.reads.get("reward") == [0x79, 4, 4, 15], res.reads.get("reward"))
+    check("reward sequence preserves progress and does not duplicate upgrades", res.reads.get("progress") == [0x79, 4, 15], res.reads.get("progress"))
+    check("stage selection auto-saves the earned rewards",res.reads.get("saved")==[1,0x79,0xD9,4],res.reads.get("saved"))
+    check("reset and title CONTINUE restore the earned rewards",res.reads.get("continued")==[0x79,4,4,15],res.reads.get("continued"))
     res.save_grid("build/shots/rewards_boss_clear.png", cols=1)
 
 
@@ -195,7 +198,7 @@ def verify_pickups():
 
 
 def verify_death():
-    r = Run().goto_boss("bright").write(0xA9,1).wait(3)
+    r = Run().goto_boss("pharaoh").write(0xA9,8).wait(3)
     r.write(0xB0,0x81).write(0x6073,2).write(0x3C,0)
     for _ in range(8):
         r.steps.append('{"overlapBoss"}')
@@ -203,7 +206,7 @@ def verify_death():
     r.read("dead",0x30,0x6073).wait(700).read("respawn",0xB0,0x6072,0x6073,0x6075).snap("respawn")
     res = result(r,"reserve fatal hit and respawn")
     check("a fatal hit exhausts reserve and enters MM4's death state",res.reads.get("dead")==[7,0],res.reads.get("dead"))
-    check("respawn restores base and earned reserve capacity",res.reads.get("respawn")==[0x9C,4,4,10],res.reads.get("respawn"))
+    check("respawn restores base and earned reserve capacity",res.reads.get("respawn")==[0x9C,4,4,15],res.reads.get("respawn"))
     res.save_grid("build/shots/rewards_respawn.png",cols=1)
 
 
