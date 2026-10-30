@@ -1199,3 +1199,6 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   corrected route data, generator, tests and notes; raw probes/ROMs stay ignored.
   Remaining work includes whole-stage controller traversal, reverse travel, normal
   enemies and further art fidelity. These segment checks do not claim completion.
+- User now explicitly requested continuing until the full stage is complete.
+  Synced clean main005e71c. Continuing the existing claim across milestones;
+  next establish opening-to-boss controller traversal before normal enemy layout.
