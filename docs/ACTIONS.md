@@ -974,3 +974,18 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   plants 12, scenery 83 = 225 of 256 before overlap. Preview: docs/plains_preview.png.
 - Next: decode the rest of MM4's stage format ($B530 rooms, $B540 checkpoints, palettes,
   scroll), then author the route by hand from this tile vocabulary. No ROM change yet.
+
+## Claude: Plains stage, fidelity pass (2026-10-30)
+- User: the NES version must be closer to the original (missing tiles/background elements;
+  the two tree types didn't blend).
+- tools/plains_scenery.py: outdoor scenery rebuilt from the real art: the opening's big
+  pine and a far teal pine cut from the map and rebuilt as repeating tiers on the 8-px grid,
+  the Tower of Fate, far hills/forest floor, haze, a 256-px cloud band; layered like the
+  original (near pines in front, teal pines/tower behind). Error-minimising tile merge
+  (greedy k-medoids on rendered colour); 397 -> 200 tiles for two scenery screens.
+- Caves/terrain: converting the map pixels directly to the cave palettes and merging keeps
+  waterfalls, rock walls, ledges (278 -> 176 tiles for two cave regions).
+- Consequence: about 380 BG tiles overall, so two BG sets (outdoor / cave) sharing the
+  dirt/grass terrain. Plan: swap at vertical room transitions (MM4 scrolls 2 px/frame, 120
+  frames; the swap is scheduled row by row as the old rows leave), checkpoints pick the set
+  natively ($47 gfx set at $C8A7). Preview: docs/plains_preview.png. No ROM change yet.
