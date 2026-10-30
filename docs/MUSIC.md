@@ -34,7 +34,7 @@ Pitch: squares play MIDI = 12 × octave + p + 23, the triangle an octave lower, 
 
 # Strike the Earth! (Drill Man's stage, track $03)
 
-Source: `tools/strike_the_earth.py` (transcription + encoder) from the user's Shovel Knight NSF, track 4 (not committed; `SHOVEL_NSF=<nsf> python3 -I tools/strike_the_earth.py` regenerates `hack/gen/music_ste.asm`, otherwise the committed file is kept). Listen: `python3 -I tools/apu_render.py 03 100 build/audio/strike_the_earth.wav` (MM4's driver on the 6502 interpreter, rough mixer).
+Source: `tools/strike_the_earth.py` (transcription + encoder) from the user's Shovel Knight NSF, track 4 (not committed; `SHOVEL_NSF=<nsf> python3 -I tools/strike_the_earth.py` regenerates `hack/gen/music_ste.asm`, otherwise the committed file is kept). Listen: `python3 -I tools/apu_render.py 03 100 build/audio/strike_the_earth.wav build/mm4quote.nes` (the ROM argument matters: the default is vanilla) (MM4's driver on the 6502 interpreter, rough mixer).
 
 - The NSF's 2A03 parts map one-to-one: pulse 1 lead, pulse 2 harmony, triangle bass, noise drums; its VRC6 voices (pads, saw bass/chords, slides) are left out. Grid: a 16th = 5 frames (180 BPM) = 6 driver ticks, tempo `$01.33`. 8-bar intro once, then the 64-bar loop (measured: the NSF repeats after 5120 frames).
 - Per 16th, the pitch is the median of its frames (vibrato does not split notes); the NSF's software echo and decays extend notes; a volume jump re-strikes. Two pulse volumes (15/9), NSF duty kept, instrument `$10`.
