@@ -31,6 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
+| Misery stage reskin | Codex | 2026-10-30 | tools/misery_stage.py, hack/gen/misery_stage.asm, build.sh, hack/main.asm, stage verification and notes | open |
 | Spur/Bubbler handoff failures | Codex | 2026-10-30 | tools/verify_spur.py, tools/verify_bubbler.py, docs/HANDOFF_GPT.md | done; publication approved |
 | Record user intro premise | Codex | 2026-10-29 EDT | docs/INTRO_STORY.md, PLAN.md, docs/ACTIONS.md | done; documentation only |
 | Source-based Shovel Knight portrait conversion | Codex | 2026-10-29 EDT | tools/shovel_portrait.py, docs/SHOVEL_KNIGHT.md, docs/ACTIONS.md | done; actual CHR preview; ROM scene integration pending |
@@ -1386,3 +1387,7 @@ Not started:
 - Updated HANDOFF_GPT.md to replace the mistaken speed interpretation and explain the resolved test fixtures; gameplay, incomplete stage traversal, pending intro/music/stage work and Mario/Samus design approvals remain unchanged. Core test_mesen rerun is in progress.
 - Final core test_mesen exits 0: all 16 vanilla/hack stage-landing checks and the 85-frame cross-emulator comparison pass. Vanilla checksum and git diff --check pass. Review confirms only the two verification scripts and two handoff documents changed; ROM SHA1 stays 3f890a3db6ac54f72536f5b8bbaf78562ab81303. Saving the reviewed fixes in a local commit; no remote publication performed.
 - User explicitly approved publishing the two commits to main. Fetch found three newer documentation-only commits through 2a769f4. Rebased locally, preserving both sets of action-log entries and the new PROCESS.md. Verified the two test scripts are byte-identical to validated commit 6acae1f; no runtime retest needed for documentation-only integration. Updated current status notes and publishing via a normal non-force push.
+
+## Codex: Misery stage (2026-10-30)
+
+- User requested work on Toad Man/Misery’s stage. Synced clean main at 669549e. Taking this explicit request as approval to develop the documented Toad-slot Cave Story reskin, preserving native route/checkpoints/hazards and Misery’s boss pipeline. Beginning with CSE2 Grasstown (PrtWeed.pbm) source art and MM4 stage-1 data; no boss fight changes planned.
