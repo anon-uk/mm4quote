@@ -243,7 +243,8 @@ Agreed with the user:
   2. **Misery** (Cave Story): behaviour from the CSE2 decompilation already in the repo, `CSE2/src/NpcAct240.cpp` (ActNpc247 "Misery (boss)", plus her vanishing, energy shot, lightning ball and lightning NPCs); sprites from CSE2's data.
   3. **Mario** (Super Mario Bros. 3): reference disassembly https://github.com/captainsouthbird/smb3.
   4. **Samus** (Metroid): reference = the user's commented Metroid source zip (Dirty McDingus disassembly, Ophis syntax; pages Brinstar/Norfair/Kraid/Ridley/Tourian/engine/graphics/defines). Kept out of git (third-party source), like the Shovel Knight sheet.
-- Open (asked 2026-10-30): which 4 MM4 slots/stages host them and whether each stage is reskinned to the boss's home world, what happens to the 4 cut stages and the Cossack/Wily fortresses, and how the 8 Phase 9 rewards are redistributed over 4 bosses.
+- **Answers (user, 2026-10-30):** each boss's stage is an MM4 stage layout reskinned as the boss's home world (as Drill -> Plains of Passage); Claude picks the MM4 stages by fit and shows the user before building; the Cossack and Wily fortresses stay as they are for now (their refights only include the 4 kept bosses); the 8 Phase 9 rewards are kept, 2 per boss.
+- **Proposed stage fit (awaiting user OK):** Misery -> Toad Man (rain; Cave Story's Grasstown), Mario -> Pharaoh Man (SMB3 World 2 Desert Land), Samus -> Skull Man (dark alien caverns; Brinstar/Ridley's hideout). The cut slots: Bright, Ring, Dust, Dive.
 - Unchanged: reference sources (Metroid source, SMB3 disassembly, Shovel Knight art) are read for behaviour/graphics; only our own conversions are committed. Every new boss gets CPU tests and a Mesen verify script, like Shovel Knight.
 
 ## Decisions (2026-10-29)
