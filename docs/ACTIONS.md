@@ -1323,3 +1323,4 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - User asked about removing 4 bosses for space: advised against (44 empty banks; the
   limits are per-stage tiles/metatiles/screens, unchanged by removing stages). Pending
   user decision. Stage-select name/portrait for Shovel Knight still not done.
+- User clarified the project rule: the goal is an extensive ROM hack (MM4 content may be changed or cut; the game must stay playable). CLAUDE.md updated.
