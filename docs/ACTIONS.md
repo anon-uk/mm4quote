@@ -963,3 +963,14 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   docs/PLAINS_STAGE.md; preview tool tools/plains_preview.py. A straight pixel conversion
   can't fit (550-1,755 tiles per 1024 px vs 256); rebuilding as an NES-style tileset on the
   map's layout. No ROM change yet.
+
+## Claude: Plains stage, art preview (2026-10-30)
+- User: dig piles and other objects may go; focus on functional art and a functional stage.
+- tools/plains2chr.py: classifies the map's 16x16 cells against the tileset's terrain kit
+  (rows 13-16), derives collision, and renders an NES version: 4 BG palettes, caves black,
+  outdoor air as static scenery (cloud/gradient bands + a generated 32x64 pine drawn green
+  near / teal far on a far-forest band). Rare kit cells are merged into the nearest kept one.
+- Tile budget (8x8, one BG set for the whole stage incl. boss): terrain 100, cave 30,
+  plants 12, scenery 83 = 225 of 256 before overlap. Preview: docs/plains_preview.png.
+- Next: decode the rest of MM4's stage format ($B530 rooms, $B540 checkpoints, palettes,
+  scroll), then author the route by hand from this tile vocabulary. No ROM change yet.
