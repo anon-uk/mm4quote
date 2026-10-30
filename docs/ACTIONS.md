@@ -1324,3 +1324,4 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   limits are per-stage tiles/metatiles/screens, unchanged by removing stages). Pending
   user decision. Stage-select name/portrait for Shovel Knight still not done.
 - User clarified the project rule: the goal is an extensive ROM hack (MM4 content may be changed or cut; the game must stay playable). CLAUDE.md updated.
+- User: cut the game to 4 bosses: Shovel Knight, Misery (Cave Story, CSE2 decomp), Mario (SMB3, captainsouthbird/smb3), Samus (Metroid; user's source zip, extracted to scratchpad only, not committed). Noted in PLAN.md 'Decisions (2026-10-30)'; slot/stage/reward questions asked. Nothing implemented yet.

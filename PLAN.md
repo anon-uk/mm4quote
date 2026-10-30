@@ -236,6 +236,16 @@ Agreed with the user:
 - **Rush Coil / Rush Jet sections** remain reachable with Booster 2.0, with the agreed Cossack 2 exception: native Rush Jet reskinned as flying Balrog.
 - **Every boss** can be beaten with any weapon.
 
+## Decisions (2026-10-30)
+- **Project goal (user):** an extensive ROM hack. MM4 content may be changed or cut; the game must stay playable start to finish.
+- **Four bosses only (user):** the stage select is cut from 8 robot masters to 4 guest bosses:
+  1. **Shovel Knight** (Shovel Knight): in progress, Drill Man's slot, stage = Drill Man's layout in Plains of Passage art (`tools/drill_reskin.py`, `hack/shovel.asm`).
+  2. **Misery** (Cave Story): behaviour from the CSE2 decompilation already in the repo, `CSE2/src/NpcAct240.cpp` (ActNpc247 "Misery (boss)", plus her vanishing, energy shot, lightning ball and lightning NPCs); sprites from CSE2's data.
+  3. **Mario** (Super Mario Bros. 3): reference disassembly https://github.com/captainsouthbird/smb3.
+  4. **Samus** (Metroid): reference = the user's commented Metroid source zip (Dirty McDingus disassembly, Ophis syntax; pages Brinstar/Norfair/Kraid/Ridley/Tourian/engine/graphics/defines). Kept out of git (third-party source), like the Shovel Knight sheet.
+- Open (asked 2026-10-30): which 4 MM4 slots/stages host them and whether each stage is reskinned to the boss's home world, what happens to the 4 cut stages and the Cossack/Wily fortresses, and how the 8 Phase 9 rewards are redistributed over 4 bosses.
+- Unchanged: reference sources (Metroid source, SMB3 disassembly, Shovel Knight art) are read for behaviour/graphics; only our own conversions are committed. Every new boss gets CPU tests and a Mesen verify script, like Shovel Knight.
+
 ## Decisions (2026-10-29)
 - **Eddie -> Curly (user):** MM4's item robot (enemy $31, object type $42) shows Cave Story's Curly (NpcRegu.pbm) with his behaviour unchanged. Colours option B (`docs/curly_preview.png`): hair and face in Quote's face palette, outfit in Quote's body palette (red with the Polar Star, follows the weapon).
 - **Booster 2.0 (user):** passive from the start (Cave Story's: A again in mid-air + a direction). Rush Coil and Rush Jet leave the menu; Rush Marine, Wire and Balloon stay. In Dr. Cossack stage 2's Rush Jet section (reportedly the one place MM4 requires Rush) Quote rides Balrog instead (user, 2026-10-29: as Cave Story's ending): MM4's Rush Jet flight with Balrog's sprite (Cave Story's ending frames, NES palette E: black, white, orange; `docs/balrog_preview.png`); the Booster's fuel is normal everywhere.
