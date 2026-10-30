@@ -21,6 +21,21 @@ the middle checkpoint. It does not claim a controller-only traversal from start.
 `verify_shovel.py moves` derives its expected arena page from the route.
 Full route traversal, reverse transitions and stage enemy placement remain open.
 
+### Cave/cliff climb corrections
+
+The E shaft is stored bottom-to-top (`E1`, then `E0`), matching MM4's upward
+room screen numbering. Lower entry ladder column10 aligns with D's exit; the
+upper screen uses column2 continuously and aligns with F's arrival. The crossing
+platform spans the waterfall so Quote can walk between ladder columns safely.
+The F exit and G shaft use column12: the old column5 exit kept the camera short
+of the room endpoint, preventing the climb transition.
+
+Run `python3 -I tools/verify_plains_climbs.py` for checkpoint-fixture route tests:
+lower-cave entry through E to F, E's platform crossing and cave-to-outdoor CHR
+restore, and F through G to H. Positions are supplied at the starting ladders;
+subsequent route movement is controller-only. These remain bounded segment checks,
+not a full-stage playthrough. Normal enemy placement remains pending.
+
 User: close recreation of Shovel Knight's Plains of Passage replacing stage 2, from
 `assets/plains/` (see `docs/HANDOFF_CLAUDE_STAGE.md`). Decisions (2026-10-29):
 - **Scope:** "Take creative liberties and keep what you think should stay and trim off

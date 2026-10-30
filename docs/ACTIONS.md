@@ -1174,3 +1174,28 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   existing Mesen fall verification, authored shafts/ladder exits and stage notes.
   Continuing the open stage claim; first inspect ladder alignment across E/F/G
   transitions before normal enemy placement.
+- Claim continuation b528ebb pushed. Compared shaft boundaries: D exit10 did not
+  match E's incoming ladder, E screen boundaries differed2/10, E top3 differed
+  from F arrival2. Native upward rooms increment absolute screen, so E's route
+  order also needed bottom E1 then top E0. Reauthored those ladders and retained
+  an internal platform crossing. First exploration exposed a waterfall gap in
+  that platform; bridged it to prevent falling while changing ladder columns.
+- Explored F exit with an ignored native checkpoint fixture: old column5 lies
+  left of the camera midpoint, causing relative counter to retreat before Quote
+  climbs. Moved F exit and G ladder to column12, matching H's entry. Exploration
+  then reached G and H through controller Up input.
+- Added tools/verify_plains_climbs.py: isolated ignored ROM fixtures patch native
+  checkpoint data and, for cave starts only, symbolic Plains_StartStub's initial
+  room and initial CHR source. Production checkpoint logic is unchanged. Initial
+  position/counters are fixtures; subsequent movement uses Up/Left inputs, with
+  HP unmodified. Cave crossing and cliff climb pass in Mesen, as does exact outdoor
+  CHR restoration. Extending lower-cave entry and fall/checkpoint regressions next.
+- Built SHA1 6e5fd1e7a70f299bc13943ac5f6be664c264956a. Full38-screen static audit
+  remains REVIEW for source art, with binary consistency checked separately.
+  No enemy placement before these route checks complete; no full-playthrough claim.
+- Final checks pass:8 Mesen climb checks (including D-entry through E/F),4 existing
+  fall/checkpoint checks and15 art-checker tests. Full38-screen decoded ROM agrees
+  with generated pixels and collision exactly. Whitespace check passes. Saving
+  corrected route data, generator, tests and notes; raw probes/ROMs stay ignored.
+  Remaining work includes whole-stage controller traversal, reverse travel, normal
+  enemies and further art fidelity. These segment checks do not claim completion.
