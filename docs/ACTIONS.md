@@ -1280,3 +1280,11 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - User: "Go back to work now". Synced main 5319135 (Codex's art checker, route fixes,
   enemies, known issues). Taking the Plains stage claim back from Codex, starting with
   the screen-16 lower-cave traversal blocker in docs/PLAINS_KNOWN_ISSUES.md.
+- User chose to reskin Drill Man's own stage (light edits) instead of the map-faithful
+  route, after the tile-merging/missing-tile problems. Not started yet.
+- Shovel Knight preview ROM for the user: current build (ed94274) with a preview-only
+  patch, stage start LDA $1F -> LDA #$02 at $3EC558 (and the $7E mirror), so every stage
+  starts (and respawns) at its boss checkpoint. Not committed. Mesen: verify_shovel.py
+  all passed (movement, weapons 0/4/5/6/7/10/11 damage and defeat with reward); preview
+  ROM itself lands in the corridor (screen 36) and reaches the arena, boss bar 28.
+  Music is still Drill Man's theme (Strike the Earth not arranged yet).
