@@ -38,7 +38,7 @@ for label, page, room, cave in [('cave', 21, 4, True), ('cave-entry', 20, 3, Tru
     path.write_bytes(data)
     try:
         r = Run(str(path)).start_stage('drill', checkpoint=1)
-        r.write(0x2E, 0 if room == 4 else 4)
+        r.write(0x2E, 0 if room == 4 else 5)
         r.write(0x330, 168 if cave else 200).write(0x378, 192 if room == 4 else 80)
         if cave:
             r.hold(150 if room == 4 else 360, 'up').read('platform', 0x330, 0x378, 0x30)

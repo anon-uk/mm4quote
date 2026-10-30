@@ -1202,3 +1202,62 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - User now explicitly requested continuing until the full stage is complete.
   Synced clean main005e71c. Continuing the existing claim across milestones;
   next establish opening-to-boss controller traversal before normal enemy layout.
+- Started ignored cynes route search from normal opening, using save/load only
+  to explore controller sequences. No RAM position/health overrides in this search.
+  Inputs will be replayed fresh in Mesen before any pass claim. Opening reaches
+  room B with113 twelve-frame input segments; remaining sections still searching.
+- Drafted19 native enemy placements on collision-validated broad landings:16 Met
+  guards outdoors and3 native cave fliers. Kept all arrivals/exits/shafts/checkpoints/
+  doors and opening screen clear. Selected matching native sprite groups for the
+  affected outdoor/cave rooms. Saved old unpopulated terrain ROM as ignored baseline;
+  building populated version for graphics/encounter inspection while search uses
+  its already-loaded frozen terrain baseline. No populated-stage pass claimed.
+- Full traversal exposed an incorrect earlier length correction: B clamped at
+  absolute screen11 with relative2, preventing actual screen12. The bounded fall
+  fixture had supplied relative2 on page12, masking that regression. Restored
+  len(wins)-1 lengths and original middle checkpoint23; corrected fixtures to
+  relative3 on B3 and relative5 on D/F exits. Disclosed this finding to the user.
+  Earlier segment passes remain historical fixture results, not full-route proof.
+- Native enemy inspection in Mesen confirms spawn00 is a helicopter Met (object10),
+  not a stationary ground Met. Guards correctly draw/attack on the populated build;
+  initial controller pass takes real contact damage without HP overrides. Update
+  enemy description accordingly. No ROM released.
+- Added controller-route search tool using save/load only for exploration and
+  exporting pad inputs for fresh Mesen replay. Search includes firing and health
+  state, and explicit cave platform waypoint. Source terrain search found opening
+  route but final populated ROM requires its own replay/search after length fix.
+- Further natural-camera trace found the actual drop issue: B's incoming ladder
+  anchors the player at screenX216. Falling before passing that anchor leaves
+  camera relative2 even on physical page12. Moved B3 opening to columns14-15 and
+  widened C0 entrance/upper shaft. A real controller-only Mesen run then reaches
+  roomD through A/B/C. Updated fall fixture X232, relative3; room lengths remain
+  len(wins)-1 and mid-checkpoint23, not the earlier shortened-table workaround.
+- Added three large-health pickups (B11,D19,H34) through unused map spawn88 ->
+  native C1/animation1A. Verified no vanilla stage uses88. Added7 compiled-layout
+  checks for lengths, checkpoint origin, camera-safe drop, ladder joins/platform,
+  population safety and native health mapping. All7 pass on the wrap-up build.
+- Fixed-input replay/search was inconsistent across exploratory runs. Added direct
+  reactive controller diagnostics in Mesen with no health/position/ammo/progress
+  RAM writes. Fresh ROM filenames isolate existing saves. Live Mesen runs reach
+  rooms0..3, but stall around screen16/X91 during cave ledge/Booster movement.
+  Collision-read tracing saw row0 probes while the rendered player appeared lower;
+  probe owner and playerY highbyte need further investigation. No root cause proven.
+- Archived search and fixed-input replay prototypes under ignored build/ rather
+  than adopting them as passing tests. tools/drive_plains.py remains a diagnostic
+  that reports BLOCKED/exit1 on the unresolved route. Includes optional read-only
+  collision trace; no controller-run success or whole-stage clear is claimed.
+- Tried an experimental screen-ceiling collision cap to investigate above-screen
+  Booster behaviour, then removed it on the user's wrap-up instruction before
+  verifying or committing it. Rebuilt restored checkpoint: SHA1
+  8e07e00c7f567e0edb7a48e90e3a940478095594. Stop adding features; finish targeted
+  tests and document known issues. Added docs/PLAINS_KNOWN_ISSUES.md with blocker,
+  reproducible diagnostics, unverified areas, and pending music/portrait integration.
+- Final wrap validation:443 CPU,7 compiled-layout,15 art-checker tests pass;
+  Mesen fall4, climbs8 and boss movement12 pass. Full38-screen static audit has
+  zero generated/ROM pixel or collision differences; source art stays REVIEW.
+  Full-route Mesen diagnostic is still BLOCKED, not a passing release check.
+- Updated CLAUDE.md and stage notes so the next worker reads the blocker first.
+  Python compilation and whitespace checks pass. Saving current work as explicitly
+  unfinished; no experimental ceiling change, source uploads, generated captures,
+  prototype search/replay tools, or ROMs committed. User asked to wrap up, so pause
+  feature work after pushing this checkpoint and report the screen16 limitation.

@@ -86,14 +86,14 @@ def door_art():
 # hand-made screens (shafts between the map's bands) and edits to map screens:
 # rows of 16 cells, see apply_edits
 SHAFTS = {
-    "C0": ["######....######",
-           "######....######",
-           "#####......#####",
-           "####...ww...####",
-           "###....ww....###",
-           "##.....ww.....##",
-           "##.....ww.....##",
-           "##.....ww...####",
+    "C0": ["############....",
+           "############....",
+           "##########......",
+           "########........",
+           "#######.........",
+           "######..........",
+           "######..........",
+           "######..........",
            "##.....ww.....##",
            "###....ww.....##",
            "####...ww.....##",
@@ -173,7 +173,7 @@ EDITS = {
     (1, 0): {13: "             H #", 14: "             H #"},         # B: ... arriving
     (5, 0): {13: "##H#", 14: "##H#"},                           # F: up from the climb (col 2)
     (1, 2): {10: "  ####"},                                     # B: a ledge over the spikes
-    (1, 3): {13: "      ....", 14: "      ...."},                 # B: a hole down to the waterfall
+    (1, 3): {13: "##############..", 14: "##############.."},                 # B: a hole down to the waterfall
     (3, 0): {0: "      ......", 1: "      ......"},             # D: the drop arrives
     (3, 5): V(10, range(12)),                                    # D: ladder up to the climb
     (5, 5): V(12, range(14)),                                     # F: ladder up to the cliff
@@ -616,18 +616,16 @@ def emit(screens, asm_path, chr_path):
     # shared tables (bank $22; copied to $51 after assembly)
     rooms, sets = [], []
     for flags, tset, wins in ROUTE:
-        # Horizontal rooms reached vertically spend their first screen on arrival.
-        # CE8B advances the absolute screen but leaves relative counter $2E at zero.
-        arrival = bool(flags & 0x20 and flags & 0xC0)
-        rooms.append(flags | (len(wins) - 1 - arrival)); sets.append(tset)
+        rooms.append(flags | (len(wins) - 1)); sets.append(tset)
     first_cave = sets.index("cave")
     n_cave = sum(1 for t in sets if t == "cave")
     assert all(t == "cave" for t in sets[first_cave:first_cave + n_cave])
     pal_room = [0 if i == 0 else (PAL_CAVE if t == "cave" else PAL_OUT2) for i, t in enumerate(sets)]
-    ROOM_SPR = [0x3E, 0x3E, 0x48, 0x12, 0x4C, 0x10, 0x4C, 0x12, 0x00, 0x2B]
+    ROOM_SPR = [0x3E, 0x3E, 0x48, 0x12, 0x12, 0x3E, 0x4C, 0x3E, 0x00, 0x2B]
     L += ["", "bank $22", "org $B100"]
     boss = len(screens) - 1
-    ens = [(boss, 216, 0, 0x79)]                        # the boss, where MM4 has it
+    ens = stage_enemies(screens) + [(boss, 216, 0, 0x79)]
+    assert len(ens) < 128
     xs = [e[0] for e in ens] + [0xFF] * (128 - len(ens))
     L.append("; enemies: screen, x, y, id ($B100/$B180/$B200/$B280); Shovel Knight in the arena")
     db(L, xs); db(L, [e[1] for e in ens] + [0xFF] * (128 - len(ens)))
@@ -643,14 +641,50 @@ def emit(screens, asm_path, chr_path):
     L += ["", "bank $28", "org $B92A", f"  db ${CHR_BANK:02X}, $10, $80, $00"]
     # checkpoints: 1 = the upper plains (F), 2 = the boss corridor (as MM4)
     starts = np.cumsum([0] + [len(w) for _, _, w in ROUTE])
-    cp1_room = 5; cp1 = int(starts[cp1_room]) + 1; cp2_room = len(ROUTE) - 2; cp2 = int(starts[cp2_room])
+    cp1_room = 5; cp1 = int(starts[cp1_room]); cp2_room = len(ROUTE) - 2; cp2 = int(starts[cp2_room])
     L += ["", "bank $3E", "org $C88F", f"  db ${cp1:02X}, ${cp2:02X}",
           "org $C8BB", f"  db ${cp1:02X}, ${cp1_room:02X}, $43, ${PAL_OUT:02X}, ${cp2:02X}, ${cp2_room:02X}, $00, ${PAL_OUT:02X}"]
     L += ["", f"define PLAINS_CAVE0 ${first_cave:02X}", f"define PLAINS_NCAVE ${n_cave:02X}",
           f"define PLAINS_CAVEBANK ${CAVE_BANK:02X}", f"define PLAINS_CHRBANK ${CHR_BANK:02X}"]
     L += ["", f"bank ${CHR_BANK:02X}", "org $8000", "; background tiles: outdoor set $8000, cave set $9000"]
     db(L, list(chr_))
+    # Unused native map-spawn slot88: permanent large health using native C1.
+    # This slot was empty in vanilla; no other map is redirected.
+    L += ["", "bank $38", "org $8297", "  db $C1", "org $83B7", "  db $1A"]
     open(asm_path, "w").write("\n".join(L) + "\n")
+
+
+def stage_enemies(screens):
+    """Native helicopter Met guards over broad landings, cave fliers in open waterfall rooms.
+
+    Exclude spawn/checkpoint, narrow shafts, arrival screens, exit ladders and doors.
+    Pick terrain sites before art reduction; collision is preserved by block merging.
+    """
+    safe = {0, 8, 9, 12, 13, 14, 20, 21, 22, 23, 28, 29, 30, 35, 36, 37}
+    enemies = []
+    for i, screen in enumerate(screens):
+        if i in safe:
+            continue
+        cells = screen['coll']
+        sites = []
+        for row in range(5, 14):
+            for col in range(4, 13):
+                if all(cells[row, c] == '#' and cells[row - 1, c] == '.' and
+                       cells[row - 2, c] == '.' for c in range(col - 1, col + 2)):
+                    sites.append((abs(col - 8), -row, col * 16 + 8, row * 16 - 16))
+        if not sites:
+            continue
+        _, _, x, y = min(sites)
+        if screen['set'] == 'cave':
+            if i % 2:
+                enemies.append((i, x, y - 24, 0x30))
+        else:
+            enemies.append((i, x, y, 0x00))
+        if i in (11, 19, 34):
+            # Large health, placed after the local encounter on a safe landing.
+            _, _, hx, hy = min(sites, key=lambda v: (v[1], -v[2]))
+            enemies.append((i, hx, hy + 8, 0x88))
+    return sorted(enemies)
 
 if __name__ == "__main__":
     if sys.argv[1] == "emit":

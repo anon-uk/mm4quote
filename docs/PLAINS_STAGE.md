@@ -1,12 +1,18 @@
 # Plains of Passage as Drill Man's stage (stage 2) - Claude
 
+Current wrap-up status: **unfinished**. See `docs/PLAINS_KNOWN_ISSUES.md` for the
+screen16 cave traversal stall, corrected room-counter assumptions, final build
+identity and verification limits. Enemy/pickup placement is now authored; a full
+opening-to-clear playthrough is still required.
+
 ## Codex continuation (user approved, 2026-10-29 EDT)
 
-Current generator builds 38 screens; the older topology notes below are research
-history. Horizontal rooms entered vertically exclude the arrival screen from
-their relative length: MM4 advances the absolute screen at CE8B without advancing
-the relative counter. B therefore emits A2, D emits 64, F/H emit A4. The middle
-checkpoint starts at screen 24, after F's arrival shaft. Boss arena remains 37.
+Current generator builds 38 screens. Room lengths are `len(wins)-1`, including
+vertical arrival screens. Full-opening replay exposed that subtracting the arrival
+screen clamps scrolling before the last screen; that earlier correction and its
+counter fixtures were wrong. CE8B advances the draw cursor $2A, not the camera $F9.
+B emits A3, D emits65, F/H emitA5. The middle checkpoint starts at screen23 and
+uses the same relative origin as a normal F arrival. Boss arena remains37.
 
 Scenery now uses the full 96-pixel clean tileset sky, places the tower at source
 height on the second alternating screen, and excludes foreground tree colours
@@ -16,10 +22,10 @@ Opening diagnostics: `build/plains-continuation-art/index.html`. Source-referenc
 differences still require review; these corrections do not claim exact map fidelity.
 
 `python3 -I tools/verify_plains.py` uses ignored checkpoint-fixture ROMs to compare
-the old fatal B3 fall with the corrected one, check the cave CHR upload, and test
+the a deliberately shortened room table with the correct B3 fall, check the cave CHR upload, and test
 the middle checkpoint. It does not claim a controller-only traversal from start.
 `verify_shovel.py moves` derives its expected arena page from the route.
-Full route traversal, reverse transitions and stage enemy placement remain open.
+Full route traversal, reverse transitions and enemy-balance validation remain open.
 
 ### Cave/cliff climb corrections
 
@@ -34,7 +40,7 @@ Run `python3 -I tools/verify_plains_climbs.py` for checkpoint-fixture route test
 lower-cave entry through E to F, E's platform crossing and cave-to-outdoor CHR
 restore, and F through G to H. Positions are supplied at the starting ladders;
 subsequent route movement is controller-only. These remain bounded segment checks,
-not a full-stage playthrough. Normal enemy placement remains pending.
+not a full-stage playthrough. Enemy placement is now authored; final full-stage validation is in progress.
 
 User: close recreation of Shovel Knight's Plains of Passage replacing stage 2, from
 `assets/plains/` (see `docs/HANDOFF_CLAUDE_STAGE.md`). Decisions (2026-10-29):
