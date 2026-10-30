@@ -150,6 +150,15 @@ class Run:
         self.until(0x30, ST_TELEPORT, what=f"{name}: teleport")
         return self.until(0x30, ST_STAND, what=f"{name}: landing")
 
+    def boss_pin(self, name):
+        """Fixture for weapon/boss-bar tests of a flying boss: hold Misery (Toad's slot,
+        hack/misery.asm) hovering, shootable, at floor height, so floor-level shots
+        measure weapon damage rather than her AI. Other bosses: nothing."""
+        if name == "toad":
+            # 64 px in front of Quote (the Polar Star has Cave Story's short range), at shot height
+            self.write(0x480 + 23, 1).write(0x468 + 23, 200).write(0x378 + 23, 184).write(0x330 + 23, 104).write(0x408 + 23, 0xC1)
+        return self
+
     def goto_boss(self, name):
         """Same as emu.Game.goto_boss: standing in the boss room with the boss bar full."""
         self.start_stage(name, checkpoint=2)

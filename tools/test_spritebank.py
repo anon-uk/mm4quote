@@ -111,8 +111,8 @@ check(f"cutscene types ({len(cut_types)} that drew from $0B) draw from the copy 
 check("Eddie's types $42/$43 draw from Curly's bank $4C (tools/curly2chr.py)", [dffa(H, t) for t in (0x42, 0x43)] == [0x4C] * 2)
 check("dirt fragments ($41) draw from Shovel Knight's bank $4F (hack/gen/shovel_debris.asm)", dffa(H, 0x41) == 0x4F)
 check("type $DF (Shovel Knight on the boss intro, unused by MM4) draws from bank $53", dffa(H, 0xDF) == 0x53 and dffa(V, 0xDF) == 0x37)
-check("Misery ($8D) and her orb/sparkle ($8B/$8C, Bright Man's, cut) draw from bank $57", [dffa(H, t) for t in (0x8B, 0x8C, 0x8D)] == [0x57] * 3)
-check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7E, 0x7F, 0xDF, 0x8B, 0x8C, 0x8D) and t not in cut_types))
+check("Misery ($8D) and her projectiles ($8B/$8C Bright, $75/$76 Ring, $7C/$7D Dive: cut) draw from bank $57", [dffa(H, t) for t in (0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D)] == [0x57] * 7)
+check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7E, 0x7F, 0xDF, 0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D) and t not in cut_types))
 
 # --- cutscene bank copy ($44/$45 vs $0A/$0B) ---
 vc = reader(V, 0x0A, 0x0B)

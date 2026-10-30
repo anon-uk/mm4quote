@@ -28,7 +28,7 @@ shots = []
 for s in sys.argv[1:] or list(KEPT):   # four bosses
     r = Run().goto_boss(s).wait(10).read("full", *range(0x200, 0x300)).chr("label", 0x19E0, 0x19FF).chr("text", 0x1800, 0x184F).snap(s)
     for f in range(900):                                   # Polar Star Lv3 until the first hit
-        r.write(0xB0, 0x9C).write(0x6005, 2).write(0x6030, 2)
+        r.write(0xB0, 0x9C).write(0x6005, 2).write(0x6030, 2).boss_pin(s)
         r.hold(1, "b") if f % 12 < 2 else r.wait(1)
         r.read(f"h{f}", 0xBF)
         if f % 4 == 0:

@@ -27,16 +27,25 @@ SPRITES = {
     2: (16, 0, 32, 16),     # blink
     3: (64, 0, 80, 16),     # cast (arms up)
     4: (80, 0, 96, 16),     # charge flash A
-    5: (96, 0, 112, 16),    # charge flash B
-    6: (0, 48, 16, 64), 7: (16, 48, 32, 64), 8: (32, 48, 48, 64),     # orb (CS 248)
+    6: (16, 48, 32, 64),                                               # orb (CS 248)
     9: (48, 48, 64, 64),    # teleport sparkle (CS 249)
-    10: (0, 32, 16, 48), 11: (16, 32, 32, 48), 12: (32, 32, 48, 48),  # lightning ball (CS 250)
-    13: (80, 32, 96, 64), 14: (96, 32, 112, 64),                       # lightning bolt (CS 251)
+    10: (16, 32, 32, 48), 12: (32, 32, 48, 48),                        # lightning ball (CS 250)
+    13: (80, 32, 96, 64),                                              # lightning bolt (CS 251)
+    16: (48, 32, 64, 48),                                              # bat orbiting (CS 252 frame 0)
+    17: (112, 32, 128, 48), 18: (128, 32, 144, 48),                    # bat flying
 }
+# per-sprite colour overrides: the bolt is drawn white (dark navy in the sheet, unseen here)
+OVERRIDE = {13: {(0, 0, 16): (2, 3)}}
+# one palette only (halves their sprite width: the 8-sprites-per-scanline budget with
+# several orbs/bats on a row): nearest of palette 2's black / navy / white
+SINGLE = (6, 9, 10, 12, 16, 17, 18)
+PAL2_RGB = {(0, 0, 16): 1, (16, 0, 99): 2, (239, 234, 226): 3}
+# mirrored copies (no new tiles): id -> (source id, 0x40 h-flip | 0x80 v-flip)
+MIRRORS = {7: (6, 0x40), 8: (6, 0x80), 11: (10, 0x40), 14: (13, 0x40), 19: (17, 0x40)}
 # anim id: (frame duration, sprite ids). Sprite 0 = nothing drawn.
 ANIMS = {
     0x01: (12, [1, 1, 1, 1, 1, 1, 1, 2]),   # hover, blinking
-    0x02: (1, [4, 5]),                      # charging
+    0x02: (1, [4, 1]),                      # charging: white flash (user: no second flash frame)
     0x03: (255, [3]),                       # casting
     0x04: (255, [15]),                      # vanished: one transparent tile (MM4 deletes objects drawing nothing)
     0x05: (2, [6, 7, 8]),                   # orb
@@ -44,6 +53,9 @@ ANIMS = {
     0x07: (3, [10, 11]),                    # lightning ball drifting
     0x08: (2, [11, 12]),                    # lightning ball about to strike
     0x09: (1, [13, 14]),                    # lightning bolt
+    0x0A: (255, [20]),                      # falling block (CS 279)
+    0x0B: (255, [16]),                      # bat orbiting
+    0x0C: (4, [17, 18]),                    # bat flying at Quote
 }
 DEFS, OSETS, ANIMT = 0xB800, 0xBC00, 0xBE00   # pointer tables (lo; hi at +$200 / +$100)
 DATA = 0xA000                                  # bank $57 data at $A000
@@ -67,7 +79,10 @@ def build():
                         for x in range(8):
                             c = im.getpixel((x0 + tx + x, y0 + ty + y))
                             if c == (0, 0, 0): continue
-                            p, i = COL[c] if c in COL else COL[min(COL, key=lambda k: sum((a - b) ** 2 for a, b in zip(k, c)))]
+                            ov = OVERRIDE.get(sid, {})
+                            if sid in SINGLE:
+                                ov = {c: (2, PAL2_RGB[min(PAL2_RGB, key=lambda k: sum((a - b) ** 2 for a, b in zip(k, c if sum(c) > 120 or c == (0, 0, 16) else (16, 0, 99))))])}
+                            p, i = ov[c] if c in ov else COL[c] if c in COL else COL[min(COL, key=lambda k: sum((a - b) ** 2 for a, b in zip(k, c)))]
                             if p == pal: px[y][x] = i
                     if not any(v for row in px for v in row): continue
                     t = chr_tile(px)
@@ -77,6 +92,32 @@ def build():
     blank = bytes(16)                          # sprite 15: an invisible tile
     if blank not in tid: tid[blank] = len(tiles); tiles.append(blank)
     sprites[15] = [(TILE0 + tid[blank], 2, -8, -8)]
+    # sprite 20: the falling block (CS 279 is a tileset block): a 32x32 stone block from 4
+    # tiles - corner, top edge, side edge, face - mirrored into place (palette 3 greys/greens)
+    def T(rows):
+        return chr_tile([[int(c) for c in r] for r in rows])
+    corner = T(["22222222", "21111111", "21333333", "21333333", "21333333", "21333333", "21333333", "21333333"])
+    top = T(["22222222", "11111111", "33333333", "33333333", "33333333", "33333333", "33333333", "33333333"])
+    side = T(["21333333"] * 8)
+    face = T(["33333333", "33333333", "33333333", "33333233", "33333333", "33333333", "32333333", "33333333"])
+    ids = {}
+    for name, t in (("c", corner), ("t", top), ("s", side), ("f", face)):
+        if t not in tid: tid[t] = len(tiles); tiles.append(t)
+        ids[name] = TILE0 + tid[t]
+    pcs = []
+    for ty in range(4):
+        for tx in range(4):
+            edge_y, edge_x = ty in (0, 3), tx in (0, 3)
+            name = "c" if edge_y and edge_x else "t" if edge_y else "s" if edge_x else "f"
+            flip = (0x40 if tx == 3 else 0) | (0x80 if ty == 3 else 0)
+            pcs.append((ids[name], 3 | flip, ty * 8 - 16, tx * 8 - 16))
+    sprites[20] = pcs
+    for sid, (src, fl) in MIRRORS.items():
+        mir = []
+        for t, p, dy, dx in sprites[src]:
+            h = 8 * (1 + max((abs(q[2]) for q in sprites[src]), default=0) // 8)
+            mir.append((t, p ^ fl, (-dy - 8) if fl & 0x80 else dy, (-dx - 8) if fl & 0x40 else dx))
+        sprites[sid] = mir
     assert len(tiles) <= 0x60, len(tiles)
     return tiles, sprites
 
@@ -112,14 +153,16 @@ def emit(tiles, sprites):
 def preview(tiles, sprites, path):
     import plains2chr as P
     rgb = {p: [(0, 0, 0)] + [tuple(P.NES[c]) for c in PAL[p]] for p in PAL}
-    out = Image.new("RGB", (len(sprites) * 36, 40), (40, 80, 40))
+    out = Image.new("RGB", (len(sprites) * 36, 44), (40, 80, 40))
     for k, (sid, pcs) in enumerate(sprites.items()):
         for t, p, dy, dx in pcs:
             raw = tiles[t - TILE0]
             for y in range(8):
                 for x in range(8):
                     v = ((raw[y] >> (7 - x)) & 1) | (((raw[y + 8] >> (7 - x)) & 1) << 1)
-                    if v: out.putpixel((k * 36 + 18 + dx + x, 20 + dy + y), rgb[p][v])
+                    xx = 7 - x if p & 0x40 else x
+                    yy = 7 - y if p & 0x80 else y
+                    if v: out.putpixel((k * 36 + 18 + dx + xx, 20 + dy + yy), rgb[p & 3][v])
     out.resize((out.width * 4, out.height * 4), Image.NEAREST).save(path)
 
 if __name__ == "__main__":

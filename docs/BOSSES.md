@@ -18,31 +18,43 @@ Dive `$7C`/`$7D` (Dust's `$79`-`$7B` avoided: Drill's enemy list also uses id `$
 Bank `$3A` tables: AI bank `$85B3`+type, init pointer `$8683`/`$8753`+type, contact
 damage `$8413`+type; sprite bank `$3EDFFA`+type (crosses into bank `$3F`).
 
-## Misery (faithful to Cave Story: CSE2 `NpcAct240.cpp` ActNpc247-252)
+## Misery (done: all attacks; CSE2 `NpcAct240.cpp` ActNpc247-252, ActNpc279)
 
-Source art: `CSE2/game_english/data/Npc/NpcMiza.pbm` (16x16 frames; in the repo).
-Cave Story HP 500 -> MM4's 28: thresholds scale (340 -> 19, 180 -> 10).
+Code `hack/misery.asm` (bank `$56`), art `tools/misery2chr.py` -> `hack/gen/misery_gfx.asm`
+(tiles bank `$55` via Toad's arena sprite set `$2E`, sprites/anims bank `$57`).
+Check: `python3 -I tools/verify_misery.py [cycle] [bats] [fair] [clear]` (Mesen, all pass).
 
-Cycle (Cave Story frames are 50 fps; NES timings x1.2):
-1. Hover (act 100-101): faces Quote, bobs toward a target height (accel 0x20, max
-   1 px/frame), shootable. Lasts 240 frames, or ends early after 4 HP lost (CS: 80).
-2. Charge (110-111): stops, not shootable, flashes frames 5/6 for 36 frames.
-3. Attack: 2 of every 3 cycles a burst (112): every 7 frames an aimed dark orb (CS 248,
-   speed 4 with +/-4 degrees spread) for 36 frames = 5 orbs; every 3rd cycle (113) a
-   large block falls from 64 px above Quote (CS 279).
-4. Teleport (150-151): vanishes, energy-shot sparkles left/right at the old spot, 50
-   frames later sparkles at a random spot (x tiles 9-31 of the room, y 5-7 -> arena x
-   32-224, y 80-112) and she reappears there.
-5. If Quote is more than 112 px away: lightning (160-161) - three homing lightning
-   balls (CS 250: drift toward Quote's x, strike when above him with a falling
-   lightning bolt, CS 251), one every 29 frames; else back to 1.
-6. Bats (252): at <= 19 HP two orbit her (opposite phases), at <= 10 HP four.
+| Type | Object | Contact | Shootable |
+|---|---|---|---|
+| `$8D` | Misery (Toad's type) | 4 | in hover/lightning; not while charging, attacking or vanished |
+| `$8B` | orb, aimed, 3 px/frame, bursts of 5 | 3 | no |
+| `$8C` | teleport sparkle | 0 | no |
+| `$75` | bat: orbits 40 px out, launches at Quote (1.5 px/frame) on her next teleport | 2 | yes (1 HP) |
+| `$76` | lightning ball: drifts to Quote's x, flashes 12 frames above him | 3 | no |
+| `$7C` | lightning bolt, falls 6 px/frame | 4 | no |
+| `$7D` | falling block from 64 px above Quote, lands with a screen shake | 4 | no |
 
-Damage to Quote (Cave Story values on this hack's 28 HP scale, to tune): orb 4, block 6,
-lightning 6, bat 2, contact 2.
+States: 0/1 hover (240 frames or 4 HP), 2/3 charge (36), 4 orb burst (36) or, every 3rd
+cycle, 7 falling block (36), 5/6 teleport (60; sparkles at the destination 16 frames
+before she appears; never within 48 px of Quote), then 8/9 lightning (86 frames, a ball
+every 29) when Quote is over 112 px away, else hover. Bats: 2 at <= 19 HP, 4 at <= 10
+(Cave Story 340/180 of 500); only when none are left (at most 4 alive).
 
-Milestones: (1) art + hover/charge/aimed burst/teleport cycle; (2) falling block,
-lightning balls and bolt, bats; (3) Mesen verify script like `verify_shovel.py`.
+MM4 adaptations (user, 2026-10-30: "don't make it too easy, just make sure she isn't up
+at the ceiling"): hover y 136 and teleport y 128-144 (a full jump peaks at y 131), hitbox
+`$01` (19x16; Toad's `$23` was 36x18), contact 4 (Toad 8, CS 1), Cave Story's
+not-shootable windows kept on top of MM4's 48-frame hurt immunity, orbs at Cave Story's
+speed (3 px/frame at 60 fps) and 3 damage, one palette for orbs/balls/bats/sparkles
+(sprite width), fixed teleport shuffle (`Misery_TeleX/Y`) instead of Cave Story's random.
+Contact damage lives in two tables: MM4's `$3A:$8413+type` and this hack's
+`Reward_ContactDamage` (`$49:$9E00+type`, what actually applies). Weapons can only hit
+types with a nonzero stage-1 `$21:$B700+type` (bats 1, her projectiles 0).
+Art changes (user): no second charge-flash frame (column 5 of the preview).
+
+Known items: play-area scanline peak 13 sprites at low HP (MM4's own Pharaoh fight: 10)
+- flicker, not lost objects; the falling block is a generated stone block (Cave Story's
+comes from its stage tileset); the intro screen still animates Toad Man; the boss
+music is still MM4's; she shares Cave Story's lack of randomness only partly.
 
 ## Mario (proposal - awaiting the user's OK)
 

@@ -21,7 +21,7 @@ def check(name, ok, detail=""):
 def drops(stage, weapon, lv):
     r = Run().goto_boss(stage).write(0xA0, weapon)
     for f in range(FRAMES):
-        r.write(0xB0, 0x9C).write(0x6005, lv).write(0x6030 + weapon, lv)
+        r.write(0xB0, 0x9C).write(0x6005, lv).write(0x6030 + weapon, lv).boss_pin(stage)
         r.hold(1, "b") if f % 12 < 2 else r.wait(1)
         r.read(f"h{f}", 0xBF)
     res = r.go()

@@ -1,0 +1,65 @@
+# Handoff to GPT/Codex - STRICT INSTRUCTIONS (Claude, 2026-10-30)
+
+Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
+`docs/BOSSES.md` before touching anything. Log every action and its outcome in
+`docs/ACTIONS.md`. These rules are not optional.
+
+## Rules
+1. **Mesen decides.** cynes (`tools/emu.py`) only for exploration. Anything you call
+   "done", "verified" or "fixed", and anything before sending the user a ROM, must pass
+   in Mesen (`tools/mesen.py` scripts). Report failures with their output; never claim a
+   pass you did not run.
+2. **Never commit ROMs** or the user's source art/NSF/sheets (Shovel Knight sheet, NSF,
+   WAVs, portrait PNG, pose strip, SMB3 checkout, Metroid source). Generators keep the
+   committed `hack/gen/*.asm` when their source env var is unset - keep it that way.
+3. **Never change the CAPCOM text.** `tools/check.sh` must still say the vanilla build is
+   identical to MM4 (U).
+4. **xkas traps** (each one cost real time this session):
+   - A `define` must be used as `{NAME}`. `#NAME` silently assembles `#$00`.
+   - Undefined labels assemble as `$0000` silently - including a local `.label` used
+     from another global label's scope. After building, scan your code bank for
+     `20 00 00` / `4C 00 00` (JSR/JMP $0000).
+   - `warnpc X` fails when code reaches X; an exact fit needs X+1.
+   - "branch target out of bounds" gives no line: suspect long `Bxx .local`.
+   - `#$5D+4` does not parse; `org $8413+$8B` style is avoided - write literal addresses.
+   - An included generated file that switches `bank` leaves the PC there: put such
+     `incsrc` last in a bank section.
+5. **MM4 object facts** (verified): an object whose current frame is sprite 0 is deleted
+   (use a transparent tile for "invisible"); `$0408` bit 6 = shootable, bit 7 = hurts the
+   player, low 6 bits = hitbox index into `$F9B4`/`$F9F4`; contact damage that applies
+   is this hack's `Reward_ContactDamage` (`$49:$9E00+type`), keep MM4's `$3A:$8413` in
+   step; weapons only hit types with nonzero `$B700+type` in the stage's data bank; the
+   boss is slot 23, its HP in `$BF` (low 5 bits) and `$0450+23`; MM4's spawn (`$F452`)
+   clears `$0468-$0510`; the boss intro wait = `$BF & $1F == 28`.
+6. **Bank/space map** before adding code: `$46-$49` weapons/menu/rewards, `$4D-$4F`
+   Shovel Knight, `$50-$52` Plains engine/data/CHR, `$53` Strike the Earth + Shovel
+   intro sprites, `$54` Shovel intro tiles, `$55-$57` Misery. Free: `$58-$7D` (check
+   with a byte scan first). Fixed bank `$3F` has no free space left at `$E259-$E261`.
+7. **Free object types** (cut bosses): Dust `$7A`, `$7B` (avoid `$79`). Bright/Ring/Dive
+   types are now Misery's projectiles. Types `$D0+` cannot have AI (tables end at $CF).
+8. Commit as `git -c user.name="anon-uk" -c user.email="david.h56@proton.me"`, small
+   commits, push to `main`. No model IDs in commits.
+9. **Ask the user** before design decisions: Mario's and Samus's fights in
+   `docs/BOSSES.md` are PROPOSALS awaiting the user's OK. Do not implement them as final
+   without that OK. The proposed stage fit (Misery/Toad, Mario/Pharaoh, Samus/Skull) is
+   in use; reskinning those stages is not started.
+
+## State (all pushed)
+- Four-boss stage select, portraits, names, intro names, credits: done, Mesen-checked.
+- Shovel Knight: boss done; intro pose done; Strike the Earth done; his stage (Drill
+  reskin) loads and reaches the boss, but a full start-to-finish run is NOT verified
+  (`tools/verify_drill_reskin.py` has no recorded route yet).
+- Misery: all attacks done, `tools/verify_misery.py` passes (see docs/BOSSES.md for the
+  MM4 adaptations and known items). Not done: her boss-intro pose (still Toad Man), boss
+  music, stage reskin (Toad Man's stage), a human playtest of difficulty.
+- Mario, Samus: not started (proposals only).
+- Pre-existing failures (also at b11bf85, before this work; unexplained): `verify_spur.py`
+  levels 1-3 measure 6.67 px/f instead of 16; `verify_bubbler.py` "Lv1: at most 4 out".
+
+## Required checks before you push anything touching bosses or the stage select
+`python3 -I tools/test_{spritebank,rewards,save,music,weapons,shovel}.py`,
+`python3 -I tools/verify_misery.py`, `python3 -I tools/verify_shovel.py`,
+`python3 -I tools/verify_damage.py`, `python3 -I tools/verify_bossbar.py`,
+`python3 -I tools/verify_rewards.py`, `python3 -I tools/test_mesen.py`.
+Weapon/boss-bar tests pin Misery at floor height via `Run.boss_pin` (tools/mesen.py):
+they test weapons, not her AI. Keep that fixture documented if you change it.

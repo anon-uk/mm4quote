@@ -82,8 +82,12 @@ check("new game clears live upgrades without deleting existing saved rewards", t
 
 contact_table = bytearray(VANILLA[0x3A * 0x2000 + 0x413:0x3A * 0x2000 + 0x513])
 contact_table[0x7F] = 4  # approved Shovel Knight tip; every other native type unchanged
+# Misery (hack/misery.asm, Toad's slot) on the cut bosses' types: bat 2, ball 3, bolt 4,
+# block 4, orb 3, sparkle 0, Misery 4
+for t, v in ((0x75, 2), (0x76, 3), (0x7C, 4), (0x7D, 4), (0x8B, 3), (0x8C, 0), (0x8D, 4)):
+    contact_table[t] = v
 copied = ROM[0x49 * 0x2000 + (SYM["Reward_ContactDamage"] & 0x1FFF):][:256]
-check("contact damage matches vanilla except the approved shovel tip", copied == contact_table)
+check("contact damage matches vanilla except the shovel tip and Misery's types", copied == contact_table)
 enemy = next(i for i, v in enumerate(contact_table) if v == 4)
 
 
