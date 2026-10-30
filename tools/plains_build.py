@@ -339,7 +339,7 @@ def build():
                                     kind[r, c] = ("water",)
             img = np.zeros((240, 256), np.uint8)
             pal = np.zeros((15, 16), np.uint8)
-            sv = scen[n % 2 == 0]
+            sv = scen[n % 2 == 1]
             for r in range(15):
                 for c in range(16):
                     sl = (slice(r * 16, r * 16 + 16), slice(c * 16, c * 16 + 16))
@@ -472,6 +472,8 @@ def reduce_tiles(screens, tset, K, keep=()):
     if len(pats) <= K:
         return len(pats)
     pid = {q: i for i, q in enumerate(pats)}
+    if len(set(keep) & set(pid)) > K:
+        raise ValueError("protected art exceeds background pattern budget")
     Pm = np.array([np.frombuffer(q, np.uint8) for q in pats])
     items = list(occ)
     E = np.zeros((len(items), len(pats)))
@@ -502,7 +504,16 @@ def door_tiles():
 def reduce_all(scr):
     for tset in PALS:
         reduce_blocks(scr, tset, 250)
-        reduce_tiles(scr, tset, 256, door_tiles() if tset == "out" else ())
+        keep = door_tiles() if tset == "out" else []
+        if tset == "out":
+            # The rare tower silhouette was being merged into common sky/tree
+            # patterns. Preserve its upper connected outline as an art unit.
+            for i, s in enumerate(scr):
+                if i != 1 or s["set"] != "out":
+                    continue
+                keep += [s["img"][y:y + 8, x:x + 8].tobytes()
+                         for y in range(16, 80, 8) for x in range(72, 136, 8)]
+        reduce_tiles(scr, tset, 256, keep)
 
 def render(s):
     im = S.render(s["img"][:240], s["pal"][:15], PALS[s["set"]])
@@ -605,7 +616,10 @@ def emit(screens, asm_path, chr_path):
     # shared tables (bank $22; copied to $51 after assembly)
     rooms, sets = [], []
     for flags, tset, wins in ROUTE:
-        rooms.append(flags | (len(wins) - 1)); sets.append(tset)
+        # Horizontal rooms reached vertically spend their first screen on arrival.
+        # CE8B advances the absolute screen but leaves relative counter $2E at zero.
+        arrival = bool(flags & 0x20 and flags & 0xC0)
+        rooms.append(flags | (len(wins) - 1 - arrival)); sets.append(tset)
     first_cave = sets.index("cave")
     n_cave = sum(1 for t in sets if t == "cave")
     assert all(t == "cave" for t in sets[first_cave:first_cave + n_cave])
@@ -629,7 +643,7 @@ def emit(screens, asm_path, chr_path):
     L += ["", "bank $28", "org $B92A", f"  db ${CHR_BANK:02X}, $10, $80, $00"]
     # checkpoints: 1 = the upper plains (F), 2 = the boss corridor (as MM4)
     starts = np.cumsum([0] + [len(w) for _, _, w in ROUTE])
-    cp1_room = 5; cp1 = int(starts[cp1_room]); cp2_room = len(ROUTE) - 2; cp2 = int(starts[cp2_room])
+    cp1_room = 5; cp1 = int(starts[cp1_room]) + 1; cp2_room = len(ROUTE) - 2; cp2 = int(starts[cp2_room])
     L += ["", "bank $3E", "org $C88F", f"  db ${cp1:02X}, ${cp2:02X}",
           "org $C8BB", f"  db ${cp1:02X}, ${cp1_room:02X}, $43, ${PAL_OUT:02X}, ${cp2:02X}, ${cp2_room:02X}, $00, ${PAL_OUT:02X}"]
     L += ["", f"define PLAINS_CAVE0 ${first_cave:02X}", f"define PLAINS_NCAVE ${n_cave:02X}",

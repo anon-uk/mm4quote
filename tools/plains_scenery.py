@@ -92,10 +92,13 @@ def elements():
     big = tierify(big, 58, 56, 24, 3)                       # split at x 298 (crop col 58)
     teal = cut(m, 400, 712, 480, 800, FAR, cx=432)          # a far teal pine
     teal = tierify(teal, 32, 40, 24, 2)
-    tower = cut(m, 348, 656, 404, 784, FAR)                 # the Tower of Fate
+    tower = cut(m, 348, 656, 404, 784,
+                {(0, 64, 88): 1, (0, 136, 148): 2})       # exclude foreground tree colours
     tufts = cut(m, 448, 800, 512, 816, FAR)                 # far forest floor, grass tufts
     hills = strip(t, 128, 16, 64, FAR, x0=144)               # light far hill tops
-    clouds = strip(t, 16, 64, CLOUD_PERIOD, CLOUD)
+    # Keep the complete sky height: starting at row 16 cut through cloud shapes.
+    # Use clean tileset pixels; map composites contain foreground-tree occlusions.
+    clouds = strip(t, 0, 96, CLOUD_PERIOD, CLOUD)
     haze = strip(t, 96, 16, 32, CLOUD)
     return dict(big=big, teal=teal, tower=tower, hills=hills, clouds=clouds, haze=haze, tufts=tufts)
 
@@ -118,7 +121,7 @@ def compose(el, tower=True, ground=208):
                 if 0 <= X < 256 and e[yy, xx]:
                     img[Y, X] = e[yy, xx]; lay[Y, X] = pal + 1
     for x in range(0, 256, el["clouds"].shape[1]):
-        put(el["clouds"], x, 16, 0)
+        put(el["clouds"], x, 0, 0)
     for x in range(0, 256, el["haze"].shape[1]):
         put(el["haze"], x, 96, 0)
     for x in range(0, 256, el["hills"].shape[1]):
@@ -127,7 +130,7 @@ def compose(el, tower=True, ground=208):
     for x in range(0, 256, el["tufts"].shape[1]):
         put(el["tufts"], x, ground - 16, 1)
     if tower:
-        put(el["tower"], TOWER_X, ground - 24 - el["tower"].shape[0], 1)
+        put(el["tower"], TOWER_X, 16, 1)
     for x in TEAL_X:
         put(el["teal"], x - el["teal"].shape[1] // 2, ground - el["teal"].shape[0], 1)
     for x in BIG_X:

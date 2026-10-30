@@ -1,5 +1,26 @@
 # Plains of Passage as Drill Man's stage (stage 2) - Claude
 
+## Codex continuation (user approved, 2026-10-29 EDT)
+
+Current generator builds 38 screens; the older topology notes below are research
+history. Horizontal rooms entered vertically exclude the arrival screen from
+their relative length: MM4 advances the absolute screen at CE8B without advancing
+the relative counter. B therefore emits A2, D emits 64, F/H emit A4. The middle
+checkpoint starts at screen 24, after F's arrival shaft. Boss arena remains 37.
+
+Scenery now uses the full 96-pixel clean tileset sky, places the tower at source
+height on the second alternating screen, and excludes foreground tree colours
+from its crop. The upper tower patterns are protected during tile merging;
+over-budget protected art raises an error. The existing tree construction stays.
+Opening diagnostics: `build/plains-continuation-art/index.html`. Source-reference
+differences still require review; these corrections do not claim exact map fidelity.
+
+`python3 -I tools/verify_plains.py` uses ignored checkpoint-fixture ROMs to compare
+the old fatal B3 fall with the corrected one, check the cave CHR upload, and test
+the middle checkpoint. It does not claim a controller-only traversal from start.
+`verify_shovel.py moves` derives its expected arena page from the route.
+Full route traversal, reverse transitions and stage enemy placement remain open.
+
 User: close recreation of Shovel Knight's Plains of Passage replacing stage 2, from
 `assets/plains/` (see `docs/HANDOFF_CLAUDE_STAGE.md`). Decisions (2026-10-29):
 - **Scope:** "Take creative liberties and keep what you think should stay and trim off

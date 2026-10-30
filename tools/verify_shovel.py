@@ -7,6 +7,7 @@ sys.path.insert(0,os.path.dirname(__file__))
 import mesen
 import json
 from mesen import Run
+from plains_build import ROUTE
 fails=0
 mesen.LUA_HEAD=mesen.LUA_HEAD.replace('local steps, i, left, pad', 'local shovelSeen,shovelLast,shovelStable={},-1,0\nlocal steps, i, left, pad')
 mesen.LUA_HEAD=mesen.LUA_HEAD.replace('elseif s[1] == "write" then', '''elseif s[1] == "shovelHP" then
@@ -95,7 +96,8 @@ def movement(low=False):
  states={v[4] for v in rows if len(v)==8}
  check('swing, drop, dash and recovery states execute',set(range(10))<=states,sorted(states))
  check('low-HP bounce is conditional',(10 in states)==low,sorted(states))
- check('movement stays inside the arena',valid and all(24<=v[1]<=232 and v[2]==22 and 80<=v[3]<=176 for v in rows))
+ arena_page=sum(len(wins) for _,_,wins in ROUTE)-1
+ check('movement stays inside the arena',valid and all(24<=v[1]<=232 and v[2]==arena_page and 80<=v[3]<=176 for v in rows))
  if valid:
   check('movement does not change native boss HP',all(v[7]==(13 if low else 28) for v in rows))
  res.save_grid('build/shots/shovel_ai_'+('low' if low else 'full')+'.png',cols=4)

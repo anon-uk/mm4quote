@@ -137,6 +137,24 @@ class ArtCheckTests(unittest.TestCase):
     def test_default_manifest_is_valid(self):
         C.validate_manifest(json.loads((C.ROOT / "assets/plains/alignment.json").read_text()), 38)
 
+    def test_rare_protected_outline_survives_pattern_reduction(self):
+        import plains_build as B
+        image = np.zeros((256, 256), np.uint8)
+        image[:8, :8] = 1
+        image[8:16, :8] = 2
+        keep = image[:8, :8].tobytes()
+        screens = [{"set": "out", "img": image, "pal": np.zeros((16, 16), np.uint8)}]
+        B.reduce_tiles(screens, "out", 2, [keep])
+        self.assertEqual(image[:8, :8].tobytes(), keep)
+
+    def test_protected_art_cannot_silently_exceed_tile_budget(self):
+        import plains_build as B
+        image = np.zeros((256, 256), np.uint8)
+        image[:8, :8] = 1
+        screens = [{"set": "out", "img": image, "pal": np.zeros((16, 16), np.uint8)}]
+        with self.assertRaisesRegex(ValueError, "protected art"):
+            B.reduce_tiles(screens, "out", 1, [bytes(64), bytes([1] * 64)])
+
     def test_observer_keeps_block_stage_before_later_tile_changes(self):
         screens = [{"set": "out", "pixels": [0]}, {"set": "cave", "pixels": [0]}]
         def block(current, tset, budget):

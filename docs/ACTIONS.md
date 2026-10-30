@@ -1100,3 +1100,42 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   Fetched main (unchanged), read scenery/route definitions and current notes.
   Taking over Claude's stage claim under this explicit continuation instruction.
   Preserve liked trees and standard NES/Mesen limits; record actual verification.
+- Claim 8c9e426 pushed before stage edits. Explored the native arrival counters
+  using ignored cynes checkpoint fixtures. Initial fixture patched only original
+  fixed bank $3E; corrected it to also patch expanded mirror $7E. Checkpoint entry
+  resets relative count, so supplied actual A8 relative8 before testing its climb.
+  Observed B arrival advance absolute screen while relative remains0.
+- Corrected emitted horizontal-after-vertical room lengths to exclude arrival;
+  moved mid-checkpoint to F's first horizontal screen24. Added verify_plains.py
+  with old/fixed B3 fall fixtures and exact cave CHR comparison. Initial fixture
+  teleported over the hole and never landed; moved teleport beside it before
+  positioning for the fall. Corrected expected MM4 death state from9 to7 using
+  existing death verification. Old count reproduces death; fixed count enters C alive.
+- Art iterations: opening-map cloud crop exposed foreground-tree holes, so replaced
+  it with the complete clean tileset sky (rows0..95). Moved tower to source-relative
+  y16 on second screen, filtered its crop to teal tower colours, preserving trees.
+  Checker showed tile merging eroding tower; protected its upper connected patterns
+  on the first tower screen and added an explicit protected-budget guard. Initial
+  broad protection idea was narrowed to that one shared template before final build.
+- Updated boss movement test to derive arena page37 from ROUTE, retaining X/Y bounds.
+  Added middle-checkpoint check and updated stage notes with corrected semantics.
+  Final build SHA1 a998e00bc367a47663b2a022e7d1298ae0f8ea98. Opening art checker
+  reports no packed-vs-ROM pixel/collision differences; source fidelity still REVIEW.
+  All 13 art-tool tests pass. Final Mesen regression checks running; results follow.
+- Added two protection regression cases: rare protected outline survives merging,
+  and over-budget protected patterns fail explicitly. All 15 checker tests pass.
+- Nine CPU suites pass (443 checks). Final Mesen fall/checkpoint suite passes4,
+  boss movement passes12 (normal and low HP). Full static art audit covers all38
+  screens and26 seams with zero generated-vs-ROM pixels/collision differences;
+  visual fidelity remains REVIEW. All outputs/logs stay ignored. Stage starts
+  still running before this checkpoint commit; no full route/enemy pass claimed.
+- User supplied a close-up Shovel Knight head image as the boss-portrait reference
+  during verification. Accepted for the pending portrait task; preserve the helmet,
+  visor and horn shapes when mapping to NES colours. The inline source remains in
+  this conversation; it has not been exported or patched into the ROM yet.
+- Final stage-start suite passes all17 checks, including85-frame emulator cross-check.
+  Whitespace check passes. Saving the verified first continuation checkpoint with
+  443 CPU +15 checker +33 Mesen checks. Remaining: further scenery fidelity and
+  compression tuning, full controller route/reverse-transition audit, enemies,
+  portrait integration and music. No ROM distributed. Portrait note also added to
+  docs/SHOVEL_KNIGHT.md after correcting a documentation patch context mismatch.

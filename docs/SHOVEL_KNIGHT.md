@@ -1,5 +1,10 @@
 # Shovel Knight replacement: review proposal
 
+Portrait reference (2026-10-29 EDT): user supplied the close-up helmet/head image
+in the Codex conversation and selected it for the boss portrait. Use its visor,
+helmet and horn silhouette when preparing the NES portrait. Portrait conversion
+and stage-select/intro integration are still pending; no portrait patch is claimed.
+
 Status: approved sprites and refined AI are integrated into the actual boss.
 All 14 poses render through atomic, prefetched CHR buffers under standard NES
 limits. Real shovel-tip contact is 4 damage; native body contact remains 8.
