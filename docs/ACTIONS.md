@@ -31,7 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
-| Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/ACTIONS.md | open; independent tool, no stage/runtime edits |
+| Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/PLAINS_REVIEW.md, docs/ACTIONS.md | done; independent tool, no stage/runtime edits |
 | Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | done; stage implementation claim preserved |
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
@@ -1056,3 +1056,39 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - Claiming new checker, tests, source-reference manifest and documentation. Keep
   Claude's stage generator/runtime ownership intact; checker imports its pipeline
   read-only and independently decodes built ROM tables for comparison.
+- Claim 2932672 pushed before implementation. Added tools/check_plains_art.py:
+  source crops/explicit target positions and palette conversion, alpha/colour masks
+  and exclusions, bounded translation diagnostics, per-step pixel/tile differences,
+  independent iNES/block/metatile/CHR/palette decoding, collision comparison and
+  same-room horizontal seam reports. Added local HTML/PNG and JSON output with
+  input hashes, budget/scope/summary metadata and fail/review/pass status.
+- Checker bypasses the builder's potentially stale classification pickle without
+  replacing it. Observes the actual reduce_all pipeline in memory, rather than
+  duplicating its tile-budget constants. Restores observed functions afterward;
+  detects source/generator/ROM changes during analysis. No stage generators or
+  runtime files changed.
+- Added three opening source-position references (clouds on screens 0/1 and upper
+  tower on screen 1). Explicitly unapproved diagnostics, not a new art decision.
+  References can specify approved expectations and explicit tolerances; translation
+  search never moves a reference to make it pass. Documented limitations of visible
+  composite source crops and why a static report cannot prove live rendering/playability.
+- Added 13 tests for independent bitplane/palette/cave/collision decoding, shifted
+  tiles, palette/collision corruption, invalid/truncated ROMs, source masks/palette,
+  bounded shift detection, invalid manifests, and stage snapshot isolation. First
+  run caught only a test list/tuple expectation mismatch; fixed it. All 13 pass.
+- Full real-ROM run: 38 screens, 3 source references, 26 seams, 67 comparison PNGs.
+  Zero packed-vs-ROM pixel or collision differences. Compression changes 21,064
+  pixels at block reduction and 30,339 at tile reduction across the route (separate
+  stage counts, not unique pixels added together). All 3 source references require
+  review. Report: build/plains-art-check/index.html and report.json; exit 0/REVIEW.
+- Inspected the tower comparison PNG. Enlarged canvas width so small crops retain
+  readable labels; added summary counts and source features first in the HTML.
+  One documentation patch context failed cleanly and was reapplied correctly.
+- End-to-end negative checks: strict opening run exits 1/REVIEW; invalid manifest
+  exits 2 with clear error. Ignored copy of ROM with one changed CHR bit exits
+  1/FAIL and detects 221 changed rendered pixels on screen 0. Original ROM untouched;
+  no ROMs or report captures staged. Logs under build/plains-art-*.log.
+- Added docs/PLAINS_ART_CHECK.md (commands, manifest format, exit codes, limits) and
+  linked it from the review. Python compilation and whitespace checks passed.
+  No additional Mesen run needed for this read-only developer tool; live stage
+  issues remain as documented in the prior review. Committing/pushing tested tool.

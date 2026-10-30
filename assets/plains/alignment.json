@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "notes": "Diagnostic source-position references, not newly approved artwork. Coordinates follow the supplied map and current opening route windows. Claude may revise intended placements and exclusions explicitly as stage design changes.",
+  "features": [
+    {
+      "name": "Opening cloud band, screen 0",
+      "source": "assets/plains/shovel-knight-plains-pc-map.webp",
+      "crop": [80, 656, 208, 704],
+      "screen": 0,
+      "at": [64, 16],
+      "palette": 0,
+      "approved": false,
+      "max_changed_pixels": 0,
+      "note": "Visible source composite at its map-relative position. Differences are diagnostic pending art review."
+    },
+    {
+      "name": "Opening cloud band, screen 1",
+      "source": "assets/plains/shovel-knight-plains-pc-map.webp",
+      "crop": [304, 656, 432, 704],
+      "screen": 1,
+      "at": [32, 16],
+      "palette": 0,
+      "approved": false,
+      "max_changed_pixels": 0,
+      "note": "Includes the visible sky around the tower tip; intentional occlusions require explicit exclusions."
+    },
+    {
+      "name": "Tower upper silhouette, screen 1",
+      "source": "assets/plains/shovel-knight-plains-pc-map.webp",
+      "crop": [348, 656, 404, 720],
+      "screen": 1,
+      "at": [76, 16],
+      "palette": 1,
+      "approved": false,
+      "max_changed_pixels": 0,
+      "note": "Upper visible source composite, not an extracted clean tower layer. Sky is quantized to the selected NES palette too. The current composer places the tower lower."
+    }
+  ]
+}

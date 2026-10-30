@@ -1,5 +1,9 @@
 # Review of Claude's Plains build, 2026-10-30
 
+Follow-up: the reusable checker proposed here is implemented in
+`tools/check_plains_art.py`. See `docs/PLAINS_ART_CHECK.md` for usage, reference
+configuration and the distinction between diagnostic art differences and ROM errors.
+
 Reviewed runtime/source commit `97a2a11`, after reading the user feedback in
 `docs/ACTIONS.md`: trees almost perfect; clouds and towers need correct placement
 and alignment. This is a review, not a stage redesign or approval of its artwork.
