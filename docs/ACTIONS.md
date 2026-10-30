@@ -1309,3 +1309,17 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   verify_shovel.py 33/33 pass; Mesen capture shows 6 fragments on impact and $FA 2/0.
   Preview ROM (boss-checkpoint start patch, not committed) lands in the corridor and
   reaches the arena with the boss bar at 28.
+- Claude (2026-10-30): Drill Man reskin (user chose it over the map route). New
+  tools/drill_reskin.py: MM4's own stage 2 (23 screens, rooms, doors, checkpoints)
+  with every cell redrawn in Plains art from its collision; outdoor rooms lose their
+  ceilings (open sky + scenery), cave rooms 3-4 use the cave tile set (hack/plains.asm
+  swap). Room 7's $70 cells (pits filled by the $41 falling clods in vanilla) are now
+  static solid dirt blocks; the $41 clods and the $CC light flicker are dropped from the
+  enemy list. build.sh now runs drill_reskin.py emit (plains_build.py kept as library).
+  Checked in cynes only (exploration): stage start, checkpoints 1/2, room 6-7 walk.
+  cynes randomises CPU/PPU alignment per instance, so open-loop routes diverge; a
+  3-instance route search is in progress. tools/verify_drill_reskin.py (Mesen replay of
+  tools/data/drill_route.json) is written but has no route yet: NOT Mesen-verified.
+- User asked about removing 4 bosses for space: advised against (44 empty banks; the
+  limits are per-stage tiles/metatiles/screens, unchanged by removing stages). Pending
+  user decision. Stage-select name/portrait for Shovel Knight still not done.
