@@ -156,9 +156,9 @@ Quote_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Quote_FarLo:
-  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp, Shovel_SelectTramp
 Quote_FarHi:
-  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8, Shovel_SelectTramp>>8
 
 ; The explosion in slot X turns into a crystal ($04F8,x = its EXP).
 Quote_CrystalInit:
