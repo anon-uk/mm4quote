@@ -25,33 +25,52 @@ def midi(f): return round(69 + 12 * math.log2(f / 440)) if f else 0
 
 def transcribe(states, ch):
     """-> [(start_step, steps, midi or noise index, volume, duty)] on the 16th grid.
-    A step's pitch is the median over its frames (vibrato does not split notes); a new
-    note starts on a pitch change, after silence, or when the volume jumps back up (a
-    re-struck note); the NSF's software echo (the same note re-sounding quieter) and
-    decays extend the note instead."""
-    total = INTRO + LOOP
-    samp = []
-    for k in range(total):
-        fr = [states[k * FRAMES_PER_STEP + i][ch] for i in range(FRAMES_PER_STEP)]
-        on = [x for x in fr if x[1] and x[0]]
-        if len(on) * 2 < len(fr) and ch != "noise":
-            samp.append((0, 0, 0, 0)); continue
-        if ch == "noise":
+    Melodic channels are read per frame: a note's pitch is a pitch the channel settles
+    on (the same semitone, in tune, for 3+ frames); the NSF's slides and vibrato
+    between settled pitches do not make notes (user: the per-step reading warbled).
+    A new note starts at a settled pitch change, after silence, or on a re-strike
+    (volume up again); the start is the frame the pitch began to move, on the grid."""
+    total = (INTRO + LOOP) * FRAMES_PER_STEP
+    if ch == "noise":
+        notes = []
+        for k in range(INTRO + LOOP):
+            fr = [states[k * FRAMES_PER_STEP + i][ch] for i in range(FRAMES_PER_STEP)]
             hit = next((x for x in fr if x[1]), None)
-            samp.append((hit[0], hit[1], 0, 1) if hit else (0, 0, 0, 0)); continue
-        ps = sorted(69 + 12 * math.log2(x[0] / 440) for x in on)
-        peak = max(fr[i][1] - (fr[i - 1][1] if i else 0) for i in range(len(fr)))
-        samp.append((round(ps[len(ps) // 2]), max(x[1] for x in on), on[0][2], peak))
-    notes = []
-    for k, (m, v, d, rise) in enumerate(samp):
-        if not m: continue
-        pm, pv = (samp[k - 1][0], samp[k - 1][1]) if k else (0, 0)
-        restruck = v >= pv + 3 or (ch == "noise")
-        if m != pm or not pv or restruck or (ch == "tri" and rise > 0 and k and samp[k - 1][0] == 0):
-            notes.append([k, 1, m, v, d])
-        elif notes:
-            notes[-1][1] += 1
-    return notes
+            if hit: notes.append([k, 1, hit[0], hit[1], 0])
+        return notes
+    pf = []
+    for f in range(total + 1):
+        fq, v, d = states[f][ch]
+        pf.append((69 + 12 * math.log2(fq / 440), v, d) if fq and v else None)
+    notes, cur, moved = [], None, None        # cur = [start frame, midi, volume, duty, settled]
+    def close(f):
+        # a note that never settles is a sweep (the NSF's triangle kicks): not a note
+        if cur and cur[4]: notes.append((cur[0], f, cur[1], cur[2], cur[3]))
+    for f in range(total):
+        x = pf[f]
+        if x is None:
+            close(f); cur = None; moved = None; continue
+        m, v, d = x
+        settled = all(pf[g] and abs(pf[g][0] - round(m)) < 0.2 for g in range(f, min(f + 3, total)))
+        prev = pf[f - 1] if f else None
+        restrike = prev is not None and v > prev[1] + 2
+        if cur is None or restrike:
+            close(f); cur = [f, round(m), v, d, settled]; moved = None; continue
+        if abs(m - cur[1]) >= 0.2 and moved is None: moved = f
+        if settled and round(m) != cur[1]:
+            start = moved if moved is not None else f
+            close(start); cur = [start, round(m), v, d, True]; moved = None
+        elif settled:
+            moved = None; cur[4] = True
+    close(total)
+    out = []
+    for a, b, m, v, d in notes:
+        s0, s1 = round(a / FRAMES_PER_STEP), round(b / FRAMES_PER_STEP)
+        if s1 <= s0: continue
+        if out and out[-1][0] + out[-1][1] > s0: out[-1][1] = s0 - out[-1][0]
+        if out and out[-1][1] <= 0: out.pop()
+        out.append([s0, s1 - s0, m, v, d])
+    return out
 
 def vol_level(v): return 15 if v >= 10 else 9
 
