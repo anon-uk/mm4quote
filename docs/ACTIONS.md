@@ -1275,3 +1275,8 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   power, regained Red Crystal, random multiverse summons and persuasion that Quote
   is evil. No invented scenes or implementation. Reviewed wording/whitespace;
   committing/pushing shared notes so Claude can consult them too.
+
+## Claude: resuming Plains stage (2026-10-30)
+- User: "Go back to work now". Synced main 5319135 (Codex's art checker, route fixes,
+  enemies, known issues). Taking the Plains stage claim back from Codex, starting with
+  the screen-16 lower-cave traversal blocker in docs/PLAINS_KNOWN_ISSUES.md.
