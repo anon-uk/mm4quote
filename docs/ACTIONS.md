@@ -31,6 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
+| Spur/Bubbler handoff failures | Codex | 2026-10-30 | tools/verify_spur.py, tools/verify_bubbler.py; hack/spur.asm or hack/bubbler.asm only if runtime defects are proven | open |
 | Record user intro premise | Codex | 2026-10-29 EDT | docs/INTRO_STORY.md, PLAN.md, docs/ACTIONS.md | done; documentation only |
 | Source-based Shovel Knight portrait conversion | Codex | 2026-10-29 EDT | tools/shovel_portrait.py, docs/SHOVEL_KNIGHT.md, docs/ACTIONS.md | done; actual CHR preview; ROM scene integration pending |
 | Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/PLAINS_REVIEW.md, docs/ACTIONS.md | done; independent tool, no stage/runtime edits |
@@ -1365,3 +1366,9 @@ Not started:
 - User: Codex reports the workspace offline. Claude checked from its own session: /workspace (Codex's env, per its notes) does not exist here; GitHub main = 9bbfb0c (nothing lost). Likely (inference) Codex's own environment stopped/was reclaimed. Process and recovery steps documented in docs/WORKSPACE_OFFLINE.md (user request).
 - User: wanted a project-level document (what was done and the process), not the workspace note. Added docs/PROCESS.md (overview, toolchain, working loop, phase summary, reusable techniques, lessons, status); linked from CLAUDE.md.
 - User: deleted docs/WORKSPACE_OFFLINE.md (and its CLAUDE.md link).
+
+## Codex: resume strict GPT handoff (2026-10-30)
+
+- User requested following Claude’s handoff and starting work. Read all handoffs, current boss notes, action log and plan. Latest HANDOFF_GPT.md takes precedence over historical Plains-map notes. No Mario/Samus fight design implementation is authorized by this task.
+- Synced main with git pull --ff-only; clean checkout at 9bbfb0c. Claimed investigation of pre-existing Spur speed and Bubbler cap failures. Will reproduce in Mesen, compare source and fixtures, and preserve existing design unless a defect is demonstrated.
+- Onboarding installed assembler, patched cynes, Mesen and local Xvfb; baseline build, vanilla checksum, seven CPU suites and Mesen stage/cross-emulator readiness passed in disposable validation copy. These do not constitute full feature or game verification.
