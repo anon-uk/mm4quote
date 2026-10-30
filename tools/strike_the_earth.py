@@ -69,7 +69,7 @@ def events(notes, kind):
             ev.append((s * STEP, l * STEP, m, style))
         else:
             style = (kind, vol_level(v), d & 3)
-            styles[style] = (0x08, 0x10, 0x07, style[1], 0x18, (d & 3) << 6, 0x06, 0xE0)
+            styles[style] = (0x08, 0x11, 0x07, style[1], 0x18, (d & 3) << 6, 0x06, 0xE0)   # $11: no vibrato, gentle decay
             ev.append((s * STEP, l * STEP, m, style))
     return ev, styles
 
