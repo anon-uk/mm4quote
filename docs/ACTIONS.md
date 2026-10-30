@@ -31,7 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
-| Source-based Shovel Knight portrait conversion | Codex | 2026-10-29 EDT | tools/shovel_portrait.py, docs/SHOVEL_KNIGHT.md, docs/ACTIONS.md | open; actual CHR preview, no image generation |
+| Source-based Shovel Knight portrait conversion | Codex | 2026-10-29 EDT | tools/shovel_portrait.py, docs/SHOVEL_KNIGHT.md, docs/ACTIONS.md | done; actual CHR preview; ROM scene integration pending |
 | Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/PLAINS_REVIEW.md, docs/ACTIONS.md | done; independent tool, no stage/runtime edits |
 | Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | done; stage implementation claim preserved |
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
@@ -1156,3 +1156,14 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   green border; foreground bounds [1,1,33,33] are32x32. Read source colour counts.
   Claiming real background-CHR conversion and decoded preview; raw source stays
   ignored. User specifically forbids image generation for these previews.
+- Claim22172a2 pushed before implementation. Added source-pixel converter selecting
+  one of four explicit NES palettes per16x16 quadrant. Source-native32px art becomes
+  16 tiles/256CHR bytes, 16 tile IDs, attribute byte$0E and 16 palette bytes. Native
+  image and512px enlargement are read back from saved CHR/nametable/attribute/palette
+  outputs through a separate planar decoder. 53 mapped pixels approximated to fit
+  quadrant palettes [2,3,0,0]; no resized/repainted source or generated artwork.
+- Roundtrip matches encoded raster exactly; deliberate CHR-bit corruption changes
+  the decoded raster. Viewed preview and documented limits. Source SHA256
+  00332e51b470f9c5ca6cfad3e2386245825256c76dcf2648c47c0075d5390f05.
+  Outputs ignored under build/shovel/portrait. No ROM integration or live-scene
+  palette allocation claimed. Committing/pushing converter and notes only.

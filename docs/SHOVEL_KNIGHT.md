@@ -5,6 +5,19 @@ in the Codex conversation and selected it for the boss portrait. Use its visor,
 helmet and horn silhouette when preparing the NES portrait. Portrait conversion
 and stage-select/intro integration are still pending; no portrait patch is claimed.
 
+Source-based portrait preview: user then supplied Dialogue.png.zip. Its 36x36 PNG
+contains exactly that image; foreground bounds [1,1,33,33] yield native32x32 art.
+Run `python3 -I tools/shovel_portrait.py build/shovel/dialogue.png` to produce
+256-byte CHR (16 tiles), 4x4 tile IDs, one attribute byte, four NES palettes and a
+PNG decoded from those binary outputs. Default output: build/shovel/portrait/.
+The quadrant palette choices are [2,3,0,0], attribute $0E. 53 source-mapped pixels
+are approximated to obey four-colour limits per16x16 area. Green is removed as
+background; no rescaling or image generation is used in the conversion. The
+decoder roundtrip and a corrupted-bit detection check pass. Native32px and
+nearest-neighbour512px PNGs are previews of actual encoded data, not ROM captures.
+Scene palette allocation and stage-select/intro insertion still need integration.
+Raw source and generated preview/binary files remain ignored.
+
 Status: approved sprites and refined AI are integrated into the actual boss.
 All 14 poses render through atomic, prefetched CHR buffers under standard NES
 limits. Real shovel-tip contact is 4 damage; native body contact remains 8.
