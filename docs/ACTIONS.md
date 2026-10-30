@@ -1167,3 +1167,10 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   00332e51b470f9c5ca6cfad3e2386245825256c76dcf2648c47c0075d5390f05.
   Outputs ignored under build/shovel/portrait. No ROM integration or live-scene
   palette allocation claimed. Committing/pushing converter and notes only.
+
+## Codex: continue cave route audit (2026-10-29 EDT)
+
+- User requested continued stage work. Synced main32351dd, clean checkout. Read
+  existing Mesen fall verification, authored shafts/ladder exits and stage notes.
+  Continuing the open stage claim; first inspect ladder alignment across E/F/G
+  transitions before normal enemy placement.
