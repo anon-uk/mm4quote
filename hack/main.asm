@@ -46,3 +46,4 @@ incsrc ../hack/gen/shovel_gfx.asm
 incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot
 
 incsrc ../hack/plains.asm          ; Plains of Passage replaces Drill Man's stage
+incsrc ../hack/music_ste.asm       ; Strike the Earth! for Drill Man's stage

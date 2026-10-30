@@ -31,3 +31,13 @@ Source: `tools/eyes_of_flame.py` (arrangement), `tools/music.py` (Organya reader
 | `$16 hi lo` / `$17` | jump / end · `$18 d` duty |
 
 Pitch: squares play MIDI = 12 × octave + p + 23, the triangle an octave lower, and the noise period index is 16 − p. The per-channel timer is one byte, so no single note piece may exceed 255 ticks. The first render caught this: a dotted whole note wrapped around and cut the intro short.
+
+# Strike the Earth! (Drill Man's stage, track $03)
+
+Source: `tools/strike_the_earth.py` (transcription + encoder) from the user's Shovel Knight NSF, track 4 (not committed; `SHOVEL_NSF=<nsf> python3 -I tools/strike_the_earth.py` regenerates `hack/gen/music_ste.asm`, otherwise the committed file is kept). Listen: `python3 -I tools/apu_render.py 03 100 build/audio/strike_the_earth.wav` (MM4's driver on the 6502 interpreter, rough mixer).
+
+- The NSF's 2A03 parts map one-to-one: pulse 1 lead, pulse 2 harmony, triangle bass, noise drums; its VRC6 voices (pads, saw bass/chords, slides) are left out. Grid: a 16th = 5 frames (180 BPM) = 6 driver ticks, tempo `$01.33`. 8-bar intro once, then the 64-bar loop (measured: the NSF repeats after 5120 frames).
+- Per 16th, the pitch is the median of its frames (vibrato does not split notes); the NSF's software echo and decays extend notes; a volume jump re-strikes. Two pulse volumes (15/9), NSF duty kept, instrument `$10`.
+- Repeated bar groups use the driver's `$0E` loop (n more times): 13.7 KB raw -> 4,123 bytes.
+- Storage: expansion bank `$53`. The driver reads song bytes through code_1E803A, which maps bank `$1D` for addresses `$C000+`; `hack/music_ste.asm` adds `$E000-$FFFF` -> bank `$53`, the routine sitting in track `$03`'s old, now unused song data. No RAM is used, so the boss theme's battery-RAM copy is untouched.
+- Checked: the driver render plays every transcribed note in order on pulse 1/2 and triangle, channels in sync (tempo drift about 3 frames over 75 s). Mesen: in the stage and the corridor the channel pointers ($754-$757) are in `$E000+`; in the boss room the boss theme plays from `$61xx-$6Exx`. `test_music.py`, `verify_bossmusic.py` pass.

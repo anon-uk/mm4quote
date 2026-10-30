@@ -15,6 +15,7 @@ else
   OUT=build/mm4quote.nes
   python3 -I tools/quote2chr.py >/dev/null   # regenerates hack/gen/quote_gfx.asm
   python3 -I tools/eyes_of_flame.py >/dev/null   # regenerates hack/gen/music.asm
+  python3 -I tools/strike_the_earth.py >/dev/null   # SHOVEL_NSF optional; committed data otherwise
   python3 -I tools/menu2chr.py build/menu_preview.png >/dev/null   # regenerates hack/gen/menu_gfx.asm
   python3 -I tools/curly2chr.py >/dev/null   # regenerates hack/gen/curly_gfx.asm
   python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
