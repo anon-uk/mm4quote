@@ -174,8 +174,10 @@ EDITS = {
     (5, 0): {13: "##H#", 14: "##H#"},                           # F: up from the climb (col 2)
     (1, 2): {10: "  ####"},                                     # B: a ledge over the spikes
     (1, 3): {13: "##############..", 14: "##############.."},                 # B: a hole down to the waterfall
-    (3, 0): {0: "      ......", 1: "      ......"},             # D: the drop arrives
+    (3, 0): {0: "      ......", 1: "      ......",              # D: the drop arrives;
+             12: "           ...", 13: "           ^^^"},       # its spikes sit in a pit
     (3, 5): V(10, range(12)),                                    # D: ladder up to the climb
+    (5, 3): {9: "          ##", 11: "       ##"},            # F: stepping stones over the pit
     (5, 5): V(12, range(14)),                                     # F: ladder up to the cliff
     (7, 0): V(12, range(6, 15)),                                 # H: out of the shaft
 }
