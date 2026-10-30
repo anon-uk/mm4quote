@@ -48,3 +48,4 @@ incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot
 incsrc ../hack/plains.asm          ; Plains of Passage replaces Drill Man's stage
 incsrc ../hack/music_ste.asm       ; Strike the Earth! for Drill Man's stage
 incsrc ../hack/stage_select.asm     ; four-boss stage select: names, portraits, intro
+incsrc ../hack/misery.asm           ; Misery in Toad Man's slot (docs/BOSSES.md)
