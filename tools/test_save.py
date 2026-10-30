@@ -43,7 +43,8 @@ for i in range(16): c.ram[0xB0 + i] = 0x80 | i
 c.sram[5], c.sram[6] = 1, 7
 c.x = 0x42
 c.a = 3; c.call(SYM["Quote_FarCall"])
-want = bytes([3, 2, 0x0F, 0] + [0 if i in (8, 9) else 0x80 | i for i in range(16)] + [1, 7])   # 8, 9: not in the arsenal
+want = bytes([3, 2, 0x7F, 0]   # $A9 0x0F + the cut bosses $71 (rewards.asm)
+             + [0 if i in (8, 9) else 0x80 | i for i in range(16)] + [1, 7])   # 8, 9: not in the arsenal
 check("stage pick saves lives, E-tanks, bosses, items, level, EXP", bytes(c.sram[0x11:0x27]) == want and c.sram[0x10] == 1)
 check("confirm sound still plays, X and bank $39/$3D kept", c.sounds == [0x2A] and c.x == 0x42 and c.banks == [0x39, 0x3D] and c.ram[0xF6] == 0x3D,
       (c.sounds, c.x, c.banks))
@@ -61,7 +62,7 @@ def title(cursor, b_held=False, have_save=True):
     c.a = 4; c.call(SYM["Quote_FarCall"])
     return c
 c = title(0xB7)
-check("CONTINUE with a save: loads it and heads to stage select", (c.ram[0xA1], c.ram[0xA9], c.ram[0xB5], c.sram[5], c.sram[6], c.ram[0x200]) == (3, 0x0F, 0x85, 1, 7, 0x97))
+check("CONTINUE with a save: loads it and heads to stage select", (c.ram[0xA1], c.ram[0xA9], c.ram[0xB5], c.sram[5], c.sram[6], c.ram[0x200]) == (3, 0x7F, 0x85, 1, 7, 0x97))
 check("title confirm sound plays", c.sounds == [0x2A])
 c = title(0xB7, have_save=False)
 check("CONTINUE without a save: new game at Lv1", (c.ram[0xA9], c.sram[5], c.sram[6], c.ram[0x200]) == (0, 0, 0, 0x97))

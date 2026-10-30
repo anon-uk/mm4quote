@@ -1332,3 +1332,22 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - User: the arrangement sounded warbly. Cause: instrument $10's built-in vibrato (the driver's $0D does not override it). Pulses now use $11 (steady, gentle decay); surveyed all 32 instruments (docs/MUSIC.md). Reference WAV from the user confirms NSF track 4 is Strike the Earth (same key, ~180 BPM).
 - User: warble from 22 s. Cause: per-step transcription turned the NSF's pitch bends/vibrato into semitone hops. Melodic channels now transcribed per frame (settled pitches only), triangle-kick sweeps dropped; 3,988 bytes. Mesen pointers/boss theme OK, test_music and verify_bossmusic pass. v3 sent.
 - Shovel Knight names (hack/shovel_names.asm): stage select SHOVEL/KNIGHT over DRILL/MAN via the PPU queue after code_3982FF (bank $30 layout 0 metatiles are shared/full; 8-byte fixed stub at $E259, far index $16 -> $27 tramp -> $49 entry 9); boss intro SHOVEL KNIGHT (bank $39 text entry 13 -> the unused FLASH STOPPER record at $93DF, $2249); ending roll call record (bank $1B $8CEF) SHOVEL KNIGHT / credit YACHT CLUB. Mesen: stage-select nametable rows read back, intro types the full name, drill/toad stages start; test_save/rewards/spritebank/music/weapons/shovel and verify_rewards clear pass. Portrait pending: Dialogue.png (given to Codex) is not in this session.
+
+## Claude handoff (2026-10-30, end of session) - READ THIS FIRST
+State: everything below is committed and pushed. Build is `./build.sh`; the last build succeeds, but the final Mesen check of the stage select (after the last bank-order fix) was interrupted, so it is NOT verified.
+
+Done and verified earlier (Mesen unless noted):
+- Drill Man's stage reskin (tools/drill_reskin.py, build.sh uses it): stage start, checkpoints 1/2 and the boss arena load. Full start-to-finish traversal NOT verified (route bot never cleared segment 1; tools/verify_drill_reskin.py exists but tools/data/drill_route.json does not).
+- Strike the Earth as Drill's stage music (tools/strike_the_earth.py, hack/music_ste.asm, docs/MUSIC.md). User confirmed it is fine after the warble fix.
+- Shovel Knight name on stage select, boss intro, ending roll call (hack/shovel_names.asm): verified in Mesen, tests passed.
+
+Unverified / in progress (last edits, uncommitted before this note):
+- Stage select as a 4-boss screen: Bright/Ring/Dust/Dive are forced "beaten" ($A9 |= $71, Shovel_SelectPre) so MM4 blanks them; their grid slots are set to $80 (not selectable). Mesen screenshot showed the 4 slots + blank cut slots working. Phase 9 rewards were redistributed 2 per boss (hack/rewards.asm; tools/test_rewards.py and test_save.py updated and passing before the last reorder).
+- Shovel Knight portrait (user's 32x32 helmet image; tools/shovel_select.py regenerates hack/gen/shovel_select.asm from SHOVEL_PORTRAIT=<png>, image not committed): teal body shows in Mesen; the orange horn sprite overlay was NOT yet confirmed on screen, and the intro/select name queue moved banks in the last edit (Shovel_NameQueue now before the include) - re-check SHOVEL/KNIGHT text, horns, and that picking Toad/Drill/Pharaoh/Skull still starts the stage. Last full-suite run: spritebank, music, weapons, shovel passed; rewards/save passed before the final reorder. Rerun all.
+- Orange palette check: sprite palette 3 = 0F 27 30 1C, bg palette 3 = 0F 1C 2C 30 (read back in Mesen).
+
+Not started:
+- 4-frame Shovel Knight intro pose from the user's strip (plays on the boss-intro/arena intro; see hack/shovel.asm pose selection, tools/shovel2chr.py NAMES).
+- Misery (Cave Story, CSE2/src/NpcAct240.cpp), Mario (SMB3 disassembly), Samus (Metroid source zip, kept out of git) bosses and their stages (proposed Toad/Pharaoh/Skull, awaiting the user's OK; see PLAN.md 'Decisions (2026-10-30)').
+- Mesen full-route verification of the reskinned stage; reskin art issues (cloud seams, tower cut-offs, pine merge artifacts).
+- Update CLAUDE.md: the stage was reclaimed by Claude (Codex notes said otherwise).

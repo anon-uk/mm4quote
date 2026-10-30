@@ -3,6 +3,11 @@
 ; the metatile table is full, so the two rows are rewritten through MM4's PPU queue
 ; ($0780) once the screen is drawn (after code_3982FF, the all-bosses check).
 ; Letters: A = $80 ... Z = $99, space $9A (MM4's font).
+; Four bosses (user, 2026-10-30): Bright, Ring, Dust and Dive Man are cut. They count as
+; beaten ($A9 bits $71, set before the stage select draws), so MM4 blanks their portraits,
+; drops their overlay sprites and opens the fortress after the other four; their grid
+; slots are not selectable. The portrait: tools/shovel_select.py, hack/gen/shovel_select.asm.
+define CUT_BOSSES $71           ; Bright 0, Ring 4, Dust 5, Dive 6
 
 bank $3F
 org Plains_FixedEnd             ; 8 bytes left before code_3FE261's RTS
@@ -13,8 +18,29 @@ Shovel_SelectStub:
   warnpc $E262                  ; (exact fit: ends at $E260)
 
 bank $39
+org $80A5                       ; stage select: JSR code_398495 (draw)
+  JSR Shovel_SelectPre
 org $80B4                       ; stage select, after drawing: JSR code_3982FF
   JSR Shovel_SelectStub
+org $8870                       ; grid slot -> stage: the cut bosses' slots do nothing ($80)
+  db $80, $80
+org $8875
+  db $80
+org $8878
+  db $80
+org $8C41                       ; Drill Man's overlay list (lo / hi) -> Shovel Knight's horns
+  db Shovel_Overlay
+org $8C49
+  db Shovel_Overlay>>8
+; free: MM4's weapon-name records 2-8 ($93EF-$9456), unused since Phase 9's reward text
+; $93EF: Shovel_Overlay (hack/gen/shovel_select.asm)
+org $9400
+Shovel_SelectPre:
+  LDA $A9
+  ORA #{CUT_BOSSES}
+  STA $A9
+  JMP $8495                     ; code_398495
+  warnpc $9457
 
 bank $27
 org Reward_BridgesEnd
@@ -30,6 +56,95 @@ org Reward_CodeEnd
 Shovel_SelectNames:
   TXA
   PHA
+  LDA $A9
+  AND #$04
+  BEQ +
+  JMP .names                    ; Shovel Knight beaten: MM4 has blanked the frame
++
+  JSR $C369                     ; screen off (the NMI leaves the PPU alone)
+  LDA $2002
+  LDX #$00                      ; 16 portrait tiles -> background pattern table
+.bg:
+  LDA Shovel_PortraitIds,x
+  JSR Shovel_TileAddr
+  TXA
+  PHA
+  ASL
+  ASL
+  ASL
+  ASL
+  TAY
+  LDX #$10
+-
+  LDA Shovel_PortraitBG,y
+  STA $2007
+  INY
+  DEX
+  BNE -
+  PLA
+  TAX
+  INX
+  CPX #$10
+  BNE .bg
+  LDY #$00                      ; overlay tiles -> sprite pattern table $1000, ids $22+
+  LDX #$22
+.spr:
+  TXA                           ; $1000 + id * 16
+
+  LSR
+  LSR
+  LSR
+  LSR
+  ORA #$10
+  STA $2006
+  TXA
+  ASL
+  ASL
+  ASL
+  ASL
+  STA $2006
+  LDA #$10
+  STA $00
+-
+  LDA Shovel_PortraitSpr,y
+  STA $2007
+  INY
+  DEC $00
+  BNE -
+  INX
+  CPY #{SHOVEL_SPRBYTES}
+  BNE .spr
+  LDY #$00                      ; nametable: rows 20-23, columns 14-17
+.row:
+  LDA Shovel_RowHi,y
+  STA $2006
+  LDA Shovel_RowLo,y
+  STA $2006
+  TYA
+  ASL
+  ASL
+  TAX
+  LDA Shovel_PortraitIds,x
+  STA $2007
+  LDA Shovel_PortraitIds+1,x
+  STA $2007
+  LDA Shovel_PortraitIds+2,x
+  STA $2007
+  LDA Shovel_PortraitIds+3,x
+  STA $2007
+  INY
+  CPY #$04
+  BNE .row
+  LDA #$23                      ; centre logo's attribute quadrants: palette 3 -> 1
+  STA $2006
+  LDA #$DB
+  STA $2006
+  LDA #$44
+  STA $2007
+  LDA #$11
+  STA $2007
+  JSR $C373                     ; screen on
+.names:
   LDX #$00
 -
   LDA Shovel_NameQueue,x
@@ -42,10 +157,30 @@ Shovel_SelectNames:
   PLA
   TAX
   RTS
+; A = background tile id -> PPU address id * 16 ($0000 table)
+Shovel_TileAddr:
+  PHA
+  LSR
+  LSR
+  LSR
+  LSR
+  STA $2006
+  PLA
+  ASL
+  ASL
+  ASL
+  ASL
+  STA $2006
+  RTS
+Shovel_RowHi:
+  db $22, $22, $22, $22
+Shovel_RowLo:
+  db $8E, $AE, $CE, $EE
 Shovel_NameQueue:               ; PPU address, count - 1, tiles
   db $23, $2D, $05, $92, $87, $8E, $95, $84, $8B   ; row 25, cols 13-18: SHOVEL
   db $23, $4D, $05, $8A, $8D, $88, $86, $87, $93   ; row 26, cols 13-18: KNIGHT
   db $FF
+incsrc ../hack/gen/shovel_select.asm   ; (last in bank $49: it switches to bank $39)
   warnpc $9E00
 
 ; Ending roll call (bank $1B, Drill Man's record at $8CEF, 40 bytes; lo/hi pointers $8E26/$8E2E):

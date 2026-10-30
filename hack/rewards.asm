@@ -1,7 +1,9 @@
 ; Phase 9. Boss state $A9 is the source of truth for permanent upgrades.
 ; Stage order: Bright, Toad, Drill, Pharaoh, Ring, Dust, Dive, Skull.
-; Capsules +4: Bright/Pharaoh/Ring/Dust. Missile +5: Toad/Dive.
-; Drill: Whimsical Star (3 absorbed hits); Skull: Arms Barrier.
+; Four bosses (user, 2026-10-30): Bright, Ring, Dust and Dive are cut (always counted as
+; beaten, shovel_names.asm) and give nothing; their rewards moved, two per boss:
+; Toad: Missile +5 and Capsule +4; Drill: Whimsical Star (3 absorbed hits) and Capsule;
+; Pharaoh: Capsule and Missile; Skull: Arms Barrier and Capsule.
 
 ; Bank $27 dispatch bridges. Save/title bodies moved to $49 to free shared space.
 bank $27
@@ -112,7 +114,9 @@ Reward_Ensure:
 ; and passwords. Grant only the newly added reserve capacity / newly owned stars.
 Reward_Reconcile:
   JSR Reward_Ensure
-  LDA $A9
+  LDA $A9                       ; the cut bosses always count as beaten (passwords, saves)
+  ORA #$71
+  STA $A9
   CMP {RMASK}
   BNE +
   RTS
@@ -133,20 +137,9 @@ Reward_Reconcile:
   LSR $09
   BCC .next
   LDA Reward_Kinds,x
-  CMP #$01
-  BNE .missile
-  LDA {RCAP}
-  CLC
-  ADC #$04
-  STA {RCAP}
-  JMP .next
-.missile:
-  CMP #$02
-  BNE .next
-  LDA {RMAX}
-  CLC
-  ADC #$05
-  STA {RMAX}
+  JSR Reward_Grant
+  LDA Reward_Kinds2,x
+  JSR Reward_Grant
 .next:
   INX
   CPX #$08
@@ -194,8 +187,29 @@ Reward_Reconcile:
   TAX
   RTS
 
-Reward_Kinds:
-  db 1, 2, 4, 1, 1, 1, 2, 3
+Reward_Kinds:                   ; 1 capsule, 2 missile pack (3 barrier, 4 star: flags below)
+  db 0, 2, 4, 1, 0, 0, 0, 3
+Reward_Kinds2:
+  db 0, 1, 1, 2, 0, 0, 0, 1
+
+; A = reward kind: 1 capsule (+4 reserve capacity), 2 missile pack (+5 missiles)
+Reward_Grant:
+  CMP #$01
+  BNE .missile
+  LDA {RCAP}
+  CLC
+  ADC #$04
+  STA {RCAP}
+  RTS
+.missile:
+  CMP #$02
+  BNE .rts
+  LDA {RMAX}
+  CLC
+  ADC #$05
+  STA {RMAX}
+.rts:
+  RTS
 
 Reward_StagePick:
   JSR Reward_Reconcile
@@ -490,10 +504,18 @@ Reward_Text:
   STA $02
   LDA Reward_NameHi,y
   STA $03
+  LDA #$8F                      ; first reward on MM4's weapon-name line
+  JSR Reward_Line
+  LDY $22
+  LDA Reward_Name2Lo,y
+  STA $02
+  LDA Reward_Name2Hi,y
+  STA $03
+  LDA #$CF                      ; second reward on the line below
+Reward_Line:
+  STA $0781
   LDA #$21
   STA $0780
-  LDA #$8F
-  STA $0781
   LDA #$00
   STA $0782
   LDY #$00
@@ -515,9 +537,15 @@ Reward_Text:
 .rts:
   RTS
 Reward_NameLo:
-  db Reward_CapsuleName, Reward_MissileName, Reward_StarName, Reward_CapsuleName, Reward_CapsuleName, Reward_CapsuleName, Reward_MissileName, Reward_BarrierName
+  db Reward_NoName, Reward_MissileName, Reward_StarName, Reward_CapsuleName, Reward_NoName, Reward_NoName, Reward_NoName, Reward_BarrierName
 Reward_NameHi:
-  db Reward_CapsuleName>>8, Reward_MissileName>>8, Reward_StarName>>8, Reward_CapsuleName>>8, Reward_CapsuleName>>8, Reward_CapsuleName>>8, Reward_MissileName>>8, Reward_BarrierName>>8
+  db Reward_NoName>>8, Reward_MissileName>>8, Reward_StarName>>8, Reward_CapsuleName>>8, Reward_NoName>>8, Reward_NoName>>8, Reward_NoName>>8, Reward_BarrierName>>8
+Reward_Name2Lo:
+  db Reward_NoName, Reward_CapsuleName, Reward_CapsuleName, Reward_MissileName, Reward_NoName, Reward_NoName, Reward_NoName, Reward_CapsuleName
+Reward_Name2Hi:
+  db Reward_NoName>>8, Reward_CapsuleName>>8, Reward_CapsuleName>>8, Reward_MissileName>>8, Reward_NoName>>8, Reward_NoName>>8, Reward_NoName>>8, Reward_CapsuleName>>8
+Reward_NoName:
+  db $FF
 Reward_CapsuleName:
   db $8B,$88,$85,$84,$9A,$82,$80,$8F,$92,$94,$8B,$84,$FF
 Reward_MissileName:

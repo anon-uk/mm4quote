@@ -37,12 +37,14 @@ def put(c, a, v):
     c.sram[a - 0x6000] = v
 
 
+# four bosses (user, 2026-10-30): Bright/Ring/Dust/Dive cut and give nothing; two each:
+# Toad missile+capsule, Drill star+capsule, Pharaoh capsule+missile, Skull barrier+capsule
 def caps(mask):
-    return 4 * (mask & 0x39).bit_count()
+    return 4 * (mask & 0x8E).bit_count()
 
 
 def capacity(mask):
-    return 10 + 5 * (mask & 0x42).bit_count()
+    return 10 + 5 * (mask & 0x0A).bit_count()
 
 
 bad = []
