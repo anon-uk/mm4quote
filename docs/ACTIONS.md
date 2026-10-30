@@ -31,6 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
+| Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | open; review only, stage implementation claim preserved |
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
 | Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, hack/hud.asm, build.sh, tools/test_spritebank.py, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/test_rewards.py, docs/SHOVEL_KNIGHT.md | open |
@@ -1008,3 +1009,16 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   (likely: compare each scenery element's rendered cells with its source crop).
 - The dead-code claim for $3FE20E-$3FE260 (no label/reference) still needs an execution
   check in Mesen on vanilla.
+
+## Codex: feedback-first review of Claude's Plains build (2026-10-30)
+
+- User asked to inspect Claude's work, reading feedback first. Read runtime skill,
+  current environment status/network policy, clean checkout and local feedback search.
+  Default-sandbox fetch failed reaching the proxy; approved network fetch succeeded.
+  Fast-forwarded clean local branch from c590854 to 97a2a11 without changing Claude's work.
+- Read latest feedback in this log first: trees almost perfect; clouds/towers misaligned;
+  suggested checking placement against source. Then read stage notes, scenery and stage
+  generators, transition hooks, build changes, and native transition code. Viewed the
+  committed preview. Claimed documentation/review only; Claude's stage claim remains.
+- Started a fresh build with its output retained in build/plains-review-build.log.
+  Review validation and findings follow in docs/PLAINS_REVIEW.md; no runtime fixes yet.
