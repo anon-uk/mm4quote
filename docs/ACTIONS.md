@@ -1386,3 +1386,7 @@ Not started:
 - Updated HANDOFF_GPT.md to replace the mistaken speed interpretation and explain the resolved test fixtures; gameplay, incomplete stage traversal, pending intro/music/stage work and Mario/Samus design approvals remain unchanged. Core test_mesen rerun is in progress.
 - Final core test_mesen exits 0: all 16 vanilla/hack stage-landing checks and the 85-frame cross-emulator comparison pass. Vanilla checksum and git diff --check pass. Review confirms only the two verification scripts and two handoff documents changed; ROM SHA1 stays 3f890a3db6ac54f72536f5b8bbaf78562ab81303. Saving the reviewed fixes in a local commit; no remote publication performed.
 - User explicitly approved publishing the two commits to main. Fetch found three newer documentation-only commits through 2a769f4. Rebased locally, preserving both sets of action-log entries and the new PROCESS.md. Verified the two test scripts are byte-identical to validated commit 6acae1f; no runtime retest needed for documentation-only integration. Updated current status notes and publishing via a normal non-force push.
+
+## Claude (2026-10-30, after Codex's Spur/Bubbler fixture fixes)
+
+- User decisions: stages must look like the real games (layout stays MM4's): Grasstown (Toad), SMB3 World 1 (Pharaoh), Brinstar (Skull), Plains redone with real tiles (Drill); all MM4 enemies replaced by each game's own enemies with their logic, Shovel Knight's stage included; Misery/Grasstown first; Mario and Samus fights approved as written. Recorded in docs/BOSSES.md.

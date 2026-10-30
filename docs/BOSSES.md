@@ -56,7 +56,7 @@ Known items: play-area scanline peak 13 sprites at low HP (MM4's own Pharaoh fig
 comes from its stage tileset); the intro screen still animates Toad Man; the boss
 music is still MM4's; she shares Cave Story's lack of randomness only partly.
 
-## Mario (proposal - awaiting the user's OK)
+## Mario (approved by the user, 2026-10-30)
 
 No Mario boss exists in SMB3, so this is an original fight built from his SMB3 moveset,
 using SMB3's own sprites (`captainsouthbird/smb3` CHR, Super/Fire Mario):
@@ -65,9 +65,22 @@ using SMB3's own sprites (`captainsouthbird/smb3` CHR, Super/Fire Mario):
    a row.
 3. Below half HP: Raccoon tail spin when close, and a flying jump across the arena.
 
-## Samus (proposal - awaiting the user's OK)
+## Samus (approved by the user, 2026-10-30)
 
 Also original, from Metroid's moveset and sprites (the user's Metroid source):
 1. Run, stop and fire arm-cannon beams (short-range Power Beam, then Ice/Wave later).
 2. Missiles (Metroid's missile sprite) aimed straight at Quote.
 3. Morph Ball roll across the floor dropping bombs; Screw Attack jump below half HP.
+
+## Stages and enemies (user, 2026-10-30)
+
+"Make them actually look like the real thing visually (not even referring to layout)",
+and "remove all the enemies and replace them with the enemies from Cave Story, Mario and
+Samus respectively, using each game's logic". Decisions (user):
+- Layouts stay MM4's; the art, palettes and backgrounds are each game's real ones:
+  Misery = Cave Story's Grasstown (Toad Man's stage), Mario = SMB3 World 1 grassland
+  (Pharaoh Man's), Samus = Metroid's Brinstar (Skull Man's), Shovel Knight = Plains of
+  Passage redone with its real tiles (Drill Man's).
+- Every MM4 enemy goes; each stage gets its own game's enemies with that game's behaviour,
+  Shovel Knight's Plains included (Beeto, Blorb, Divedrake, ...).
+- Order: Misery / Grasstown first, then the others.
