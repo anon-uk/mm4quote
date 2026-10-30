@@ -5,6 +5,11 @@ Reference: `CSE2/` (Cave Story decompilation; `src/MyChar.cpp`, `Shoot.cpp`, `Bu
 
 ## Current handoff (2026-10-29)
 
+Intro story premise recorded at the user's request only: the resurrected Doctor
+has the Red Crystal and greater powers, summons multiverse characters, and convinces
+them Quote is evil. See [INTRO_STORY.md](docs/INTRO_STORY.md). No implementation
+was requested with that story note.
+
 Shovel Knight: approved move/pose previews now have a first tested AI prototype
 in Drill Man's slot (`hack/shovel.asm`). Approved sprites and shovel-tip hitboxes
 are integrated and verified; name/portraits and stage music remain pending. See

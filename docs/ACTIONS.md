@@ -31,7 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
-| Record user intro premise | Codex | 2026-10-29 EDT | docs/INTRO_STORY.md, PLAN.md, docs/ACTIONS.md | documentation only; no implementation requested |
+| Record user intro premise | Codex | 2026-10-29 EDT | docs/INTRO_STORY.md, PLAN.md, docs/ACTIONS.md | done; documentation only |
 | Source-based Shovel Knight portrait conversion | Codex | 2026-10-29 EDT | tools/shovel_portrait.py, docs/SHOVEL_KNIGHT.md, docs/ACTIONS.md | done; actual CHR preview; ROM scene integration pending |
 | Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/PLAINS_REVIEW.md, docs/ACTIONS.md | done; independent tool, no stage/runtime edits |
 | Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | done; stage implementation claim preserved |
@@ -1270,3 +1270,8 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   this session; save the requested project information in shared repository notes.
   Synced main and claimed documentation only. Do not implement an intro from this
   request or expand it into a final script without a subsequent writing request.
+- Wrote docs/INTRO_STORY.md with the premise, exact user wording, proposed status
+  and unspecified details; linked it from PLAN.md. Kept the resurrection, greater
+  power, regained Red Crystal, random multiverse summons and persuasion that Quote
+  is evil. No invented scenes or implementation. Reviewed wording/whitespace;
+  committing/pushing shared notes so Claude can consult them too.
