@@ -15,13 +15,14 @@ import plains2chr as P
 MAP, KIT = P.MAP, P.KIT
 # outdoor palettes (colour 0 = sky $21): 0 clouds, 1 far (teal pines, hills, tower), 2 dirt,
 # 3 green (near pines, grass)
-OUT_PALS = [(0x30, 0x3C, 0x1C), (0x0C, 0x1A, 0x1C), (0x07, 0x17, 0x0F), (0x1A, 0x2A, 0x0F)]
+OUT_PALS = [(0x30, 0x3C, 0x1C), (0x0C, 0x1C, 0x0F), (0x07, 0x17, 0x0F), (0x1A, 0x2A, 0x0F)]
+# (palette 1 is the cave rock palette too, so cave pieces work in both tile sets)
 
 def rgb(c): return tuple(int(v) for v in c)
 
 # map colour -> (palette, index) per layer
 NEAR = {(0, 0, 0): 3, (0, 104, 0): 1, (0, 120, 0): 1, (0, 184, 0): 1}
-FAR = {(0, 64, 88): 1, (0, 120, 0): 2, (0, 104, 0): 2, (0, 136, 148): 3, (0, 0, 0): 1}
+FAR = {(0, 64, 88): 1, (0, 120, 0): 2, (0, 104, 0): 2, (0, 136, 148): 2, (0, 0, 0): 3}
 
 def cut(m, x0, y0, x1, y1, cmap, cx=None):
     """element pixels -> index image (0 = transparent); with cx, only the run of element
@@ -122,7 +123,7 @@ def compose(el, tower=True, ground=208):
         put(el["haze"], x, 96, 0)
     for x in range(0, 256, el["hills"].shape[1]):
         put(el["hills"], x, ground - 48, 1)
-    img[ground - 32:ground] = 3; lay[ground - 32:ground] = 2   # far hills / forest floor
+    img[ground - 32:ground] = 2; lay[ground - 32:ground] = 2   # far hills / forest floor
     for x in range(0, 256, el["tufts"].shape[1]):
         put(el["tufts"], x, ground - 16, 1)
     if tower:

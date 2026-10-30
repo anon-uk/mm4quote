@@ -989,3 +989,22 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   dirt/grass terrain. Plan: swap at vertical room transitions (MM4 scrolls 2 px/frame, 120
   frames; the swap is scheduled row by row as the old rows leave), checkpoints pick the set
   natively ($47 gfx set at $C8A7). Preview: docs/plains_preview.png. No ROM change yet.
+
+## Claude: Plains stage, first playable build (2026-10-30) - IN PROGRESS, not verified
+- Stage 2 now builds from tools/plains_build.py (route of 38 screens following the
+  Shovel Knight map, hand-made shafts, MM4's boss gate/corridor/arena kept) into
+  hack/gen/plains_data.asm; engine in hack/plains.asm (outdoor bank $22 / cave bank $51,
+  tiles in $52, set swap through black on vertical transitions; hooks in the dead code at
+  $3FE20E, Bank_Apply $3FFF4E, $3ECDE3, $3ECE7B, $3EC541). tools/plains_post.py copies
+  bank $22's shared tables to $51. Ladders: $20 body / $40 top; ladders off columns 0/15
+  (MM4 clamps x 16-240 on room end screens); open pits get invisible spikes in row 14.
+- Checked in cynes only (exploration): stage starts, A scrolls, A->B ladder climb works.
+  Open: falling from B3's hole into C dies ($2E=2 vs $2D=3 at B3: the room-screen count
+  is off by one somewhere; investigate before continuing), cave swap untested, no enemies,
+  nothing verified in Mesen, full suite not run. No ROM sent.
+- User feedback (2026-10-30): trees look almost perfect; the sky (clouds) and the towers
+  are a mess - tiles must align and be in the right places. User suggests a tool that
+  checks stage tiles/assets are placed and aligned against the source; to be decided
+  (likely: compare each scenery element's rendered cells with its source crop).
+- The dead-code claim for $3FE20E-$3FE260 (no label/reference) still needs an execution
+  check in Mesen on vanilla.

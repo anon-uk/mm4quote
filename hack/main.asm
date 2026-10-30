@@ -44,3 +44,5 @@ incsrc ../hack/rewards.asm      ; Phase 9: boss upgrades, reserve, barrier and s
 
 incsrc ../hack/gen/shovel_gfx.asm
 incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot
+
+incsrc ../hack/plains.asm          ; Plains of Passage replaces Drill Man's stage

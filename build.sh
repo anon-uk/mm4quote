@@ -18,12 +18,14 @@ else
   python3 -I tools/menu2chr.py build/menu_preview.png >/dev/null   # regenerates hack/gen/menu_gfx.asm
   python3 -I tools/curly2chr.py >/dev/null   # regenerates hack/gen/curly_gfx.asm
   python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
+  python3 -I tools/plains_build.py emit >/dev/null   # regenerates hack/gen/plains_data.asm
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header
 cp "$DIS/mm4.nes" "$OUT"
 (cd "$DIS" && "../$XKAS" -o "../$OUT" -e "../${OUT%.nes}.sym" $SRC)
 
+[ -z "$VANILLA" ] && python3 -I tools/plains_post.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
 echo "built $OUT"
 shasum -a 1 "$OUT"
