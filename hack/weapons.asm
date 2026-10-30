@@ -1175,7 +1175,7 @@ Quote_WeaponFrame:
 ; Boss bar, as Cave Story's (BossLife.cpp): at the bottom of the screen, a "Boss"
 ; label and the boss's life, with a trail that shows the damage just taken: it stays
 ; 30 Cave Story frames (36 here), then drains. 8 sprites in a row (the NES limit):
-; label 2 + bar 6 tiles = 24 two-pixel units for MM4's 28 HP. The life takes the
+; label 2 + bar 6 tiles = 24 two-pixel units for 31 HP. The life takes the
 ; boss's own colour (palette 2, as MM4's boss bar), the trail pale yellow (palette 1).
 ; The label is in weapon-page tiles $9E/$9F, so it shows only where they hold it.
 ; A tile holding both the end of the life and part of the trail shows the trail.
@@ -1287,8 +1287,8 @@ Quote_BossBar:
 
 Quote_BarTiles:
   db {HUD_BARS}                 ; 0, 2, 4, 6, 8 px filled
-Quote_Scale24:                  ; boss HP 0-28 -> units of 2 px (24 = full)
-  db 0,1,2,3,3,4,5,6,7,8,9,9,10,11,12,13,14,15,15,16,17,18,19,20,21,21,22,23,24,24,24,24
+Quote_Scale24:                  ; boss HP 0-31 -> units of 2 px (24 = full)
+  db 0,1,2,3,4,4,5,6,7,7,8,9,10,11,11,12,13,14,14,15,16,17,18,18,19,20,21,21,22,23,24,24
 ; weapon pages with the label in $9E/$9F (quote2chr.py; some MM4 pages are full)
 Quote_HasLabel:
   db {WEAPON_LABELS}

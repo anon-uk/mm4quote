@@ -49,9 +49,16 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 - Shovel Knight: boss done; intro pose done; Strike the Earth done; his stage (Drill
   reskin) loads and reaches the boss, but a full start-to-finish run is NOT verified
   (`tools/verify_drill_reskin.py` has no recorded route yet).
-- Misery: all attacks done, `tools/verify_misery.py` passes (see docs/BOSSES.md for the
-  MM4 adaptations and known items). Not done: her boss-intro pose (still Toad Man), boss
-  music, stage reskin (Toad Man's stage), a human playtest of difficulty.
+- Misery follow-up checkpoint (user requested wrap-up): Toad route retained with
+  Grasstown scenery; On to Grasstown arranged and approved by ear; new source-based
+  intro replaces Toad Man (Mesen selection/name/poses/stage landing checks pass).
+  Ring-triggered instant kill fixed: reused projectile types no longer invoke
+  native boss-death object $77. Bosses now have 31 HP (user revised 64 to five-bit
+  maximum); player HP unchanged. See docs/MISERY_STAGE.md and docs/ACTIONS.md.
+  Known failure: low-HP Misery scanline check still measures 15 against limit 14.
+  Lossless sprite packing reduced some OAM usage but did not resolve that peak.
+  Full final regression and continuous stage/fortress traversal remain unverified.
+  Keep the existing shared Eyes of Flame boss theme; no new boss-song arrangement.
 - Mario, Samus: not started (proposals only).
 - The pre-existing Spur speed and Bubbler cap failures were traced and corrected in
   their Mesen test fixtures (Codex, 2026-10-30); both suites pass. Spur's source

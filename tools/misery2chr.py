@@ -88,7 +88,30 @@ def build():
                     t = chr_tile(px)
                     if t not in tid: tid[t] = len(tiles); tiles.append(t)
                     pieces.append((TILE0 + tid[t], pal, ty - h // 2, tx - w // 2))
-        sprites[sid] = pieces
+        # Repack only when a palette's sparse pixels fit in fewer 8x8 sprites.
+        # Pixel positions/colours remain exact; shifted tile grids avoid spending
+        # two overlay sprites on a few pixels split across the original grid.
+        packed = []
+        for pal in (2, 3):
+            old = [piece for piece in pieces if piece[1] == pal]
+            pixels = {}
+            for t, _, dy, dx in old:
+                raw = tiles[t - TILE0]
+                for y in range(8):
+                    for x in range(8):
+                        v = ((raw[y] >> (7-x)) & 1) | (((raw[y+8] >> (7-x)) & 1) << 1)
+                        if v: pixels[(dx+x,dy+y)] = v
+            if not pixels: continue
+            count, ox, oy = min((len({((x-ox)//8,(y-oy)//8) for x,y in pixels}),ox,oy)
+                               for ox in range(8) for oy in range(8))
+            if count >= len(old):
+                packed.extend(old); continue
+            for bx,by in sorted({((x-ox)//8,(y-oy)//8) for x,y in pixels}):
+                dx,dy=ox+bx*8,oy+by*8
+                tile=chr_tile([[pixels.get((dx+x,dy+y),0) for x in range(8)] for y in range(8)])
+                if tile not in tid: tid[tile]=len(tiles);tiles.append(tile)
+                packed.append((TILE0+tid[tile],pal,dy,dx))
+        sprites[sid] = sorted(packed,key=lambda p:(p[2],p[3],p[1]))
     blank = bytes(16)                          # sprite 15: an invisible tile
     if blank not in tid: tid[blank] = len(tiles); tiles.append(blank)
     sprites[15] = [(TILE0 + tid[blank], 2, -8, -8)]
@@ -138,7 +161,10 @@ def emit(tiles, sprites):
     for aid, (dur, frames) in ANIMS.items():
         put(ANIMT, aid, [len(frames) - 1, dur] + frames)
     assert DATA + len(data) <= 0xB800
-    L += ["", "bank $57", f"org ${DATA:04X}"]
+    # Undefined animation pointers historically read $FF in the expanded ROM.
+    # Explicitly retain the high-byte table's padding when later banks are emitted;
+    # xkas otherwise extends the file with zeros and native intro anims delete her.
+    L += ["", "bank $57", "org $BF00", "  fill $0100,$FF", f"org ${DATA:04X}"]
     for i in range(0, len(data), 16):
         L.append("  db " + ", ".join(f"${v:02X}" for v in data[i:i + 16]))
     hi = {DEFS: 0xBA00, OSETS: 0xBD00, ANIMT: 0xBF00}

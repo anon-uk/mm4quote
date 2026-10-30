@@ -49,3 +49,6 @@ incsrc ../hack/plains.asm          ; Plains of Passage replaces Drill Man's stag
 incsrc ../hack/music_ste.asm       ; Strike the Earth! for Drill Man's stage
 incsrc ../hack/stage_select.asm     ; four-boss stage select: names, portraits, intro
 incsrc ../hack/misery.asm           ; Misery in Toad Man's slot (docs/BOSSES.md)
+
+incsrc ../hack/gen/misery_stage.asm ; Grasstown reskin of Toad/Misery stage
+incsrc ../hack/boss_health.asm      ; five-bit maximum 31 HP for bosses

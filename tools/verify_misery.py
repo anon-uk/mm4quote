@@ -11,7 +11,8 @@
   clear: real Polar Star shots defeat her through MM4's own pipeline and the reward
          (Toad's slot: missile pack + capsule) is granted. Fixture: her HP is set to 1
          and Quote is kept under her (x copied each frame), shooting up.
-    python3 -I tools/verify_misery.py [cycle] [bats] [fair] [clear]
+    projectiles: real weapon collisions destroy an isolated bat without invoking boss death.
+    python3 -I tools/verify_misery.py [cycle] [bats] [fair] [clear] [projectiles]
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -139,7 +140,43 @@ def clear():
           res.reads.get("reward") == [0x73, 4, 15], res.reads.get("reward"))
     res.save_grid("build/shots/misery_clear.png", cols=1)
 
-CASES = {"cycle": cycle, "bats": bats, "fair": fair, "clear": clear}
+def projectiles():
+    # Collision fixture: one genuine type-$75 orbiting bat, held stationary in its
+    # flight mode in front of Quote. Misery is behind the firing line. Normal pad
+    # input runs the weapon hit/death path; no damage routine is called directly.
+    # This isolates projectile death from boss aiming/AI and full-fight survival.
+    rom = open("build/mm4quote.nes", "rb").read()[16:]
+    check("projectiles use ordinary death; Misery keeps boss death",
+          all(rom[0x3A*8192+0x4E3+t] == 0 for t in (0x75,0x76,0x7C,0x7D,0x8B,0x8C))
+          and rom[0x3A*8192+0x4E3+0x8D] == 0x77)
+    for weapon in (0,4,5,6,7,10,11):
+        level = 1 if weapon in (6,7) else 0
+        r=Run().goto_boss("toad").wait(60)
+        r.write(0x330,128).write(0x330+BOSS,48).write(0x378+BOSS,136)
+        r.write(0x480+BOSS,1).write(0x468+BOSS,240)
+        r.write(0xA0,weapon).write(0x6030+weapon,level).write(0x6005,level)
+        r.write(0x6008,10).write(0x6009,100).wait(2)
+        for addr in (0x558,0x540,0x570,0x5A0,0x588,0x5B8,0x468,0x498,0x4B0,0x4C8,0x4E0):
+            r.write(addr+8,0)
+        for addr,val in ((0x300,0x75),(0x330,164),(0x348,0),(0x378,180),(0x390,0),
+                         (0x408,0xC1),(0x450,1),(0x510,1),(0x558,0x0B)):
+            r.write(addr+8,val)
+        r.read("before",0xBF,0x317,0xA9)
+        for f in range(100):
+            r.write(0xB0,0x9C)
+            r.hold(1,"b") if weapon in (7,11) or f%12<2 else r.wait(1)
+            r.read(f"hit{f}",0xBF,0x317,0x308,0x458,0xA9)
+        res=r.go()
+        check(f"weapon {weapon}: projectile collision script completes",res.code==0 and not res.timeout,res.timeout)
+        rows=[res.reads.get(f"hit{f}",[]) for f in range(100)]
+        before=res.reads.get("before",[])
+        valid=len(before)==3 and all(len(v)==5 for v in rows)
+        check(f"weapon {weapon}: the bat is actually destroyed",
+              valid and any(v[2]!=0x75 and v[3]==0 for v in rows))
+        check(f"weapon {weapon}: killing the bat never kills Misery or grants her clear",
+              valid and all((v[0]&31)==(before[0]&31) and v[1]==0x8D and v[2]!=0x77 and v[4]==before[2] for v in rows))
+
+CASES = {"cycle": cycle, "bats": bats, "fair": fair, "clear": clear, "projectiles": projectiles}
 for name in (sys.argv[1:] or CASES):
     CASES[name]()
 print("all passed" if not fails else f"{fails} FAILED", flush=True)

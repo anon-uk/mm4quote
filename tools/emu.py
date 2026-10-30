@@ -42,6 +42,7 @@ class Ram:
 
 class Game:
     def __init__(self, rom="build/mm4quote.nes"):
+        self.boss_max = open(rom, "rb").read()[16 + 0x3D * 8192 + 0x1207]
         self.nes = NES(rom)
         self.ram = Ram(self.nes)
         self.frame, self.image, self.shots = 0, None, []
@@ -105,7 +106,7 @@ class Game:
             self.ram[0xB0] = 0x80 | 28
             self.hold(1, "right", "a") if stuck > 8 and t // 20 % 2 == 0 else self.hold(1, "right")
             stuck, lastx = (stuck + 1 if self.x() == lastx else 0), self.x()
-            if self.ram[BOSS_HP] & 0x1F == 28 and self.ram[0x30] == ST_STAND:
+            if self.ram[BOSS_HP] & 0x1F == self.boss_max and self.ram[0x30] == ST_STAND:
                 return self
         raise RuntimeError(f"never reached {name}'s boss (frame {self.frame})")
 

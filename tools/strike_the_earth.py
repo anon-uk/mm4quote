@@ -94,15 +94,15 @@ def events(notes, kind):
 
 BAR = 16 * STEP
 
-def encode_channel(kind, setup, ev, styles):
+def encode_channel(kind, setup, ev, styles, intro=INTRO, loop=LOOP):
     """-> (bytes, loop offset) with relative loop targets marked as ('J', offset).
     Bars between which no note continues are units; a run of identical consecutive unit
     groups is written once with the driver's loop0 command ($0E n target: n more times)."""
-    end = (INTRO + LOOP) * STEP
+    end = (intro + loop) * STEP
     ends = {e[0] + e[1] for e in ev}
     starts_ = {e[0] for e in ev}
     crossing = lambda t: any(e[0] < t < e[0] + e[1] for e in ev)
-    cuts = [t for t in range(0, end + 1, BAR) if t in (0, INTRO * STEP, end) or not crossing(t)]
+    cuts = [t for t in range(0, end + 1, BAR) if t in (0, intro * STEP, end) or not crossing(t)]
     units = list(zip(cuts, cuts[1:]))
     def enc(a, b, ch):
         music.encode_events(ch, ev, a, b, styles)
@@ -116,7 +116,7 @@ def encode_channel(kind, setup, ev, styles):
     loop_off = None
     i = 0
     while i < len(units):
-        if units[i][0] == INTRO * STEP:
+        if units[i][0] == intro * STEP:
             out.style = None; out.oct = None
             loop_off = len(out.b)
         best = None
@@ -124,9 +124,9 @@ def encode_channel(kind, setup, ev, styles):
             if i + 2 * g > len(units): break
             k = 1
             while i + g * (k + 1) <= len(units) and F[i + g * k:i + g * (k + 1)] == F[i:i + g] \
-                    and not any(units[j][0] == INTRO * STEP for j in range(i + 1, i + g * (k + 1))):
+                    and not any(units[j][0] == intro * STEP for j in range(i + 1, i + g * (k + 1))):
                 k += 1
-            if k >= 2 and not any(units[j][0] == INTRO * STEP for j in range(i + 1, i + g)):
+            if k >= 2 and not any(units[j][0] == intro * STEP for j in range(i + 1, i + g)):
                 save = sum(len(x) for x in F[i:i + g]) * (k - 1) - 4
                 if save > 0 and (best is None or save > best[0]): best = (save, g, k)
         if best:
@@ -182,6 +182,6 @@ if __name__ == "__main__":
         if not os.path.exists(OUT): sys.exit("Set SHOVEL_NSF to the user's Shovel Knight NSF")
         print("Strike the Earth: using committed generated data"); sys.exit(0)
     blob, starts = build(src)
-    assert len(blob) <= 0x2000, len(blob)
+    assert len(blob) <= 0x1000, len(blob)  # $F000+ is reserved for On to Grasstown
     emit(blob, starts)
     print(f"Strike the Earth: {len(blob)} bytes, channels at " + " ".join(f"${a:04X}" for a in starts))

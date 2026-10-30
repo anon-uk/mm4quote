@@ -41,3 +41,21 @@ Source: `tools/strike_the_earth.py` (transcription + encoder) from the user's Sh
 - Repeated bar groups use the driver's `$0E` loop (n more times): 13.7 KB raw -> 3,988 bytes.
 - Storage: expansion bank `$53`. The driver reads song bytes through code_1E803A, which maps bank `$1D` for addresses `$C000+`; `hack/music_ste.asm` adds `$E000-$FFFF` -> bank `$53`, the routine sitting in track `$03`'s old, now unused song data. No RAM is used, so the boss theme's battery-RAM copy is untouched.
 - Checked: the driver render plays every transcribed note in order on pulse 1/2 and triangle, channels in sync (tempo drift about 3 frames over 75 s). Mesen: in the stage and the corridor the channel pointers ($754-$757) are in `$E000+`; in the boss room the boss theme plays from `$61xx-$6Exx`. `test_music.py`, `verify_bossmusic.py` pass.
+
+# On to Grasstown (Misery/Toad stage, track $01)
+
+`tools/on_to_grasstown.py` arranges CSE2 `Weed.org` into two pulse channels, triangle
+bass and noise percussion. The melody/octave answer and harmonic movement come from
+the source notes, with the original 256-step intro and 768-step repeat. The user
+approved `build/audio/on_to_grasstown.wav` after listening (2026-10-30).
+
+The compressed 3,463-byte song is in bank $59, virtual $F000-$FFFF. The stage uses
+track $01 (native header $1E:$9073); track $02 was an initial assignment error caught
+by the live checkpoint checks. `hack/music_ste.asm` distinguishes this window from
+Strike the Earth's $E000-$EFFF window in bank $53. No extra battery RAM is used.
+
+`tools/test_grasstown_music.py` checks actual MM4 driver pitches (263 lead, 461
+harmony/countermelody, 328 bass note midpoints), tempo, loop repeat and noise. An
+optional baseline comparison confirms Strike the Earth still produces identical
+driver output. `tools/verify_misery_stage.py` checks the live stage track at all three
+checkpoints and the switch back to the shared Eyes of Flame boss theme.

@@ -2,7 +2,7 @@
 
 Four-boss plan (user, 2026-10-30): Shovel Knight (done, `hack/shovel.asm`), Misery
 (Toad Man's slot), Mario (Pharaoh Man's), Samus (Skull Man's). Same integration as
-Shovel Knight: the native boss object keeps MM4's spawner, HP bar (28), weapon damage,
+Shovel Knight: the native boss object keeps MM4's spawner, HP bar (31), weapon damage,
 hurt immunity, defeat and reward pipeline; only its AI bank/pointer, sprite bank and
 arena sprite set change.
 
@@ -37,7 +37,7 @@ Check: `python3 -I tools/verify_misery.py [cycle] [bats] [fair] [clear]` (Mesen,
 States: 0/1 hover (240 frames or 4 HP), 2/3 charge (36), 4 orb burst (36) or, every 3rd
 cycle, 7 falling block (36), 5/6 teleport (60; sparkles at the destination 16 frames
 before she appears; never within 48 px of Quote), then 8/9 lightning (86 frames, a ball
-every 29) when Quote is over 112 px away, else hover. Bats: 2 at <= 19 HP, 4 at <= 10
+every 29) when Quote is over 112 px away, else hover. Bats: 2 at <= 21 HP, 4 at <= 11
 (Cave Story 340/180 of 500); only when none are left (at most 4 alive).
 
 MM4 adaptations (user, 2026-10-30: "don't make it too easy, just make sure she isn't up
@@ -51,10 +51,22 @@ Contact damage lives in two tables: MM4's `$3A:$8413+type` and this hack's
 types with a nonzero stage-1 `$21:$B700+type` (bats 1, her projectiles 0).
 Art changes (user): no second charge-flash frame (column 5 of the preview).
 
-Known items: play-area scanline peak 13 sprites at low HP (MM4's own Pharaoh fight: 10)
-- flicker, not lost objects; the falling block is a generated stone block (Cave Story's
-comes from its stage tileset); the intro screen still animates Toad Man; the boss
-music is still MM4's; she shares Cave Story's lack of randomness only partly.
+Known items (wrap-up checkpoint): play-area scanline peak 15 at low HP; the existing
+Mesen test limit is 14, so that check remains FAILED. Historical Pharaoh reference:
+10. Lossless tile-grid packing preserves every source pixel/colour while reducing
+hover/blink from 8 to 7 pieces and one flying bat frame from 4 to 3; the peak remains.
+The falling block is generated stone art. Her intro now uses 2x CSE2 hover/blink/cast
+poses (Mesen checked, peak 7); boss music remains the shared Eyes of Flame.
+
+Projectile death regression: type $75 inherited Ring Man's death-response object
+$77, which triggered boss defeat when a bat was shot. All six reused projectile
+types now select ordinary enemy death. Misery's own $8D -> $77 stays intact. The
+Mesen `projectiles` case checks real collisions with all seven weapons.
+
+Boss health is now 31 (five-bit maximum, user request). The native common entrance,
+intro completion, phase/refight resets and proportional bar support it; the player
+retains 28 HP. Wily phases each have their own 31-HP pool. Full fortress traversal
+has not been validated.
 
 ## Mario (proposal - awaiting the user's OK)
 

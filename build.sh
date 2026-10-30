@@ -15,14 +15,17 @@ else
   OUT=build/mm4quote.nes
   python3 -I tools/quote2chr.py >/dev/null   # regenerates hack/gen/quote_gfx.asm
   python3 -I tools/eyes_of_flame.py >/dev/null   # regenerates hack/gen/music.asm
+  python3 -I tools/on_to_grasstown.py >/dev/null
   python3 -I tools/strike_the_earth.py >/dev/null   # SHOVEL_NSF optional; committed data otherwise
   python3 -I tools/menu2chr.py build/menu_preview.png >/dev/null   # regenerates hack/gen/menu_gfx.asm
   python3 -I tools/curly2chr.py >/dev/null   # regenerates hack/gen/curly_gfx.asm
   python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
   python3 -I tools/stage_select.py >/dev/null   # SHOVEL_PORTRAIT/SMB3_DIR/METROID_SRC optional; committed data otherwise
   python3 -I tools/shovel_intro.py >/dev/null   # SHOVEL_POSE optional; committed data otherwise
+  python3 -I tools/misery_intro.py >/dev/null
   python3 -I tools/misery2chr.py >/dev/null   # Misery sprites (CSE2, in the repo)
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
+  python3 -I tools/misery_stage.py   # Grasstown art for Toad/Misery, native geometry
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header

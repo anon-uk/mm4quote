@@ -1,5 +1,5 @@
 ; Misery (Cave Story) in Toad Man's slot: CSE2 NpcAct240.cpp ActNpc247-252 and ActNpc279,
-; adapted to MM4's engine (docs/BOSSES.md). Native MM4 spawner, HP (28), weapon damage,
+; adapted to MM4's engine (docs/BOSSES.md). Native MM4 spawner, HP (31), weapon damage,
 ; hurt immunity, defeat and reward stay as they are (like hack/shovel.asm).
 ; Code bank $56 ($A000), sprite bank $57 (tools/misery2chr.py), tiles bank $55.
 ; Object types (the cut bosses' own, free now):
@@ -56,6 +56,16 @@ org $86FF
   db Bolt_Init, Block_Init
 org $87CF
   db Bolt_Init>>8, Block_Init>>8
+; Reused cut-boss types must not retain their native boss-death object $77.
+; Zero selects MM4's ordinary enemy explosion at Enemy_TakeDamage ($3A838A).
+; Keep Misery's own $8D -> $77 response unchanged for her real defeat/reward.
+org $8558                       ; death response $84E3+$75: bat / lightning ball
+  db $00, $00
+org $855F                       ; $7C bolt / $7D block
+  db $00, $00
+org $856E                       ; $8B orb / $8C sparkle
+  db $00, $00
+
 ; contact damage on this hack's 28-HP scale (Cave Story: orb 6, bat 2, ball 6, bolt 10,
 ; Misery 1; MM4's bosses' shots are 2-4, their bodies 4-8)
 org $8488                       ; $75 bat 2, $76 ball 3
@@ -117,7 +127,7 @@ Misery_Tick:
   BNE .go
   LDA $BF
   AND #$1F
-  CMP #28
+  CMP #{QBOSS_MAX}
   BEQ +
   RTS                           ; the native intro fills the boss bar first
 +
@@ -491,7 +501,7 @@ Misery_SpawnBats:               ; CS 252: two at <= 19 HP (CS 340/500), four at 
 +
   LDA $BF
   AND #$1F
-  CMP #20
+  CMP #22
   BCC +
   RTS
 +
@@ -501,7 +511,7 @@ Misery_SpawnBats:               ; CS 252: two at <= 19 HP (CS 340/500), four at 
   JSR Misery_Bat1
   LDA $BF
   AND #$1F
-  CMP #11
+  CMP #12
   BCC +
   RTS
 +

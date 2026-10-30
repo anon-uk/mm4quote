@@ -79,7 +79,7 @@ Shovel_Tick:
   BNE .ready
   LDA $BF
   AND #$1F
-  CMP #28
+  CMP #{QBOSS_MAX}
   BEQ .arm
   RTS
 .arm:
@@ -171,7 +171,7 @@ Shovel_DropTell:
   LDA #0
   STA $04C8,x
   LDA $0450,x
-  CMP #14
+  CMP #16
   BCS .one
   INC $04C8,x
 .one:

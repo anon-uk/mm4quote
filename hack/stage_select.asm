@@ -40,20 +40,21 @@ Shovel_SelectPre:
 ; boss intro: the boss object (slot 0, MM4 type $81) is type $DF for stage 2, drawn from
 ; sprite bank $53 with Shovel Knight's pose (tools/shovel_intro.py)
 Shovel_IntroType:
-  LDA #$81
   LDY $22
-  CPY #$02
-  BNE +
-  LDA #$DF
-+
+  LDA Guest_IntroTypes,y
   STA $0300
   RTS
-  warnpc $9418                  ; Samus's overlay list starts here (tools/stage_select.py)
+  warnpc $9418                  ; preserve Samus portrait overlay
+org $9457                       ; unused weapon-name bytes, before Misery's name
+Guest_IntroTypes:
+  db $81,$DE,$DF,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81
+  warnpc $947D
 org $9009                       ; intro: LDA #$81 / STA $0300
   JSR Shovel_IntroType
   NOP
   NOP
 incsrc ../hack/gen/shovel_intro.asm
+incsrc ../hack/gen/misery_intro.asm
 
 bank $27
 org Reward_BridgesEnd

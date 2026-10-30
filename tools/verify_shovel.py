@@ -99,7 +99,7 @@ def movement(low=False):
  arena_page=22   # Drill Man's own stage (tools/drill_reskin.py): 23 screens, arena last
  check('movement stays inside the arena',valid and all(24<=v[1]<=232 and v[2]==arena_page and 80<=v[3]<=176 for v in rows))
  if valid:
-  check('movement does not change native boss HP',all(v[7]==(13 if low else 28) for v in rows))
+  check('movement does not change native boss HP',all(v[7]==(13 if low else 31) for v in rows))
  res.save_grid('build/shots/shovel_ai_'+('low' if low else 'full')+'.png',cols=4)
 
 def weapon(w):
@@ -116,10 +116,10 @@ def weapon(w):
    r.hold(1,'b') if held else r.wait(1)
    r.read(f'h{f}',0xBF,0xA9)
  r.wait(2400).read('reward',0xA9,0x6074).read('endMeta',0xF0,0xF1,0x30,0x317,0x467,0xBF).snap(f'weapon-{w}')
- res=r.go();hp=(res.reads.get('combatEnd',[28]) if w in (6,10) else [res.reads.get(f'h{f}',[28])[0]&31 for f in range(1800)])
+ res=r.go();hp=(res.reads.get('combatEnd',[31]) if w in (6,10) else [res.reads.get(f'h{f}',[31])[0]&31 for f in range(1800)])
  if w in (6,10):print('Fixture diagnostic',res.reads.get('combatMeta'),res.reads.get('endMeta'),flush=True)
  check(f'weapon {w}: real fight script completed',res.code==0 and not res.timeout,res.timeout)
- check(f'weapon {w}: damages the boss',min(hp)<28,min(hp))
+ check(f'weapon {w}: damages the boss',min(hp)<31,min(hp))
  end=res.reads.get('reward',[])
  check(f'weapon {w}: defeat awards the Drill clear bit and Whimsical Star',len(end)==2 and end[0]&4 and end[1]&2,end)
  res.save_grid(f'build/shots/shovel_weapon_{w}.png',cols=1)

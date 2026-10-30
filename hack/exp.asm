@@ -24,6 +24,7 @@ define QCUR  $6007              ; weapon whose level/EXP are in QLV/QEXP (Quote_
 define LVTAB $6030              ; level of every weapon, indexed by $A0 ($6030-$603F)
 define EXTAB $6040              ; EXP of every weapon ($6040-$604F)
 define QARG  $05D5              ; argument for far calls into bank $27
+define QBOSS_MAX 31             ; user: maximum five-bit boss HP (2026-10-30)
 define QFAR  $05D6              ; Quote_FarCall: routine number
 define QPTR  $05E0              ; Quote_FarDispatch: jump pointer ($05E0-$05E1)
 ; HUD / level-up feedback state (hud.asm)
@@ -156,9 +157,18 @@ Quote_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Quote_FarLo:
-  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp, Shovel_SelectTramp
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp, Shovel_SelectTramp, Quote_BossBegin
 Quote_FarHi:
-  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8, Shovel_SelectTramp>>8
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8
+
+ ; Common native boss entrance ($3F:FDC5), including fortress/refight bosses.
+Quote_BossBegin:
+  STX $0146
+  LDA #{QBOSS_MAX}
+  STA $0450,x
+  LDA #$09
+  STA $30
+  RTS
 
 ; The explosion in slot X turns into a crystal ($04F8,x = its EXP).
 Quote_CrystalInit:

@@ -4,6 +4,7 @@
 ; $C000-$DFFF from bank $1D mapped at $A000. Here $E000-$FFFF reads bank {STE_BANK}
 ; the same way. The code sits in track $03's old song data, unused now.
 incsrc ../hack/gen/music_ste.asm
+incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF, separate from STE’s $E000-$EFFF
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
@@ -33,6 +34,8 @@ Ste_Read:
   PLA
   RTS
 .ext:
+  CMP #$F0
+  BCS .grass
   SEC                           ; $E000-$FFFF in bank {STE_BANK}
   SBC #$40
   STA $C2
@@ -47,6 +50,26 @@ Ste_Read:
   LDA #$1F
   STA $8001
   LDA #$40
+  CLC
+  ADC $C2
+  STA $C2
+  PLA
+  RTS
+.grass:
+  SEC                           ; $F000-$FFFF in Grasstown’s separate song bank
+  SBC #$50
+  STA $C2
+  LDA #$07
+  STA $8000
+  LDA #{GRASS_MUSIC_BANK}
+  STA $8001
+  LDA ($C1),y
+  PHA
+  LDA #$07
+  STA $8000
+  LDA #$1F
+  STA $8001
+  LDA #$50
   CLC
   ADC $C2
   STA $C2

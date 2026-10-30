@@ -51,7 +51,7 @@ emu.addEventCallback(function()
       local x = rd(0x348) * 256 + rd(0x330)
       if x == lastx then stuck = stuck + 1 else stuck = 0 end
       lastx, t = x, t + 1
-      if (rd(0xBF) & 0x1F) == 28 and rd(0x30) == 0 and t > 1 then
+      if (rd(0xBF) & 0x1F) == s[4] and rd(0x30) == 0 and t > 1 then
         left, pad, i = -1, {}, i + 1
       else
         left = left - 1
@@ -104,6 +104,7 @@ class Result:
 class Run:
     def __init__(self, rom="build/mm4quote.nes"):
         self.rom, self.steps = os.path.abspath(rom), []
+        self.boss_max = open(self.rom, "rb").read()[16 + 0x3D * 8192 + 0x1207]
 
     def hold(self, frames, *buttons):
         pad = "{" + ",".join(f"{BUTTON[b]}=true" for b in buttons) + "}"
@@ -162,7 +163,7 @@ class Run:
     def goto_boss(self, name):
         """Same as emu.Game.goto_boss: standing in the boss room with the boss bar full."""
         self.start_stage(name, checkpoint=2)
-        self.steps.append(f'{{"boss",{BOSS_WALK_LIMIT},"{name}: boss"}}')
+        self.steps.append(f'{{"boss",{BOSS_WALK_LIMIT},"{name}: boss",{self.boss_max}}}')
         return self
 
     def go(self, timeout=600):

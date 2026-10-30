@@ -219,8 +219,8 @@ check("trail: gone", life(c)[0] == [(BARS[4], 1), (BARS[2], 1), (BARS[0], 1)])
 # Cave Story boss bar: bottom centre, "Boss" label (weapon-page tiles $9E/$9F) + 6 bar tiles
 BAR_Y = 0xD0                                            # OAM y, as the HUD writes it
 def boss_row(spr): return [(s[1], s[2]) for s in sorted(spr, key=lambda s: s[3]) if s[0] == BAR_Y]
-spr = run_hud(hud_state(boss=14))
-check("boss bar: label + 14/28 HP = 12 of 24 units in the boss's palette",
+spr = run_hud(hud_state(boss=15))
+check("boss bar: label + 15/31 HP = 12 of 24 units in the boss's palette",
       boss_row(spr) == [(0x9E, 1), (0x9F, 1)] + [(BARS[4], 2)] * 3 + [(BARS[0], 2)] * 3, boss_row(spr))
 check("boss bar centred at the bottom", [s[3] for s in sorted(spr, key=lambda s: s[3]) if s[0] == BAR_Y][0] == 0x60)
 rows = {}
@@ -230,11 +230,11 @@ for s in spr:
 check("boss bar row is 8 sprites (the NES limit); other HUD rows at most 6",
       max(rows[y] for y in range(BAR_Y + 1, BAR_Y + 9)) == 8 and max(v for y, v in rows.items() if not BAR_Y < y <= BAR_Y + 8) <= 6, rows)
 check("no label with Rush equipped (slot 3, MM4's page)",
-      [t for t, _ in boss_row(run_hud(hud_state(boss=14, weapon=3, energy=28)))][:1] == [BARS[4]])
-# damage trail: hit from 28 to 14 HP -> pale-yellow (palette 1) trail where the life was,
+      [t for t, _ in boss_row(run_hud(hud_state(boss=15, weapon=3, energy=28)))][:1] == [BARS[4]])
+# damage trail: hit from 31 to 15 HP -> pale-yellow (palette 1) trail where the life was,
 # held 36 frames, then shrinking a unit every 3 frames
-c = hud_state(boss=28); run_hud(c, 2)
-c.ram[0xBF] = 0x80 | 14
+c = hud_state(boss=31); run_hud(c, 2)
+c.ram[0xBF] = 0x80 | 15
 held = boss_row(run_hud(c, 30))
 check("trail: right after the hit the lost life shows in the trail colour",
       held[2:] == [(BARS[4], 2)] * 3 + [(BARS[4], 1)] * 3, held)
@@ -243,8 +243,8 @@ mid = boss_row(run_hud(c, 1))
 check("trail: drains after the delay (6 of its 12 units gone)", mid[2:] == [(BARS[4], 2)] * 3 + [(BARS[4], 1), (BARS[2], 1), (BARS[0], 2)], mid)
 run_hud(c, 3 * 8)
 check("trail: gone once it reaches the life", boss_row(run_hud(c, 1))[2:] == [(BARS[4], 2)] * 3 + [(BARS[0], 2)] * 3)
-c = hud_state(boss=28); run_hud(c, 2)
-c.ram[0xBF] = 0x80 | 24                                # a Polar Star Lv3 hit: 24 -> 21 units
+c = hud_state(boss=31); run_hud(c, 2)
+c.ram[0xBF] = 0x80 | 27                                # a Polar Star Lv3 hit: 27 -> 21 units
 small = boss_row(run_hud(c, 2))
 check("trail: a small hit shows at once (trail wins the shared tile)", small[2:] == [(BARS[4], 2)] * 5 + [(BARS[4], 1)], small)
 run_hud(c, 36 + 3 * 3)
