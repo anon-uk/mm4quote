@@ -72,7 +72,7 @@ for lv in (0, 1, 2):
     res.save_grid(f"build/shots/bubbler_lv{lv + 1}.png", cols=2)
 
 # a boss: bubbles take HP off
-for stage in ("bright", "dive"):
+for stage in ("skull", "toad"):   # four bosses: kept ones
     r = Run().goto_boss(stage).write(0xA0, 7).write(LV7, 1).write(0x6005, 1).write(0x6007, 7).wait(10)
     r.read("hp0", 0xBF)
     for f in range(240):

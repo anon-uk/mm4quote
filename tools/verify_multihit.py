@@ -14,7 +14,7 @@ def check(name, ok, detail=""):
 
 def run(life, frames=600):
     """Fire every 40 frames; returns per frame (boss HP, shot types in slots 1-3)."""
-    r = Run().goto_boss("bright").write(0x6005, 2).write(0x6030, 2)
+    r = Run().goto_boss("pharaoh").write(0x6005, 2).write(0x6030, 2)
     for f in range(frames):
         r.write(0xB0, 0x9C).write(0x6005, 2)
         if f % 40 == 1:

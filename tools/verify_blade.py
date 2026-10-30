@@ -58,7 +58,7 @@ for lv in (0, 1):
     res.save_grid(f"build/shots/blade_lv{lv + 1}.png", cols=1)
 
 # Lv3 and the bosses: blades hurt them; Lv3 drops slashes and stops on its first hit
-for stage, lv in (("bright", 0), ("dive", 1), ("ring", 2)):
+for stage, lv in (("skull", 0), ("skull", 1), ("skull", 2)):   # four bosses: Skull Man stays in range
     r = Run().goto_boss(stage).write(0xA0, 10).write(LV10, lv).write(0x6005, lv).write(0x6007, 10).wait(10)
     r.read("hp0", 0xBF).chr("page", 0x1900, 0x19FF)
     for k in range(3):

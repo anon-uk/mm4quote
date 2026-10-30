@@ -17,7 +17,7 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
     fails += 0 if ok else 1
 
-r = Run().goto_boss("bright").chr("start", off, off + len(blob) - 1, "nesSaveRam")
+r = Run().goto_boss("pharaoh").chr("start", off, off + len(blob) - 1, "nesSaveRam")   # (Bright Man is cut)
 r.tap("start", after=80).tap("right", after=12).tap("start", after=150)      # menu: equip the Snake
 for _ in range(3):
     r.hold(12, "a").hold(1).hold(20, "a", "right").hold(30)                    # jump + boost

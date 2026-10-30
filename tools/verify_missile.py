@@ -67,7 +67,7 @@ check("10 missiles, then none", [res.reads[f"a{k}"][0] for k in range(11)] == li
       [res.reads[f"a{k}"][0] for k in range(11)])
 
 # a boss: the explosion (with smoke) takes HP off
-for stage in ("bright", "dive"):
+for stage in ("pharaoh", "toad"):   # four bosses: kept ones
     r = Run().goto_boss(stage).write(0xA0, 6).write(LV6, 1).write(0x6005, 1).write(0x6007, 6).wait(10)
     r.read("hp0", 0xBF)
     seen = []

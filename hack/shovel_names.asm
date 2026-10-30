@@ -40,7 +40,23 @@ Shovel_SelectPre:
   ORA #{CUT_BOSSES}
   STA $A9
   JMP $8495                     ; code_398495
+; boss intro: the boss object (slot 0, MM4 type $81) is type $DF for stage 2, drawn from
+; sprite bank $53 with Shovel Knight's pose (tools/shovel_intro.py)
+Shovel_IntroType:
+  LDA #$81
+  LDY $22
+  CPY #$02
+  BNE +
+  LDA #$DF
++
+  STA $0300
+  RTS
   warnpc $9457
+org $9009                       ; intro: LDA #$81 / STA $0300
+  JSR Shovel_IntroType
+  NOP
+  NOP
+incsrc ../hack/gen/shovel_intro.asm
 
 bank $27
 org Reward_BridgesEnd

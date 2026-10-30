@@ -246,3 +246,7 @@ reaches OAM, palettes match the approved colours, actual tip/body collision dama
 is checked, and all seven weapons defeat the boss and earn the Whimsical Star.
 See `build/shovel/integration/*-final.log`, `graphics-final.log` and
 `fight-final.log`; earlier failed probes are retained separately.
+
+## Names, portrait, intro pose, music (Claude, 2026-10-30)
+- Stage select: SHOVEL / KNIGHT and the user's 32x32 helmet portrait (background palette 3 = 0F 1C 2C 30; orange horns are 4 overlay sprites in sprite palette 3; the centre logo moved to palette 1). Boss intro: SHOVEL KNIGHT, and the user's 4-frame pose strip played in order (8 ticks each, last held). Ending roll call: SHOVEL KNIGHT / YACHT CLUB (not seen on screen yet). Music: Strike the Earth! on Drill's stage. All in Mesen except the ending.
+- Code/data: hack/shovel_names.asm; generators tools/shovel_select.py (SHOVEL_PORTRAIT), tools/shovel_intro.py (SHOVEL_POSE), tools/strike_the_earth.py (SHOVEL_NSF).

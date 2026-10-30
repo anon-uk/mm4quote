@@ -76,7 +76,7 @@ for held, want in ((10, 0), (40, 1), (100, 2), (190, 3)):
         res.save_grid("build/shots/spur_full.png", cols=1)
 
 # a boss: the laser and its trail hurt it
-r = Run().goto_boss("ring").write(0xA0, 11).wait(10)
+r = Run().goto_boss("skull").write(0xA0, 11).wait(10)
 r.read("hp0", 0xBF)
 seen = []
 for k in range(3):

@@ -24,7 +24,9 @@ STAGES = {"ring": ("up", "left"), "dive": ("up",), "skull": ("up", "right"),
           "toad": ("down", "left"), "drill": ("down",), "dust": ("down", "right")}
 # Four bosses (user, 2026-10-30): Bright, Ring, Dust and Dive Man are cut and their slots
 # can't be picked. Test fixture: pick Drill's slot, then load the cut stage ($22) before
-# stage init, as for the fortress stages. Their content is still in the ROM.
+# stage init, as for the fortress stages (their content is still in the ROM). They count
+# as beaten, so their boss fights don't run: boss tests use KEPT.
+KEPT = ("toad", "drill", "pharaoh", "skull")
 CUT = {"bright": 0, "ring": 4, "dust": 5, "dive": 6}
 for _name in CUT: STAGES[_name] = STAGES["drill"]
 ST_TELEPORT, ST_STAND = 0x0A, 0x00          # player state $30

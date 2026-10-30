@@ -144,7 +144,7 @@ class Run:
         for d in STAGES[name]:
             self.tap(d)
         self.tap("start", after=60).write(0x1F, checkpoint)
-        if stage is None: stage = CUT.get(name)
+        if stage is None: stage = CUT.get(name)            # (emu.py CUT)
         if stage is not None:
             self.write(0x22, stage)
         self.until(0x30, ST_TELEPORT, what=f"{name}: teleport")

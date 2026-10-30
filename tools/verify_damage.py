@@ -5,7 +5,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from mesen import Run
-from emu import STAGES
+from emu import KEPT
 
 CS = {0: (1, 2, 4), 4: (4, 6, 8), 5: (2, 3, 3)}  # Polar Star, Snake, Fireball
 CASES = [(0, 2), (4, 2), (5, 0)]                    # (weapon, level) on every boss
@@ -30,7 +30,7 @@ def drops(stage, weapon, lv):
     hp = [res.reads[f"h{f}"][0] & 0x1F for f in range(FRAMES)]
     return [a - b for a, b in zip(hp, hp[1:]) if b < a][:3], None
 
-stages = sys.argv[1:] or list(STAGES)
+stages = sys.argv[1:] or list(KEPT)   # four bosses (the cut ones count as beaten)
 for i, s in enumerate(stages):
     for w, lv in CASES + (EXTRA if i == 0 else []):
         d, err = drops(s, w, lv)

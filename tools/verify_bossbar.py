@@ -5,7 +5,7 @@
 import os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from mesen import Run, Result
-from emu import STAGES
+from emu import KEPT
 
 GFX = open("hack/gen/quote_gfx.asm").read()
 BARS = [int(x, 16) for x in re.search(r'define HUD_BARS "([^"]*)', GFX).group(1).replace("$", "").split(",")]
@@ -25,7 +25,7 @@ def bar(oam):
     return [(s[1], s[2] & 3) for s in sorted((s for s in spr if s[0] == 0xD0), key=lambda s: s[3])]
 
 shots = []
-for s in sys.argv[1:] or list(STAGES):
+for s in sys.argv[1:] or list(KEPT):   # four bosses
     r = Run().goto_boss(s).wait(10).read("full", *range(0x200, 0x300)).chr("label", 0x19E0, 0x19FF).chr("text", 0x1800, 0x184F).snap(s)
     for f in range(900):                                   # Polar Star Lv3 until the first hit
         r.write(0xB0, 0x9C).write(0x6005, 2).write(0x6030, 2)
