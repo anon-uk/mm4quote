@@ -31,6 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
+| Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/ACTIONS.md | open; independent tool, no stage/runtime edits |
 | Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | done; stage implementation claim preserved |
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
@@ -1046,3 +1047,12 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
 - Completed docs/PLAINS_REVIEW.md with feedback, evidence, limits and next-work
   order. No runtime/source-asset changes. Checked whitespace and clean generated
   data; committing/pushing review and action log for shared visibility.
+
+## Codex: reusable Plains art checker (2026-10-29 EDT)
+
+- User explicitly requested the proper tool proposed in the review. Read runtime
+  guidance and checked environment status, clean checkout, current feedback/review,
+  claims and generator formats. Fetched and confirmed main is current at 2248e59.
+- Claiming new checker, tests, source-reference manifest and documentation. Keep
+  Claude's stage generator/runtime ownership intact; checker imports its pipeline
+  read-only and independently decodes built ROM tables for comparison.
