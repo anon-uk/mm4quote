@@ -1295,3 +1295,17 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   verify_shovel.py run was interrupted by the user, so this is NOT yet Mesen-verified.
 - User idea (pending clarification): when the shovel drop hits the ground, trigger the
   same effect as Drill Man stage's "dirt droppers".
+- User: on the shovel drop's impact (only when he hits the ground), scatter far debris
+  like Drill Man stage's falling dirt clods, plus a subtle screen shake. Shovel_Land now
+  spawns six native dirt fragments (object $41, AI unchanged) at 1-3 px/f outward and
+  2.25-4 px/f up, three each way, and sets a 16-frame shake ($FA 2/0 every 2 frames,
+  counter in the boss's $04E0). Debris graphics: type $41's sprite bank -> $4F with
+  anims $68-$6B copied from MM4's bank $36/$37 (tiles remapped to $BC-$C3, offset sets
+  $40-$45, sprite palette 3); MM4's fragment tiles, recoloured orange/black, written into
+  bank $00 $9DC0 (the arena set $2B loads $9C00 to tiles $A0-$DF; Shovel's streaming
+  uses only $A0-$BB/$D0-$EB). hack/gen/shovel_debris.asm. Drill-stage clods ($98 ->
+  $41) would now draw from $4F too: revisit if the reskin keeps those droppers.
+- Checks: test_shovel, test_weapons, test_spritebank (updated for $41) pass; Mesen
+  verify_shovel.py 33/33 pass; Mesen capture shows 6 fragments on impact and $FA 2/0.
+  Preview ROM (boss-checkpoint start patch, not committed) lands in the corridor and
+  reaches the arena with the boss bar at 28.

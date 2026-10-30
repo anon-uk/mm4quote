@@ -71,6 +71,7 @@ Shovel_GfxInit:
   RTS
 
 Shovel_Tick:
+  JSR Shovel_Shake
   JSR Shovel_SelectPose
   JSR Shovel_Gfx
   JSR Shovel_Attack
@@ -250,6 +251,10 @@ Shovel_Air:
 Shovel_Land:
   LDA $04B0,x
   STA $0378,x
+  JSR Shovel_Debris             ; the shovel hits the ground: dirt flies
+  LDA #16                       ; and the screen shakes a little
+  STA $04E0,x
+
   LDA #0
   STA $03D8,x
   STA $03F0,x
@@ -264,6 +269,64 @@ Shovel_Land:
   LDA #6
   LDY #36
   JMP Shovel_State
+; A subtle quake after the impact: the background's vertical scroll ($FA, 0 in the
+; arena) alternates 2 px / 0 every 2 frames while $04E0 counts down (user).
+Shovel_Shake:
+  LDA $04E0,x
+  BEQ .rts
+  DEC $04E0,x
+  LDA $04E0,x
+  AND #$02
+  STA $FA
+.rts:
+  RTS
+
+; On impact only: six of Drill Man stage's own falling-dirt fragments (object $41,
+; as its dirt clod $98 spawns four on landing), thrown farther, three each way (user).
+Shovel_Debris:
+  STX $0F
+  LDA #$05
+  STA $0E
+.next:
+  JSR $FB6C                     ; free object slot -> Y (carry: none left)
+  BCS .done
+  LDA #$41
+  STA $0300,y
+  LDA #$CF
+  STA $0408,y
+  LDA #$01
+  STA $0450,y
+  LDX $0E
+  LDA Shovel_DebrisVYLo,x
+  STA $03D8,y
+  LDA Shovel_DebrisVYHi,x
+  STA $03F0,y
+  LDA Shovel_DebrisVXLo,x
+  STA $03A8,y
+  LDA Shovel_DebrisVXHi,x
+  STA $03C0,y
+  LDA Shovel_DebrisDir,x
+  STA $0420,y
+  LDA Shovel_DebrisAnim,x
+  LDX $0F
+  JSR $F452                     ; at the boss, with that animation
+  DEC $0E
+  BPL .next
+.done:
+  LDX $0F
+  RTS
+Shovel_DebrisVYLo:
+  db $00, $00, $40, $00, $00, $40
+Shovel_DebrisVYHi:
+  db $04, $03, $02, $04, $03, $02
+Shovel_DebrisVXLo:
+  db $00, $00, $00, $00, $00, $00
+Shovel_DebrisVXHi:
+  db $01, $02, $03, $01, $02, $03
+Shovel_DebrisDir:
+  db $01, $01, $01, $02, $02, $02
+Shovel_DebrisAnim:
+  db $68, $6A, $6B, $69, $68, $6A
 Shovel_DashTell:
   JSR Shovel_Face
   LDA #7
@@ -731,3 +794,6 @@ Shovel_LoaderEnd:
   warnpc $8800
 org $8800
   JMP Shovel_HUDFrame
+
+; dirt fragments for the shovel-drop impact (Shovel_Debris)
+incsrc ../hack/gen/shovel_debris.asm

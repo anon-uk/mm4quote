@@ -109,7 +109,8 @@ check("types 1-4 draw from bank $41", [dffa(H, t) for t in (1, 2, 3, 4)] == [0x4
 cut_types = [t for t in range(0xD0) if dffa(V, t) == 0x0B]
 check(f"cutscene types ({len(cut_types)} that drew from $0B) draw from the copy $45", all(dffa(H, t) == 0x45 for t in cut_types))
 check("Eddie's types $42/$43 draw from Curly's bank $4C (tools/curly2chr.py)", [dffa(H, t) for t in (0x42, 0x43)] == [0x4C] * 2)
-check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x42, 0x43, 0x7E, 0x7F) and t not in cut_types))
+check("dirt fragments ($41) draw from Shovel Knight's bank $4F (hack/gen/shovel_debris.asm)", dffa(H, 0x41) == 0x4F)
+check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7E, 0x7F) and t not in cut_types))
 
 # --- cutscene bank copy ($44/$45 vs $0A/$0B) ---
 vc = reader(V, 0x0A, 0x0B)
