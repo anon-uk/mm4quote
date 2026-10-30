@@ -31,3 +31,15 @@ User: close recreation of Shovel Knight's Plains of Passage replacing stage 2, f
   $B700: weapon damage table for weapon 2 (keep).
 - Still to decode before building: exact $B530 bit meanings, background CHR set loading
   per section, checkpoints.
+
+## Stage-2 structure (decoded 2026-10-30, vanilla ROM)
+- $B530 room table: `21 80 A1 41 62 80 A2 26 30 30`; low nibble = screens - 1, so rooms
+  are [0-1] [2] [3-4] [5-6] [7-9] [10] [11-13] [14-20] [21] [22] = 23 screens (upper bits:
+  scroll/transition type, not yet fully mapped; $80/$A0 rooms are the ladder climbs).
+- BG patterns are CHR-RAM $0000-$0FFF (PPUCTRL $FF = $88), uploaded at stage start.
+- Plan: **keep this room topology** (scroll directions, ladder exits between rooms,
+  checkpoints $B540, boss gate 20-22) and replace each screen's metatiles/blocks/art with
+  the Plains vocabulary from tools/plains2chr.py. That keeps MM4's transitions, warps and
+  boss access unchanged and limits the route audit to terrain per screen.
+- Render helper used: Mesen CHR/palette dump + ROM screens (scratch script, to be added as
+  tools/render_stage.py when the build step lands).
