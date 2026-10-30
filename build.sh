@@ -23,6 +23,7 @@ else
   python3 -I tools/shovel_intro.py >/dev/null   # SHOVEL_POSE optional; committed data otherwise
   python3 -I tools/misery2chr.py >/dev/null   # Misery sprites (CSE2, in the repo)
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
+  # python3 -I tools/grasstown_reskin.py emit   # Toad reskin: OFF until Quote's behind-BG bit is handled (docs/ACTIONS.md)
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header

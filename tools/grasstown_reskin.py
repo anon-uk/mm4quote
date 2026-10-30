@@ -1,0 +1,356 @@
+# Toad Man's stage (stage 1, data bank $21) reskinned as Cave Story's Grasstown (user,
+# 2026-10-30: "make them actually look like the real thing visually"; layout stays MM4's).
+# MM4's own 29 screens, rooms, checkpoints, doors and every cell's collision code stay
+# (rain/current areas $80/$A0/$C0, water $60, spikes $30, the boss door $50). Only the art
+# changes, cell by cell, from Cave Story's own data (CSE2/game_english/data):
+#   earth   -> PrtWeed tiles placed by Grasstown's own tiling rules, learned from Weed.pxm
+#              (8-neighbour solid pattern + 2x2 parity: fill 35/36/51/52, grass tops, ...)
+#   stone   -> thin structures (not inside any solid 3x3) are Grasstown's stone blocks (1),
+#              2x2 stone squares its face blocks (9/10/25/26)
+#   air     -> the stage background bkBlue (Stage.cpp: Weed uses bkBlue), with the learned
+#              grass tufts / hanging grass next to earth
+#   water   -> PrtWeed's water tile (80); spikes -> PrtSand's floor spikes (71, Grasstown has
+#              none); the boss door keeps MM4's door art
+# Colours: each Cave Story colour has one NES colour (COLMAP), four palettes (PALS); a cell
+# takes the palette that draws it with least error (universal colour $0F).
+# MM4's enemies and palette events go (enemies by Cave Story's logic come separately); the
+# boss entry (Misery, id $79) stays.
+#   python3 -I tools/grasstown_reskin.py preview out.png | emit
+import os, sys, struct
+sys.path.insert(0, os.path.dirname(__file__))
+import numpy as np
+from PIL import Image, ImageDraw
+import plains2chr as P
+import plains_build as B
+
+VANILLA = "build/vanilla.nes"
+CS = "CSE2/game_english/data/"
+STAGE_BANK = 0x21
+CHR_BANK = 0x58                        # new background tile set ($8000, 256 tiles)
+GFX_ENTRY = 0xB909                     # bank $28: stage 1's background tile entry
+NSCREENS = 29
+BOSS_ID = 0x79
+BACK = 0x0F
+EARTH = {3, 4, 16, 17, 18, 19, 20, 21, 28, 29, 30, 35, 36, 39, 40, 51, 52, 55, 56,
+         64, 65, 66, 67, 68, 69, 71, 72, 73, 83, 84, 85, 86, 87, 88, 89}
+STONE = {1, 9, 10, 25, 26, 6, 8, 22, 24}
+WATER_TILE, SPIKE = 80, ("PrtSand", 71)
+FACE = (9, 10, 25, 26)
+FILL = {(0, 0): 35, (1, 0): 36, (0, 1): 51, (1, 1): 52}   # (x&1, y&1) -> Grasstown earth fill
+# Cave Story colour -> NES colour (the NES has no dark slate blue: bkBlue is $0C with $01
+# facets, the closest of the mixes compared)
+COLMAP = {
+    (0, 0, 32): 0x0F, (8, 29, 12): 0x0F, (4, 29, 8): 0x0F,                       # outlines
+    (21, 41, 62): 0x0C, (25, 53, 78): 0x01, (12, 33, 53): 0x01, (8, 16, 37): 0x0F,  # bkBlue
+    (0, 0, 21): 0x0F,
+    (12, 45, 29): 0x0A, (21, 82, 33): 0x1A, (45, 115, 62): 0x1A, (90, 148, 45): 0x2A,  # greens
+    (32, 57, 42): 0x0C, (57, 85, 73): 0x00, (82, 113, 103): 0x00,                 # stone
+    (107, 141, 134): 0x10, (132, 169, 165): 0x10, (193, 214, 226): 0x31,
+    (49, 99, 173): 0x11, (0, 37, 152): 0x01,                                      # water
+}
+# background palettes (colour 0 = $0F): grass on the background, earth, stone,
+# background + water
+PALS = [(0x0C, 0x1A, 0x2A), (0x0A, 0x1A, 0x2A), (0x0C, 0x00, 0x10), (0x0C, 0x01, 0x11)]
+
+def vanilla():
+    return open(VANILLA, "rb").read()[16:]
+
+def bank(rom, n):
+    return rom[n * 0x2000:(n + 1) * 0x2000]
+
+def cs_tiles(name):
+    im = np.array(Image.open(CS + "Stage/" + name + ".pbm").convert("RGB")).astype(np.int32)
+    return {t: im[(t // 16) * 16:(t // 16) * 16 + 16, (t % 16) * 16:(t % 16) * 16 + 16] for t in range(im.shape[0] // 16 * 16)}
+
+def weed():
+    d = open(CS + "Stage/Weed.pxm", "rb").read()
+    w, h = struct.unpack("<HH", d[4:8])
+    m = np.frombuffer(d[8:8 + w * h], np.uint8).reshape(h, w).astype(int)
+    a = open(CS + "Stage/Weed.pxa", "rb").read()
+    return m, a
+
+def is_slope(attr): return 0x50 <= attr <= 0x57
+def is_solid(attr): return (attr & 0x0F) in (1, 3) or is_slope(attr)
+
+def sig(solid, y, x):
+    """8 neighbours, clockwise from north; out of bounds = solid"""
+    return tuple(bool(solid(y + dy, x + dx)) for dy, dx in
+                 ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1)))
+
+def learn():
+    """Grasstown's tiling rules: (8-neighbour pattern, x&1, y&1) -> tile counts, for earth
+    cells and for air cells beside earth (grass tufts, hanging grass)"""
+    m, a = weed()
+    h, w = m.shape
+    solid = lambda y, x: not (0 <= y < h and 0 <= x < w) or is_solid(a[m[y, x]])
+    stone = lambda y, x: 0 <= y < h and 0 <= x < w and m[y, x] in STONE
+    from collections import Counter, defaultdict
+    earth, air = defaultdict(Counter), defaultdict(Counter)
+    for y in range(h):
+        for x in range(w):
+            t = m[y, x]; at = a[t]
+            s = sig(solid, y, x)
+            if t in EARTH and not is_slope(at) and is_solid(at):
+                earth[(s, x & 1, y & 1)][t] += 1
+            elif not is_solid(at) and (at & 0x0F) == 0 and at in (0x00, 0x40):
+                if any(stone(y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)): continue
+                if any(s): air[(s, x & 1, y & 1)][t] += 1
+    return earth, air
+
+def pick(table, s, px, py, default):
+    """the most common tile for this pattern; then the 4-neighbour pattern; then default"""
+    c = table.get((s, px, py))
+    if c: return c.most_common(1)[0][0]
+    from collections import Counter
+    agg = Counter()
+    for (s2, x2, y2), cnt in table.items():
+        if (s2[0], s2[2], s2[4], s2[6]) == (s[0], s[2], s[4], s[6]) and (x2, y2) == (px, py):
+            agg.update(cnt)
+    if agg: return agg.most_common(1)[0][0]
+    return default
+
+def room_layout(bk):
+    """global cell position of each screen: horizontal rooms run right, $40 rooms go down,
+    $80 rooms go up (MM4's room flags, $B530)"""
+    rd = lambda a: bk[a & 0x1FFF]
+    pos, x, y, s = {}, 0, 0, 0
+    for r in range(16):
+        f = rd(0xB530 + r)
+        for k in range((f & 0x0F) + 1):
+            if s >= NSCREENS: break
+            if s > 0:
+                if k == 0:
+                    if f & 0x40: y += 1
+                    elif f & 0x80: y -= 1
+                    else: x += 1
+                elif f & 0x20: x += 1
+                elif f & 0x40: y += 1
+                else: y -= 1
+            pos[s] = (x, y); s += 1
+    return pos
+
+def vanilla_grid(bk, s):
+    rd = lambda a: bk[a & 0x1FFF]
+    sid = rd(0xB500 + s)
+    mt = np.zeros((16, 16), int)
+    for i in range(64):
+        blk = rd(0xA900 + sid * 0x40 + i)
+        for k in range(4):
+            mt[(i >> 3) * 2 + (k >> 1), (i & 7) * 2 + (k & 1)] = rd(0xA500 + blk * 4 + k)
+    col = np.vectorize(lambda v: rd(0xA400 + v) >> 4)(mt)
+    return mt, col
+
+def door_rgb(rom, bk):
+    """metatile $FF (the boss door) as drawn in vanilla (tiles bank $10 at $9000, set 0)"""
+    rd = lambda a: bk[a & 0x1FFF]
+    chr_ = bank(rom, 0x10)[0x1000:0x2000]
+    pal = [rd(0xB590 + i) for i in range(16)]
+    p = rd(0xA400 + 0xFF) & 3
+    out = np.zeros((16, 16, 3), np.int32)
+    for q in range(4):
+        t = rd(0xA000 + q * 0x100 + 0xFF)
+        d = chr_[t * 16:t * 16 + 16]
+        for y in range(8):
+            for x in range(8):
+                c = ((d[y] >> (7 - x)) & 1) | (((d[y + 8] >> (7 - x)) & 1) << 1)
+                out[(q >> 1) * 8 + y, (q & 1) * 8 + x] = P.NES[pal[p * 4 + c] if c else BACK]
+    return out
+
+def compose():
+    """-> per screen: RGB 256x256, collision nibbles, vanilla metatiles"""
+    rom = vanilla()
+    bk = bank(rom, STAGE_BANK)
+    prt = cs_tiles("PrtWeed")
+    spike = cs_tiles(SPIKE[0])[SPIKE[1]]
+    back = np.array(Image.open(CS + "bkBlue.pbm").convert("RGB")).astype(np.int32)
+    earth, air = learn()
+    grids = {s: vanilla_grid(bk, s) for s in range(NSCREENS)}
+    # neighbours past a screen's edge continue its edge cells (screens join in several ways)
+    cl = lambda v: min(max(v, 0), 15)
+    def solid_in(col, Y, X): return col[cl(Y), cl(X)] in (0x1, 0x3, 0x5)
+    def earthy(col, Y, X):
+        return any(all(solid_in(col, Y + oy + dy, X + ox + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+                   for oy in (-1, 0, 1) for ox in (-1, 0, 1))
+    door = door_rgb(rom, bk)
+    out = []
+    for s in range(NSCREENS):
+        mt, col = grids[s]
+        mat = {(r, c): ("earth" if earthy(col, r, c) else "stone")
+               for r in range(16) for c in range(16) if col[r, c] == 0x1}
+        solid = lambda Y, X: solid_in(col, Y, X)
+        img = np.zeros((256, 256, 3), np.int32)
+        for r in range(16):
+            for c in range(16):
+                Y, X = r, c
+                bg = back[(r * 16) % 64:(r * 16) % 64 + 16, (c * 16) % 64:(c * 16) % 64 + 16]
+                ct = col[r, c]
+                if ct == 0x5:
+                    q = door
+                elif ct == 0x1 and mat[(Y, X)] == "earth":
+                    q = prt[pick(earth, sig(solid, Y, X), X & 1, Y & 1, FILL[(X & 1, Y & 1)])]
+                elif ct == 0x1:
+                    # 2x2 stone squares aligned on even cells: a face block
+                    oy, ox = Y & ~1, X & ~1
+                    sq = all(mat.get((oy + dy, ox + dx)) == "stone" for dy in (0, 1) for dx in (0, 1))
+                    q = prt[FACE[(Y - oy) * 2 + (X - ox)] if sq else 1]
+                elif ct == 0x3:
+                    q = spike
+                elif ct == 0x6:
+                    q = prt[WATER_TILE]
+                else:
+                    earth_nb = lambda y, x: mat.get((cl(y), cl(x))) == "earth" or col[cl(y), cl(x)] in (0x3, 0x5)
+                    s8 = sig(lambda y, x: solid(y, x) and earth_nb(y, x), Y, X)
+                    t = pick(air, s8, X & 1, Y & 1, 0) if any(s8) else 0
+                    q = prt[t]
+                sl = (slice(r * 16, r * 16 + 16), slice(c * 16, c * 16 + 16))
+                if ct in (0x5, 0x6):
+                    img[sl] = q
+                else:
+                    tr = (q == 0).all(2)[..., None]
+                    img[sl] = np.where(tr, bg, q)
+        for k, v in COLMAP.items():
+            img[(img == k).all(2)] = P.NES[v]
+        out.append(dict(rgb=img, col=col, mt=mt))
+    return out
+
+# ---- palettes and quantization ----------------------------------------------------
+def nes_rgb(i): return np.array(P.NES[i], np.int32)
+
+def quantize(screens, pals):
+    C = np.array([[nes_rgb(BACK)] + [nes_rgb(c) for c in p] for p in pals])   # 4x4x3
+    wt = np.array([3, 4, 2])
+    out = []
+    for s in screens:
+        img = np.zeros((256, 256), np.uint8)
+        pal = np.zeros((16, 16), np.uint8)
+        for r in range(16):
+            for c in range(16):
+                q = s["rgb"][r * 16:r * 16 + 16, c * 16:c * 16 + 16].reshape(256, 1, 1, 3)
+                d = (((q - C[None]) ** 2) * wt).sum(3)              # 256 x 4 pals x 4 cols
+                e = d.min(2).sum(0)
+                p = int(e.argmin())
+                pal[r, c] = p
+                img[r * 16:r * 16 + 16, c * 16:c * 16 + 16] = d[:, p].argmin(1).reshape(16, 16)
+        coll = np.vectorize(lambda v: {0x1: "#", 0x3: "^", 0x5: "D"}.get(v, "."))(s["col"])
+        out.append(dict(img=img, pal=pal, coll=coll, col=s["col"], mt=s["mt"], set="toad"))
+    return out
+
+def finish():
+    rgb = compose()
+    pals = PALS
+    scr = quantize(rgb, pals)
+    B.PALS["toad"] = pals
+    P.BACK = BACK
+    # merges keep the collision (and its exact vanilla code: grouped by "col" through coll)
+    for s in scr: s["coll"] = np.vectorize(lambda v: "%X" % v)(s["col"])
+    B.reduce_blocks(scr, "toad", 250)
+    door = set()
+    for s in scr:
+        for r in range(16):
+            for c in range(16):
+                if s["col"][r, c] == 0x5:
+                    q = s["img"][r * 16:r * 16 + 16, c * 16:c * 16 + 16]
+                    door |= {q[y:y + 8, x:x + 8].tobytes() for y in (0, 8) for x in (0, 8)}
+    B.reduce_tiles(scr, "toad", 255, door)
+    return scr, pals
+
+def tables(screens):
+    """-> tile patterns, metatiles (tl, tr, bl, br, attr), blocks, layouts, screen -> layout.
+    The door keeps metatile $FF (MM4's door code looks for it)."""
+    pats = [bytes(64)]
+    pid = {pats[0]: 0}
+    def tid(q):
+        q = q.tobytes()
+        if q not in pid: pid[q] = len(pats); pats.append(q)
+        return pid[q]
+    mts, mid, nxt = [None] * 256, {}, 0
+    blocks, bid, lays, lid, which = [], {}, [], {}, {}
+    for si, s in enumerate(screens):
+        grid = np.zeros((16, 16), int)
+        for r in range(16):
+            for c in range(16):
+                q = s["img"][r * 16:r * 16 + 16, c * 16:c * 16 + 16]
+                e = (tid(q[:8, :8]), tid(q[:8, 8:]), tid(q[8:, :8]), tid(q[8:, 8:]),
+                     (int(s["col"][r, c]) << 4) | int(s["pal"][r, c]))
+                if s["col"][r, c] == 0x5:
+                    assert mts[0xFF] in (None, e), "two different door cells"
+                    mts[0xFF] = e; grid[r, c] = 0xFF; continue
+                if e not in mid:
+                    while mts[nxt] is not None: nxt += 1
+                    mid[e] = nxt; mts[nxt] = e
+                grid[r, c] = mid[e]
+        lay = []
+        for br in range(8):
+            for bc in range(8):
+                b4 = tuple(int(grid[br * 2 + k // 2, bc * 2 + k % 2]) for k in range(4))
+                if b4 not in bid: bid[b4] = len(blocks); blocks.append(b4)
+                lay.append(bid[b4])
+        lay = tuple(lay)
+        if lay not in lid: lid[lay] = len(lays); lays.append(lay)
+        which[si] = lid[lay]
+    assert nxt < 0xFF and len(pats) <= 256 and len(blocks) <= 256 and len(lays) <= 32, \
+        (nxt, len(pats), len(blocks), len(lays))
+    return pats, [m or (0, 0, 0, 0, 0) for m in mts], blocks, lays, which
+
+def emit(screens, pals, asm_path):
+    rom = vanilla()
+    bk = bank(rom, STAGE_BANK)
+    rd = lambda a: bk[a & 0x1FFF]
+    pats, mts, blocks, lays, which = tables(screens)
+    print(f"Grasstown: {len(pats)} tiles, {sum(1 for m in mts if any(m))} metatiles, {len(blocks)} blocks, {len(lays)} screens")
+    L = ["; generated by tools/grasstown_reskin.py: Toad Man's stage in Grasstown art (Cave Story)",
+         f"; bank ${STAGE_BANK:02X}: metatiles, blocks, screens, screen list, palettes, enemies;",
+         f"; bank ${CHR_BANK:02X}: the background tiles", "", f"bank ${STAGE_BANK:02X}", "org $A000"]
+    for q in range(5):
+        B.db(L, [m[q] for m in mts])
+    L.append("org $A500"); B.db(L, [v for b4 in blocks for v in b4] + [0] * (4 * (256 - len(blocks))))
+    L.append("org $A900"); B.db(L, [v for l in lays for v in l])
+    L.append("org $B500"); B.db(L, [which[i] for i in range(len(screens))])
+    # enemies: only the boss entry (MM4's robots and its palette events $C0-$C3 go)
+    ens = []
+    for i in range(128):
+        e = tuple(rd(a + i) for a in (0xB100, 0xB180, 0xB200, 0xB280))
+        if e[0] == 0xFF: break
+        if e[3] == BOSS_ID: ens.append(e)
+    pad = lambda v: v + [0xFF] * (128 - len(v))
+    L.append("org $B100")
+    for k in range(4):
+        B.db(L, pad([e[k] for e in ens]))
+    L.append("org $B300"); B.db(L, [sum(1 for e in ens if e[0] < sc) for sc in range(0x30)])
+    # every room's palette set is the same Grasstown set; no palette animation ($B5A0 bytes 0:
+    # vanilla's 80 00 81 00 animated the rain and waterfalls)
+    pb = []
+    for p in pals: pb += [BACK] + list(p)
+    L.append("org $B590"); B.db(L, (pb + [0, 0, 0, 0]) * 3, 20)
+    L += ["", "bank $28", f"org ${GFX_ENTRY:04X}", f"  db ${CHR_BANK:02X}, $10, $80, $00"]
+    L += ["", f"bank ${CHR_BANK:02X}", "org $8000"]
+    B.db(L, list(B.chr_bytes(pats) + bytes(16 * (256 - len(pats)))))
+    open(asm_path, "w").write("\n".join(L) + "\n")
+
+def render(s, pals):
+    C = [[P.NES[BACK]] + [P.NES[c] for c in p] for p in pals]
+    im = Image.new("RGB", (256, 240))
+    px = im.load()
+    for y in range(240):
+        for x in range(256):
+            px[x, y] = tuple(C[s["pal"][y // 16, x // 16]][s["img"][y, x]])
+    return im
+
+if __name__ == "__main__":
+    if sys.argv[1] == "emit":
+        scr, pals = finish()
+        emit(scr, pals, "hack/gen/grasstown_data.asm")
+    elif sys.argv[1] == "preview":
+        if len(sys.argv) > 3 and sys.argv[3] == "raw":
+            rgb = compose()
+            ims = [Image.fromarray(s["rgb"][:240].astype(np.uint8)) for s in rgb]
+        else:
+            scr, pals = finish()
+            ims = [render(s, pals) for s in scr]
+        cols = 6
+        o = Image.new("RGB", (cols * 260, 5 * 244), (60, 60, 60))
+        d = ImageDraw.Draw(o)
+        for i, im in enumerate(ims):
+            o.paste(im, ((i % cols) * 260, (i // cols) * 244))
+            d.text(((i % cols) * 260 + 4, (i // cols) * 244 + 2), str(i), fill=(255, 0, 255))
+        o.save(sys.argv[2])

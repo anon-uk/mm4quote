@@ -49,3 +49,4 @@ incsrc ../hack/plains.asm          ; Plains of Passage replaces Drill Man's stag
 incsrc ../hack/music_ste.asm       ; Strike the Earth! for Drill Man's stage
 incsrc ../hack/stage_select.asm     ; four-boss stage select: names, portraits, intro
 incsrc ../hack/misery.asm           ; Misery in Toad Man's slot (docs/BOSSES.md)
+; incsrc ../hack/gen/grasstown_data.asm ; Toad reskin: OFF until Quote's behind-BG bit is handled (docs/ACTIONS.md)
