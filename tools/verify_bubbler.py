@@ -35,8 +35,11 @@ for lv in (0, 1, 2):
         for f in range(30):
             objs(r.wait(1), f"t{f}")
         r.wait(60)                                # (the first bubble is gone)
+        # Cooldown counts game updates, not Mesen video frames. Release B until
+        # it expires so each press is eligible even when the game slows down.
         for k in range(5):
-            r.hold(2, "b").wait(6)
+            r.hold(2, "b").until(0x05FD, 0, limit=60, what="Bubbler fire cooldown").wait(2)
+            objs(r, f"press{k + 1}").read(f"ammo{k + 1}", BAMMO)
         objs(r, "five").read("ammo5", BAMMO)
         r.wait(300).read("recharged", BAMMO)
     else:
@@ -58,7 +61,11 @@ for lv in (0, 1, 2):
         check("Lv1: 2.5 px/f, slowing $0F/256 a frame (Cave Story 0x600, 0x2A)",
               all(b - a == -0x0F for a, b in zip(dv, dv[1:])) and (0x0280 - dv[0]) % 0x0F == 0, dv[:4])
         five = res.reads["five"]
-        check("Lv1: at most 4 out", sum(1 for i in range(4) if five[i] == 2 and five[4 + i] == 0x6A) == 4, five[:8])
+        counts = [sum(1 for i in range(4) if res.reads[f"press{k}"][i] == 2 and res.reads[f"press{k}"][4 + i] == 0x6A)
+                  for k in range(1, 6)]
+        check("Lv1: four eligible presses fill the slots; a fifth uses no ammo",
+              counts == [1, 2, 3, 4, 4] and res.reads["ammo4"] == res.reads["ammo5"],
+              (counts, res.reads["ammo4"], res.reads["ammo5"]))
         check("Lv1: 1 ammo each, recharging while B isn't pressed", res.reads["ammo5"][0] < 100 and res.reads["recharged"][0] > res.reads["ammo5"][0],
               (res.reads["ammo5"], res.reads["recharged"]))
     else:
@@ -71,12 +78,13 @@ for lv in (0, 1, 2):
               (res.reads["held"], res.reads["recharged"]))
     res.save_grid(f"build/shots/bubbler_lv{lv + 1}.png", cols=2)
 
-# a boss: bubbles take HP off
+# A boss: bubbles take HP off. Pin Misery at shot height, as verify_damage.py
+# does: this checks weapon damage, not her hovering AI or player aiming.
 for stage in ("skull", "toad"):   # four bosses: kept ones
     r = Run().goto_boss(stage).write(0xA0, 7).write(LV7, 1).write(0x6005, 1).write(0x6007, 7).wait(10)
     r.read("hp0", 0xBF)
     for f in range(240):
-        r.write(0xB0, 0x9C).hold(1, "b")
+        r.write(0xB0, 0x9C).boss_pin(stage).hold(1, "b")
     r.read("hp1", 0xBF).snap(stage)
     res = r.go()
     if res.timeout:

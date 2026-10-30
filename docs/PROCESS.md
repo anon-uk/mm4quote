@@ -111,5 +111,7 @@ from start to finish, and the CAPCOM screen is never changed.
 Done: everything in section 4. Open: a full start-to-finish run of Shovel Knight's
 stage; Misery's intro pose, music and stage reskin; Mario and Samus (designs in
 `docs/BOSSES.md` await the user's OK); the reskins of Toad's, Pharaoh's and Skull's
-stages; two older weapon-test failures (Spur speed, Bubbler count) that predate this work.
+stages. The older Spur speed and Bubbler count failures were resolved in their test
+fixtures (2026-10-30); both Mesen suites pass, with no gameplay changes. Observed
+game slowdown remains; see `docs/ACTIONS.md`.
 Strict rules for the next assistant: `docs/HANDOFF_GPT.md`.

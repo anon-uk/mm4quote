@@ -44,7 +44,7 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
    without that OK. The proposed stage fit (Misery/Toad, Mario/Pharaoh, Samus/Skull) is
    in use; reskinning those stages is not started.
 
-## State (all pushed)
+## State (implementation checkpoint and verified test follow-up)
 - Four-boss stage select, portraits, names, intro names, credits: done, Mesen-checked.
 - Shovel Knight: boss done; intro pose done; Strike the Earth done; his stage (Drill
   reskin) loads and reaches the boss, but a full start-to-finish run is NOT verified
@@ -53,8 +53,14 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
   MM4 adaptations and known items). Not done: her boss-intro pose (still Toad Man), boss
   music, stage reskin (Toad Man's stage), a human playtest of difficulty.
 - Mario, Samus: not started (proposals only).
-- Pre-existing failures (also at b11bf85, before this work; unexplained): `verify_spur.py`
-  levels 1-3 measure 6.67 px/f instead of 16; `verify_bubbler.py` "Lv1: at most 4 out".
+- The pre-existing Spur speed and Bubbler cap failures were traced and corrected in
+  their Mesen test fixtures (Codex, 2026-10-30); both suites pass. Spur's source
+  $1000 means 8 pixels per Cave Story update, converted to ~6.67 per NES AI update,
+  not 16 pixels per frame. Samples must use the head's age and flight-ended state;
+  video frames can repeat during slowdown, and the stationary trail outlives flight.
+  Bubbler presses now wait for the real cooldown; its Misery damage check uses
+  boss_pin at shot height, as verify_damage does. No weapon gameplay code changed.
+  Observed slowdown itself is not fixed. See docs/ACTIONS.md for evidence.
 
 ## Required checks before you push anything touching bosses or the stage select
 `python3 -I tools/test_{spritebank,rewards,save,music,weapons,shovel}.py`,

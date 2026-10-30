@@ -25,10 +25,10 @@ def switch6(r):                                   # Down+A x6: Polar Star -> 4 -
 
 def objs(r, label):
     return r.read(label, *[0x300 + s for s in range(24)], *[0x558 + s for s in range(24)], *[0x528 + s for s in range(24)],
-                  *[0x330 + s for s in range(24)], *[0x348 + s for s in range(24)], *[0x318 + s for s in range(24)], QLV, QEXP)
+                  *[0x330 + s for s in range(24)], *[0x348 + s for s in range(24)], *[0x318 + s for s in range(24)], QLV, QEXP, *[0x468 + s for s in range(24)], *[0x420 + s for s in range(24)])
 
 def parse(v):
-    return [dict(t=v[s], a=v[24 + s], f=v[48 + s], x=v[96 + s] << 8 | v[72 + s], fx=v[120 + s]) for s in range(24)], v[144], v[145]
+    return [dict(t=v[s], a=v[24 + s], f=v[48 + s], x=v[96 + s] << 8 | v[72 + s], fx=v[120 + s], age=v[146 + s], ended=v[170 + s]) for s in range(24)], v[144], v[145]
 
 # charge levels (+2 EXP a Cave Story frame: Lv2 at 24 frames, Lv3 at 60, full at 180): let go after
 # 10 (Lv1: nothing), 40 (Lv2 -> level 1), 100 (Lv3 -> level 2), 190 (full -> level 3) frames
@@ -66,9 +66,17 @@ for held, want in ((10, 0), (40, 1), (100, 2), (190, 3)):
     if not heads[0]:
         continue
     s = heads[0][0]
-    xs = [o[s]["x"] << 8 | o[s]["fx"] for o, _, _ in rows if o[s]["t"] == 2 and o[s]["a"] in HEADS and o[s]["f"] & 0x80]
-    dv = [b - a for a, b in zip(xs, xs[1:])]
-    check(f"level {want}: 6.67 px/f (0x1000)", dv[1:] and set(dv[1:8]) == {0x06AB}, [hex(v) for v in dv[:8]])
+    # Mesen samples video frames; the game may not update objects on each one.
+    # Require the exact displacement for every AI tick, including zero displacement
+    # only when the head's age also stays unchanged. This still catches a stalled
+    # head whose AI runs, wrong speed, skipped updates, and backwards motion.
+    # $0420 marks the end of flight; the stationary trail remains alive afterwards.
+    flight = [o[s] for o, _, _ in rows if o[s]["t"] == 2 and o[s]["a"] in HEADS and not o[s]["ended"]]
+    steps = [(b["age"] - a["age"], ((b["x"] << 8) | b["fx"]) - ((a["x"] << 8) | a["fx"]))
+             for a, b in zip(flight, flight[1:]) if b["age"] >= 2]
+    moving = sum(dt == 1 for dt, _ in steps)
+    check(f"level {want}: 6.67 px per AI update (Cave Story 0x1000)",
+          moving >= 8 and all(dt in (0, 1) and dx == dt * 0x06AB for dt, dx in steps), steps[:12])
     tails = max(sum(1 for k in range(8, 24) if o[k]["t"] == 2 and o[k]["a"] in TAILS and o[k]["f"] & 0x80) for o, _, _ in rows)
     check(f"level {want}: 3 trail sprites follow it", tails == 3, tails)
     check(f"level {want}: one laser at a time", max(len(h) for h in heads) == 1)
