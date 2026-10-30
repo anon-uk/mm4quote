@@ -1390,3 +1390,4 @@ Not started:
 ## Claude (2026-10-30, after Codex's Spur/Bubbler fixture fixes)
 
 - User decisions: stages must look like the real games (layout stays MM4's): Grasstown (Toad), SMB3 World 1 (Pharaoh), Brinstar (Skull), Plains redone with real tiles (Drill); all MM4 enemies replaced by each game's own enemies with their logic, Shovel Knight's stage included; Misery/Grasstown first; Mario and Samus fights approved as written. Recorded in docs/BOSSES.md.
+- Fix (Claude): Misery's projectile hit-table edits were in bank $21 (Toad's Rain Flush table, which this hack never reads); moved to bank $20 (the one table every weapon uses, weapons.asm). Orb/bolt/block now pass shots through like Cave Story; bank $21 back to vanilla. verify_misery all pass.

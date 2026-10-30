@@ -48,7 +48,7 @@ speed (3 px/frame at 60 fps) and 3 damage, one palette for orbs/balls/bats/spark
 (sprite width), fixed teleport shuffle (`Misery_TeleX/Y`) instead of Cave Story's random.
 Contact damage lives in two tables: MM4's `$3A:$8413+type` and this hack's
 `Reward_ContactDamage` (`$49:$9E00+type`, what actually applies). Weapons can only hit
-types with a nonzero stage-1 `$21:$B700+type` (bats 1, her projectiles 0).
+types with a nonzero `$20:$B700+type` (the table every weapon uses here; bats 1, her projectiles 0).
 Art changes (user): no second charge-flash frame (column 5 of the preview).
 
 Known items: play-area scanline peak 13 sprites at low HP (MM4's own Pharaoh fight: 10)
