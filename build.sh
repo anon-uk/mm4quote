@@ -19,7 +19,7 @@ else
   python3 -I tools/menu2chr.py build/menu_preview.png >/dev/null   # regenerates hack/gen/menu_gfx.asm
   python3 -I tools/curly2chr.py >/dev/null   # regenerates hack/gen/curly_gfx.asm
   python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
-  python3 -I tools/shovel_select.py >/dev/null   # SHOVEL_PORTRAIT optional; committed data otherwise
+  python3 -I tools/stage_select.py >/dev/null   # SHOVEL_PORTRAIT/SMB3_DIR/METROID_SRC optional; committed data otherwise
   python3 -I tools/shovel_intro.py >/dev/null   # SHOVEL_POSE optional; committed data otherwise
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
   SRC="assemble.asm ../hack/main.asm"

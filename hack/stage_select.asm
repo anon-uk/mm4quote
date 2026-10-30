@@ -1,0 +1,151 @@
+; The four-boss stage select (user, 2026-10-30): Shovel Knight (Drill's slot), Misery
+; (Toad's), Mario (Pharaoh's), Samus (Skull's). Bright, Ring, Dust and Dive Man are cut:
+; they count as beaten ($A9 bits $71, set before the stage select draws), so MM4 blanks
+; their portraits, drops their overlay sprites and opens the fortress after the other
+; four; their grid slots are not selectable.
+; Portraits, names, overlays, palettes, intro names, credits: tools/stage_select.py ->
+; hack/gen/stage_select.asm. The stage select's metatiles are shared and full, so the
+; portraits and names are written straight to the PPU (screen off) once MM4 has drawn the
+; screen (after code_3982FF, the all-bosses check). Shovel Knight's intro pose:
+; tools/shovel_intro.py. Letters: A = $80 ... Z = $99, space $9A (MM4's font).
+define CUT_BOSSES $71           ; Bright 0, Ring 4, Dust 5, Dive 6
+
+bank $3F
+org Plains_FixedEnd             ; 8 bytes left before code_3FE261's RTS
+Shovel_SelectStub:
+  JSR $82FF                     ; code_3982FF (bank $39 is mapped)
+  LDA #$16                      ; -> Shovel_SelectTramp
+  JMP Quote_FarCall
+  warnpc $E262                  ; (exact fit: ends at $E260)
+
+bank $39
+org $80A5                       ; stage select: JSR code_398495 (draw)
+  JSR Shovel_SelectPre
+org $80B4                       ; stage select, after drawing: JSR code_3982FF
+  JSR Shovel_SelectStub
+org $8870                       ; grid slot -> stage: the cut bosses' slots do nothing ($80)
+  db $80, $80
+org $8875
+  db $80
+org $8878
+  db $80
+; free: MM4's weapon-name records 2-8 ($93EF-$9456), unused since Phase 9's reward text:
+; $93EF Shovel Knight's overlay, $9400 code below, $9418 Samus's overlay (gen)
+org $9400
+Shovel_SelectPre:
+  LDA $A9
+  ORA #{CUT_BOSSES}
+  STA $A9
+  JMP $8495                     ; code_398495
+; boss intro: the boss object (slot 0, MM4 type $81) is type $DF for stage 2, drawn from
+; sprite bank $53 with Shovel Knight's pose (tools/shovel_intro.py)
+Shovel_IntroType:
+  LDA #$81
+  LDY $22
+  CPY #$02
+  BNE +
+  LDA #$DF
++
+  STA $0300
+  RTS
+  warnpc $9418                  ; Samus's overlay list starts here (tools/stage_select.py)
+org $9009                       ; intro: LDA #$81 / STA $0300
+  JSR Shovel_IntroType
+  NOP
+  NOP
+incsrc ../hack/gen/shovel_intro.asm
+
+bank $27
+org Reward_BridgesEnd
+Shovel_SelectTramp:
+  LDA #$09
+  JMP Quote_Bank49
+  warnpc $C000
+
+bank $49
+org $881B                       ; Quote49_Table entry 9
+  JMP Shovel_SelectNames
+org Reward_CodeEnd
+; Write Select_Writes (gen) with the screen off: groups of [PPU hi, lo, count-1, bytes]
+; chunks, each group skipped when its $A9 mask says that boss is beaten.
+Shovel_SelectNames:
+  TXA
+  PHA
+  JSR $C369                     ; screen off (the NMI leaves the PPU alone)
+  LDA $2002
+  LDA #Select_Writes
+  STA $00
+  LDA #Select_Writes>>8
+  STA $01
+.group:
+  JSR .get
+  CMP #$FF
+  BEQ .done
+  AND $A9
+  STA $02                       ; nonzero: beaten, skip the group
+.chunk:
+  LDY #$00
+  LDA ($00),y
+  CMP #$FE
+  BNE +
+  JSR .get
+  JMP .group
++
+  JSR .get
+  LDX $02
+  BNE +
+  STA $2006
++
+  JSR .get
+  LDX $02
+  BNE +
+  STA $2006
++
+  JSR .get
+  STA $03
+-
+  JSR .get
+  LDX $02
+  BNE +
+  STA $2007
++
+  DEC $03
+  LDA $03
+  CMP #$FF
+  BNE -
+  JMP .chunk
+.done:
+  JSR $C373                     ; screen on
+  PLA
+  TAX
+  RTS
+.get:                           ; A = next byte
+  LDY #$00
+  LDA ($00),y
+  INC $00
+  BNE +
+  INC $01
++
+  RTS
+incsrc ../hack/gen/stage_select.asm   ; (last in bank $49: it switches to banks $39 / $1B)
+
+; Ending roll call (bank $1B, Drill Man's record at $8CEF, 40 bytes; lo/hi pointers $8E26/$8E2E):
+; number line kept, SHOVEL KNIGHT at MM4's name position, credit YACHT CLUB.
+bank $1B
+org $8CEF
+  db $21, $90, $04, $8D, $8E, $F9, $F1, $F6                 ; (MM4's number line)
+  db $21, $D0, $0C, $92, $87, $8E, $95, $84, $8B, $9A, $8A, $8D, $88, $86, $87, $93   ; SHOVEL KNIGHT
+  db $22, $10, $09, $98, $80, $82, $87, $93, $9A, $82, $8B, $94, $81   ; YACHT CLUB
+  db $FF
+  warnpc $8D18
+
+; Boss intro (bank $39 text table, lo $94D9 / hi $94F1, entry 11 + stage): Drill Man's
+; name entry 13 -> the old FLASH STOPPER record (entry 1, 16 bytes), unused since Phase 9
+; replaced the weapon-get name line (rewards.asm, $398D72). Centred like MM4's names.
+bank $39
+org $93DF
+  db $22, $49, $92, $87, $8E, $95, $84, $8B, $9A, $8A, $8D, $88, $86, $87, $93, $FF   ; SHOVEL KNIGHT
+org $94E6                       ; entry 13, lo / hi
+  db $DF
+org $94FE
+  db $93
