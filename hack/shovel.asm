@@ -115,16 +115,16 @@ Shovel_Tick:
   BCS .advance
   JMP Shovel_SwingTell
 .advance:
-  LDA #$00
+  LDA #$80                      ; walk 1.5 px/f (user: faster)
   STA $03A8,x
   LDA #$01
   STA $03C0,x
   JSR Shovel_MoveX
   JMP .timer
 .dash:
-  LDA #$80
+  LDA #$00                      ; dash 3 px/f
   STA $03A8,x
-  LDA #$02
+  LDA #$03
   STA $03C0,x
   JSR Shovel_MoveX
   LDA $0330,x
@@ -190,15 +190,15 @@ Shovel_Launch:
   LDA #224
 .target:
   STA $0498,x
-  LDA #$C0                      ; 3.75 px/f upward, gravity .125 px/f^2
+  LDA #$00                      ; 5 px/f upward, gravity .25 px/f^2 (user: quicker jumps)
   STA $03D8,x
-  LDA #3
+  LDA #5
   STA $03F0,x
   LDA #0
   STA $0360,x
-  LDA #$40
+  LDA #$00                      ; 2 px/f across
   STA $03A8,x
-  LDA #1
+  LDA #2
   STA $03C0,x
   LDA #5
   STA $0480,x
@@ -222,9 +222,9 @@ Shovel_Air:
 .vertical:
   LDA $03F0,x
   BPL .move
-  LDA #$80                      ; readable fixed-speed downward shovel drop
+  LDA #$00                      ; fixed-speed downward shovel drop, 4 px/f
   STA $03D8,x
-  LDA #$FD
+  LDA #$FC
   STA $03F0,x
 .move:
   LDA $0360,x
@@ -236,7 +236,7 @@ Shovel_Air:
   STA $0378,x
   LDA $03D8,x
   SEC
-  SBC #$20
+  SBC #$40
   STA $03D8,x
   LDA $03F0,x
   SBC #0

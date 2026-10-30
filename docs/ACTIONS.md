@@ -1288,3 +1288,10 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   all passed (movement, weapons 0/4/5/6/7/10/11 damage and defeat with reward); preview
   ROM itself lands in the corridor (screen 36) and reaches the arena, boss bar 28.
   Music is still Drill Man's theme (Strike the Earth not arranged yet).
+- User: Shovel Knight moves and jumps too slowly. Changed hack/shovel.asm (Codex's boss;
+  user asked Claude directly): walk 1.0->1.5 px/f, dash 2.5->3, air drift 1.25->2,
+  jump launch 3.75->5 px/f with gravity .125->.25 (20 frames up instead of 30), shovel
+  drop 2.5->4 px/f. Tells/recoveries unchanged. tools/test_shovel.py passes; the Mesen
+  verify_shovel.py run was interrupted by the user, so this is NOT yet Mesen-verified.
+- User idea (pending clarification): when the shovel drop hits the ground, trigger the
+  same effect as Drill Man stage's "dirt droppers".
