@@ -31,7 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
-| Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | open; review only, stage implementation claim preserved |
+| Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | done; stage implementation claim preserved |
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
 | Booster 2.0 polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/booster.asm, hack/movement.asm, tools/quote2chr.py (exhaust tiles), tools/test_movement.py, tools/verify_booster.py | open |
 | Shovel Knight boss/music preparation | Codex | 2026-10-29 | tools/shovel_preview.py, tools/shovel_motion_preview.py, tools/shovel2chr.py, hack/shovel.asm, hack/gen/shovel_gfx.asm, tools/test_shovel.py, tools/verify_shovel.py, hack/main.asm, hack/hud.asm, build.sh, tools/test_spritebank.py, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/test_rewards.py, docs/SHOVEL_KNIGHT.md | open |
@@ -1022,3 +1022,27 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   committed preview. Claimed documentation/review only; Claude's stage claim remains.
 - Started a fresh build with its output retained in build/plains-review-build.log.
   Review validation and findings follow in docs/PLAINS_REVIEW.md; no runtime fixes yet.
+- Fresh build succeeded (SHA1 8513710f5d55bf1657a96d136e1beed9115b812c) and regenerated
+  tracked data identically. Read native room/arrival, bank-switch and palette routines;
+  traced the reported B3 counter mismatch in code, without claiming a reproduction.
+- Compared raw stage images, block reduction and tile reduction using ignored probes.
+  Initial pixel-count probe used the wrong array axis; corrected and reran. Saved
+  build/plains-review/reduction.png and inspected it. Block merging changes 220/267/220
+  indices in the first three 256x64 cloud bands; fixed scenery placement already differs
+  before reduction. Recorded both causes and a source-aware checker proposal in review.
+- CPU Shovel Knight (35) and music (11) checks passed. First Mesen attempt could not
+  open Xvfb display sockets in the sandbox; confirmed the socket error, stopped only
+  that review run, and restarted with approved local-display access. No game failure
+  is inferred from the environment error. Mesen results to follow.
+- Read-only path searches included missing guessed stage-test/disassembly names;
+  located actual tools/test_mesen.py, tools/mesen.py and bank38_3F.asm instead.
+  Review claim commit 59e6e70 pushed to main; no implementation claim taken over.
+- All 17 basic Mesen stage/cross-checks passed. Ran existing boss movement check:
+  10 passes, 2 arena failures. Investigated assertion: hardcoded old screen 22 vs
+  current arena 37. Diagnostic in-memory change of that expectation only gives
+  12 passes: both cases X24..216, page37, Y117..176; normal/low-HP states and HP
+  preservation pass. Tracked test left unchanged; fixture update remains necessary.
+  This is checkpoint-to-boss coverage, not a full route pass. Both logs retained.
+- Completed docs/PLAINS_REVIEW.md with feedback, evidence, limits and next-work
+  order. No runtime/source-asset changes. Checked whitespace and clean generated
+  data; committing/pushing review and action log for shared visibility.
