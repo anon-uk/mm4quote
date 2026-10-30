@@ -31,6 +31,7 @@ No credentials or secret values are recorded.
 
 | Task | Who | Since | Files | Status |
 |---|---|---|---|---|
+| Source-based Shovel Knight portrait conversion | Codex | 2026-10-29 EDT | tools/shovel_portrait.py, docs/SHOVEL_KNIGHT.md, docs/ACTIONS.md | open; actual CHR preview, no image generation |
 | Source-aware Plains artwork alignment checker | Codex (user requested) | 2026-10-29 EDT | tools/check_plains_art.py, tools/test_plains_art.py, assets/plains/alignment.json, docs/PLAINS_ART_CHECK.md, docs/PLAINS_REVIEW.md, docs/ACTIONS.md | done; independent tool, no stage/runtime edits |
 | Review Claude's Plains build and latest user feedback | Codex | 2026-10-30 | docs/PLAINS_REVIEW.md, docs/ACTIONS.md; ignored review probes only | done; stage implementation claim preserved |
 | Phase 11 menu polish | Codex (handed over by the user; see docs/HANDOFF_CODEX.md) | 2026-10-29 | hack/menu.asm, tools/menu2chr.py, hack/gen/menu_gfx.asm, tools/verify_menu.py | open |
@@ -1139,3 +1140,19 @@ Never commit ROM outputs. Build outputs and installed emulator paths are ignored
   compression tuning, full controller route/reverse-transition audit, enemies,
   portrait integration and music. No ROM distributed. Portrait note also added to
   docs/SHOVEL_KNIGHT.md after correcting a documentation patch context mismatch.
+
+- User requested a portrait preview. Generated a reference-based visual mockup from
+  the supplied inline head image using image generation. Output remains outside the
+  repository at /workspace/generated_images/exec-2a07d5ea-b53d-4e35-895d-319f2bbfe4de.png.
+  This is a concept image, not verified NES palette/CHR data or a ROM screenshot.
+
+- User rejected image generation and requires actual source-pixel NES conversion.
+  Do not use image generation for project previews. Checked attachments, library,
+  shared downloads and available file tools: source sprite sheet exists, but the
+  newly supplied inline portrait has no accessible file path or Sediment ID.
+  Request its original PNG rather than substitute generated or reconstructed art.
+- User uploaded Dialogue.png.zip. Downloaded and inspected archive, extracted only
+  PNG into ignored build/shovel/dialogue.png. Exact selected image is36x36 with
+  green border; foreground bounds [1,1,33,33] are32x32. Read source colour counts.
+  Claiming real background-CHR conversion and decoded preview; raw source stays
+  ignored. User specifically forbids image generation for these previews.
