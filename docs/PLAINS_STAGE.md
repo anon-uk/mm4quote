@@ -1,3 +1,9 @@
+> **Current status (2026-10-31):** The runtime uses Drill Man's native 23-screen
+> route and its existing reskin, with corrected menu background restoration.
+> The newer approved art and waterfall animation are saved separately and still
+> require ROM integration. See [PLAINS_SCENERY.md](PLAINS_SCENERY.md).
+> The 38-screen reconstruction and route notes below are historical.
+
 # Plains of Passage as Drill Man's stage (stage 2) - Claude
 
 Current wrap-up status: **unfinished**. See `docs/PLAINS_KNOWN_ISSUES.md` for the

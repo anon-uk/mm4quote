@@ -54,6 +54,14 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 - Shovel Knight: boss done; intro pose done; Strike the Earth done; his stage (Drill
   reskin) loads and reaches the boss, but a full start-to-finish run is NOT verified
   (`tools/verify_drill_reskin.py` has no recorded route yet).
+- Shovel Knight scenery/animation (2026-10-31): user approved the final art and
+  background-waterfall loop, now saved as reproducible `plains_art_preview.py` /
+  `plains_waterfalls.py` generators and images in docs/previews/plains. These are
+  NOT installed in the ROM: outdoor pattern/metatile packing is unresolved.
+  Runtime patch only corrects native menu restore and adds cave-specific restore;
+  verify_plains_scenery.py checks all23 runtime screens, checkpoints, menu/palettes,
+  both cave transitions and living boss access. Enemies remain a later task.
+  See docs/PLAINS_SCENERY.md; continuous full-route traversal is still open.
 - Misery follow-up checkpoint (user requested wrap-up): Toad route retained with
   Grasstown scenery; On to Grasstown arranged and approved by ear; new source-based
   intro replaces Toad Man (Mesen selection/name/poses/stage landing checks pass).

@@ -16,3 +16,10 @@ See `docs/HANDOFF_CLAUDE_STAGE.md` for the handoff.
 
 These are third-party reference assets supplied for the project, not original
 artwork by the assistants. Adding them does not assert ownership or a new license.
+
+## Current scope (2026-10-31)
+
+The user has since chosen to retain Drill Man's route and explicitly requested
+Codex's source-derived scenery follow-up. The historical Claude-only assignment
+above no longer applies to that authorized work. See `docs/PLAINS_SCENERY.md`.
+The user narrowed this turn to scenery; enemy conversion is deferred.

@@ -21,3 +21,10 @@
 - Four bosses (user, 2026-10-30): Shovel Knight (Drill's slot), Misery (Toad's), Mario (Pharaoh's), Samus (Skull's); Bright/Ring/Dust/Dive are cut: always counted as beaten ($A9 |= $71), blanked and unselectable on the stage select, rewards moved two per boss (hack/rewards.asm). `hack/stage_select.asm`: portraits/names/intro names/credits for all four (`tools/stage_select.py`: SHOVEL_PORTRAIT, SMB3_DIR = captainsouthbird/smb3 checkout, METROID_SRC = the user's Metroid source folder; Misery from CSE2 Face.pbm), Shovel Knight's boss-intro pose (`tools/shovel_intro.py`, object type $DF -> bank $53, tiles bank $54). Test harness: `start_stage("bright")` etc. still work via the CUT fixture (Drill's slot + $22). Source art/NSF are not committed: SHOVEL_SHEET / SHOVEL_PORTRAIT / SHOVEL_POSE / SHOVEL_NSF regenerate, otherwise the committed gen files are used.
 
 - Misery stage now uses Claude's Grasstown conversion (`tools/grasstown_reskin.py`), with visibility/rain/enemy integration in `hack/grasstown.asm` and source art/spawns in `tools/grasstown_enemies.py`. Banks58/59 BG/music,5A/5B intro,5C-5E stage enemies/weather. New checks: `tools/verify_grasstown.py`, `tools/verify_grasstown_enemies.py`; legacy verify_misery_stage forwards to the former. Every stage enemy/subboss is now Cave Story content; health pickups and boss trigger retained. Keep rain/wind (user). See docs/MISERY_STAGE.md for adaptations and verification limits.
+
+- Approved Shovel Knight art/animation (2026-10-31): `docs/PLAINS_SCENERY.md` and
+  `docs/previews/plains/`. Reproduce with `tools/plains_art_preview.py` and
+  `tools/plains_waterfalls.py`. Approved detailed art/animation are NOT yet packed
+  into the ROM. Runtime changes only fix Plains menu background restoration;
+  `tools/verify_plains_scenery.py` checks that runtime separately. Enemy conversion
+  and continuous opening-to-clear traversal remain open.
