@@ -26,7 +26,7 @@ Rebuild with `./build.sh`. Regenerate art with
 `SHOVEL_ENEMY_ZIP=/path/to/sprites.zip ./build.sh`; without that variable the
 committed `hack/gen/shovel_enemies.asm` is retained. `shovel_enemy_sprites.py`
 exports the complete converted frames and a review sheet under `build/`.
-`shovel_stage_enemies.py` selects frames that fit: 94 outdoor and 82 cave patterns,
+`shovel_stage_enemies.py` selects frames that fit: 75 outdoor and 81 cave patterns,
 inside the 96-pattern enemy region. Black outlines remain opaque. Blue/fire Blorb
 rows are excluded. Both room sets load all96 tiles through the asynchronous loader;
 the synchronous stage/checkpoint loader instead counts six256-byte pages.
@@ -53,3 +53,27 @@ This proves functionality, not exact original-game timing or difficulty.
 The approved detailed scenery and waterfalls are now integrated through per-room
 background sets. See `PLAINS_SCENERY.md` for allocation, exact protected art,
 measured packing compromises and remaining traversal coverage.
+
+## Animation polish (2026-10-31)
+
+Boneclang's old damaging attack displayed source frame 9, the raised-sword
+wind-up. Animation $26 now shows that pose during the existing 16-update tell;
+$24 shows actual swing frame 10 during the existing 12-update attack. The attack
+cells are wider/taller than walking cells, so their body root moves (-8,-3)
+relative to the former centre to keep the feet on the walking baseline. Recovery
+returns to the walking pose and narrow body collision box. Attack timing, HP,
+placement and damage stay unchanged.
+
+A lossless grid search in `shovel_stage_enemies.py` reuses patterns across poses,
+without exceeding any pose's original source-grid scanline pressure. All source pixels,
+opaque black outlines and colours survive. Outdoor patterns drop 94 to 75;
+caves use 81 instead of 82 despite adding the full swing. Upload allocations
+remain 96 patterns, and both sets retain identical shared green Blorb slots.
+No source-correct Divedrake behavior is claimed by this packing work.
+
+`tools/test_shovel_enemy_packing.py /path/to/enemies.zip` independently decodes
+compiled CHR/metadata and compares every installed pose against the source sheet
+in both facings and both relevant sets. It checks palette selection, green Blorb
+row, row pressure and Boneclang's foot baseline. The source ZIP is required for
+that additional check and remains outside Git. `verify_boneclang_encounter.py`
+checks actual wind-up/swing animations and collision-box recovery in Mesen.

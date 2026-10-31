@@ -3,10 +3,38 @@ import os,sys,json,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from shovel_enemy_sprites import convert,PALETTES
+from misery2chr import chr_tile
 import drill_reskin as D
 import numpy as np
 OUT=Path('hack/gen/shovel_enemies.asm')
 IDS={'beeto':0x8A,'blorb':0x8B,'divedrake':0x8C,'boneclang':0x8E}
+
+def pack_frame(tiles,frame,patterns,cache,shift=(0,0)):
+ """Reuse exact patterns across shifted grids without increasing row pressure."""
+ pixels={}
+ for piece in frame['pieces']:
+  tile=tiles[piece['tile']]
+  for y in range(8):
+   for x in range(8):
+    value=(tile[y]>>(7-x)&1)|((tile[y+8]>>(7-x)&1)<<1)
+    if value:pixels[piece['x']+x+shift[0],piece['y']+y+shift[1]]=value
+ def peak(coords):
+  return max(sum(dy<=y<dy+8 for dx,dy in coords) for y in range(-64,64))
+ limit=peak([(p['x']+shift[0],p['y']+shift[1]) for p in frame['pieces']])
+ choices=[]
+ for oy in range(8):
+  for ox in range(8):
+   coords=sorted({(ox+(x-ox)//8*8,oy+(y-oy)//8*8) for x,y in pixels},key=lambda p:(p[1],p[0]))
+   row_peak=peak(coords)
+   if row_peak>limit:continue
+   raw=[chr_tile([[pixels.get((dx+x,dy+y),0) for x in range(8)] for y in range(8)]) for dx,dy in coords]
+   choices.append((len(set(raw)-cache.keys()),len(coords),row_peak,oy,ox,coords,raw))
+ *_,coords,raw=min(choices,key=lambda c:c[:5])
+ packed=[]
+ for (dx,dy),tile in zip(coords,raw):
+  if tile not in cache:cache[tile]=len(patterns);patterns.append(tile)
+  packed.append((0xA0+cache[tile],dy,dx))
+ return packed
 
 def placements():
  b=D.vanilla();records=[]
@@ -38,7 +66,7 @@ def build(source):
   for name in IDS:
    file=next(n for n in z.namelist() if not n.startswith('__MACOSX/') and name in n.lower() and n.endswith('.png'))
    tiles,frames,_=convert(z.read(file),name);sprites[name]=(tiles,frames)
- selected={'blorb':[0,1,2,3],'beeto':[0,1,2],'divedrake':[0,1,2,6],'boneclang':[1,2,7,9]}
+ selected={'blorb':[0,1,2,3],'beeto':[0,1,2],'divedrake':[0,1,2,6],'boneclang':[1,2,7,9,10]}
  maps={};frame_ids={};sets={}
  for group,names in [('out',('blorb','beeto','divedrake')),('cave',('blorb','boneclang'))]:
   cache={};data=[]
@@ -46,11 +74,11 @@ def build(source):
    tiles,frames=sprites[name]
    for index in selected[name]:
     if (name,index) not in frame_ids:frame_ids[name,index]=sid;sid+=1
-    pieces=[]
-    for p in frames[index]['pieces']:
-     tile=tiles[p['tile']]
-     if tile not in cache:cache[tile]=len(data);data.append(tile)
-     pieces.append((0xA0+cache[tile],3 if name in ('blorb','divedrake') else 2,p['y'],p['x']))
+    # Attack cells are48x37, with the body eight pixels right of their centre.
+    # Keep its root/feet aligned with the32x32 walk cell instead of recentering.
+    shift=(-8,-3) if name=='boneclang' and index in (9,10) else (0,0)
+    pieces=[(tile,3 if name in ('blorb','divedrake') else 2,y,x)
+            for tile,y,x in pack_frame(tiles,frames[index],data,cache,shift)]
     key=frame_ids[name,index]
     if key in maps:assert maps[key]==pieces,'shared Blorb CHR must have same slots'
     maps[key]=pieces
@@ -66,7 +94,7 @@ def build(source):
   put(0xBC00,0xBD00,sid*2,[v for t,p,y,x in pcs for v in (y,x)])
   put(0xBC00,0xBD00,sid*2+1,[v for t,p,y,x in pcs for v in (y,-x-8)])
   put(0xB800,0xBA00,sid,[len(pcs)-1,sid*2]+[v for t,p,y,x in pcs for v in (t,p)])
- anims={0x20:(6,'beeto',[0,1,2,1]),0x21:(8,'blorb',[0,1,2,3]),0x22:(8,'boneclang',[1,2]),0x23:(5,'blorb',[2,3]),0x24:(255,'boneclang',[9]),0x25:(255,'boneclang',[7]),0x30:(5,'divedrake',[0,1,2]),0x31:(255,'divedrake',[6])}
+ anims={0x20:(6,'beeto',[0,1,2,1]),0x21:(8,'blorb',[0,1,2,3]),0x22:(8,'boneclang',[1,2]),0x23:(5,'blorb',[2,3]),0x24:(255,'boneclang',[10]),0x25:(255,'boneclang',[7]),0x26:(255,'boneclang',[9]),0x30:(5,'divedrake',[0,1,2]),0x31:(255,'divedrake',[6])}
  for aid,(dur,name,indices) in anims.items():put(0xBE00,0xBF00,aid,[len(indices)-1,dur]+[frame_ids[name,i] for i in indices])
  assert 0xA800+len(data)<0xB800;db(data)
  for lo,hi,a in ptr:L += [f'org ${lo:04X}',f'  db ${a&255:02X}',f'org ${hi:04X}',f'  db ${a>>8:02X}']

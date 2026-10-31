@@ -220,3 +220,26 @@ Validation for this checkpoint:
 Publication: implementation and this handoff committed as `3343e9d`, pushed to
 `origin/main` (fast-forward from `b932c8f`). The following documentation-only
 commit records that result. Divedrake and new roster work remain pending.
+
+## Smaller-detail follow-up (2026-10-31)
+
+The user asked to continue small details and asked whether the Shovel Knight
+stage change was finished. The scenery change is installed and verified;
+Divedrake's rejected AI and continuous opening-to-clear route remain unfinished.
+This pass corrects Boneclang's wind-up/swing poses and foot anchoring, while
+preserving attack timing/damage. Lossless enemy packing reduces outdoor CHR
+94->75 and fits the extra cave swing in 81 patterns (previously82). No pose exceeds its
+original source-grid scanline pressure. New `test_shovel_enemy_packing.py` checks compiled
+pixels against the source ZIP in both facings; the natural Mesen encounter also
+checks the animation sequence and hitbox recovery. Preview-only blue corruption
+in `runtime-atlas.png` is corrected: it now matches the independent ROM decode.
+See SHOVEL_STAGE_ENEMIES.md for details and ACTIONS.md for final validation.
+
+Validation for the detail pass: CPU spritebank/weapons/Shovel + unchanged vanilla
+checksum PASS; Mesen natural Boneclang, all four actors, scenery/checkpoints/
+menus/transitions/water/gates, Shovel boss/all seven weapon clears, and Grasstown
+visibility/rain/music/arena regression PASS. Source-pixel/colour/facing/row checks
+PASS. Rebuild without uploaded source variables reproduces SHA1
+`85be1093d76ecd5402782fe7e781359ddc84f393`. Updated ROM:
+`build/releases/mm4quote-stage-polish-2026-10-31.nes`. Earlier releases are intact.
+Divedrake behavior and full opening-to-clear coverage remain pending.

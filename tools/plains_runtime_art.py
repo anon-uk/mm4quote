@@ -110,7 +110,11 @@ def build():
  np.savez_compressed('build/plains-art/runtime-art.npz',images=np.stack([s['img'] for s in packed]),palettes=np.stack([s['pal'] for s in packed]))
  board=Image.new('RGB',(6*256,4*240),'#222222')
  for sc,s in enumerate(packed):
-  board.paste(B.render(s),(sc%6*256,sc//6*240))
+  # The legacy renderer uses universal sky blue; this runtime uses black.
+  colours=np.array([[P.NES[0x0F],*[P.NES[c] for c in p]] for p in PALS[s['set']]],np.uint8)
+  palette=np.repeat(np.repeat(s['pal'],16,axis=0),16,axis=1)
+  rendered=colours[palette,s['img']]
+  board.paste(Image.fromarray(rendered[:240]),(sc%6*256,sc//6*240))
  board.save('build/plains-art/runtime-atlas.png')
  Path('build/plains-art/runtime-report.json').write_text(json.dumps(report,indent=2))
  for r in report:print(r)

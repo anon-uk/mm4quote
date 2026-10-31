@@ -68,3 +68,8 @@ A continuous controller-only opening-to-clear Plains route and complete fortress
 regression remain open. Checkpoint/transition fixtures do not establish those.
 See `ACTIONS.md` for exact test outcomes, and `SHOVEL_STAGE_ENEMIES.md` for the
 separate enemy implementation and unfinished Divedrake behavior correction.
+
+The runtime atlas renderer now uses the ROM's black universal background rather
+than the legacy helper's sky blue. This corrects the review image only; the ROM
+already used black. The resulting `runtime-atlas.png` matches the independently
+decoded `build/plains-review/rom-atlas.png` pixel for pixel.

@@ -109,7 +109,9 @@ Plains_Bone:
   STA $03A8,x
   JSR Plains_Move
   DEC $0468,x
-  BNE .done
+  BEQ +
+  RTS
++
   INC $0480,x
   LDA $0480,x
   CMP #2
@@ -163,6 +165,8 @@ Plains_Bone:
   STA $0480,x
   LDA #16
   STA $0468,x
+  LDA #$26                     ; raised-sword tell, then actual swing in state2
+  JMP $F446
 .done:
   RTS
 .air:
