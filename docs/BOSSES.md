@@ -1,6 +1,13 @@
-# The three new bosses: Misery, Mario, Samus
+# Boss designs and current roster
 
-Four-boss plan (user, 2026-10-30): Shovel Knight (done, `hack/shovel.asm`), Misery
+Current roster revision (user confirmed 2026-10-31): Misery, Shovel Knight and Mario
+stay; Mega Man replaces the planned Samus fight. Add Excitebike racer, Billy Lee
+(Double Dragon II) and Trevor Belmont (Castlevania III), with reference source at
+https://github.com/cyneprepou4uk/NES-Games-Disassembly. New fights/slots and their
+progress/reward changes are pending. The Samus design below is historical and
+superseded. See `HANDOFF_GPT.md` for current implementation and resource constraints.
+
+Historical four-boss plan (user, 2026-10-30): Shovel Knight (done, `hack/shovel.asm`), Misery
 (Toad Man's slot), Mario (Pharaoh Man's), Samus (Skull Man's). Same integration as
 Shovel Knight: the native boss object keeps MM4's spawner, HP bar (31), weapon damage,
 hurt immunity, defeat and reward pipeline; only its AI bank/pointer, sprite bank and
@@ -53,12 +60,16 @@ Contact damage lives in two tables: MM4's `$3A:$8413+type` and this hack's
 types with a nonzero `$20:$B700+type` (the table every weapon uses here; bats 1, her projectiles 0).
 Art changes (user): no second charge-flash frame (column 5 of the preview).
 
-Known items (wrap-up checkpoint): play-area scanline peak 15 at low HP; the existing
-Mesen test limit is 14, so that check remains FAILED. Historical Pharaoh reference:
-10. Lossless tile-grid packing preserves every source pixel/colour while reducing
-hover/blink from 8 to 7 pieces and one flying bat frame from 4 to 3; the peak remains.
-The falling block is generated stone art. Her intro now uses 2x CSE2 hover/blink/cast
-poses (Mesen checked, peak 7); boss music remains the shared Eyes of Flame.
+Current packing (2026-10-31): body poses retain every source pixel/colour, with
+idle rows reduced to at most three sprites. Ring/flying bats are an explicit NES
+adaptation to one 8x8 sprite apiece, with matching smaller bat collision boxes.
+The original four-bat count, immediate launch behavior and other attack cadence
+remain. Timing-stagger experiments were removed. The complete set uses 54 tiles
+instead of 77, and the measured low-HP Mesen peak is now 13 (limit 14), PASS.
+This reduces crowding; it does not remove the NES eight-sprites-per-line limit.
+`test_misery_packing.py` checks body pixels independently against CSE2 and compact
+bat/mirror/transparent-tile contracts. The select intro stays 2x (peak 7); the
+arena sequence now uses combat-size poses. Boss music remains Eyes of Flame.
 
 Projectile death regression: type $75 inherited Ring Man's death-response object
 $77, which triggered boss defeat when a bat was shot. All six reused projectile

@@ -28,6 +28,9 @@ else
   python3 -I tools/grasstown_enemies.py
   python3 -I tools/grasstown_reskin.py emit
   python3 -I tools/shovel_stage_enemies.py
+  python3 -I tools/plains_art_preview.py > /dev/null
+  python3 -I tools/plains_waterfalls.py > /dev/null
+  python3 -I tools/plains_runtime_art.py
   python3 -I tools/boss_arena_intro.py
   SRC="assemble.asm ../hack/main.asm"
 fi

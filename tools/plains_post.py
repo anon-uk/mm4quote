@@ -5,9 +5,12 @@ import sys
 path = sys.argv[1]
 d = bytearray(open(path, "rb").read())
 B, H = 0x2000, 16
-src, dst = 0x22 * B + H, 0x51 * B + H
-if len(d) < dst + B:
-    d += b"\xFF" * (dst + B - len(d))
-d[dst + 0x1100:dst + B] = d[src + 0x1100:src + B]
+src=0x22*B+H
+# Room-specific art banks keep their own layouts/palettes; only native routing,
+# converted enemies and door tables are shared with the stage's base bank.
+for room in range(10):
+    target=(0x64+room)*B+H
+    for lo,hi in ((0x1100,0x1500),(0x1530,0x1550),(0x1560,0x1590),(0x15CC,0x2000)):
+        d[target+lo:target+hi]=d[src+lo:src+hi]
 open(path, "wb").write(bytes(d))
-print("plains: bank $51 shares bank $22's $B100-$BFFF")
+print("plains: room banks $64-$6D share routing/spawns; legacy $51/$52 reclaimed")

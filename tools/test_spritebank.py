@@ -137,8 +137,11 @@ check("cutscene anims $23/$24 are now Quote", decode(qc, 0x23) != decode(vc, 0x2
 def appearance(anim):
  return (anim[:2],tuple(0 if f==0 else f[1:] for f in anim[2]))
 for a in range(0x44,0x4C):
- src=reader(H,0x59,0x5A) if a==0x45 else reader(H,0x52,0x53) if a==0x46 else reader(V,0x0E,0x0F)
- check(f'arena animation ${a:02X} exactly matches its select/native source',appearance(decode(reader(H,0x60,0x61),a))==appearance(decode(src,a)))
+ src=reader(H,0x56,0x57) if a==0x45 else reader(H,0x52,0x53) if a==0x46 else reader(V,0x0E,0x0F)
+ expected=appearance(decode(src,0x40 if a==0x45 else a))
+ if a==0x46:
+  expected=(expected[0],tuple((tuple(v^0x40 if j%2 else v for j,v in enumerate(f[0])),tuple(reversed(f[1]))) for f in expected[1]))
+ check(f'arena animation ${a:02X} matches intended source/facing',appearance(decode(reader(H,0x60,0x61),a))==expected)
 
 
 print(f"\n{'all passed' if not fails else str(fails) + ' FAILED'}")

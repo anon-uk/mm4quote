@@ -97,11 +97,15 @@ fuel, checkpoint, movement or enemy writes during traversal. Nine waterfall
 waypoints and twelve water/spike landings use normal Booster fuel and native
 momentum. This proves one protected controller route, not human survival difficulty.
 The same test with `--survival` removes health holding from traversal and the
-boss-door walk. It also passes, arriving at Misery with 16 HP. Human difficulty
+boss-door walk. It also passes; the expanded-roster follow-up arrives at Misery with 20 HP. Human difficulty
 assessment, alternate routes/weapons and a full fortress/game run remain open. Misery's new intro uses 2x CSE2 hover/blink/cast poses, her existing name/portrait,
 and the native intro timing. `tools/verify_misery_intro.py` checks live pose tiles,
 name, sprite limit, stage landing, and preservation of Shovel Knight’s intro.
 
-Remaining known failure: low-HP Misery measures 15
-sprites on a play-area scanline against the existing 14-sprite test threshold.
+Low-HP Misery's scanline check now passes at 13 against the existing limit 14.
+Lossless body-grid packing plus compact 8x8 ring/flying-bat artwork reduce CHR
+from 77 to 54 tiles. Bat hitboxes match the compact art; four-bat launch timing
+and other attacks remain. The source-pixel packing test and real projectile-death
+regressions remain required. This does not eliminate NES hardware flicker.
+Her arena entrance uses combat-size poses; only stage selection remains 2x.
 The complete game/fortress regression and human survival/difficulty assessment remain unverified.

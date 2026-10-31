@@ -12,6 +12,11 @@ remain. All native stage attackers are removed.
 | Divedrake | Flaps, detects Quote below, telegraphs, dives and returns | 3 |
 | Boneclang | Approaches, telegraphs a close slash, recovers; hops at obstacles | 8 |
 
+**Divedrake correction remains unfinished.** The user reports that its current
+prototype does not behave like the original. State/CHR tests only establish that
+it runs; they do not establish source fidelity. A requested Plains playthrough
+review is blocked by HTTP proxy 403 for YouTube/Fandom; see the handoff.
+
 These are purpose-written NES adaptations. Timings, speeds, detection ranges and
 HP are tuning choices; the sprite sheets alone do not establish original-game
 AI timings. A continuous opening-to-clear Plains run and human difficulty review
@@ -36,6 +41,15 @@ Star death in Mesen; `verify_plains_scenery.py` independently decodes every runt
 screen and checks route bits, checkpoints, cave/menu transitions and boss access.
 Enemy tables are checked separately from the unchanged room/gate/checkpoint hash.
 
-The approved detailed scenery and waterfall animation under `docs/previews/plains`
-still require ROM packing/integration. This enemy pass uses the existing runtime
-reskin; it does not install that separate art preview.
+Boneclang now faces Quote while approaching at 0.75 px/update, with a 22-pixel
+attack trigger instead of the former 72-pixel stop. Its walking body uses the
+thin contact box; its slash uses a wider box reaching the target. The former
+slash box was narrower than its body. `verify_boneclang_encounter.py` initializes
+a safe corridor encounter, then observes 360 frames without further health,
+position or enemy-state writes. It requires at least 30 pixels of approach,
+a slash within 24 pixels and actual two-HP contact damage in the slash state.
+This proves functionality, not exact original-game timing or difficulty.
+
+The approved detailed scenery and waterfalls are now integrated through per-room
+background sets. See `PLAINS_SCENERY.md` for allocation, exact protected art,
+measured packing compromises and remaining traversal coverage.

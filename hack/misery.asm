@@ -524,7 +524,7 @@ Misery_Bat1:
   PHA
   LDA #$0B
   STA $0C
-  LDA #$C1                      ; shootable, hurts Quote, hitbox $01
+  LDA #$CF                      ;8px NES bat/ring, shootable/contact box5px half-size
   STA $0D
   LDA #$75
   JSR Misery_New
@@ -1055,7 +1055,7 @@ Misery_CombatTiles:
   STA $00
   LDA #$80
   STA $01
-  LDX #5
+  LDX #{MISERY_PAGES}
   LDY #0
 .loop:
   LDA ($00),y

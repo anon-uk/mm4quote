@@ -12,6 +12,9 @@ org Quote_Bank27End2
 ; Called from MM4's sprite build (Quote_HUDTramp), X/Y free, OAM index in $97.
 Quote_HUD:
   JSR Quote_SyncWeapon          ; weapon changed in the menu: its own level/EXP
+  LDA #0
+  LDY #$50
+  JSR Quote_BankY              ; cave background waterfalls
   JSR Quote_TileFrame           ; the weapon's tiles for its level (weapons.asm)
   LDA #$00                      ; -> Curly_Frame (curly.asm): Curly's tiles when Eddie is here
   LDY #$4B

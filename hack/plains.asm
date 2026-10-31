@@ -1,12 +1,8 @@
 ; Plains of Passage: Shovel Knight's first stage as Drill Man's stage (docs/PLAINS_STAGE.md).
-; Data: hack/gen/plains_data.asm (tools/drill_reskin.py). The stage has two background tile
-; sets, outdoor and cave, each with its own stage-data bank (metatiles, blocks, screens):
-; bank $22 for outdoor rooms, {PLAINS_CAVEBANK} for the cave rooms. The shared tables
-; (rooms, enemies, palettes, doors) are the same in both (tools/plains_post.py).
-; * MM4's bank switch maps bank $22 as stage data; in a cave room it maps the cave bank.
-; * A vertical transition between an outdoor and a cave room goes through black: the
-;   background palette blacks out, the screen is off for the 4 KB tile upload, the scroll
-;   runs with the background dark and the new room's palette comes back at the end.
+; tools/plains_runtime_art.py packs each native room into data banks $64-$6D
+; and CHR $6E-$72. tools/plains_post.py preserves native shared routing/spawn tables.
+; Map logical stage bank $22 to the current room. Upload 4 KB with rendering off;
+; keep the background dark during room pans, then restore the target palette.
 
 incsrc ../hack/gen/plains_data.asm
 
@@ -20,8 +16,8 @@ define Stage_Init2 $C457         ; code_3EC457
 ; --- fixed bank $3F: 83 bytes of unreferenced code at $E20E (after code_3FE20C's RTS) ----
 bank $3F
 org $E20E
-; Bank_Apply, instead of LDA $F6 / STA $F4: the $A000 bank, the cave bank for stage 2's cave
-; rooms. Out: A = the bank (written to the MMC3 next), $F4 = its shadow.
+; Bank_Apply, instead of LDA $F6 / STA $F4: stage 2's current room-data bank.
+; Out: A = the bank (written to the MMC3 next), $F4 = its shadow.
 Plains_DataBank:
   LDA $F6
   CMP #$22
@@ -31,11 +27,10 @@ Plains_DataBank:
   BNE .d22
   LDA $2B
   AND #$0F
-  SEC
-  SBC #{PLAINS_CAVE0}
-  CMP #{PLAINS_NCAVE}
+  CMP #10
   BCS .d22
-  LDA #{PLAINS_CAVEBANK}
+  CLC
+  ADC #$64
   BNE .set
 .d22:
   LDA #$22
@@ -66,47 +61,115 @@ Plains_EndStub:                 ; vertical transition end (was LDA $2B / AND #$2
   LDA $2B
   AND #$20
   RTS
-Plains_StartStub:               ; stage (re)start: draw from the outdoor bank (checkpoints are
-  LDA #$00                      ; outdoors); MM4 sets the room ($2B) after drawing
-  STA $2B
-  JMP {Stage_Init2}
+Plains_StartStub:
+  LDA #2
+  JMP Plains_Far
+Plains_HorizStub:
+  LDA #5
+  BNE Plains_Far
 Plains_FixedEnd:
   warnpc $E262                  ; (code_3FE261's RTS stays)
 
 org $FF4E                       ; Bank_Apply: LDA $F6 / STA $F4
   JSR Plains_DataBank
   NOP
+bank $3F
+org $E642
+  JSR Plains_HorizStub
 bank $3E
+org $CB68
+  JSR Plains_HorizStub
 org $CDE3                       ; vertical transition: JSR code_3ECEE1
   JSR Plains_TransStub
 org $CE7B                       ; transition done: LDA $2B / AND #$20
   JSR Plains_EndStub
   NOP
+org $C597
+  LDA #3
+  JSR Plains_Far
 org $C541                       ; stage start / restart: JSR code_3EC457
   JSR Plains_StartStub
 
 ; --- bank $50: the transitions ----------------------------------------------------------
 bank $50
 org $8000
-  CMP #$00
-  BEQ Plains_Trans
-  JMP Plains_End
-
-; A vertical transition starts: MM4's room palette, then if the tile set changes (the
-; palette's first colour tells them apart: $30 outdoor, $2C cave), black, the new tiles.
-Plains_Trans:
-  LDA $22
-  CMP #$02
-  BEQ +
-  JMP {Room_Pal}
+  CMP #0
+  BNE +
+  JMP Plains_Trans
 +
-  LDA $0621
-  PHA
+  CMP #1
+  BNE +
+  JMP Plains_End
++
+  CMP #2
+  BNE +
+  JMP Plains_Start
++
+  CMP #3
+  BNE +
+  JMP Plains_InitialGfx
++
+  CMP #5
+  BEQ Plains_Horizontal
+  JMP Plains_LoadRoomCHR
+Plains_Horizontal:
   JSR {Room_Pal}
+  LDA $22
+  CMP #2
+  BNE .done
+  LDX #15
+  LDA #$0F
+-
+  STA $0600,x
+  DEX
+  BPL -
+  STA $0610
+  LDA #$FF
+  STA $18
+  LDA #1
+  STA $60B2                   ; restore after the horizontal pan reaches FC=0
+  LDA $EA
+  PHA
+  JSR {Screen_Off}
+  JSR Plains_LoadRoomCHR
   PLA
-  CMP $0621
-  BEQ .rts
-  LDX #$0F                      ; background black ($0620 keeps the new room's palette)
+  BNE .done
+  JSR {Screen_On}
+.done:
+  RTS
+Plains_Start:
+  LDA $22
+  CMP #2
+  BNE .native
+  LDA $1F
+  BEQ .set
+  ASL
+  ASL
+  CLC
+  ADC #16
+  TAY
+  LDA $C8A8,y
+.set:
+  STA $2B
+  LDA #0
+  STA $60B2
+.native:
+  JMP {Stage_Init2}
+Plains_InitialGfx:
+  LDX $22
+  JSR $DA05
+  LDA $22
+  CMP #2
+  BNE .rts
+  JMP Plains_LoadRoomCHR
+.rts:
+  RTS
+Plains_Trans:
+  JSR {Room_Pal}
+  LDA $22
+  CMP #2
+  BNE .rts
+  LDX #15
   LDA #$0F
 -
   STA $0600,x
@@ -117,25 +180,45 @@ Plains_Trans:
   STA $18
   JSR {Next_Frame}
   JSR {Screen_Off}
+  JSR Plains_LoadRoomCHR
+  JSR {Screen_On}
+.rts:
+  RTS
+Plains_LoadRoomCHR:
+  LDA #0
+  STA $60B0
+  STA $60B1
+  LDA $22
+  CMP #2
+  BNE .done
+  TXA
+  PHA
   LDA $F6
   PHA
-  LDA #{PLAINS_CHRBANK}         ; the tile bank at $A000: outdoor tiles $A000, cave $B000
+  LDA $2B
+  AND #15
+  TAX
+  LSR
+  CLC
+  ADC #$6E
   STA $F6
   JSR {Bank_Apply}
   LDA $2002
-  LDA #$00
+  LDA #0
   STA $2006
   STA $2006
   STA $00
-  LDA #$A0                      ; outdoor tiles
-  LDY $0621
-  CPY #$2C
-  BNE +
-  LDA #$B0                      ; cave tiles
-+
+  TXA
+  AND #1
+  ASL
+  ASL
+  ASL
+  ASL
+  CLC
+  ADC #$A0
   STA $01
-  LDX #$10
-  LDY #$00
+  LDX #16
+  LDY #0
 -
   LDA ($00),y
   STA $2007
@@ -147,8 +230,9 @@ Plains_Trans:
   PLA
   STA $F6
   JSR {Bank_Apply}
-  JSR {Screen_On}
-.rts:
+  PLA
+  TAX
+.done:
   RTS
 
 ; the transition is over: the new room's palette back
@@ -176,42 +260,11 @@ Plains_End:
   RTS
   warnpc $9000
 
-; The native menu reloads stage + $20, whose stage-2 descriptor restores outdoor
-; patterns. Only the cave needs an extra upload after the menu's borrowed tiles
-; have been restored. Rendering is still off; leave all sprite patterns alone.
+; Restore the complete current room after the menu's borrowed patterns.
+; Rendering is still off; leave all sprite patterns alone.
 bank $47
 org Quote_MenuCodeEnd
 Plains_MenuRestore:
-  LDA $22
-  CMP #$02
-  BNE .rts
-  LDA $2B
-  AND #$0F
-  SEC
-  SBC #{PLAINS_CAVE0}
-  CMP #{PLAINS_NCAVE}
-  BCS .rts
-  TXA
-  PHA
-  LDA $F6
-  PHA
-  LDA #{PLAINS_CHRBANK}
-  STA $F6
-  JSR {Bank_Apply}
-  LDA $2002
-  LDA #$00
-  STA $2006
-  STA $2006
-  STA $00
-  LDA #$B0
-  STA $01
-  LDX #$08
-  JSR Menu_Copy
-  PLA
-  STA $F6
-  JSR {Bank_Apply}
-  PLA
-  TAX
-.rts:
-  RTS
+  LDA #4
+  JMP Plains_Far
   warnpc $9000

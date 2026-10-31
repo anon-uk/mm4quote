@@ -17,7 +17,7 @@ def fixture(name,tmp):
  data=bytearray(R)
  if name=='boneclang':
   # Stage-entry graphics fixture supplies the real cave set on the safe corridor.
-  for a in (0x1938,0x1C5F):data[16+0x28*8192+a]=0x90
+  for a in (0x1934,0x1C5F):data[16+0x28*8192+a]=0x90
   data[16+0x29*8192+0x17EA]=0x90
   colors=bytes([15,15,0x17,0x37,15,15,0x1A,0x2A])
   for a in (0x1922,0x1C55):data[16+0x28*8192+a:16+0x28*8192+a+8]=colors

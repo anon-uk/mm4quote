@@ -1,89 +1,70 @@
-# Approved Plains art and background-waterfall animation
+# Approved Plains scenery and animated waterfalls
 
-The user approved the static scenery and waterfall animation on 2026-10-31.
-The approved previews and their reproducible generators are saved in this repo.
-**They are not integrated into the ROM yet.** The runtime retains its existing
-Drill Man reskin, with the pause-menu restoration fix described below.
+The approved detailed art and background-waterfall animation are now installed
+in the runtime ROM. The native 23-screen Drill route, collisions, ceiling hazards,
+checkpoints, pickups, music and boss trigger remain intact.
 
 ![Approved stage art](previews/plains/stage.png)
 
-![Approved background-waterfall animation](previews/plains/waterfalls.gif)
+![Approved waterfall loop](previews/plains/waterfalls.gif)
 
-## Reproduce the approved art
+## Rebuild and allocation
 
-From the repository root, with the Python environment installed:
+Run `./build.sh`. It regenerates the approved art with `plains_art_preview.py`,
+the eight animation phases with `plains_waterfalls.py`, and room-specific runtime
+data with `plains_runtime_art.py`. Inputs are the committed references in
+`assets/plains/` and the native vanilla route; no uploaded source sheets are needed.
+Generated previews/reports are ignored under `build/plains-art/` and
+`build/plains-waterfalls/`. The packed runtime atlas is `runtime-atlas.png` and
+its budget report is `runtime-report.json`.
 
-```sh
-VANILLA=1 ./build.sh
-python3 -I tools/plains_art_preview.py
-python3 -I tools/plains_waterfalls.py
-```
+A single outdoor set could not hold the approved artwork. Each of the ten native
+rooms now owns a data bank ($64–$6D); five CHR banks ($6E–$72) each store two 4 KB
+room backgrounds. Logical stage-data bank $22 selects the current room. Shared
+routing, spawn and door tables are copied by `plains_post.py`; inactive screens
+retain collision-identical blank placeholders for transition access. Native gate
+metatiles $FD–$FF are reserved. Room sets fit 256 patterns, 256 blocks and the
+available metatile IDs. The old $51/$52 backgrounds are reclaimed and filled $FF.
+The ROM header/mapper are unchanged by this optimization.
 
-The generators use the two committed source references in `assets/plains/` and
-the native route in `build/vanilla.nes`. No uploaded sheets, ignored intermediate
-images, or previous preview folders are required. Both accept `--out`; the
-waterfall generator also accepts `--atlas` to select another generated atlas.
-Outputs are ignored under `build/plains-art/` and `build/plains-waterfalls/`.
+Cloud contours/colours, full grass-cap cells with matching soil, transparent ladder
+gaps, correctly directed hazards and the brown native gate retain exact approved
+pixels. Rooms exceeding 256 patterns reuse nearest unprotected soil/forest
+variations. This is a measured compromise: room 8 (boss corridor) is completely
+pixel-identical; the largest room 7 changes 4,232 indexed pixels across seven
+screens. Both cave rooms preserve every approved pixel. See the generated report
+for each room, rather than assuming the entire runtime is lossless.
 
-- `tools/plains_art_preview.py` reproduces the approved 23-screen artwork and
-  outputs the atlas, review image, indexed `art-data.npz`, and `art-report.json`.
-  `tools/plains_art_scenery.py` supplies its source-derived backdrop elements;
-  it is separate from the runtime's `tools/plains_scenery.py`.
-- The selected clouds retain their white/pale-cyan/blue colours and contours.
-  The normal MM4 gate keeps its original pixel patterns with a brown tint.
-- The grass cap remains continuous, with source blade/leaf clumps and matching
-  soil colours/texture underneath. Original ceiling hazards remain dangerous
-  and point downward. All 50 ladder cells preserve the backdrop between bars.
-- `tools/plains_waterfalls.py` animates the repeated source water texture in
-  cave screens 5–9. Outlines, openings, foreground and other scenery stay fixed.
-  Eight phases move downward by two pixels each, at roughly five game frames per
-  phase. Four shared CHR patterns require 64 bytes per phase, 512 bytes total.
-  It outputs a GIF, per-screen GIFs, CHR frames and `animation.json` with tile
-  locations and timing. This is animation data and an art preview, not game code.
+`hack/plains.asm` loads the complete room background at initialization, checkpoint,
+menu restoration and room changes, with rendering off. During room pans the
+background stays dark until the target palette can be restored. This avoids
+showing the old nametable with the new room's pattern meanings. Sprite patterns
+are left alone. The fixed-bank stubs are tightly packed: the horizontal branch
+must remain four bytes; $E261's native RTS and Shovel's $E259 stub must survive.
 
-## Integration still needed
+## Runtime animation
 
-The approved detailed artwork exceeds the existing shared outdoor pattern and
-metatile budgets. The report measures 469 outdoor patterns and 265 metatiles,
-versus a 256-pattern set and the metatile space reserved around native doors.
-The cave art measures 179 patterns. Some individual outdoor room sets also need
-packing work. The generators intentionally do not merge away approved details.
+`hack/plains_water.asm` runs in bank $50:$8800 through the HUD's bank dispatcher.
+In cave rooms 3/4, it updates four shared patterns through MM4's normal NMI queue,
+with four 16-byte records in one coherent update. Eight phases move downward by
+two pixels; the interval is five available game updates and respects queue busy
+state. Only water patterns change, never foreground, outlines or sprite CHR.
+Pattern IDs live at $50:$8C00, with 512 frame bytes at $50:$9000.
 
-The next implementation must resolve that allocation, install the approved data
-and waterfall update routine, then verify it in Mesen. Preserve the selected
-clouds, grass/soil treatment, native brown gate, native route, hazard meanings,
-checkpoints, approved music, boss/intro and 31-HP boss health. Do not describe the
-preview generators or GIF as a completed runtime implementation.
+SRAM $60B0/$60B1 hold tick/phase; $60B2 marks a pending horizontal palette restore.
+These are reserved scratch bytes below protected music at $6100. Room loading
+resets the animation; initialization clears pending palette state.
 
-The enemy sprite ZIP was supplied "just for you to note" for a later pass. This
-work does not replace Shovel Knight's remaining MM4 stage enemies.
+## Verification and limits
 
-## Runtime fix included with this work
+`tools/verify_plains_scenery.py` independently decodes all 23 runtime screens,
+compares them with the packed reference and checks unchanged control/route data.
+Mesen checks all checkpoints, exact CHR/menu/palettes, cave entry/exit, coherent
+water animation and both boss gates to living 31-HP Shovel Knight. Animation
+checks require complete CHR to match one of the eight phases, at least four
+observed phases, and no changes outside the four water patterns.
 
-Closing the native menu used a separate graphics set `$22` that restored MM4
-patterns over the Plains background. Bank `$28:$BB89` now points its first-128-tile
-restore descriptor at Plains CHR, preserving the `$FF` sentinel at `$BB88`.
-
-Caves restore their own first 2 KB through `Plains_MenuRestore`, in bank `$47`
-after `Quote_MenuCodeEnd`, below `$9000`. It runs while rendering is off, preserves
-X and the prior `$F6` bank, and leaves sprite patterns alone. No extra fixed-bank
-space, RAM, ROM banks, route data or enemy placements are allocated or changed.
-The rejected draft-art tables are excluded from the runtime patch.
-
-## Checks and limits
-
-- Freshly generated atlas/review pixels and all eight GIF frames match the
-  approved review artifacts exactly. Generation checks matching cap soil, all
-  ladder backgrounds, source cloud pixels and the native gate patterns.
-- Animation checks require an unchanged approved first frame, changes only in
-  water tiles, downward movement, loop closure and exact decoded GIF colours.
-- `python3 -I tools/verify_plains_scenery.py` independently decodes every runtime
-  screen and checks native control/route contracts, all three checkpoints,
-  palettes/menu restoration, both cave transitions and living boss access in
-  Mesen. It verifies the current runtime, not installation of the approved art.
-- Menu and Grasstown regression suites, CPU sprite-bank/Shovel/music checks, and
-  the unchanged vanilla checksum also apply to the runtime menu fix.
-
-A continuous controller-only opening-to-clear Drill-route run is still open;
-`verify_drill_reskin.py` has no recorded route. Full-game/fortress regression
-is not established by this work. See `docs/ACTIONS.md` for verification outcomes.
+A continuous controller-only opening-to-clear Plains route and complete fortress
+regression remain open. Checkpoint/transition fixtures do not establish those.
+See `ACTIONS.md` for exact test outcomes, and `SHOVEL_STAGE_ENEMIES.md` for the
+separate enemy implementation and unfinished Divedrake behavior correction.

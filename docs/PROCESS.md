@@ -117,3 +117,12 @@ implemented; her current stage changes and verification limits are in
 fixtures (2026-10-30); both Mesen suites pass, with no gameplay changes. Observed
 game slowdown remains; see `docs/ACTIONS.md`.
 Strict rules for the next assistant: `docs/HANDOFF_GPT.md`.
+
+## Current direction (2026-10-31; supersedes the four-boss/Samus plan above)
+
+The user authorizes substantial rewrites and removal of unnecessary MM4 code/art
+where needed for stability and resource use. Preserve playable shared systems and
+CAPCOM text. The confirmed roster is Misery, Shovel Knight, Mario, Mega Man in
+Samus's place, Excitebike racer, Billy Lee and Trevor Belmont. The extra slots,
+new fights and progress/reward migration are still to implement. See the current
+section of `HANDOFF_GPT.md` for sources, tested fixes and Divedrake's pending work.

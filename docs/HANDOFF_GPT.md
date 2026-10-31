@@ -1,4 +1,8 @@
-# Handoff to GPT/Codex - STRICT INSTRUCTIONS (Claude, 2026-10-30)
+# Shared handoff for Claude and Codex
+
+**Current status: read “Active user-authorized work” below first.** Earlier
+checkpoint sections are historical; the current section supersedes their old
+preview-only, 15-sprite failure and Samus plans. Rules still apply.
 
 Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 `docs/BOSSES.md` before touching anything. Log every action and its outcome in
@@ -30,26 +34,31 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
    is this hack's `Reward_ContactDamage` (`$49:$9E00+type`), keep MM4's `$3A:$8413` in
    step; weapons only hit types with nonzero `$B700+type` in shared bank `$20` (weapons.asm); the
    boss is slot 23, its HP in `$BF` (low 5 bits) and `$0450+23`; MM4's spawn (`$F452`)
-   clears `$0468-$0510`; the boss intro wait = `$BF & $1F == 28`.
-6. **Bank/space map** before adding code: `$46-$49` weapons/menu/rewards, `$4D-$4F`
-   Shovel Knight, `$50-$52` Plains engine/data/CHR, `$53` Strike the Earth + Shovel
-   intro sprites, `$54` Shovel intro tiles, `$55-$57` Misery, `$58` Grasstown BG,
-   `$59` Grasstown music, `$5A/$5B` Misery intro, `$5C-$5E` Grasstown enemies/rain.
-   Additional enemy/entrance allocations: `$60` Plains CHR, `$61` shared arena entrance sprites, `$62/$63` expanded Grasstown CHR. Graphics-set IDs5B/5C/5D/5E/5F are occupied. Free: `$64-$7D` (check
-   with a byte scan first). Fixed bank `$3F` has no free space left at `$E259-$E261`.
+   clears `$0468-$0510`; the boss intro wait now uses `$BF & $1F == 31` (`QBOSS_MAX`).
+6. **Bank/space map** before adding code: `$46-$49` weapons/menu/rewards,
+   `$4D-$4F` Shovel Knight, `$50` Plains hooks/water animation, `$53` Strike the
+   Earth + Shovel intro sprites, `$54` Shovel intro tiles, `$55-$57` Misery,
+   `$58` Grasstown BG, `$59` Grasstown music, `$5A/$5B` Misery select intro,
+   `$5C-$5E` stage enemies/rain, `$60` Plains enemy CHR, `$61` shared arena entrance
+   sprites, `$62/$63` expanded Grasstown CHR, `$64-$6D` Plains room data,
+   `$6E-$72` Plains room CHR. Reclaimed `$51/$52` are filled $FF; `$73-$7D` remain
+   free (always byte-scan before reuse). Graphics sets $5B-$5F are occupied.
+   Fixed bank `$3F` is full around `$E255-$E261`: the horizontal stub uses a
+   four-byte LDA/BNE, Shovel's stub starts `$E259`, native RTS at `$E261` survives.
 7. **Allocated cut-boss types:** Dust `$7A/$7B` now run Grasstown's enemies (avoid
    `$79`). Bright/Ring/Dive types are Misery's projectiles. Do not reuse these for
    other bosses/stages. Empty map IDs `$89/$8D/$8F` and sprite set `$5F` are also
    allocated to Grasstown. Types `$D0+` cannot have AI (tables end at $CF).
 8. Commit as `git -c user.name="anon-uk" -c user.email="david.h56@proton.me"`, small
    commits, push to `main`. No model IDs in commits.
-9. User approvals recorded by Claude in 648fe3a: Mario/Samus fights approved as
+9. Historical approvals recorded by Claude in 648fe3a (Samus superseded below): Mario/Samus fights approved as
    written in `docs/BOSSES.md`; stage targets are Grasstown, SMB3 World 1, Brinstar
    and Plains of Passage, with MM4 routes retained. Every stage uses enemies from
    its own series with their behavior; Grasstown first. Ask before further design
-   decisions when needed. User explicitly requested keeping rain in Grasstown.
+   decisions when needed. The user now explicitly authorizes routine rewrites and
+   optimizations without repeated permission. Keep rain in Grasstown.
 
-## State (implementation checkpoint and verified test follow-up)
+## Historical state (superseded where the current section differs)
 - Four-boss stage select, portraits, names, intro names, credits: done, Mesen-checked.
 - Shovel Knight: boss done; intro pose done; Strike the Earth done; his stage (Drill
   reskin) loads and reaches the boss, but a full start-to-finish run is NOT verified
@@ -119,3 +128,91 @@ they test weapons, not her AI. Keep that fixture documented if you change it.
 - Protect5C:8800 weather entry: it aliases A800 physically. Plains AI ends before
   A800; new Grasstown roster begins A900. Shared5D sprite metadata for Grasstown
   must end before A800, where Plains metadata starts. Build guards enforce both.
+
+## Active user-authorized work — handoff for Claude (2026-10-31)
+
+The user explicitly asked to let Claude know about the following and authorized
+rewriting code and removing unnecessary Mega Man sprites/code wherever useful
+for stability, optimization and room for new bosses. Preserve shared movement,
+collisions, saves, native routes, CAPCOM text and all approved gameplay unless a
+specific replacement is needed. Routine implementation choices need no repeated
+permission. Do not equate a state-transition fixture with faithful enemy AI.
+
+Confirmed roster: Misery and Shovel Knight stay; Mario stays; **Mega Man replaces
+Samus**. Add the **Excitebike racer**, **Billy Lee (Double Dragon II)** and **Trevor
+Belmont (Castlevania III)**. User confirmed those exact identities. Reference repo:
+https://github.com/cyneprepou4uk/NES-Games-Disassembly . Seven bosses total. Slot,
+AI-type and bank allocation for new fights is not implemented yet; keep existing
+Misery projectile/enemy allocations safe when restoring formerly cut slots.
+
+Implementation changes in this work (publication status below):
+- Approved Plains art is installed through per-room data banks $64-$6D and CHR
+  $6E-$72. Clouds, full grass caps, ladder gaps, hazards and brown native gates
+  are protected exactly. Only excess soil/forest variation is merged. Cave rooms
+  and boss corridor are pixel-identical to the approved reference. Native route,
+  collisions, checkpoints, spawns and gate tables are preserved. Full-room CHR
+  reloads cover initialization, checkpoints, menu, vertical/horizontal transitions
+  and boss doors. Background pans go dark until target palette restoration.
+- Four-pattern cave waterfalls animate coherently through MM4's NMI queue.
+  $50:$8800 code; $50:$8C00 IDs; $50:$9000 frames. Reserve SRAM $60B0/$60B1 for
+  tick/phase and $60B2 for pending horizontal palette restoration. Music starts
+  at $6100 and must remain untouched. Legacy background banks $51/$52 reclaimed.
+- Misery arena entrance now uses combat-size poses with the select sequence and
+  timing; stage selection remains 2x. Shovel's arena entrance is mirrored toward
+  Quote. Other native arena animations are unchanged.
+- Misery's lossless body packing plus compact 8x8 ring/flying-bat art reduces
+  77 tiles to 54. Idle rows use at most three sprites. Matching compact bat
+  hitboxes are installed; four bats and immediate launch behavior remain.
+  Stagger/wait experiments failed and were removed. Low-HP Mesen scanline peak
+  is 13 against the unchanged limit 14, PASS; hardware flicker can still occur.
+  `test_misery_packing.py` independently checks body pixels against source art.
+- Boneclang's 72-pixel trigger stopped it outside melee range; corrected to 22,
+  facing Quote continuously at 0.75 px/update. The slash now uses a wider box
+  than its thin walking body. `verify_boneclang_encounter.py` observes natural
+  approach and actual two-HP slash damage after initial corridor setup, without
+  ongoing health, position or enemy-state writes. This proves function, not
+  original-game timing/difficulty fidelity.
+- **Divedrake remains unfinished.** User specifically rejected current AI and
+  requested watching a Plains of Passage playthrough. No such video was watched;
+  its old prototype AI is unchanged. State fixtures are not proof of fidelity.
+  YouTube and Fandom reads return HTTP proxy 403. A supported network-only draft
+  was saved, preserving presets and adding YouTube/video CDN/wiki domains:
+  `4038d5a4-09cc-47e2-882e-973f43e1a1ad~cecfgdraft_6ad780b14f8481a3b02a6fe7021ddfb3`.
+  It requires review/save **and environment publication** before activation;
+  saving a draft does not change running policy. Do not bypass network policy.
+- Read-only reference checkout for upcoming bosses:
+  `build/references/NES-Games-Disassembly`, commit
+  `df2c8e55e7f13e5792482527db9e7c9e4a84c6e1`, sparse directories Castlevania 3,
+  Double Dragon II and Excitebike. Source files are present; none of its binaries
+  or scripts were run and no new boss source was copied into the hack yet.
+
+Next priorities for Claude:
+1. Finish source-checked Divedrake behavior when reference access is available.
+2. Plan/implement the confirmed seven-boss roster, stage select, rewards and
+   save/progress migration together. Current game still has four selectable slots;
+   Samus's planned fight is superseded, not a completed Mega Man replacement.
+   Restoring slots must not collide with reused Bright/Ring/Dive/Dust actor IDs.
+3. Continue targeted tile/scanline/CPU optimization with measurements; remove
+   unused MM4 assets/code after checking callers and shared dependencies. User
+   authorizes deeper rewrite if needed; no mapper/header rewrite is yet made.
+4. Record a continuous Plains opening-to-clear route, then extend fortress/full
+   game verification. Existing checkpoint fixtures do not establish those runs.
+
+All guest stages must use enemies from their own series. Keep Grasstown rain,
+its native Toad route and approved On to Grasstown arrangement; keep Plains'
+native Drill route, selected clouds, brown native gate and approved music.
+The user's final request here is to make all this available to Claude through
+this repo. No external Claude message has been sent or claimed.
+
+Validation for this checkpoint:
+- Reproducible ROM SHA1: `7d3b3794f4d79b1ee7658533383803e611e1203c`.
+- CPU packing/spritebank/Shovel/save/music/weapons/rewards and unchanged vanilla
+  checksum pass. Mesen Misery, both arena entrances, Boneclang natural encounter,
+  Plains scenery/water/checkpoints/transitions/gates and stage actors pass on
+  those exact bytes. Broader integration Shovel/damage/rewards/bossbar/select/
+  Grasstown/protected-route checks also passed before the final small cleanup.
+- Current game still has four selectable bosses. Divedrake source fidelity,
+  continuous Plains traversal and full fortress/game regression remain open.
+- Final all-stage startup/core cross-emulator regression passes on the exact
+  SHA1 above. Packaged ROM: `build/releases/mm4quote-scenery-fixes-2026-10-31.nes`.
+  ROMs remain excluded from Git; regenerate with `./build.sh` on a fresh checkout.

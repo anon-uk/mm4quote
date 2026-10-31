@@ -83,12 +83,15 @@ def bats():
     flying = max(sum(1 for k in range(22) if v[k] == 0x75 and v[23 + k]) for v in rows)
     check("bats appear below 20 HP, at most 4 at once", 1 <= batn <= 4, batn)
     check("bats launch at Quote", flying >= 1, flying)
-    peak = 0
+    peak = 0;peak_detail=None
     for f in range(0, n, 3):
         o = res.reads.get(f"o{f}", [])
         if len(o) != 256: continue
         ys = [o[i] for i in range(0, 256, 4) if o[i] < 0xEF]
-        peak = max(peak, max((sum(1 for y in ys if y < sl + 1 <= y + 8) for sl in range(48, 200)), default=0))
+        count,sl=max((sum(1 for y in ys if y<sl+1<=y+8),sl) for sl in range(48,200))
+        if count>peak:
+            peak=count;peak_detail=(f,sl,[o[i:i+4] for i in range(0,256,4) if o[i]<sl+1<=o[i]+8])
+    print('SCANLINE_DETAIL',peak_detail,flush=True)
     # MM4's own fights already pass 8 in the play area (Pharaoh Man: 10) and flicker then;
     # measured here: 13 (Misery is two-palette, 4 sprites wide). Known item, docs/BOSSES.md.
     check("play-area scanlines stay near MM4's own range (<= 14 sprites)", peak <= 14, peak)

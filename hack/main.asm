@@ -57,3 +57,7 @@ incsrc ../hack/grasstown_roster.asm
 incsrc ../hack/boss_health.asm      ; five-bit maximum 31 HP for bosses
 
 incsrc ../hack/gen/boss_arena_intro.asm
+
+incsrc ../hack/gen/plains_runtime_art.asm
+
+incsrc ../hack/plains_water.asm

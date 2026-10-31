@@ -3,7 +3,8 @@ Repack only the eight animations that native $B8 uses; other actors retain their
 original sprite banks. No uploaded source sheets are needed on fresh checkouts.
 """
 from pathlib import Path
-import re
+import re,sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 def bank(path,wanted,base=None):
  data=bytearray(base if base is not None else bytes(8192));active=None;pc=0
@@ -19,7 +20,9 @@ def bank(path,wanted,base=None):
 
 def main():
  vanilla=Path('build/vanilla.nes').read_bytes()[16:];native=vanilla[14*8192:16*8192]
- source={0x45:bytes(8192)+bank('hack/gen/misery_intro.asm',0x5A),0x46:bytes(8192)+bank('hack/gen/shovel_intro.asm',0x53)}
+ misery=bank('hack/gen/misery_gfx.asm',0x57)
+ misery[0x1400:0x1408]=bytes([5,8,1,1,2,1,3,3]);misery[0x1e45]=0;misery[0x1f45]=0xB4
+ source={0x45:bytes(8192)+misery,0x46:bytes(8192)+bank('hack/gen/shovel_intro.asm',0x53)}
  data=bytearray();ptr=[];sid=1;offset=0
  def addr(b,lo,hi,i):return (b[(lo&16383)+i]|b[(hi&16383)+i]<<8)&16383
  def put(lo,hi,i,b):ptr.append((lo+i,hi+i,0xA000+len(data)));data.extend(b)
@@ -29,8 +32,11 @@ def main():
    if old not in seen:
     p=addr(b,0xB800,0xBA00,old);n=b[p]+1;os=b[p+1]
     for flip in (0,1):
-     o=addr(b,0xBC00,0xBD00,os+flip);put(0xBC00,0xBD00,offset+flip,b[o:o+2*n])
-    put(0xB800,0xBA00,sid,bytes([n-1,offset])+b[p+2:p+2+2*n]);seen[old]=sid;sid+=1;offset+=2
+     o=addr(b,0xBC00,0xBD00,os+(1-flip if anim==0x46 else flip));put(0xBC00,0xBD00,offset+flip,b[o:o+2*n])
+    record=bytearray(b[p+2:p+2+2*n])
+    if anim==0x46:
+     for j in range(1,len(record),2):record[j]^=0x40
+    put(0xB800,0xBA00,sid,bytes([n-1,offset])+record);seen[old]=sid;sid+=1;offset+=2
    frames.append(seen[old])
   put(0xBE00,0xBF00,anim,bytes([count,duration])+bytes(frames))
  assert len(data)<0x1800 and offset<256,(len(data),offset)
@@ -41,10 +47,11 @@ def main():
  for lo,hi,a in ptr:L.extend([f'org ${lo:04X}',f'  db ${a&255:02X}',f'org ${hi:04X}',f'  db ${a>>8:02X}'])
  L+=['bank $3F','org $E0B2','  db $61','bank $29','org $BB9A']
  db(bytes([15,15,0x1C,0x2C,15,15,0x30,0x27,0x53,96,0xA0,0x1A,255]))
- intro=bank('hack/gen/misery_intro.asm',0x5B)
- # Committed generator currently emits 48 tiles (three 2x poses).
- used=max(i for i,v in enumerate(intro) if v)+1;pages=(used+255)//256
- L+=['org $BBDD'];db(bytes([0x5A,pages*16,0xA0,0x1A,255]))
+ import misery2chr
+ tiles=len(misery2chr.build()[0])
+ L+=['org $BBDD'];db(bytes([0x55,tiles,0x80,0x1A,255]))
+ L+=['bank $57','org $B400'];db(bytes([5,8,1,1,2,1,3,3]))
+ L+=['org $BE40','  db $00','org $BF40','  db $B4']
  Path('hack/gen/boss_arena_intro.asm').write_text('\n'.join(L)+'\n')
- print('arena entrance',len(data),'metadata bytes; Misery',pages,'CHR pages')
+ print('arena entrance',len(data),'metadata bytes; Misery combat-scale entrance',tiles,'tiles')
 if __name__=='__main__':main()

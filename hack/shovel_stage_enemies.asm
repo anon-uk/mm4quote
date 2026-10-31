@@ -45,6 +45,8 @@ Plains_GroundInit:
   STA $03C0,x
   LDA #$80
   STA $03A8,x
+  LDA #$C1
+  STA $0408,x
   LDA #48
   STA $0468,x
   JSR $F4DC
@@ -121,19 +123,21 @@ Plains_Bone:
 .slash:
   LDA #12
   STA $0468,x
-  LDA #$CD
+  LDA #$C2
   STA $0408,x
   LDA #$24
   JMP $F446
 .recover:
   LDA #24
   STA $0468,x
-  LDA #$CB
+  LDA #$C1
   STA $0408,x
   LDA #$22
   JMP $F446
 .walk:
-  LDA #$60
+  JSR $F4DC
+  JSR $F4F6
+  LDA #$C0
   STA $03A8,x
   JSR Plains_Move
   LDA $04E0,x
@@ -151,7 +155,7 @@ Plains_Bone:
   CMP #40
   BCS .done
   JSR $F6E6
-  CMP #72
+  CMP #22
   BCS .done
   JSR $F4DC
   JSR $F4F6

@@ -1,5 +1,8 @@
 # MM4 → Quote (Cave Story) ROM hack
 
+**Current direction for Claude:** read the latest section of
+[docs/HANDOFF_GPT.md](docs/HANDOFF_GPT.md) before acting on historical plans below.
+
 - Fresh checkout (including cloud sessions): `tools/setup.sh` (builds `tools/bin/xkas`, installs the patched cynes emulator and, on Linux, Mesen 2 in `tools/mesen/`).
 - Build: `./build.sh` → `build/mm4quote.nes`. `tools/check.sh` confirms the vanilla build is still identical to MM4 (U).
 - Tests: `python3 -I tools/test_{movement,polarstar,exp,spritebank,save,music,weapons}.py` (CPU-level), `python3 -I tools/test_game.py` (plays the ROM in cynes, ~70 s), `python3 -I tools/test_mesen.py` (all stages in Mesen 2 + cynes/Mesen frame-for-frame cross-check, ~3 min), `python3 -I tools/verify_damage.py` (Mesen, damage on all 8 bosses, ~5 min), `python3 -I tools/verify_multihit.py` (Mesen, bullet life), `python3 -I tools/verify_fireball.py` (Mesen, ~1 min), `python3 -I tools/verify_switch.py` (Mesen, Down+A weapon switch), `python3 -I tools/verify_bossbar.py` (Mesen, ~2 min), `python3 -I tools/verify_snake.py` (Mesen, ~1 min), `python3 -I tools/verify_menu.py` (Mesen, Cave Story menu + Rush, ~2 min), `python3 -I tools/verify_missile.py` (Mesen, ~2 min), `python3 -I tools/verify_bubbler.py` (Mesen, ~2 min), `python3 -I tools/verify_blade.py` (Mesen, ~2 min), `python3 -I tools/verify_spur.py` (Mesen, ~2 min), `python3 -I tools/verify_bossmusic.py` (Mesen, the boss theme's battery-RAM copy stays intact in play, ~1 min), `python3 -I tools/verify_curly.py` (Mesen, Curly in place of Eddie, ~1 min).
@@ -22,16 +25,26 @@
 
 - Misery stage now uses Claude's Grasstown conversion (`tools/grasstown_reskin.py`), with visibility/rain/enemy integration in `hack/grasstown.asm` and source art/spawns in `tools/grasstown_enemies.py`. Banks58/59 BG/music,5A/5B intro,5C-5E stage enemies/weather. New checks: `tools/verify_grasstown.py`, `tools/verify_grasstown_enemies.py`; legacy verify_misery_stage forwards to the former. Every stage enemy/subboss is now Cave Story content; health pickups and boss trigger retained. Keep rain/wind (user). See docs/MISERY_STAGE.md for adaptations and verification limits.
 
-- Approved Shovel Knight art/animation (2026-10-31): `docs/PLAINS_SCENERY.md` and
-  `docs/previews/plains/`. Reproduce with `tools/plains_art_preview.py` and
-  `tools/plains_waterfalls.py`. Approved detailed art/animation are NOT yet packed
-  into the ROM. Runtime changes only fix Plains menu background restoration;
-  `tools/verify_plains_scenery.py` checks that runtime separately. Enemy conversion
-  is now implemented; continuous Plains opening-to-clear traversal remains open.
+- Approved Shovel Knight art/animation is now in the runtime via per-room data
+  $64-$6D and CHR $6E-$72 (`tools/plains_runtime_art.py`). Clouds/grass/ladders/
+  hazards/gates are exact; excess soil/forest patterns are merged as documented
+  in docs/PLAINS_SCENERY.md. Waterfalls animate through four NMI-queued patterns.
+  Legacy $51/$52 backgrounds reclaimed. Continuous Plains opening-to-clear remains open.
 
 - Enemy/arena update: docs/SHOVEL_STAGE_ENEMIES.md, docs/GRASSTOWN_ROSTER.md,
   docs/BOSS_ARENA_ENTRANCES.md. Plains has four series enemies (green Blorb);
   Grasstown now adds Mannans/Jellyfish/hanging bats/Kulala. Bank60=Plains CHR,
   61=arena entrance sprites,62/63=Grasstown sets. New AI5C:A900 avoids the
   physical weather entry at8800/A800. Expanded Grasstown survival route passes
-  with20HP. Misery's pre-existing15-vs14 sprite-scanline check remains failed.
+  with20HP. Misery's scanline check now passes at13 (limit14) with compact8x8 bats/rings
+  and lossless body packing (`tools/test_misery_packing.py`). Arena Misery is
+  combat-size; Shovel faces Quote.
+
+- **Latest user direction for Claude (2026-10-31):** read the current section of
+  docs/HANDOFF_GPT.md. Rewrite/optimize as needed, including removing unused MM4
+  assets/code after checking shared dependencies. Confirmed roster: Misery,
+  Shovel Knight, Mario, Mega Man replacing Samus, Excitebike racer, Billy Lee
+  (Double Dragon II), Trevor Belmont (Castlevania III). New fights/slots are
+  planned, not implemented. Reference: cyneprepou4uk/NES-Games-Disassembly.
+  Boneclang approach/slash functionality is corrected; Divedrake's source-based
+  rewrite remains blocked on reference review (YouTube/Fandom proxy403).
