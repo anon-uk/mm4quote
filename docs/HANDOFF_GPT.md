@@ -62,13 +62,16 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
   maximum); player HP unchanged. See docs/MISERY_STAGE.md and docs/ACTIONS.md.
   Known failure: low-HP Misery scanline check still measures 15 against limit 14.
   Lossless sprite packing reduced some OAM usage but did not resolve that peak.
-  Full final regression and continuous stage/fortress traversal remain unverified.
+  The older checkpoint had no continuous stage traversal; see the integration result below. Full fortress/game regression remains unverified.
   Keep the existing shared Eyes of Flame boss theme; no new boss-song arrangement.
 - Misery stage integration resumed at the user's request: Claude's conversion is
   now enabled, both sprite-priority causes addressed, visible outdoor rain retained,
   midstage graphics reload our CHR, and native stage enemies/subbosses replaced by
   Cave Story flying Critters/bats/frogs. See docs/MISERY_STAGE.md for fixtures, tests
-  and explicit remaining traversal/difficulty coverage. Original checkpoint details
+  and explicit verification limits. Continuous opening-to-Misery traversal now passes
+  in Mesen using controller-selected Blade and health protection, with native fuel,
+  collisions and enemies. Its `--survival` run also passes without health writes,
+  arriving with 16HP. Human difficulty and alternate routes/weapons remain open. Original checkpoint details
   above describe the prior ROM; consult the final action-log entry for latest checks.
 - Mario, Samus: fights approved, implementation not started.
 - The pre-existing Spur speed and Bubbler cap failures were traced and corrected in

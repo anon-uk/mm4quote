@@ -90,11 +90,18 @@ requested listening before committing; the user approved the arrangement after l
   weapon damage. The common entrance includes fortress/refights; Wily phases each
   have their own 31-HP pool. This does not establish a full fortress playthrough.
 
-A continuous start-to-finish stage run and human difficulty assessment are not proven
-by checkpoint fixtures. Misery's new intro uses 2x CSE2 hover/blink/cast poses, her existing name/portrait,
+`tools/verify_grasstown_route.py` verifies a continuous opening-to-Misery route in
+Mesen, traversing the native main route and both boss doors. Blade is selected through
+normal menu input. The fixture holds Quote's HP at 28; there are no position,
+fuel, checkpoint, movement or enemy writes during traversal. Nine waterfall
+waypoints and twelve water/spike landings use normal Booster fuel and native
+momentum. This proves one protected controller route, not human survival difficulty.
+The same test with `--survival` removes health holding from traversal and the
+boss-door walk. It also passes, arriving at Misery with 16 HP. Human difficulty
+assessment, alternate routes/weapons and a full fortress/game run remain open. Misery's new intro uses 2x CSE2 hover/blink/cast poses, her existing name/portrait,
 and the native intro timing. `tools/verify_misery_intro.py` checks live pose tiles,
 name, sprite limit, stage landing, and preservation of Shovel Knight’s intro.
 
 Remaining known failure: low-HP Misery measures 15
 sprites on a play-area scanline against the existing 14-sprite test threshold.
-Full final regression and full-stage/fortress traversal remain unverified.
+The complete game/fortress regression and human survival/difficulty assessment remain unverified.

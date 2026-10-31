@@ -109,7 +109,7 @@ from start to finish, and the CAPCOM screen is never changed.
 
 ## 7. Status and what's next (2026-10-30)
 Done: everything in section 4. Open: a full start-to-finish run of Shovel Knight's
-stage; continuous traversal of the new Grasstown scenery/enemy integration; Mario and
+stage; human survival/difficulty assessment of the new Grasstown scenery/enemy integration (continuous Mesen routes with and without health protection now pass); Mario and
 Samus (fight designs approved, implementation pending); the reskins of Pharaoh's
 (SMB3 World 1) and Skull's (Brinstar) stages. Misery's approved song and intro are
 implemented; her current stage changes and verification limits are in
