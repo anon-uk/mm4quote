@@ -39,13 +39,16 @@ for w in range(14):
 check("the buster and boss slots 4-11 use the buster's damage table", [banks[w] for w in [0] + list(range(4, 12))] == [0x20] * 9, [hex(b) for b in banks])
 check("Rush, Wire and Balloon keep their tables", [banks[w] for w in MM4] == [0x20 + w for w in MM4], [hex(b) for b in banks])
 
-# no weaknesses: the same Cave Story damage on all 8 bosses
+# No weaknesses on the four retained bosses. Cut boss types now represent
+# Misery's nonshootable attacks, so they must not be treated as live bosses.
 for w, dmg in CS.items():
     for lv in range(3):
         spur = {"anim": 0xBB + 2 * lv, "ram": {0x482: 4 * (lv + 1)}} if w == 11 else {}   # the Spur: its laser, level 1-3
-        got = {b: hit(w, lv, t, **spur).ram[0x12] for b, t in BOSSES.items()}
-        want = dmg[lv] * buster(BOSSES["ring"])
+        got = {b: hit(w, lv, BOSSES[b], **spur).ram[0x12] for b in ("toad","drill","pharaoh","skull")}
+        want = dmg[lv] * buster(BOSSES["toad"])
         check(f"weapon {w} Lv{lv + 1}: {want} damage to every boss", set(got.values()) == {want}, got)
+        check(f"weapon {w} Lv{lv+1}: Misery's orb/ball/bolt/block pass shots through",
+              all(hit(w,lv,t,**spur).ram[0x12]==0 for t in (0x8B,0x8C,0x76,0x7C,0x7D)))
 
 for anim in (0x59, 0x5D, 0x60):
     c = hit(6, 1, BOSSES["toad"], anim)

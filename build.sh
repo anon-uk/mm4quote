@@ -25,7 +25,8 @@ else
   python3 -I tools/misery_intro.py >/dev/null
   python3 -I tools/misery2chr.py >/dev/null   # Misery sprites (CSE2, in the repo)
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
-  python3 -I tools/misery_stage.py   # Grasstown art for Toad/Misery, native geometry
+  python3 -I tools/grasstown_enemies.py
+  python3 -I tools/grasstown_reskin.py emit
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header

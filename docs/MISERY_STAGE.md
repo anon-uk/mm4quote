@@ -5,18 +5,51 @@ map as an art/design reference. The cues are grass-rimmed blue rock, dark recess
 vine walls, ruined masonry and narrow shafts, with structures interrupting open
 passages. This is a scenery conversion, not a copy of Grasstown's map geometry.
 
-`tools/misery_stage.py` reads the committed CSE2 `Stage/PrtWeed.pbm` and `bkBlue.pbm`.
-The rock backdrop is composed under Weed's transparent navy pixels, as the source
-reference needs both layers. Four NES background palettes separate stone, grass/rock,
-native water and recessed vines. The exact 4 KB background set lives in bank `$58`;
-stage-1 graphics set 1 loads it through `$28:$B909`.
+The active conversion is Claude's `tools/grasstown_reskin.py`, integrated with
+`hack/grasstown.asm`. It learns terrain/grass placement from CSE2 `Weed.pxm/pxa`,
+uses `PrtWeed.pbm` over `bkBlue.pbm`, and repacks the native route cell by cell.
+All six collision/control bits are retained per cell, including bits 2/3 which
+the first conversion dropped. Rooms, checkpoints, doors, water and current physics
+are preserved; blocks/metatiles/layout indices are repacked. Art is quantized and
+reduced to fit the NES budget (255 tiles, 250 blocks, 28 unique layouts).
 
-All original metatile collision/control bits, blocks, screen list, room connections,
-checkpoints, enemy placements and doors are retained. Palette selectors and art change.
-The native middle-stage CHR overlay occupies `$0800-$0CFF`: those tile slots are
-reserved, with exact live-CHR checks at each checkpoint. Native special/hazard/door
-metatile graphics remain exact. Native water palette animation remains; new terrain
-palettes have their own stable colours.
+Background bank `$58` is loaded by stage set 1 at `$28:$B909`. The native middle-stage
+overlay now reloads our matching `$0800-$0CFF` slice instead of sewer art. Its native
+enemy graphics entries are stopped so they cannot overwrite the new sprites.
+Initial/checkpoint loading and later room sprite sets both load our enemy CHR.
+Pause-menu return has its own graphics set `$21`; its first-128-tile restore now
+also reads bank `$58`, rather than putting native sewer art over the new map.
+Menu-borrowed background/enemy tiles are checked after a full open/close cycle.
+The older `misery_stage.py`/`gen/misery_stage.asm` conversion is no longer included.
+
+Quote's invisibility had two causes: stage 1's player priority entry `$3E:$C86C`
+and its per-room priority cutoff table `$3E:$CFA1`. Both put sprites behind the
+new opaque rock backdrop. They now keep sprites in front. Water/current collision
+and movement code is untouched. Outdoor rain is rendered as twelve moving sprite
+streaks after the HUD; it stops underground. It replaces the original background
+rain rendering while retaining native outdoor wind. Native palette events/animations
+are removed so they cannot replace Grasstown's colours.
+
+## Enemies
+
+`tools/grasstown_enemies.py` converts `NpcWeed.pbm`; `hack/grasstown.asm` implements
+flying Critters (ActNpc028), flying bats (026), and frogs (104). Native robots and
+snail subboss parts are removed from the stage spawn list. Native health pickups
+and Misery's boss trigger remain. There are 24 new spawns on broad landings/open
+lanes, with clear arrival space at the opening, checkpoints and boss corridor.
+
+Critters wait, warn, jump, hover, then land. Bats circle, dive when Quote passes
+below, then rise back to their flight lane. Frogs idle and jump toward Quote on
+RNG/shock triggers. Timing/speeds/gravity are adapted from 50Hz to 60Hz. Source HP
+is 5/4/10; native contact damage is 2 (Critter's source late-dive increase to 3 is
+not retained). MM4 supplies terrain collision, hurt immunity, weapon hits, death
+and drops. Fixed wave tables replace bat spring arithmetic; they do not pass through
+terrain on a dive. These are NES adaptations, not bit-exact source execution.
+
+Types `$7A/$7B` reuse cut Dust projectiles. Empty map IDs `$89/$8D/$8F` select the
+three enemies. Code/weather is bank `$5C`, sprite tables `$5D`, tiles `$5E`.
+Sprite set `$5F` loads palettes 2/3 and tiles `$A0-$FF`; the arena reloads Misery's
+own set `$2E`. No new persistent RAM is allocated. Rain occupies tile `$FF`.
 
 Adding a later bank exposed an xkas gap-fill issue: the unused tail of Misery's sprite
 animation table became zero instead of the previous expansion fill `$FF`. That could
@@ -41,10 +74,12 @@ requested listening before committing; the user approved the arrangement after l
 
 ## Verification and limits
 
-- `tools/verify_misery_stage.py`: native geometry/control-byte invariants, Mesen start
-  and movement at all three checkpoints, exact CHR/overlay/palette checks, boss access
-  and stage-to-boss music transition. `--baseline ROM` compares 60 opening ground-motion
-  updates, aligned by the game's update counter instead of video-frame samples.
+- `tools/verify_grasstown.py` (also `verify_misery_stage.py` compatibility entry):
+  per-cell control-bit invariants, all three live checkpoint loads, exact background
+  and enemy CHR, actual Quote OAM priority, moving outdoor rain, boss access and music.
+- `tools/verify_grasstown_enemies.py`: real AI state/movement and weapon defeat in
+  Mesen. Explicit fixtures isolate enemies on the checkpoint-2 floor and hold Quote's
+  HP. The bat fixture stays below the ceiling; placing it at y88 was inside terrain.
 - `tools/test_grasstown_music.py`: actual MM4 driver pitches, tempo, intro/loop, noise,
   generated storage and optional Strike the Earth output comparison.
 - `tools/verify_misery.py`: independent AI/damage/defeat checks plus real projectile
@@ -56,10 +91,10 @@ requested listening before committing; the user approved the arrangement after l
   have their own 31-HP pool. This does not establish a full fortress playthrough.
 
 A continuous start-to-finish stage run and human difficulty assessment are not proven
-by checkpoint fixtures. Native subbosses/enemies remain MM4 content. Misery's new intro uses 2x CSE2 hover/blink/cast poses, her existing name/portrait,
+by checkpoint fixtures. Misery's new intro uses 2x CSE2 hover/blink/cast poses, her existing name/portrait,
 and the native intro timing. `tools/verify_misery_intro.py` checks live pose tiles,
 name, sprite limit, stage landing, and preservation of Shovel Knight’s intro.
 
-User requested wrapping up. Remaining known failure: low-HP Misery measures 15
+Remaining known failure: low-HP Misery measures 15
 sprites on a play-area scanline against the existing 14-sprite test threshold.
 Full final regression and full-stage/fortress traversal remain unverified.

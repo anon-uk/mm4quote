@@ -1,0 +1,61 @@
+"""Mesen Grasstown checkpoint/priority/rain/CHR/music checks; initialization fixtures.
+Does not establish a controller-only continuous full-stage route.
+"""
+import os,sys
+sys.path.insert(0,os.path.dirname(__file__))
+from pathlib import Path
+import grasstown_reskin as stage
+from mesen import Run
+from grasstown_enemies import PALS
+fails=0
+def check(name,ok,detail=''):
+    global fails
+    print(('PASS ' if ok else 'FAIL ')+name+(f' ({detail})' if detail else ''),flush=True)
+    fails+=not ok
+r=Path('build/mm4quote.nes').read_bytes()[16:];v=stage.vanilla()
+b=r[0x21*8192:0x22*8192];vb=v[0x21*8192:0x22*8192]
+def controls(data):
+    return [data[0x400+int(m)]&0xFC for sc in range(29) for m in stage.vanilla_grid(data,sc)[0].flat]
+check('every cell preserves all native collision/control bits',controls(b)==controls(vb))
+check('native room links, doors, checkpoint setup and wind/current code retained',
+      b[0x1530:0x1560]==vb[0x1530:0x1560] and
+      r[0x3E*8192+0x8AF:0x3E*8192+0x8B7]==v[0x3E*8192+0x8AF:0x3E*8192+0x8B7] and
+      r[0x3C*8192+0x12C5:0x3C*8192+0x13A0]==v[0x3C*8192+0x12C5:0x3C*8192+0x13A0])
+ids=[b[0x1280+i] for i in range(128) if b[0x1100+i]!=255]
+check('MM4 stage enemies/subbosses replaced, health and Misery retained',set(ids)=={0x89,0x8D,0x8F,0x5B,0x79},ids)
+check('only stage-1 default player priority changes',r[0x3E*8192+0x86B:0x3E*8192+0x87B]==bytes([0 if i==1 else x for i,x in enumerate(v[0x3E*8192+0x86B:0x3E*8192+0x87B])]))
+bg=r[0x58*8192:0x58*8192+4096];spr=r[0x5E*8192:0x5E*8192+1536]
+check('midstage overlay reloads matching Grasstown slice',r[0x28*8192+0x1D8A:0x28*8192+0x1D8E]==bytes((0x58,5,0x88,8)))
+for cp in (0,1,2):
+    q=Run().start_stage('toad',checkpoint=cp).wait(20)
+    q.read('start',0x22,0x2B,0x30,0xB0,0x528,0x330,0x348,0x378)
+    q.chr('bg',0,0xFFF).chr('enemy',0x1A00,0x1FFF).read('song',0xD9,*range(0x754,0x758))
+    q.read('enemy_pals',*range(0x618,0x620))
+    q.read('oam0',*range(0x200,0x300)).snap('landed')
+    # Keep Quote on the safe arrival platform for the menu test. Walking right
+    # here steps into the opening pit, so an idle menu-close wait would test death.
+    q.wait(8).read('oam1',*range(0x200,0x300)).snap('weather')
+    q.tap('start',after=80).tap('start',after=150)
+    q.chr('restored_bg',0,0xFFF).chr('restored_enemy',0x1A00,0x1FFF).snap('after-menu')
+    res=q.go();s=res.reads.get('start',[])
+    check(f'checkpoint {cp}: Mesen completes and Quote lands alive',res.code==0 and not res.timeout and len(s)==8 and s[0]==1 and s[2]==0 and s[3]&31==28,s)
+    check(f'checkpoint {cp}: exact background, no sewer overlay',res.chr.get('bg')==bg)
+    check(f'checkpoint {cp}: exact enemy/rain CHR',res.chr.get('enemy')==spr)
+    check(f'checkpoint {cp}: menu restores every background/enemy tile',res.chr.get('restored_bg')==bg and res.chr.get('restored_enemy')==spr)
+    check(f'checkpoint {cp}: enemy palettes survive graphics setup',res.reads.get('enemy_pals')==[15,*PALS[2],15,*PALS[3]],res.reads.get('enemy_pals'))
+    o=res.reads.get('oam0',[])
+    pieces=[o[i:i+4] for i in range(0,len(o),4) if o[i]<239 and (o[i+2]&3)<2 and len(s)==8 and abs(o[i]-s[7])<20]
+    check(f'checkpoint {cp}: visible foreground Quote sprites',pieces and all(not(p[2]&0x20) for p in pieces),pieces[:8])
+    def rain(o):return [o[i:i+4] for i in range(0,len(o),4) if o[i]<239 and o[i+1]==255 and o[i+2]&3==2]
+    a,c=rain(o),rain(res.reads.get('oam1',[]))
+    check(f'checkpoint {cp}: moving rain outdoors, none underground',len(a)==12 and a!=c if cp==0 else not a,(len(a),len(c)))
+    song=res.reads.get('song',[])
+    check(f'checkpoint {cp}: approved stage song',len(song)==5 and song[0]==1 and all(0xF0<=x<=0xFF for x in song[1:]),song)
+    res.save_grid(f'build/shots/grasstown-checkpoint{cp}.png',cols=2)
+q=Run().goto_boss('toad').wait(30).chr('bg',0,0xFFF).read('boss',0x317,0xBF,0xD9,*range(0x754,0x758)).snap('arena')
+res=q.go();s=res.reads.get('boss',[])
+check('native boss access, living 31-HP Misery, Eyes of Flame',res.code==0 and not res.timeout and len(s)==7 and s[0]==0x8D and s[1]&31==31 and s[2]==0x11 and all(0x61<=p<=0x75 for p in s[3:]),s)
+check('arena keeps exact Grasstown background',res.chr.get('bg')==bg)
+res.save_grid('build/shots/grasstown-arena.png',cols=1)
+print('all passed' if not fails else f'{fails} FAILED',flush=True)
+sys.exit(bool(fails))

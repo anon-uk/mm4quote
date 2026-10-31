@@ -90,7 +90,8 @@ org $E076                       ; $7C, $7D
 org $E085                       ; $8B, $8C, $8D
   db $57, $57, $57
 
-bank $21                        ; stage 1's weapon table ($B700 + type): only bats can be shot
+bank $20                        ; the weapon hit table every weapon uses here ($20:$B700 + type,
+                                ; weapons.asm: no weaknesses): only bats can be shot
 org $B775
   db $01, $00                   ; $75 bat, $76 ball
 org $B77C

@@ -106,6 +106,9 @@ Quote_HUD:
   LDA {QPN}
   JSR Quote_Num2
 .out:
+  LDA #$00
+  LDY #$5C
+  JSR Quote_BankY              ; Grasstown rain, after HUD/objects
   STX $97
   RTS
 

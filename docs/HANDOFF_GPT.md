@@ -28,21 +28,26 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
    (use a transparent tile for "invisible"); `$0408` bit 6 = shootable, bit 7 = hurts the
    player, low 6 bits = hitbox index into `$F9B4`/`$F9F4`; contact damage that applies
    is this hack's `Reward_ContactDamage` (`$49:$9E00+type`), keep MM4's `$3A:$8413` in
-   step; weapons only hit types with nonzero `$B700+type` in the stage's data bank; the
+   step; weapons only hit types with nonzero `$B700+type` in shared bank `$20` (weapons.asm); the
    boss is slot 23, its HP in `$BF` (low 5 bits) and `$0450+23`; MM4's spawn (`$F452`)
    clears `$0468-$0510`; the boss intro wait = `$BF & $1F == 28`.
 6. **Bank/space map** before adding code: `$46-$49` weapons/menu/rewards, `$4D-$4F`
    Shovel Knight, `$50-$52` Plains engine/data/CHR, `$53` Strike the Earth + Shovel
-   intro sprites, `$54` Shovel intro tiles, `$55-$57` Misery. Free: `$58-$7D` (check
+   intro sprites, `$54` Shovel intro tiles, `$55-$57` Misery, `$58` Grasstown BG,
+   `$59` Grasstown music, `$5A/$5B` Misery intro, `$5C-$5E` Grasstown enemies/rain.
+   Free: `$5F-$7D` (check
    with a byte scan first). Fixed bank `$3F` has no free space left at `$E259-$E261`.
-7. **Free object types** (cut bosses): Dust `$7A`, `$7B` (avoid `$79`). Bright/Ring/Dive
-   types are now Misery's projectiles. Types `$D0+` cannot have AI (tables end at $CF).
+7. **Allocated cut-boss types:** Dust `$7A/$7B` now run Grasstown's enemies (avoid
+   `$79`). Bright/Ring/Dive types are Misery's projectiles. Do not reuse these for
+   other bosses/stages. Empty map IDs `$89/$8D/$8F` and sprite set `$5F` are also
+   allocated to Grasstown. Types `$D0+` cannot have AI (tables end at $CF).
 8. Commit as `git -c user.name="anon-uk" -c user.email="david.h56@proton.me"`, small
    commits, push to `main`. No model IDs in commits.
-9. **Ask the user** before design decisions: Mario's and Samus's fights in
-   `docs/BOSSES.md` are PROPOSALS awaiting the user's OK. Do not implement them as final
-   without that OK. The proposed stage fit (Misery/Toad, Mario/Pharaoh, Samus/Skull) is
-   in use; reskinning those stages is not started.
+9. User approvals recorded by Claude in 648fe3a: Mario/Samus fights approved as
+   written in `docs/BOSSES.md`; stage targets are Grasstown, SMB3 World 1, Brinstar
+   and Plains of Passage, with MM4 routes retained. Every stage uses enemies from
+   its own series with their behavior; Grasstown first. Ask before further design
+   decisions when needed. User explicitly requested keeping rain in Grasstown.
 
 ## State (implementation checkpoint and verified test follow-up)
 - Four-boss stage select, portraits, names, intro names, credits: done, Mesen-checked.
@@ -59,7 +64,13 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
   Lossless sprite packing reduced some OAM usage but did not resolve that peak.
   Full final regression and continuous stage/fortress traversal remain unverified.
   Keep the existing shared Eyes of Flame boss theme; no new boss-song arrangement.
-- Mario, Samus: not started (proposals only).
+- Misery stage integration resumed at the user's request: Claude's conversion is
+  now enabled, both sprite-priority causes addressed, visible outdoor rain retained,
+  midstage graphics reload our CHR, and native stage enemies/subbosses replaced by
+  Cave Story flying Critters/bats/frogs. See docs/MISERY_STAGE.md for fixtures, tests
+  and explicit remaining traversal/difficulty coverage. Original checkpoint details
+  above describe the prior ROM; consult the final action-log entry for latest checks.
+- Mario, Samus: fights approved, implementation not started.
 - The pre-existing Spur speed and Bubbler cap failures were traced and corrected in
   their Mesen test fixtures (Codex, 2026-10-30); both suites pass. Spur's source
   $1000 means 8 pixels per Cave Story update, converted to ~6.67 per NES AI update,

@@ -40,13 +40,13 @@ def cycle():
     n = 1500
     for f in range(n):
         r.write(0xB0, 0x9C).wait(1)
-        if f % 2 == 0:
-            r.read(f"f{f}", 0x300 + BOSS, 0x480 + BOSS, 0x330 + BOSS, 0x378 + BOSS,
-                   *[0x300 + k for k in range(1, 23)])
+        # Transient init states last only one update; sample every video frame.
+        r.read(f"f{f}", 0x300 + BOSS, 0x480 + BOSS, 0x330 + BOSS, 0x378 + BOSS,
+               *[0x300 + k for k in range(1, 23)])
         if f in (300, 330, 420, 600): r.snap(f"misery{f}")
     res = r.go()
     check("cycle script completed", res.code == 0 and not res.timeout, res.timeout)
-    rows = [res.reads.get(f"f{f}", []) for f in range(0, n, 2)]
+    rows = [res.reads.get(f"f{f}", []) for f in range(n)]
     rows = [v for v in rows if len(v) == 26]
     check("Misery (type $8D) stays alive", rows and all(v[0] == 0x8D for v in rows))
     states = {v[1] for v in rows}

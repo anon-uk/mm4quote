@@ -244,7 +244,7 @@ Agreed with the user:
   3. **Mario** (Super Mario Bros. 3): reference disassembly https://github.com/captainsouthbird/smb3.
   4. **Samus** (Metroid): reference = the user's commented Metroid source zip (Dirty McDingus disassembly, Ophis syntax; pages Brinstar/Norfair/Kraid/Ridley/Tourian/engine/graphics/defines). Kept out of git (third-party source), like the Shovel Knight sheet.
 - **Answers (user, 2026-10-30):** each boss's stage is an MM4 stage layout reskinned as the boss's home world (as Drill -> Plains of Passage); Claude picks the MM4 stages by fit and shows the user before building; the Cossack and Wily fortresses stay as they are for now (their refights only include the 4 kept bosses); the 8 Phase 9 rewards are kept, 2 per boss.
-- **Proposed stage fit (awaiting user OK):** Misery -> Toad Man (rain; Cave Story's Grasstown), Mario -> Pharaoh Man (SMB3 World 2 Desert Land), Samus -> Skull Man (dark alien caverns; Brinstar/Ridley's hideout). The cut slots: Bright, Ring, Dust, Dive.
+- **Approved stage fit (recorded by Claude in 648fe3a):** Misery -> Toad Man (rain; Cave Story's Grasstown), Mario -> Pharaoh Man (SMB3 World 1 grassland), Samus -> Skull Man (Brinstar). Shovel Knight -> Drill Man (Plains of Passage). MM4 routes stay; each stage gets its own series' enemies and behavior. Misery first. Mario and Samus fights approved as written in docs/BOSSES.md. The cut slots: Bright, Ring, Dust, Dive.
 - Unchanged: reference sources (Metroid source, SMB3 disassembly, Shovel Knight art) are read for behaviour/graphics; only our own conversions are committed. Every new boss gets CPU tests and a Mesen verify script, like Shovel Knight.
 
 ## Decisions (2026-10-29)
