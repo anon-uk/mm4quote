@@ -216,3 +216,7 @@ Validation for this checkpoint:
 - Final all-stage startup/core cross-emulator regression passes on the exact
   SHA1 above. Packaged ROM: `build/releases/mm4quote-scenery-fixes-2026-10-31.nes`.
   ROMs remain excluded from Git; regenerate with `./build.sh` on a fresh checkout.
+
+Publication: implementation and this handoff committed as `3343e9d`, pushed to
+`origin/main` (fast-forward from `b932c8f`). The following documentation-only
+commit records that result. Divedrake and new roster work remain pending.
