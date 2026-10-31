@@ -117,6 +117,24 @@ Weed_RainY:
 
 org $A000                       ; object AI, $A000 mapping
 Weed_Init:
+  LDA $22
+  CMP #2
+  BNE +
+  JMP Plains_GroundInit
++
+  LDA $0558,x
+  CMP #$20
+  BNE +
+  JMP Weed_MannanInit
++
+  CMP #$21
+  BNE +
+  JMP Weed_JellyInit
++
+  CMP #$22
+  BNE +
+  JMP Weed_KulalaInit
++
   LDA #Weed_Tick
   STA $0588,x
   LDA #Weed_Tick>>8
@@ -314,6 +332,20 @@ Weed_Ground:
   RTS
 
 Weed_BatInit:
+  LDA $22
+  CMP #2
+  BNE +
+  JMP Plains_DiveInit
++
+  LDA $0558,x
+  CMP #$30
+  BNE +
+  JMP Weed_HangInit
++
+  CMP #$32
+  BNE +
+  JMP Weed_MannanShotInit
++
   LDA #Weed_BatTick
   STA $0588,x
   LDA #Weed_BatTick>>8

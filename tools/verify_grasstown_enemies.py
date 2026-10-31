@@ -5,7 +5,8 @@ placed on its broad floor (no other spawns), with Quote's HP held during motion.
 Tests native spawner initialization, AI state/movement and weapon death/drop paths;
 these fixtures do not establish natural encounters or full-stage traversal.
 """
-import os,sys
+import os,sys,tempfile
+from pathlib import Path
 sys.path.insert(0,os.path.dirname(__file__))
 from mesen import Run
 fails=0
@@ -15,8 +16,14 @@ def check(name,ok,detail=''):
     fails+=not ok
 
 S=8
+# Frog-only fixture loads its actual room set on the safe checkpoint corridor.
+_fixture=tempfile.TemporaryDirectory(prefix='grasstown-frog-')
+_frog=Path(_fixture.name)/'frog.nes';_data=bytearray(Path('build/mm4quote.nes').read_bytes())
+_data[16+0x28*8192+0x1915]=0x5E
+_data[16+0x29*8192+0x17C8]=0x5E
+_frog.write_bytes(_data)
 def enemy(kind):
-    r=Run().start_stage('toad',checkpoint=2)
+    r=Run(str(_frog) if kind=='frog' else 'build/mm4quote.nes').start_stage('toad',checkpoint=2)
     # Normal type dispatcher initializes the real AI and animation; only initial
     # position/type/HP are supplied, using native object field layout.
     for base in (0x558,0x540,0x570,0x5A0,0x588,0x5B8,0x468,0x480,0x498,0x4B0,0x4C8,0x4E0,0x4F8,0x510,0x318,0x360,0x390):r.write(base+S,0)

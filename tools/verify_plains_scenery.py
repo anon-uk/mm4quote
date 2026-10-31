@@ -78,10 +78,10 @@ def static(rom):
           hashlib.sha256(control).hexdigest() == 'cf44166e6860a6bcb2657f4e391b0899db87e4952bead51b276bd91bdaab3109')
     data = rom[16 + 0x22 * 8192:16 + 0x23 * 8192]
     # Golden contract from the accepted pre-scenery ROM, independent of the generator.
-    routing = data[0x1100:0x1500] + data[0x1530:0x1590]
+    routing = data[0x1530:0x1560] + data[0x1570:0x1590]
     routing += rom[16 + 0x3E * 8192 + 0x8BB:16 + 0x3E * 8192 + 0x8C3]
-    check('enemy placements, room links, gates and checkpoints retained',
-          hashlib.sha256(routing).hexdigest() == 'bd1ca62da63a3082e9db44626d69ddc269deb0f5afb5a9bb96c51279dcc568c7')
+    check('room links, gates and checkpoints retained (enemy conversion checked separately)',
+          hashlib.sha256(routing).hexdigest() == '98261363822258e6b88593e1833643bd53d5d39edddf8a61bb601e73cfaf9cfd')
     check('outdoor palette is restored after the cave', data[0x1590:0x15A0] == data[0x15B8:0x15C8])
     for name in ('out', 'cave'):
         pats, mts, blocks, layouts, _ = B.tables(screens, name)
@@ -125,7 +125,7 @@ def live(rom):
         path.write_bytes(data)
         q = Run(str(path)).start_stage('drill', checkpoint=1)
         q.write(0x2E, 1).write(0x330, 216).write(0x378, 176)
-        q.hold(8, 'down').until(0x2B, 0x43, limit=180, what='cave entry').wait(3)
+        q.hold(96, 'down').until(0x2B, 0x43, limit=180, what='cave entry').wait(3)
         q.chr('bg', 0, 4095).snap('cave-transition')
         q.wait(140).chr('pal', 0, 15, 'nesPaletteRam').tap('start', after=80).tap('start', after=100)
         q.chr('menu', 0, 4095).chr('menu_pal', 0, 15, 'nesPaletteRam').snap('after-menu').read('alive', 0x30, 0xB0)
@@ -156,7 +156,7 @@ def live(rom):
         path.write_bytes(data)
         q = Run(str(path)).start_stage('drill', checkpoint=1).chr('cave', 0, 4095)
         q.write(0x2E, 2).write(0x330, 216).write(0x378, 36).hold(240, 'up')
-        q.read('exit', 0x2B, 0x30, 0xB0).chr('out', 0, 4095).chr('pal', 0, 15, 'nesPaletteRam').snap('outdoor-return')
+        q.wait(60).read('exit', 0x2B, 0x30, 0xB0).chr('out', 0, 4095).chr('pal', 0, 15, 'nesPaletteRam').snap('outdoor-return')
         q.tap('start', after=80).tap('start', after=100).chr('menu', 0, 4095).chr('menu_pal', 0, 15, 'nesPaletteRam').snap('after-menu')
         z = q.go()
         values = z.reads.get('exit', [])

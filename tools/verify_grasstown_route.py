@@ -33,7 +33,18 @@ handler=r'''
         if advanced then routeTick=routeTick+1;routeClock=clock end
         local f=routeTick
         pad={}
-        if room==1 or room==3 or room==8 then
+        if room==8 then
+          -- Stay left of screen20's upper ledge; x72 can strand a different
+          -- arrival timing on it. The native lower shaft is x32..95.
+          if x>56 then pad.left=true elseif x<40 then pad.right=true end
+        elseif room==9 then
+          pad.right=true
+          -- Generate a fresh jump press after landing, irrespective of the
+          -- global clock phase, to cross the native narrow floor gap.
+          if state==0 then
+            if (rd(0x16)&0x80)==0 then pad.a=true end
+          elseif state==1 then pad.a=true end
+        elseif room==1 or room==3 then
           if x>84 then pad.left=true elseif x<72 then pad.right=true end
         elseif room==0 and pg==7 then
           if x<152 then pad.right=true elseif x>176 then pad.left=true end
@@ -53,7 +64,7 @@ handler=r'''
             local error=dx-vx*(state==1 and 20 or 5)
             if error>2 then pad.right=true elseif error< -2 then pad.left=true end
             if not waterTravel then
-              if state==0 and (rd(0x16)&0x80)==0 and rd(0x609D)==60 and math.abs(vx)<0.3 and math.abs(y-p[3])<=3 and math.abs(dx)<=8 then
+              if state==0 and (rd(0x16)&0x80)==0 and rd(0x609D)==60 and math.abs(vx)<0.65 and math.abs(y-p[3])<=3 and math.abs(dx)<=8 then
                 print("READ waterfall"..waterWP.." "..pg..","..x..","..y..","..rd(0x609D))
                 waterWP=waterWP+1;waterTravel=true;waterAge=0
               end
@@ -80,7 +91,7 @@ handler=r'''
             local error=dx-vx*(state==1 and 20 or 5)
             if error>2 then pad.right=true elseif error< -2 then pad.left=true end
             if not routeTravel then
-              if state==0 and (rd(0x16)&0x80)==0 and rd(0x609D)==60 and math.abs(vx)<0.3 and math.abs(y-p[3])<=3 and math.abs(dx)<=8 then
+              if state==0 and (rd(0x16)&0x80)==0 and rd(0x609D)==60 and math.abs(vx)<0.65 and math.abs(y-p[3])<=3 and math.abs(dx)<=8 then
                 print("READ landing"..routeWP.." "..pg..","..x..","..y..","..rd(0x609D))
                 routeWP=routeWP+1;routeTravel=true;routeAge=0
               elseif routeWP==1 and dx>12 then

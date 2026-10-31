@@ -35,7 +35,7 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
    Shovel Knight, `$50-$52` Plains engine/data/CHR, `$53` Strike the Earth + Shovel
    intro sprites, `$54` Shovel intro tiles, `$55-$57` Misery, `$58` Grasstown BG,
    `$59` Grasstown music, `$5A/$5B` Misery intro, `$5C-$5E` Grasstown enemies/rain.
-   Free: `$5F-$7D` (check
+   Additional enemy/entrance allocations: `$60` Plains CHR, `$61` shared arena entrance sprites, `$62/$63` expanded Grasstown CHR. Graphics-set IDs5B/5C/5D/5E/5F are occupied. Free: `$64-$7D` (check
    with a byte scan first). Fixed bank `$3F` has no free space left at `$E259-$E261`.
 7. **Allocated cut-boss types:** Dust `$7A/$7B` now run Grasstown's enemies (avoid
    `$79`). Bright/Ring/Dive types are Misery's projectiles. Do not reuse these for
@@ -60,7 +60,7 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
   NOT installed in the ROM: outdoor pattern/metatile packing is unresolved.
   Runtime patch only corrects native menu restore and adds cave-specific restore;
   verify_plains_scenery.py checks all23 runtime screens, checkpoints, menu/palettes,
-  both cave transitions and living boss access. Enemies remain a later task.
+  both cave transitions and living boss access. Enemy conversion is now implemented; see SHOVEL_STAGE_ENEMIES.md.
   See docs/PLAINS_SCENERY.md; continuous full-route traversal is still open.
 - Misery follow-up checkpoint (user requested wrap-up): Toad route retained with
   Grasstown scenery; On to Grasstown arranged and approved by ear; new source-based
@@ -98,3 +98,24 @@ Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 `python3 -I tools/verify_rewards.py`, `python3 -I tools/test_mesen.py`.
 Weapon/boss-bar tests pin Misery at floor height via `Run.boss_pin` (tools/mesen.py):
 they test weapons, not her AI. Keep that fixture documented if you change it.
+
+
+## Enemy/arena follow-up (2026-10-31)
+
+- User explicitly authorized finishing, pushing and providing a ROM; green Blorb
+  chosen. Plains now has Beeto, green Blorb, Divedrake and Boneclang, with ordinary
+  enemy death, two96-tile sets, stage-local7A/7B dispatch and native route preserved.
+- User explicitly added Grasstown regular enemies and Kulala. Mannans/Jellyfish/
+  hanging bats and one31HP Kulala now join Critters/flying bats/frogs. See
+  GRASSTOWN_ROSTER.md for source behavior, NES adaptations and bank ownership.
+- Shared native entrance B8 now uses the approved select poses for Misery/Shovel;
+  six other entrance animations preserve native art. See BOSS_ARENA_ENTRANCES.md.
+- Mesen continuous Grasstown opening-to-Misery controller route and survival pass;
+  survival arrives with20HP. Controller improvements avoid a ledge and generate a
+  fresh jump across the next gap; they do not alter game physics or coordinates.
+- Known pre-existing Misery scanline assertion remains15 against14. Approved
+  detailed Plains scenery/waterfalls still preview-only, pending ROM packing.
+  Continuous Plains full-route traversal and full fortress regression remain open.
+- Protect5C:8800 weather entry: it aliases A800 physically. Plains AI ends before
+  A800; new Grasstown roster begins A900. Shared5D sprite metadata for Grasstown
+  must end before A800, where Plains metadata starts. Build guards enforce both.

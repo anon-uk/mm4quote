@@ -6,7 +6,7 @@ sys.path.insert(0,os.path.dirname(__file__))
 from pathlib import Path
 import grasstown_reskin as stage
 from mesen import Run
-from grasstown_enemies import PALS
+from grasstown_enemies import PALS,IDS
 fails=0
 def check(name,ok,detail=''):
     global fails
@@ -19,12 +19,12 @@ def controls(data):
 check('every cell preserves all native collision/control bits',controls(b)==controls(vb))
 check('native room links, doors, checkpoint setup and wind/current code retained',
       b[0x1530:0x1560]==vb[0x1530:0x1560] and
-      r[0x3E*8192+0x8AF:0x3E*8192+0x8B7]==v[0x3E*8192+0x8AF:0x3E*8192+0x8B7] and
+      r[0x3E*8192+0x8B3:0x3E*8192+0x8BB]==v[0x3E*8192+0x8B3:0x3E*8192+0x8BB] and
       r[0x3C*8192+0x12C5:0x3C*8192+0x13A0]==v[0x3C*8192+0x12C5:0x3C*8192+0x13A0])
 ids=[b[0x1280+i] for i in range(128) if b[0x1100+i]!=255]
-check('MM4 stage enemies/subbosses replaced, health and Misery retained',set(ids)=={0x89,0x8D,0x8F,0x5B,0x79},ids)
+check('MM4 stage enemies/subbosses replaced, health and Misery retained',set(ids)=={*IDS.values(),0x5B,0x79},ids)
 check('only stage-1 default player priority changes',r[0x3E*8192+0x86B:0x3E*8192+0x87B]==bytes([0 if i==1 else x for i,x in enumerate(v[0x3E*8192+0x86B:0x3E*8192+0x87B])]))
-bg=r[0x58*8192:0x58*8192+4096];spr=r[0x5E*8192:0x5E*8192+1536]
+bg=r[0x58*8192:0x58*8192+4096];spr=r[0x62*8192:0x62*8192+1536]
 check('midstage overlay reloads matching Grasstown slice',r[0x28*8192+0x1D8A:0x28*8192+0x1D8E]==bytes((0x58,5,0x88,8)))
 for cp in (0,1,2):
     q=Run().start_stage('toad',checkpoint=cp).wait(20)
@@ -36,12 +36,18 @@ for cp in (0,1,2):
     # here steps into the opening pit, so an idle menu-close wait would test death.
     q.wait(8).read('oam1',*range(0x200,0x300)).snap('weather')
     q.tap('start',after=80).tap('start',after=150)
-    q.chr('restored_bg',0,0xFFF).chr('restored_enemy',0x1A00,0x1FFF).snap('after-menu')
+    q.read('end_room',0x2B).chr('restored_bg',0,0xFFF).chr('restored_enemy',0x1A00,0x1FFF).snap('after-menu')
     res=q.go();s=res.reads.get('start',[])
     check(f'checkpoint {cp}: Mesen completes and Quote lands alive',res.code==0 and not res.timeout and len(s)==8 and s[0]==1 and s[2]==0 and s[3]&31==28,s)
     check(f'checkpoint {cp}: exact background, no sewer overlay',res.chr.get('bg')==bg)
     check(f'checkpoint {cp}: exact enemy/rain CHR',res.chr.get('enemy')==spr)
-    check(f'checkpoint {cp}: menu restores every background/enemy tile',res.chr.get('restored_bg')==bg and res.chr.get('restored_enemy')==spr)
+    end_room=res.reads.get('end_room',[s[1]])[0]&15
+    # CP1 can descend naturally into room8 during this observation. Its frog
+    # set intentionally differs; shared actors/rain use identical tile indices.
+    set_id=b[0x1560+end_room]
+    expected_bank={0x5B:0x63,0x5C:0x62,0x5F:0x5E}.get(set_id,0x62) if end_room!=(s[1]&15) else 0x62
+    expected=r[expected_bank*8192:expected_bank*8192+1536]
+    check(f'checkpoint {cp}: menu/native transition preserves correct background and enemy set',res.chr.get('restored_bg')==bg and res.chr.get('restored_enemy')==expected, (s[1]&15,end_room,hex(expected_bank)))
     check(f'checkpoint {cp}: enemy palettes survive graphics setup',res.reads.get('enemy_pals')==[15,*PALS[2],15,*PALS[3]],res.reads.get('enemy_pals'))
     o=res.reads.get('oam0',[])
     pieces=[o[i:i+4] for i in range(0,len(o),4) if o[i]<239 and (o[i+2]&3)<2 and len(s)==8 and abs(o[i]-s[7])<20]

@@ -114,7 +114,8 @@ check("type $DF (Shovel Knight on the boss intro, unused by MM4) draws from bank
 check("type $DE (Misery intro) draws from bank $5A", dffa(H, 0xDE) == 0x5A)
 check("Misery ($8D) and her projectiles ($8B/$8C Bright, $75/$76 Ring, $7C/$7D Dive: cut) draw from bank $57", [dffa(H, t) for t in (0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D)] == [0x57] * 7)
 check("Grasstown enemy types use bank $5D", [dffa(H,t) for t in (0x7A,0x7B)] == [0x5D,0x5D])
-check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7A, 0x7B, 0x7E, 0x7F, 0xDE, 0xDF, 0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D) and t not in cut_types))
+check("native arena entrance draws from its dedicated shared bank", dffa(H, 0xB8) == 0x61)
+check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7A, 0x7B, 0x7E, 0x7F, 0xB8, 0xDE, 0xDF, 0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D) and t not in cut_types))
 
 # --- cutscene bank copy ($44/$45 vs $0A/$0B) ---
 vc = reader(V, 0x0A, 0x0B)
@@ -132,5 +133,13 @@ for a in range(256):
     if not ok: bad.append(a)
 check("cutscene bank: every other anim draws exactly as in MM4", not bad, f"{same} identical, {changed} now Quote, bad {[hex(x) for x in bad]}")
 check("cutscene anims $23/$24 are now Quote", decode(qc, 0x23) != decode(vc, 0x23) and decode(qc, 0x24) != decode(vc, 0x24))
+# Repacking may renumber frames, but preserves every native tile/attribute/offset.
+def appearance(anim):
+ return (anim[:2],tuple(0 if f==0 else f[1:] for f in anim[2]))
+for a in range(0x44,0x4C):
+ src=reader(H,0x59,0x5A) if a==0x45 else reader(H,0x52,0x53) if a==0x46 else reader(V,0x0E,0x0F)
+ check(f'arena animation ${a:02X} exactly matches its select/native source',appearance(decode(reader(H,0x60,0x61),a))==appearance(decode(src,a)))
+
+
 print(f"\n{'all passed' if not fails else str(fails) + ' FAILED'}")
 sys.exit(1 if fails else 0)

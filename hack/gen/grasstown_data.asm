@@ -275,23 +275,23 @@ org $B100
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $A8, $A8, $A8, $A8, $A8, $A8, $B8, $B8, $68, $A8, $A8, $98, $A8, $A8, $40, $50
-  db $60, $A8, $88, $A8, $A8, $B8, $A8, $B8, $A8, $A8, $B8, $D8, $FF, $FF, $FF, $FF
+  db $60, $A8, $88, $A8, $98, $B8, $A8, $B8, $A8, $A8, $B8, $D8, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-  db $58, $68, $98, $B8, $98, $68, $88, $98, $98, $68, $78, $98, $68, $78, $8B, $8B
-  db $8B, $B8, $98, $68, $58, $90, $B8, $90, $58, $68, $98, $00, $FF, $FF, $FF, $FF
+  db $58, $68, $98, $B0, $98, $68, $88, $98, $98, $68, $78, $90, $68, $78, $8B, $8B
+  db $8B, $B8, $98, $68, $50, $90, $B8, $90, $58, $68, $90, $00, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-  db $89, $8D, $89, $89, $89, $8D, $89, $89, $89, $8D, $89, $89, $8D, $89, $5B, $5B
-  db $5B, $89, $89, $8D, $89, $8F, $89, $8F, $8D, $8D, $89, $79, $FF, $FF, $FF, $FF
+  db $89, $8C, $89, $8A, $89, $8B, $89, $89, $89, $8D, $89, $8A, $8B, $89, $5B, $5B
+  db $5B, $89, $89, $8C, $8E, $8F, $89, $8F, $8D, $8D, $8A, $79, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
@@ -303,7 +303,7 @@ org $B300
   db $15, $15, $15, $16, $16, $17, $18, $19, $19, $1A, $1B, $1B, $1C, $1C, $1C, $1C
   db $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C, $1C
 org $B560
-  db $5F, $5F, $5F, $5F, $5F, $5F, $5F, $5F, $5F, $5F, $5F, $5F, $2E, $5F, $5F, $5F
+  db $5C, $5C, $5C, $5B, $5F, $5F, $5F, $5F, $5F, $5F, $5C, $5F, $2E, $5F, $5F, $5F
 org $B590
   db $0F, $0C, $1A, $2A, $0F, $0A, $1A, $2A, $0F, $0C, $00, $10, $0F, $0C, $01, $11, $00, $00, $00, $00
   db $0F, $0C, $1A, $2A, $0F, $0A, $1A, $2A, $0F, $0C, $00, $10, $0F, $0C, $01, $11, $00, $00, $00, $00
@@ -315,7 +315,7 @@ org $B909
 org $B901
   db $0F, $0F, $11, $30, $0F, $0F, $1B, $30
 org $B915
-  db $5E,$06,$80,$1A,$FF
+  db $62,$06,$80,$1A,$FF
 org $BB83
   db $58,$08,$80,$00
 org $BD8A

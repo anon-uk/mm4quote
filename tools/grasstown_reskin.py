@@ -309,7 +309,7 @@ def emit(screens, pals, asm_path):
     L.append("org $B500"); B.db(L, [which[i] for i in range(len(screens))])
     # Source-based enemies on broad landings/open flight lanes. Native robots,
     # subboss parts and palette events are removed; health pickups remain.
-    from grasstown_enemies import placements
+    from grasstown_enemies import placements,REGULAR_ROOMS,KULALA_ROOM
     ens = placements()
     for i in range(128):
         e = tuple(rd(a + i) for a in (0xB100, 0xB180, 0xB200, 0xB280))
@@ -321,7 +321,7 @@ def emit(screens, pals, asm_path):
     for k in range(4):
         B.db(L, pad([e[k] for e in ens]))
     L.append("org $B300"); B.db(L, [sum(1 for e in ens if e[0] < sc) for sc in range(0x30)])
-    L.append("org $B560"); B.db(L, [0x2E if rd(0xB560+i)==0x2E else 0x5F for i in range(16)])
+    L.append("org $B560"); B.db(L, [0x2E if rd(0xB560+i)==0x2E else 0x5B if i==KULALA_ROOM else 0x5C if i in REGULAR_ROOMS else 0x5F for i in range(16)])
     # every room's palette set is the same Grasstown set; no palette animation ($B5A0 bytes 0:
     # vanilla's 80 00 81 00 animated the rain and waterfalls)
     pb = []
@@ -333,7 +333,7 @@ def emit(screens, pals, asm_path):
     from grasstown_enemies import PALS as ENEMY_PALS
     L += ["org $B901"]
     B.db(L,[BACK,*ENEMY_PALS[2],BACK,*ENEMY_PALS[3]])
-    L += ["org $B915", "  db $5E,$06,$80,$1A,$FF"]
+    L += ["org $B915", "  db $62,$06,$80,$1A,$FF"]
     # Pause-menu return uses set $21, a separate first-128-tile restore entry.
     # Point it at Grasstown too; otherwise menu close restores MM4 sewer tiles.
     L += ["org $BB83", f"  db ${CHR_BANK:02X},$08,$80,$00"]

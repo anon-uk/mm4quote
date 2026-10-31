@@ -52,4 +52,8 @@ incsrc ../hack/misery.asm           ; Misery in Toad Man's slot (docs/BOSSES.md)
 
 incsrc ../hack/gen/grasstown_data.asm ; Claude's Grasstown conversion
 incsrc ../hack/grasstown.asm
+incsrc ../hack/shovel_stage_enemies.asm
+incsrc ../hack/grasstown_roster.asm
 incsrc ../hack/boss_health.asm      ; five-bit maximum 31 HP for bosses
+
+incsrc ../hack/gen/boss_arena_intro.asm

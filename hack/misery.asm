@@ -108,6 +108,7 @@ bank $56
 org $A000
 ; ======================================================================= Misery ==
 Misery_Init:
+  JSR Misery_CombatTiles
   LDA #Misery_Tick
   STA $0588,x
   LDA #Misery_Tick>>8
@@ -1034,3 +1035,42 @@ Block_Tick:
   RTS
 Misery_CodeEnd:
   warnpc $C000
+
+; Native entrance $B8 used the select poses. Restore combat-size source art
+; atomically with rendering off, before the first combat frame is displayed.
+Misery_CombatTiles:
+  TXA
+  PHA
+  JSR $C369
+  LDA $F5
+  PHA
+  LDA #$55
+  STA $F5
+  JSR $FF37
+  LDA $2002
+  LDA #$1A
+  STA $2006
+  LDA #0
+  STA $2006
+  STA $00
+  LDA #$80
+  STA $01
+  LDX #5
+  LDY #0
+.loop:
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE .loop
+  INC $01
+  DEX
+  BNE .loop
+  PLA
+  STA $F5
+  JSR $FF37
+  JSR $C373
+  PLA
+  TAX
+  RTS
+Misery_CombatTilesEnd:
+  warnpc $B800

@@ -27,4 +27,11 @@
   `tools/plains_waterfalls.py`. Approved detailed art/animation are NOT yet packed
   into the ROM. Runtime changes only fix Plains menu background restoration;
   `tools/verify_plains_scenery.py` checks that runtime separately. Enemy conversion
-  and continuous opening-to-clear traversal remain open.
+  is now implemented; continuous Plains opening-to-clear traversal remains open.
+
+- Enemy/arena update: docs/SHOVEL_STAGE_ENEMIES.md, docs/GRASSTOWN_ROSTER.md,
+  docs/BOSS_ARENA_ENTRANCES.md. Plains has four series enemies (green Blorb);
+  Grasstown now adds Mannans/Jellyfish/hanging bats/Kulala. Bank60=Plains CHR,
+  61=arena entrance sprites,62/63=Grasstown sets. New AI5C:A900 avoids the
+  physical weather entry at8800/A800. Expanded Grasstown survival route passes
+  with20HP. Misery's pre-existing15-vs14 sprite-scanline check remains failed.

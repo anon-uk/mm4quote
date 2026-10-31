@@ -27,6 +27,8 @@ else
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
   python3 -I tools/grasstown_enemies.py
   python3 -I tools/grasstown_reskin.py emit
+  python3 -I tools/shovel_stage_enemies.py
+  python3 -I tools/boss_arena_intro.py
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header
