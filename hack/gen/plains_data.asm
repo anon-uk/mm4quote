@@ -443,6 +443,8 @@ org $B590
 bank $28
 org $B92A
   db $52, $10, $80, $00
+org $BB89
+  db $52, $08, $80, $00
 
 define PLAINS_CAVE0 $03
 define PLAINS_NCAVE $02

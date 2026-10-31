@@ -322,7 +322,7 @@ Menu_Close:
   INY
   CPY #208
   BNE -
-  RTS
+  JMP Plains_MenuRestore         ; stage 2 cave uses its current background set
 
 ; $00/$01 = source, X pages -> $2007
 Menu_Copy:

@@ -1,0 +1,193 @@
+"""Plains scenery: independent ROM decode, route contract, and bounded Mesen checks.
+
+Cave transitions use a checkpoint fixture at a real ladder. This is a graphics
+regression suite, not a controller-only opening-to-clear playthrough.
+"""
+import argparse
+import hashlib
+import sys
+import re
+import tempfile
+from pathlib import Path
+import numpy as np
+from PIL import Image
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import drill_reskin as stage
+import plains_build as B
+import plains_scenery as scenery
+import plains2chr as P
+from mesen import Run
+
+ROOT = Path(__file__).resolve().parents[1]
+ROM = ROOT / 'build/mm4quote.nes'
+OUT = ROOT / 'build/plains-review'
+fails = 0
+
+
+def check(label, ok, detail=''):
+    global fails
+    print(('PASS ' if ok else 'FAIL ') + label + (f': {detail}' if detail else ''), flush=True)
+    fails += not ok
+
+
+def decode(rom, screen, cave):
+    """Read ROM tables/CHR directly, without using the stage encoder."""
+    def bank(n):
+        return rom[16 + n * 8192:16 + (n + 1) * 8192]
+    data, patterns = bank(0x51 if cave else 0x22), bank(0x52)
+    pal = np.frombuffer(data[0x1590 + 20 * cave:0x15A0 + 20 * cave], np.uint8).copy()
+    pal[::4] = pal[0]
+    colours = np.array(P.NES, np.uint8)[pal].reshape(4, 4, 3)
+    base = 4096 if cave else 0
+    tiles = []
+    for i in range(256):
+        raw = patterns[base + i * 16:base + i * 16 + 16]
+        tiles.append(np.array([[((raw[y] >> (7 - x)) & 1) |
+                                (((raw[y + 8] >> (7 - x)) & 1) << 1)
+                               for x in range(8)] for y in range(8)]))
+    image = np.zeros((256, 256, 3), np.uint8)
+    control = bytearray()
+    layout = data[0x1500 + screen]
+    for r in range(16):
+        for c in range(16):
+            block = data[0x900 + layout * 64 + (r // 2) * 8 + c // 2]
+            mt = data[0x500 + block * 4 + (r % 2) * 2 + c % 2]
+            attr = data[0x400 + mt]
+            control.append(attr & 0xFC)
+            for q in range(4):
+                tid = data[q * 256 + mt]
+                y, x = r * 16 + q // 2 * 8, c * 16 + q % 2 * 8
+                image[y:y + 8, x:x + 8] = colours[attr & 3][tiles[tid]]
+    return image, bytes(control)
+
+
+def static(rom):
+    B.COLL["B"] = 0x10
+    screens = stage.finish()
+    control = b''
+    atlas = Image.new('RGB', (6 * 256, 4 * 240), '#222222')
+    for i, s in enumerate(screens):
+        cave = s['set'] == 'cave'
+        actual, bits = decode(rom, i, cave)
+        expected = np.array(scenery.render(s['img'], s['pal'], B.PALS[s['set']]))
+        check(f'screen {i:02}: every background pixel survives ROM packing', np.array_equal(actual, expected))
+        control += bits
+        atlas.paste(Image.fromarray(actual[:240]), (i % 6 * 256, i // 6 * 240))
+    atlas.save(OUT / 'rom-atlas.png')
+    check('all 23 screens retain the previous route/control bits',
+          hashlib.sha256(control).hexdigest() == 'cf44166e6860a6bcb2657f4e391b0899db87e4952bead51b276bd91bdaab3109')
+    data = rom[16 + 0x22 * 8192:16 + 0x23 * 8192]
+    # Golden contract from the accepted pre-scenery ROM, independent of the generator.
+    routing = data[0x1100:0x1500] + data[0x1530:0x1590]
+    routing += rom[16 + 0x3E * 8192 + 0x8BB:16 + 0x3E * 8192 + 0x8C3]
+    check('enemy placements, room links, gates and checkpoints retained',
+          hashlib.sha256(routing).hexdigest() == 'bd1ca62da63a3082e9db44626d69ddc269deb0f5afb5a9bb96c51279dcc568c7')
+    check('outdoor palette is restored after the cave', data[0x1590:0x15A0] == data[0x15B8:0x15C8])
+    for name in ('out', 'cave'):
+        pats, mts, blocks, layouts, _ = B.tables(screens, name)
+        check(name + ': fits native pattern/block/layout budgets',
+              len(pats) <= 256 and len(blocks) <= 256 and len(layouts) <= 32,
+              f'{len(pats)} patterns, {len(blocks)} blocks, {len(layouts)} layouts')
+
+
+def visible_palette(raw):
+    # MM4 leaves unused $3F04/$3F08/$3F0C storage at the boot colour. Rendering
+    # colour 0 uses $3F00 for every background palette; check that colour and
+    # all twelve visible nonzero entries, as the independent decoder does.
+    if not raw:
+        return None
+    return bytes(raw[0] if i % 4 == 0 else value for i, value in enumerate(raw))
+
+
+def live(rom):
+    bg = [rom[16 + 0x52 * 8192 + off:16 + 0x52 * 8192 + off + 4096] for off in (0, 4096)]
+    palettes = [bytes(B.pal_bytes(name)[:16]) for name in ('out', 'cave')]
+    for cp in (0, 1, 2):
+        q = Run().start_stage('drill', checkpoint=cp).wait(12)
+        q.chr('bg', 0, 4095).chr('pal', 0, 15, 'nesPaletteRam').snap('arrival').read('alive', 0x30, 0xB0)
+        q.tap('start', after=80).tap('start', after=120).chr('menu', 0, 4095).chr('menu_pal', 0, 15, 'nesPaletteRam').snap('after-menu')
+        z = q.go()
+        check(f'checkpoint {cp}: live outdoor background', z.code == 0 and not z.timeout and z.chr.get('bg') == bg[0])
+        check(f'checkpoint {cp}: menu restores every background pattern', z.chr.get('menu') == bg[0])
+        check(f'checkpoint {cp}: visible background colours survive arrival and menu',
+              visible_palette(z.chr.get('pal')) == palettes[0] and visible_palette(z.chr.get('menu_pal')) == palettes[0])
+        check(f'checkpoint {cp}: Quote lands alive', z.reads.get('alive') == [0, 0x9C])
+        z.save_grid(str(OUT / f'checkpoint{cp}.png'), cols=2)
+
+    # Production checkpoints are outside. Start at screen 4's real down ladder;
+    # align its arrival-relative screen counter, then let native transition code run.
+    data = bytearray(rom)
+    for bank in (0x3E, 0x7E):
+        p = 16 + bank * 8192 + 0x8BB
+        data[p:p + 4] = bytes([4, 2, 0x43, 0])
+    with tempfile.TemporaryDirectory(prefix='plains-scenery-') as tmp:
+        path = Path(tmp) / 'entry.nes'
+        path.write_bytes(data)
+        q = Run(str(path)).start_stage('drill', checkpoint=1)
+        q.write(0x2E, 1).write(0x330, 216).write(0x378, 176)
+        q.hold(8, 'down').until(0x2B, 0x43, limit=180, what='cave entry').wait(3)
+        q.chr('bg', 0, 4095).snap('cave-transition')
+        q.wait(140).chr('pal', 0, 15, 'nesPaletteRam').tap('start', after=80).tap('start', after=100)
+        q.chr('menu', 0, 4095).chr('menu_pal', 0, 15, 'nesPaletteRam').snap('after-menu').read('alive', 0x30, 0xB0)
+        z = q.go()
+        check('native outdoor-to-cave transition loads all cave patterns',
+              z.code == 0 and not z.timeout and z.chr.get('bg') == bg[1], z.timeout)
+        check('cave menu preserves every cave pattern', z.chr.get('menu') == bg[1])
+        check('cave palette survives transition and menu',
+              visible_palette(z.chr.get('pal')) == palettes[1] and visible_palette(z.chr.get('menu_pal')) == palettes[1])
+        check('cave arrival stays alive', z.reads.get('alive', [7])[0] not in (7, 9), z.reads.get('alive'))
+        z.save_grid(str(OUT / 'cave-transition.png'), cols=2)
+
+    # Start inside the final cave screen using the real checkpoint loader. The
+    # fixture selects cave data/CHR before drawing; the climb and CHR swap are live.
+    data = bytearray(rom)
+    symbols = (ROOT / 'build/mm4quote.sym').read_text()
+    start = int(re.search(r'base \$([0-9a-f]+); Plains_StartStub:', symbols).group(1), 16)
+    for bank in (0x3E, 0x7E):
+        p = 16 + bank * 8192 + 0x8BB
+        data[p:p + 4] = bytes([9, 4, 0x43, 1])
+    for bank in (0x3F, 0x7F):
+        p = 16 + bank * 8192 + (start & 8191)
+        assert data[p:p + 2] == bytes([0xA9, 0])
+        data[p + 1] = 4
+    data[16 + 0x28 * 8192 + 0x192C] = 0x90
+    with tempfile.TemporaryDirectory(prefix='plains-scenery-') as tmp:
+        path = Path(tmp) / 'exit.nes'
+        path.write_bytes(data)
+        q = Run(str(path)).start_stage('drill', checkpoint=1).chr('cave', 0, 4095)
+        q.write(0x2E, 2).write(0x330, 216).write(0x378, 36).hold(240, 'up')
+        q.read('exit', 0x2B, 0x30, 0xB0).chr('out', 0, 4095).chr('pal', 0, 15, 'nesPaletteRam').snap('outdoor-return')
+        q.tap('start', after=80).tap('start', after=100).chr('menu', 0, 4095).chr('menu_pal', 0, 15, 'nesPaletteRam').snap('after-menu')
+        z = q.go()
+        values = z.reads.get('exit', [])
+        check('cave fixture begins with correct patterns', z.chr.get('cave') == bg[1])
+        check('native cave climb returns outdoors alive', z.code == 0 and not z.timeout and
+              len(values) == 3 and values[0] & 15 == 5 and values[1] not in (7, 9), values)
+        check('cave-to-outdoor transition restores all outdoor patterns', z.chr.get('out') == bg[0])
+        check('cave exit and menu restore the outdoor palette',
+              visible_palette(z.chr.get('pal')) == palettes[0] and visible_palette(z.chr.get('menu_pal')) == palettes[0])
+        check('menu after cave exit restores outdoor patterns', z.chr.get('menu') == bg[0])
+        z.save_grid(str(OUT / 'cave-exit.png'), cols=2)
+
+    q = Run().goto_boss('drill').wait(20).chr('bg', 0, 4095).snap('arena')
+    q.read('boss', 0x2B, 0xBF, 0x30)
+    z = q.go()
+    check('both boss gates lead to living 31-HP Shovel Knight',
+          z.code == 0 and not z.timeout and z.reads.get('boss', [0])[0] & 15 == 9 and
+          z.reads.get('boss', [0, 0])[1] & 31 == 31, z.reads.get('boss'))
+    check('arena retains the outdoor background', z.chr.get('bg') == bg[0])
+    z.save_grid(str(OUT / 'arena.png'), cols=1)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--static-only', action='store_true')
+    args = parser.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    rom = ROM.read_bytes()
+    print('ROM SHA1 ' + hashlib.sha1(rom).hexdigest(), flush=True)
+    static(rom)
+    if not args.static_only:
+        live(rom)
+    print('all passed' if not fails else f'{fails} FAILED', flush=True)
+    raise SystemExit(bool(fails))

@@ -199,6 +199,9 @@ def emit(screens, asm_path):
     L.append("org $B550"); B.db(L, pal_room)
     L.append("org $B590"); B.db(L, B.pal_bytes("out") + B.pal_bytes("cave") + B.pal_bytes("out"), 20)
     L += ["", "bank $28", "org $B92A", f"  db ${B.CHR_BANK:02X}, $10, $80, $00"]
+    # Pause-menu graphics set $22 has its own first-128-pattern restore entry.
+    # Keep its leading $FF palette sentinel at $BB88; caves restore separately.
+    L += ["org $BB89", f"  db ${B.CHR_BANK:02X}, $08, $80, $00"]
     L += ["", f"define PLAINS_CAVE0 ${first_cave:02X}", f"define PLAINS_NCAVE ${n_cave:02X}",
           f"define PLAINS_CAVEBANK ${B.CAVE_BANK:02X}", f"define PLAINS_CHRBANK ${B.CHR_BANK:02X}"]
     L += ["", f"bank ${B.CHR_BANK:02X}", "org $8000", "; background tiles: outdoor set $8000, cave set $9000"]

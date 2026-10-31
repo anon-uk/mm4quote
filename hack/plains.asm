@@ -1,5 +1,5 @@
 ; Plains of Passage: Shovel Knight's first stage as Drill Man's stage (docs/PLAINS_STAGE.md).
-; Data: hack/gen/plains_data.asm (tools/plains_build.py). The stage has two background tile
+; Data: hack/gen/plains_data.asm (tools/drill_reskin.py). The stage has two background tile
 ; sets, outdoor and cave, each with its own stage-data bank (metatiles, blocks, screens):
 ; bank $22 for outdoor rooms, {PLAINS_CAVEBANK} for the cave rooms. The shared tables
 ; (rooms, enemies, palettes, doors) are the same in both (tools/plains_post.py).
@@ -172,6 +172,46 @@ Plains_End:
   STA $0610
   LDA #$FF
   STA $18
+.rts:
+  RTS
+  warnpc $9000
+
+; The native menu reloads stage + $20, whose stage-2 descriptor restores outdoor
+; patterns. Only the cave needs an extra upload after the menu's borrowed tiles
+; have been restored. Rendering is still off; leave all sprite patterns alone.
+bank $47
+org Quote_MenuCodeEnd
+Plains_MenuRestore:
+  LDA $22
+  CMP #$02
+  BNE .rts
+  LDA $2B
+  AND #$0F
+  SEC
+  SBC #{PLAINS_CAVE0}
+  CMP #{PLAINS_NCAVE}
+  BCS .rts
+  TXA
+  PHA
+  LDA $F6
+  PHA
+  LDA #{PLAINS_CHRBANK}
+  STA $F6
+  JSR {Bank_Apply}
+  LDA $2002
+  LDA #$00
+  STA $2006
+  STA $2006
+  STA $00
+  LDA #$B0
+  STA $01
+  LDX #$08
+  JSR Menu_Copy
+  PLA
+  STA $F6
+  JSR {Bank_Apply}
+  PLA
+  TAX
 .rts:
   RTS
   warnpc $9000
