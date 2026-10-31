@@ -243,3 +243,6 @@ PASS. Rebuild without uploaded source variables reproduces SHA1
 `85be1093d76ecd5402782fe7e781359ddc84f393`. Updated ROM:
 `build/releases/mm4quote-stage-polish-2026-10-31.nes`. Earlier releases are intact.
 Divedrake behavior and full opening-to-clear coverage remain pending.
+
+Detail-pass publication: implementation committed and pushed as `2932b88`;
+the following documentation-only commit records the successful fast-forward.
