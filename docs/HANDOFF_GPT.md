@@ -1,8 +1,11 @@
 # Shared handoff for Claude and Codex
 
-**Current status: read “Active user-authorized work” below first.** Earlier
-checkpoint sections are historical; the current section supersedes their old
-preview-only, 15-sprite failure and Samus plans. Rules still apply.
+**Current status: read “Pending ROM delivery — GitHub Releases (2026-11-02)”
+below first.** The cleanup is tested and pushed, but the user has not received
+an accessible ROM download. The “Active user-authorized work” section still
+records the approved gameplay scope and seven-boss roster. Earlier checkpoints
+are historical; current sections supersede preview-only, scanline-failure and
+Samus plans. Rules still apply.
 
 Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 `docs/BOSSES.md` before touching anything. Log every action and its outcome in
@@ -321,3 +324,97 @@ Publication: implementation/tests/current handoff committed as `bfca2f8` and
 pushed to `origin/main` (fast-forward from38b4764). This following
 documentation-only commit records the successful push. Packaged ROM SHA1 stays
 `3e04271c24f45cbaedba9dffd3b765e053f153da`.
+
+
+## Pending ROM delivery — GitHub Releases (2026-11-02)
+
+### User request and actual delivery status
+
+The user could not access the `/workspace/...` ROM link. Do not repeat that path
+as a user-accessible download or claim the ROM has been delivered. The chat's
+`/codex/browser/projectless/0001-lets-continue-our-work/output` directory does not
+exist in this managed executor; its root filesystem is read-only, so it could
+not be created even with an additional filesystem grant.
+
+Dropbox was suggested but not confirmed connected. Google Drive was subsequently
+marked installed, but no Drive upload tools were exposed at the time of checking.
+No ROM was uploaded through either service. The user then explicitly requested:
+**“look can you just push it to github releases”**. GitHub Releases is the chosen
+delivery route; publishing the prepared ROM as a release asset is authorized.
+Keep the binary out of Git commits. Do not restart plugin suggestions or ask again
+for the already granted release-publication authorization.
+
+**No GitHub release or release asset has been published.** Source pushes are not
+ROM delivery. The repository is private; the connected GitHub metadata tool
+confirmed admin/push permission. Source implementation `bfca2f8` and publication
+record `b9e1dfc` were successfully pushed to `origin/main`. Later handoff-only
+commits do not change the tested ROM or its release target.
+
+### Prepared artifact and validation
+
+- Repository: `anon-uk/mm4quote`; checkout: `/workspace/mm4quote`.
+- ROM: `build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes`.
+- Sidecar: the same path with `.sha1` appended; file size: 1,048,592 bytes.
+- Required SHA1: `3e04271c24f45cbaedba9dffd3b765e053f153da` (rechecked when
+  preparing this handoff). The build output matches the packaged release.
+- Immutable release target: `b9e1dfc9663a6e1298d04479f15534eb69db6d1c`.
+- Proposed tag: `plains-enemy-cleanup-2026-11-02`; its remote Git tag was absent
+  when checked. Recheck release/tag state before creating anything on resumption.
+- Durable prepared release body:
+  `docs/releases/plains-enemy-cleanup-2026-11-02.md`.
+- Current scratch preparation also exists at `work/github-release-notes.md`
+  and `work/publish-github-release.sh`; these are untracked and must not be
+  assumed to survive a fresh checkout. Use the durable notes and command below.
+- Gameplay/tests are complete for the documented scope: all 13 native enemy
+  spawns removed; Mesen survival to the living boss with 18 HP; protected full
+  clear/reward path; live hostile audit, four actor fixtures, scenery/control
+  checks, CPU suites, vanilla checksum and core Mesen/cynes regression pass.
+  No new gameplay changes or test reruns are needed solely to upload these exact
+  bytes. If the artifact is missing, rebuild and require the same hash before
+  upload. Never report a new test run unless it actually happened.
+
+### Current blocker and next action
+
+`gh release list` and later `gh release view` both failed with
+`Post "https://api.github.com/graphql": Forbidden`. The latest retry after the
+user asked “ok how about now” still failed. The runtime status reported current,
+enforced networking, with only `tssf.gamemusic.ca` added to the package-manager
+preset hosts. `api.github.com` and `uploads.github.com` were still absent from
+the running policy. Git pushes to `github.com` work; release API/upload access
+does not. No release creation was attempted after the denied reads.
+
+The user was asked to allow `api.github.com` and `uploads.github.com` and
+apply/publish that configuration to the active environment. Do not assume a saved
+draft, an affirmative chat reply or an installed plugin changes running policy.
+Use the environment-status tool and an actual `gh release view` retry to confirm.
+Preserve the proxy; do not bypass network policy or inspect credential values.
+`gh auth status` also reported an invalid `GH_TOKEN` while API access was denied;
+that is not proof that the configured credential is missing or invalid, because
+it may be a proxy placeholder. Reassess real authentication after network access
+works. The GitHub connector can read repository metadata but currently exposes
+no release-creation or binary-upload operation.
+
+When access works, inspect the release first. If it exists, inspect its assets
+and reuse it without duplicating or overwriting unrelated assets. If absent,
+run from the repository root:
+
+```sh
+set -eu
+(cd build/releases && sha1sum -c mm4quote-plains-enemy-cleanup-2026-11-02.nes.sha1)
+gh release create plains-enemy-cleanup-2026-11-02 \
+  --repo anon-uk/mm4quote \
+  --target b9e1dfc9663a6e1298d04479f15534eb69db6d1c \
+  --title 'Plains enemy cleanup — 2026-11-02' \
+  --notes-file docs/releases/plains-enemy-cleanup-2026-11-02.md \
+  build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes \
+  build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes.sha1
+```
+
+Verify the published release and both asset names/sizes, then return the actual
+GitHub download URL to the user. Do not invent the URL or claim success before
+GitHub confirms the upload. Log the result here and in ACTIONS.md.
+
+After delivery, gameplay priorities remain Divedrake source fidelity, the approved
+seven-boss implementation, alternate routes/weapons, human difficulty and full
+fortress/game coverage. Boss-fight survival without health protection is still
+unverified. The user asked to keep using NES Workbench when needed.

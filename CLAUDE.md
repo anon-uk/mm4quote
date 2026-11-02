@@ -3,6 +3,11 @@
 **Current direction for Claude:** read the latest section of
 [docs/HANDOFF_GPT.md](docs/HANDOFF_GPT.md) before acting on historical plans below.
 
+**Immediate pending task:** deliver the tested cleanup ROM through GitHub Releases,
+as explicitly requested. Source changes are pushed; no release/asset is published.
+The user cannot access workspace file links. The latest handoff records the API
+network blocker, exact artifact/hash, durable release notes and publication command.
+
 - Fresh checkout (including cloud sessions): `tools/setup.sh` (builds `tools/bin/xkas`, installs the patched cynes emulator and, on Linux, Mesen 2 in `tools/mesen/`).
 - Build: `./build.sh` → `build/mm4quote.nes`. `tools/check.sh` confirms the vanilla build is still identical to MM4 (U).
 - Tests: `python3 -I tools/test_{movement,polarstar,exp,spritebank,save,music,weapons}.py` (CPU-level), `python3 -I tools/test_game.py` (plays the ROM in cynes, ~70 s), `python3 -I tools/test_mesen.py` (all stages in Mesen 2 + cynes/Mesen frame-for-frame cross-check, ~3 min), `python3 -I tools/verify_damage.py` (Mesen, damage on all 8 bosses, ~5 min), `python3 -I tools/verify_multihit.py` (Mesen, bullet life), `python3 -I tools/verify_fireball.py` (Mesen, ~1 min), `python3 -I tools/verify_switch.py` (Mesen, Down+A weapon switch), `python3 -I tools/verify_bossbar.py` (Mesen, ~2 min), `python3 -I tools/verify_snake.py` (Mesen, ~1 min), `python3 -I tools/verify_menu.py` (Mesen, Cave Story menu + Rush, ~2 min), `python3 -I tools/verify_missile.py` (Mesen, ~2 min), `python3 -I tools/verify_bubbler.py` (Mesen, ~2 min), `python3 -I tools/verify_blade.py` (Mesen, ~2 min), `python3 -I tools/verify_spur.py` (Mesen, ~2 min), `python3 -I tools/verify_bossmusic.py` (Mesen, the boss theme's battery-RAM copy stays intact in play, ~1 min), `python3 -I tools/verify_curly.py` (Mesen, Curly in place of Eddie, ~1 min).
