@@ -246,3 +246,73 @@ Divedrake behavior and full opening-to-clear coverage remain pending.
 
 Detail-pass publication: implementation committed and pushed as `2932b88`;
 the following documentation-only commit records the successful fast-forward.
+
+
+## Continuous Plains route audit (2026-11-02)
+
+Supersedes the earlier missing continuous-route coverage for the specific
+protected run below. Gameplay/ROM bytes are unchanged.
+
+- `python3 -I tools/verify_plains_route.py --clear` now plays all23 native
+  screens/all ten rooms from the opening, both doors, the31HP Shovel Knight
+  fight and native clear/reward path in Mesen: PASS. Only HP is held at28;
+  no post-initialization positioning, checkpoints, progress, enemy, weapon,
+  level/ammo or Booster-fuel writes. Starting Polar Star retained.
+- The old `verify_drill_reskin.py` / `drive_plains.py` entry points now invoke
+  this audit instead of the missing JSON/retired map/bank52 assumptions.
+  `--survival` disables every health write, including the common door helper.
+  `--clear` adds the fight and rewards. See PLAINS_ROUTE.md for exact scope.
+- Each test uses a unique ROM basename to isolate Mesen battery saves. Logs,
+  screenshots and hashed travel-input recordings stay under ignored build/.
+  Mesen Result now retains stderr for diagnosis; prior callers remain valid.
+- First formal run exited255 after defeating the boss, before the reward read.
+  It was not a pass and had no captured stderr. A subsequent complete protected
+  run passed. No gameplay fix or known cause of that earlier exit is claimed.
+- Vanilla checksum still matches MM4(U). Patched SHA1 remains
+  85be1093d76ecd5402782fe7e781359ddc84f393.
+- Divedrake source fidelity, human difficulty, alternate weapons/routes and
+  fortress/full-game coverage remain open. No Divedrake AI change was made.
+  The web reader can now read its wiki page (secondary lead); no requested
+  gameplay video was viewed. Seven-boss implementation remains pending.
+
+
+## Native enemy cleanup and release (2026-11-02)
+
+User explicitly requested removing leftover Mega Man enemies from Shovel Knight's
+stage, providing the ROM and pushing changes. This section supersedes the old
+claim that the earlier conversion had removed every native attacker.
+
+- Fixed the pickup whitelist: map5C/6B/72 were hostile objects8E/A1/B0, not
+  pickups. Removed13 native spawns (five cave, five outdoor, three ladder-room).
+  Real C1 pickups56/5A/7C and B8 entrance trigger79 stay at exact original
+  coordinates. Four converted Shovel Knight species, terrain and routes stay.
+- Spawn arrays and all48 per-screen indices now regenerate even without the
+  untracked source-art ZIP. Existing committed CHR/poses are retained. All ten
+  room banks receive identical cleaned spawn tables via the normal postprocessor.
+  Independent ROM tests classify retained native objects by their actual spawn
+  type, compare genuine pickups/trigger with vanilla, and check every room copy.
+- Clean-source rebuild reproduces SHA1
+  `3e04271c24f45cbaedba9dffd3b765e053f153da`. Packaged exactly those bytes as
+  `build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes` plus SHA1 sidecar.
+  ROMs and uploaded source assets remain excluded from Git.
+- Final continuous Mesen `--survival` PASS: all23 screens/ten rooms and both
+  doors, zero unconverted live attackers, living31HP Shovel Knight, Quote18HP.
+  No health, positioning, progress, enemy-state, weapon/level/ammo or fuel writes
+  after initialization. Starting Polar Star retained. The controller uses actual
+  cave Booster fuel and explicit ladder-room platform landings.
+- Final protected `verify_drill_reskin.py --clear` PASS: same route/hostile
+  audit, actual2639-frame starting-Polar-Star fight and native clear/Whimsical
+  Star reward `[117,2]`. Only HP held at28. Boss-fight survival remains open.
+- All four actor/CHR/state fixtures and real Polar Star enemy death PASS;
+  independent spawn/pickup/room-copy checks, all23 scenery/control checks,
+  spritebank/rewards/save/music/weapons/Shovel CPU suites and vanilla checksum
+  PASS. Core all-stage/cross-emulator regression PASS: all eight vanilla and patched
+  stage startups land at28HP;85-frame walking/jumping/firing cross-check matches.
+- Earlier silent Mesen255 exits were its own100-second default test-runner
+  deadline, verified against upstream2.1.1 CommandLineHelper/TestRunner source.
+  Python's timeout did not extend it. Run.go now passes --timeout from its
+  caller budget, with5 seconds for shutdown, and retains stderr. No gameplay
+  fix was involved. Details and source links: PLAINS_ROUTE.md.
+- Divedrake's source-faithful behavior, alternate routes/weapons, human
+  difficulty, new seven-boss implementation and fortress/full-game coverage
+  remain pending. No Divedrake AI change was made.

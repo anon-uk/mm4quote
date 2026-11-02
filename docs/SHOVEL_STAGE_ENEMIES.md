@@ -3,7 +3,11 @@
 The user's supplied enemy sheets now produce Beeto, **green Blorb** (the green
 row only), Divedrake, and Boneclang in the ROM. Uploaded PNGs/ZIPs stay out of Git.
 The native 23-screen Drill route, checkpoints, pickups, hazards and boss trigger
-remain. All native stage attackers are removed.
+remain. The 2026-11-02 cleanup removes the13 native attackers that were accidentally
+retained by the earlier pickup whitelist (map5C/6B/72, runtime8E/A1/B0). Only
+true C1 pickups56/5A/7C and the B8 boss-entrance trigger79 remain from MM4's
+spawn list. Static ROM decoding checks every runtime room bank; the continuous
+route also audits live hostile types.
 
 | Actor | NES behavior | HP |
 |---|---|---:|
@@ -19,12 +23,14 @@ review is blocked by HTTP proxy 403 for YouTube/Fandom; see the handoff.
 
 These are purpose-written NES adaptations. Timings, speeds, detection ranges and
 HP are tuning choices; the sprite sheets alone do not establish original-game
-AI timings. A continuous opening-to-clear Plains run and human difficulty review
-remain open. The tests document their checkpoint/actor fixtures.
+AI timings. A continuous protected opening-to-clear Plains run now passes in Mesen
+(`tools/verify_plains_route.py --clear`); see PLAINS_ROUTE.md for survival coverage.
+Human difficulty review remains open. The tests document their checkpoint/actor fixtures.
 
 Rebuild with `./build.sh`. Regenerate art with
 `SHOVEL_ENEMY_ZIP=/path/to/sprites.zip ./build.sh`; without that variable the
-committed `hack/gen/shovel_enemies.asm` is retained. `shovel_enemy_sprites.py`
+committed CHR/pose data in `hack/gen/shovel_enemies.asm` is retained, while
+placement arrays and all spawn indices always regenerate without the ZIP. `shovel_enemy_sprites.py`
 exports the complete converted frames and a review sheet under `build/`.
 `shovel_stage_enemies.py` selects frames that fit: 75 outdoor and 81 cave patterns,
 inside the 96-pattern enemy region. Black outlines remain opaque. Blue/fire Blorb

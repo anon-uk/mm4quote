@@ -19,7 +19,7 @@
 - Booster/route audit: `python3 -I tools/verify_booster.py` (Mesen, controller-only Cossack 2 opening ascent and fuel/direction checks). See `docs/PHASE10.md` for the tested route and explicit remaining coverage. Stage initialization is a fixture; full fortress traversal is still open.
 - Cossack 2 continuation: `python3 -I tools/verify_cossack2.py` (Mesen; stage/boss-progress fixture before initialization, then controller-only Blade/Booster route to X $02F3). Full stage and later Balrog section remain unverified; see PHASE10.
 - Shovel Knight integration: `hack/shovel.asm`, object $7E now bank $4D, entry $A000; approved art streams via $4E/$4F, safe cache $60A7-$60AF; shovel tip4/body8. Tests: `tools/test_shovel.py`, `tools/verify_shovel.py` (Mesen). Per-object state only; see docs/SHOVEL_KNIGHT.md for pending name/portraits/music and test-fixture limits.
-- Drill Man's stage (Claude, 2026-10-30): the user chose a reskin of MM4's own stage 2 in Plains art (`tools/drill_reskin.py`, run by build.sh; `tools/plains_build.py` is now a helper library). Strike the Earth! is its music (`tools/strike_the_earth.py`, bank $53, docs/MUSIC.md). Full start-to-finish traversal is NOT verified yet (`tools/verify_drill_reskin.py` needs a recorded route).
+- Drill Man's stage (Claude, 2026-10-30): the user chose a reskin of MM4's own stage 2 in Plains art (`tools/drill_reskin.py`, run by build.sh; `tools/plains_build.py` is now a helper library). Strike the Earth! is its music (`tools/strike_the_earth.py`, bank $53, docs/MUSIC.md). Continuous protected opening-to-clear now passes in Mesen (`tools/verify_plains_route.py --clear`); the unprotected route also reaches Shovel Knight with18HP. See docs/PLAINS_ROUTE.md for fixtures and coverage.
 - **Handoff for GPT/Codex: read `docs/HANDOFF_GPT.md` first (strict rules).** Project overview and process: `docs/PROCESS.md`. Misery (Toad's slot): `hack/misery.asm`, `tools/misery2chr.py`, `tools/verify_misery.py` (Mesen); design and MM4 adaptations in `docs/BOSSES.md`.
 - Four bosses (user, 2026-10-30): Shovel Knight (Drill's slot), Misery (Toad's), Mario (Pharaoh's), Samus (Skull's); Bright/Ring/Dust/Dive are cut: always counted as beaten ($A9 |= $71), blanked and unselectable on the stage select, rewards moved two per boss (hack/rewards.asm). `hack/stage_select.asm`: portraits/names/intro names/credits for all four (`tools/stage_select.py`: SHOVEL_PORTRAIT, SMB3_DIR = captainsouthbird/smb3 checkout, METROID_SRC = the user's Metroid source folder; Misery from CSE2 Face.pbm), Shovel Knight's boss-intro pose (`tools/shovel_intro.py`, object type $DF -> bank $53, tiles bank $54). Test harness: `start_stage("bright")` etc. still work via the CUT fixture (Drill's slot + $22). Source art/NSF are not committed: SHOVEL_SHEET / SHOVEL_PORTRAIT / SHOVEL_POSE / SHOVEL_NSF regenerate, otherwise the committed gen files are used.
 
@@ -29,7 +29,7 @@
   $64-$6D and CHR $6E-$72 (`tools/plains_runtime_art.py`). Clouds/grass/ladders/
   hazards/gates are exact; excess soil/forest patterns are merged as documented
   in docs/PLAINS_SCENERY.md. Waterfalls animate through four NMI-queued patterns.
-  Legacy $51/$52 backgrounds reclaimed. Continuous Plains opening-to-clear remains open.
+  Legacy $51/$52 backgrounds reclaimed. Continuous protected opening-to-clear now passes; see docs/PLAINS_ROUTE.md for exact coverage.
 
 - Enemy/arena update: docs/SHOVEL_STAGE_ENEMIES.md, docs/GRASSTOWN_ROSTER.md,
   docs/BOSS_ARENA_ENTRANCES.md. Plains has four series enemies (green Blorb);
@@ -48,3 +48,11 @@
   planned, not implemented. Reference: cyneprepou4uk/NES-Games-Disassembly.
   Boneclang approach/slash functionality is corrected; Divedrake's source-based
   rewrite remains blocked on reference review (YouTube/Fandom proxy403).
+
+- **Native Plains enemy cleanup (2026-11-02):** removed13 hostile map5C/6B/72
+  spawns accidentally preserved as pickups. Only real C1 pickups56/5A/7C and
+  boss-entrance trigger79 remain native. Spawn arrays/indices always regenerate
+  without the source ZIP; committed art remains intact. Release SHA1
+  3e04271c24f45cbaedba9dffd3b765e053f153da. Protected opening-to-clear and
+  unprotected opening-to-living-boss (18HP) pass in Mesen. The helper now passes
+  Mesen its explicit timeout instead of inheriting the100-second default.
