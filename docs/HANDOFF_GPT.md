@@ -316,3 +316,8 @@ claim that the earlier conversion had removed every native attacker.
 - Divedrake's source-faithful behavior, alternate routes/weapons, human
   difficulty, new seven-boss implementation and fortress/full-game coverage
   remain pending. No Divedrake AI change was made.
+
+Publication: implementation/tests/current handoff committed as `bfca2f8` and
+pushed to `origin/main` (fast-forward from38b4764). This following
+documentation-only commit records the successful push. Packaged ROM SHA1 stays
+`3e04271c24f45cbaedba9dffd3b765e053f153da`.
