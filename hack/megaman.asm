@@ -27,18 +27,58 @@ Mega_DataBank:
   warnpc $C4D7
 org $C8E3
   db 8,4,0,1,16,8,0,1
+; Render the requested screen's metatiles, including the first column of the
+; next room which MM4 queues before advancing $2B. Collision probes retain
+; the ordinary current-room mapper above.
+org $D2D4
+  JSR Mega_RenderBank
 bank $3F
 org $FF4E
   JSR Mega_DataBank
   NOP
 
+; Unused sprite-bank entries D0-D2 and E0-FF. Ordinary AI types stop at CF;
+; the existing DE/DF intro sprite entries at E0D8/E0D9 are preserved.
+org $E0CA
+Mega_RenderNative:
+  JMP $FF37
+org $E0DA
+Mega_RenderBank:
+  LDA $22
+  CMP #7
+  BNE Mega_RenderNative
+  TYA
+  CPY #17
+  BNE +
+  LDA #18                     ; single-screen corridor16, arena17
++
+  LSR
+  CLC
+  ADC #$73
+  STA $F4
+  PHA
+  LDA #7
+  STA $8000
+  PLA
+  STA $8001
+  RTS
+  warnpc $E0FB
+
 ; Isolated entry from the established bank50 transition trampoline.
 bank $50
 org $8500
 Mega_LoadFar:
+  LDA $F6
+  PHA
+  LDA #$27                    ; Quote_BankY lives in the shared $A000 helper tail
+  STA $F6                     ; initial graphics still has bank $30 mapped here
+  JSR $FF37
   LDA #0
   LDY #$7D
-  JMP Quote_BankY              ; fixed-bank trampoline restores50 before return
+  JSR Quote_BankY             ; restores bank $50 before returning
+  PLA
+  STA $F6
+  JMP $FF37
 Mega_Horizontal:
   JSR $FF37
   JSR $CEE1
@@ -61,8 +101,13 @@ Mega_Horizontal:
 bank $7D
 org $8000
 Mega_LoadScene:
+  TXA
+  PHA                         ; Quote_BankY's caller keeps its object index
   LDA $F6
   PHA
+  LDA $FF
+  AND #$FE                    ; sequential PPU writes, like native DA05
+  STA $2000
   LDA $2B
   AND #15
   CMP #10
@@ -92,6 +137,12 @@ Mega_LoadScene:
   STA $04
   INY
   LDA ($02),y
+  PHA
+  AND #$20                    ; native descriptors address a 16 KB bank pair
+  BEQ +
+  INC $F6                     ; $A000 source belongs to the second 8 KB bank
++
+  PLA
   AND #$1F
   ORA #$A0
   STA $01
@@ -110,10 +161,28 @@ Mega_LoadScene:
   LDA ($00),y
   STA $2007
   INY
+  CPY #16
   BNE .copy
+  LDA $00
+  CLC
+  ADC #16
+  STA $00
+  BCC +
   INC $01
++
   DEC $04
-  BNE .copy
+  BEQ .copied
+  LDA $01
+  CMP #$C0
+  BNE .tile
+  LDA #$A0
+  STA $01
+  INC $F6
+  JSR $FF37
+.tile:
+  LDY #0
+  JMP .copy
+.copied:
   LDY $07
   JMP .next
 .done:
@@ -121,7 +190,10 @@ Mega_LoadScene:
   STA $18
   PLA
   STA $F6
-  JMP $FF37
+  JSR $FF37
+  PLA
+  TAX
+  RTS
   warnpc $8580
 
 ; Native Skull map/boss identity remains71, including defeat/rewards/refights.

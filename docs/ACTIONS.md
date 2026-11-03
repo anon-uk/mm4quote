@@ -1547,3 +1547,74 @@ Not started:
   Mesen Misery regression PASS on the pre-trampoline-correction build; the broader
   regression batch was stopped after the checkpoint push and is not claimed complete.
   Latest source trampoline correction still needs reassembly/runtime verification.
+
+
+## Local macOS playable-preview work (2026-11-03)
+
+- User selected wip/megaman-medley-running-sky at594bd9d. Git authentication is
+  unavailable locally; retrieved the required source and reference files through
+  the connected GitHub plugin. This directory is a partial source snapshot, not
+  a Git checkout. No commits, pushes, main-branch merge or environment publication.
+- User deferred Running Sky work and requested a functional stage/boss preview.
+  Existing music data is unchanged. Original NSF and supplied WAV remain outside
+  the source tree.
+- Fixed Mega_LoadFar mapping: Quote_BankY lives in bank27's helper tail, not a
+  fixed bank; initial graphics still had bank30 mapped. It now explicitly maps
+  and restores that helper bank. Fixed 16KB native source-pair addressing and
+  normalized graphics transfer lengths (initial pages versus overlay tiles).
+  CPU checks compare all ten scenes with original descriptors, accounting for
+  the existing Quote/common-HUD pages; caller CPU banks restore correctly.
+- Disabled native Skull enemy/boss overlays in the corridor/arena so they cannot
+  overwrite Mega Man's dedicated CHR. Preserved native armour versus face palette
+  attributes; user reported the blue face and the corrected skin palette was
+  directly observed in Mesen.
+- Room pans carry Quote about64px before normal collision resumes. Expanded the
+  joining landing areas and added source-tile stairs before high Toad/Dive entry
+  platforms, and matched Skull's exit to the192px corridor floor. Original
+  interior layouts and native enemy records remain. Pharaoh's isolated sand
+  retains its art but supports Quote: native sinking needs logical stage3.
+- Fixed rendering of the first incoming column before2B advances, using the
+  requested screen. The small fixed helper occupies unused sprite-bank entries
+  D0-D2/E0-FF; DE/DF intro entries and live E0FA code remain intact. Ordinary AI
+  dispatch ends atCF. Added CPU loader/seam/skin regressions and a portable Mesen
+  verification script with explicit fixture documentation.
+- Pre-final loader-preservation build: SHA1 a346100c99853c1f0eabc3b46665a178f5982a89.
+  Mesen continuous opening-to-boss run reaches full31HP Mega Man at route frame5249
+  with no position, room or enemy-state writes. Player HP is protected each frame,
+  so this establishes route functionality, not natural-difficulty survival.
+  Earlier unprotected automated attempts died; no survival pass is claimed.
+  Menu open/close restores exact background CHR. CPU save/weapons/Shovel and new
+  medley checks pass. Vanilla SHA1 remains2ae9a049dafc8c7577584b4b9256f7ef8932b29c.
+- Boss testing uses Lv3 Polar Star and explicit health protection, real firing,
+  collisions and damage: boss reaches zero HP, uses native death/reward sequence,
+  sets Skull progress in the live/save masks, and grants Arms Barrier. A final
+  repeat on the packaged ROM is pending below. Fight is still a prototype; all
+  eight Robot Master attacks/art and Mega Man select/intro presentation are not
+  finished. Full game/fortress and all-weapon boss clears are not established.
+- Final review additionally preserves X across Mega_LoadScene, honoring the
+  existing Quote_BankY object-index contract. CPU tests use a different nonzero
+  index for each scene. Final preview SHA1 is
+  9ceb302bd8d06ad0ce36e43060ef609208c6bc4a. Final Mesen route/reward/state reload
+  checks are recorded after they complete.
+- Final exact-ROM Mesen verification PASS: continuous route reaches the boss at
+  frame5249; real Polar Star clear updates live/save progress toF1 and grants the
+  barrier; all three checkpoints and all three menu restores pass. Existing Toad
+  and Drill startup smoke checks also pass. Exported separate stage/boss Mesen
+  states and reloaded both against the delivered ROM with28HP and invulnerability
+  counter0. Boss state has Lv3 Polar Star; stage state has starting levels.
+  Distributed preview has normal damage and no automated health protection.
+  Final SHA1 9ceb302bd8d06ad0ce36e43060ef609208c6bc4a. Local ZIP includes source
+  patch and validation notes; no Git commit or push.
+
+### 2026-11-03 - user-requested GitHub checkpoint
+- Publish the six preview source/generator/test/documentation changes on
+  wip/megaman-medley-running-sky, preserving all other remote tree entries.
+  ROMs, save states, rendered audio and local investigation scripts are excluded.
+- Re-ran tools/test_megaman.py: all fifteen checks pass. Prior exact-ROM Mesen
+  evidence and health-protected fixture limitations are recorded above.
+- User reports glitches in transitions, scenery/enemy graphics, and movement/
+  collisions. Investigation has found suspect HUD/weapon tile restoration and
+  confirmed the boss still uses simplified movement and attacks. These issues
+  and a vanilla-style boss rewrite remain unresolved in this checkpoint.
+- Music remains deferred. This checkpoint does not claim finished stage polish
+  or faithful base-game boss behavior.
