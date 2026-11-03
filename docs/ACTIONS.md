@@ -1542,3 +1542,8 @@ Not started:
   Fetched remote main75b67ad; its newer Plains cleanup/route work is not overwritten.
   Unrelated regenerated Grasstown/Plains art changes were discarded after saving
   local patch copies under/tmp. No environment publication or binary upload.
+- WIP checkpoint committed as0f10f4e and pushed successfully to
+  origin/wip/megaman-medley-running-sky. Remote main75b67ad is unchanged.
+  Mesen Misery regression PASS on the pre-trampoline-correction build; the broader
+  regression batch was stopped after the checkpoint push and is not claimed complete.
+  Latest source trampoline correction still needs reassembly/runtime verification.
