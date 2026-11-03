@@ -113,6 +113,11 @@ org $8000
   BEQ Plains_Horizontal
   JMP Plains_LoadRoomCHR
 Plains_Horizontal:
+  LDA $22
+  CMP #7
+  BNE +
+  JMP Mega_Horizontal
++
   JSR {Room_Pal}
   LDA $22
   CMP #2
@@ -139,6 +144,20 @@ Plains_Horizontal:
   RTS
 Plains_Start:
   LDA $22
+  CMP #7
+  BNE +
+  LDA $1F
+  BEQ .megaSet
+  CMP #1
+  BEQ .megaMid
+  LDA #8
+  BNE .megaSet
+.megaMid:
+  LDA #4
+.megaSet:
+  STA $2B
++
+  LDA $22
   CMP #2
   BNE .native
   LDA $1F
@@ -156,6 +175,11 @@ Plains_Start:
 .native:
   JMP {Stage_Init2}
 Plains_InitialGfx:
+  LDA $22
+  CMP #7
+  BNE +
+  JMP Mega_LoadFar
++
   LDX $22
   JSR $DA05
   LDA $22
@@ -185,6 +209,11 @@ Plains_Trans:
 .rts:
   RTS
 Plains_LoadRoomCHR:
+  LDA $22
+  CMP #7
+  BNE +
+  JMP Mega_LoadFar
++
   LDA #0
   STA $60B0
   STA $60B1

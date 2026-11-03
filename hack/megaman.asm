@@ -1,0 +1,508 @@
+; Mega Man, logical Skull slot7. Medley room banks73..7C, engine/AI7D,
+; boss tiles/metadata51, Running Sky52. SRAM60B3 only: music bank selector.
+incsrc ../hack/gen/megaman_stage.asm
+incsrc ../hack/gen/music_running_sky.asm
+
+; Add a stage7 case ahead of the existing Plains bank mapper. These30 bytes
+; replace unreferenced vanilla inline-dispatch bytes, not live movement code.
+bank $3E
+org $C4B8
+Mega_DataBank:
+  LDA $F6
+  CMP #$27
+  BNE .native
+  LDA $22
+  CMP #7
+  BNE .native
+  LDA $2B
+  AND #15
+  CMP #10
+  BCS .native
+  CLC
+  ADC #$73
+  STA $F4
+  RTS
+.native:
+  JMP Plains_DataBank
+  warnpc $C4D7
+org $C8E3
+  db 8,4,0,1,16,8,0,1
+bank $3F
+org $FF4E
+  JSR Mega_DataBank
+  NOP
+
+; Isolated entry from the established bank50 transition trampoline.
+bank $50
+org $8500
+Mega_LoadFar:
+  LDA #0
+  LDY #$7D
+  JMP Quote_BankY              ; fixed-bank trampoline restores50 before return
+Mega_Horizontal:
+  JSR $FF37
+  JSR $CEE1
+  JSR $C369
+  JSR Mega_LoadFar
+  LDX #15
+  LDA #15
+-
+  STA $0600,x
+  DEX
+  BPL -
+  STA $0610
+  LDA #$FF
+  STA $18
+  LDA #1
+  STA $60B2
+  JMP $C373
+  warnpc $8800
+
+bank $7D
+org $8000
+Mega_LoadScene:
+  LDA $F6
+  PHA
+  LDA $2B
+  AND #15
+  CMP #10
+  BCC +
+  LDA #0
++
+  TAX
+  LDA Mega_SceneLo,x
+  STA $02
+  LDA Mega_SceneHi,x
+  STA $03
+  LDY #0
+.pal:
+  LDA ($02),y
+  STA $0618,y
+  STA $0638,y
+  INY
+  CPY #8
+  BNE .pal
+.next:
+  LDA ($02),y
+  CMP #$FF
+  BEQ .done
+  STA $F6
+  INY
+  LDA ($02),y
+  STA $04
+  INY
+  LDA ($02),y
+  AND #$1F
+  ORA #$A0
+  STA $01
+  INY
+  LDA $2002
+  LDA ($02),y
+  STA $2006
+  LDA #0
+  STA $2006
+  STA $00
+  INY
+  STY $07
+  JSR $FF37
+  LDY #0
+.copy:
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE .copy
+  INC $01
+  DEC $04
+  BNE .copy
+  LDY $07
+  JMP .next
+.done:
+  LDA #$FF
+  STA $18
+  PLA
+  STA $F6
+  JMP $FF37
+  warnpc $8580
+
+; Native Skull map/boss identity remains71, including defeat/rewards/refights.
+bank $3A
+org $8624
+  db $7D
+org $86F4
+  db Mega_Init
+org $87C4
+  db Mega_Init>>8
+org $8484
+  db 4
+bank $49
+org $9E71
+  db 4
+bank $3F
+org $E06B
+  db $51
+
+; Dedicated formerly-unused regular actorCF for enemy buster and weapon shots.
+; Types used by Misery and stage enemies are deliberately left untouched.
+bank $3A
+org $8682
+  db $7D
+org $8752
+  db Mega_ShotInit
+org $8822
+  db Mega_ShotInit>>8
+org $84E2
+  db 3
+org $85B2
+  db 0
+bank $49
+org $9ECF
+  db 3
+bank $20
+org $B7CF
+  db 0
+bank $3F
+org $E0C9
+  db $51
+
+bank $7D
+org $8800
+  JMP Mega_LoadScene
+org $A900
+Mega_Init:
+  LDA #Mega_Tick
+  STA $0588,x
+  LDA #Mega_Tick>>8
+  STA $05A0,x
+  LDA $0378,x
+  STA $04B0,x                  ; original arena floor/root
+  LDA #0
+  STA $0480,x
+  STA $04C8,x                  ; attack index0 buster,1..8 Robot Master weapons
+  STA $04F8,x
+  STA $04E0,x
+  LDA #60
+  STA $0468,x
+  LDA #$C1
+  STA $0408,x
+  LDA #1
+  JMP $F446
+Mega_Tick:
+  LDA $04F8,x
+  BNE .active
+  LDA $BF
+  AND #31
+  CMP #31
+  BEQ +
+  RTS
++
+  INC $04F8,x
+.active:
+  JSR $F4DC
+  JSR $F4F6
+  LDA $0480,x
+  BEQ Mega_Run
+  CMP #1
+  BNE +
+  JMP Mega_Tell
++
+  CMP #2
+  BNE +
+  JMP Mega_Attack
++
+  JMP Mega_Recover
+Mega_Run:
+  LDA #$C1
+  STA $0408,x
+  LDA #2
+  JSR $F446
+  LDA #1
+  STA $03C0,x
+  LDA #$40
+  STA $03A8,x
+  JSR Mega_MoveX
+  DEC $0468,x
+  BEQ .tell
+  RTS
+.tell:
+  LDA #1
+  STA $0480,x
+  LDA #36
+  STA $0468,x
+  LDA #4
+  JMP $F446
+Mega_Tell:
+  LDA #$C1
+  STA $0408,x
+  ; Skull Barrier is visible/solid during its active phase only, never its tell.
+  DEC $0468,x
+  BEQ .attack
+  RTS
+.attack:
+  LDA #2
+  STA $0480,x
+  LDA #72
+  STA $0468,x
+  LDA #0
+  STA $04E0,x
+  LDA $04C8,x
+  CMP #3
+  BEQ .jump
+  CMP #7
+  BNE .ready
+.jump:
+  LDA #3
+  JSR $F446
+  LDA #$00
+  STA $03D8,x
+  LDA #5
+  STA $03F0,x
+.ready:
+  RTS
+Mega_Attack:
+  LDA $04C8,x
+  CMP #8
+  BNE .shoot
+  LDA #$81                    ; short, advertised Skull Barrier immunity
+  STA $0408,x
+  JMP .advance
+.shoot:
+  CMP #3
+  BEQ .jump
+  CMP #7
+  BNE .fire
+.jump:
+  JSR Mega_Jump
+.fire:
+  LDA $0468,x
+  CMP #72
+  BEQ .spawn
+  CMP #48
+  BEQ .spawn
+  CMP #24
+  BNE .advance
+  LDA $04C8,x
+  BEQ .charged
+  CMP #4
+  BNE .spawn
+  JMP .advance                 ; Pharaoh charges one larger shot after two small ones
+.charged:
+  LDA #1
+  STA $04E0,x
+.spawn:
+  JSR Mega_Spawn
+.advance:
+  DEC $0468,x
+  BEQ .recover
+  RTS
+.recover:
+  LDA #$C1
+  STA $0408,x
+  LDA #3
+  STA $0480,x
+  LDA #42
+  STA $0468,x
+  LDA #1
+  JSR $F446
+  LDA $04B0,x
+  STA $0378,x
+  RTS
+Mega_Recover:
+  DEC $0468,x
+  BEQ .next
+  RTS
+.next:
+  INC $04C8,x
+  LDA $04C8,x
+  CMP #9
+  BCC +
+  LDA #0
+  STA $04C8,x
++
+  LDA #0
+  STA $0480,x
+  LDA #54
+  STA $0468,x
+  RTS
+Mega_MoveX:
+  LDA $0420,x
+  AND #1
+  BEQ .left
+  LDA $0330,x
+  CLC
+  ADC #1
+  CMP #232
+  BCC .set
+  LDA #232
+  BNE .set
+.left:
+  LDA $0330,x
+  SEC
+  SBC #1
+  CMP #24
+  BCS .set
+  LDA #24
+.set:
+  STA $0330,x
+  RTS
+Mega_Jump:
+  LDA $0360,x
+  SEC
+  SBC $03D8,x
+  STA $0360,x
+  LDA $0378,x
+  SBC $03F0,x
+  STA $0378,x
+  LDA $03D8,x
+  SEC
+  SBC #$30
+  STA $03D8,x
+  LDA $03F0,x
+  SBC #0
+  STA $03F0,x
+  BPL .done
+  LDA $0378,x
+  CMP $04B0,x
+  BCC .done
+  LDA $04B0,x
+  STA $0378,x
+  LDA #0
+  STA $03F0,x
+  STA $03D8,x
+.done:
+  RTS
+Mega_Spawn:
+  JSR $FB6C
+  BCS .done
+  LDA #10
+  JSR $F452
+  LDA #$CF
+  STA $0300,y
+  LDA #$90
+  STA $0528,y
+  LDA #$81
+  STA $0408,y
+  LDA $04C8,x
+  STA $0510,y
+  LDA $04E0,x
+  STA $04E0,y
+  LDA $0420,x
+  STA $0420,y
+  LDA $0378,x
+  SEC
+  SBC #6
+  STA $0378,y
+  LDA #120
+  STA $0468,y
+.done:
+  RTS
+Mega_ShotInit:
+  LDA #Mega_ShotTick
+  STA $0588,x
+  LDA #Mega_ShotTick>>8
+  STA $05A0,x
+  LDA #0
+  STA $0480,x
+  STA $04C8,x
+  LDA #10
+  JMP $F446
+Mega_ShotTick:
+  DEC $0468,x
+  BNE +
+  JMP $DC00
++
+  LDA $0510,x
+  CMP #1
+  BEQ .bright
+  CMP #2
+  BEQ .rain
+  CMP #5
+  BEQ .ring
+  CMP #6
+  BEQ .dust
+  CMP #7
+  BEQ .dive
+  JMP .straight
+.bright:
+  ; Flash Stopper adaptation: a slow expanding shot, not an unavoidable full
+  ; screen freeze of Quote. Collision/hurt remains the normal engine contract.
+  LDA #11
+  JSR $F446
+  JMP .straight
+.rain:
+  LDA #11
+  JSR $F446
+  LDA $0480,x
+  BNE .fall
+  LDA $0330
+  STA $0330,x
+  LDA $0348
+  STA $0348,x
+  LDA #64
+  STA $0378,x
+  INC $0480,x
+.fall:
+  LDA $0378,x
+  CLC
+  ADC #3
+  STA $0378,x
+  CMP #216
+  BCC .done
+  JMP $DC00
+.ring:
+  LDA $0468,x
+  CMP #85
+  BNE .straight
+  LDA $0420,x
+  EOR #1
+  STA $0420,x
+  JMP .straight
+.dust:
+  LDA #12
+  JSR $F446
+  LDA $0468,x
+  CMP #90
+  BNE .straight
+  ; Scrap burst becomes two perpendicular fragments at the impact point.
+  LDA #1
+  STA $04C8,x
+  JMP .straight
+.dive:
+  LDA $0468,x
+  AND #7
+  BNE .straight
+  JSR $F4DC
+  JSR $F4F6
+  LDA $0378,x
+  CMP $0378
+  BEQ .straight
+  BCC .down
+  DEC $0378,x
+  JMP .straight
+.down:
+  INC $0378,x
+.straight:
+  LDA $0420,x
+  AND #1
+  BEQ .left
+  LDA $0330,x
+  CLC
+  ADC #3
+  STA $0330,x
+  BCS .kill
+  JMP .vertical
+.left:
+  LDA $0330,x
+  SEC
+  SBC #3
+  STA $0330,x
+  BCC .kill
+.vertical:
+  LDA $04C8,x
+  BEQ .done
+  INC $0378,x
+.done:
+  RTS
+.kill:
+  JMP $DC00
+Mega_CodeEnd:
+  warnpc $B580

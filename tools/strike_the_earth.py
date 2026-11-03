@@ -102,7 +102,7 @@ def encode_channel(kind, setup, ev, styles, intro=INTRO, loop=LOOP):
     ends = {e[0] + e[1] for e in ev}
     starts_ = {e[0] for e in ev}
     crossing = lambda t: any(e[0] < t < e[0] + e[1] for e in ev)
-    cuts = [t for t in range(0, end + 1, BAR) if t in (0, intro * STEP, end) or not crossing(t)]
+    cuts = sorted(set([0, intro * STEP, end] + [t for t in range(0, end + 1, BAR) if not crossing(t)]))
     units = list(zip(cuts, cuts[1:]))
     def enc(a, b, ch):
         music.encode_events(ch, ev, a, b, styles)

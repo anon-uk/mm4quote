@@ -6,6 +6,11 @@ org $8800
   JMP Plains_WaterTick
 Plains_WaterTick:
   LDA $22
+  CMP #7
+  BNE +
+  JMP Plains_RestoreHorizontalPalette
++
+  LDA $22
   CMP #2
   BNE .early
   JSR Plains_RestoreHorizontalPalette

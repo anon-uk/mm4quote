@@ -34,6 +34,13 @@ Ste_Read:
   PLA
   RTS
 .ext:
+  PHA
+  LDA $60B3
+  BEQ +
+  PLA
+  JMP Running_Read
++
+  PLA
   CMP #$F0
   BCS .grass
   SEC                           ; $E000-$FFFF in bank {STE_BANK}
@@ -72,6 +79,52 @@ Ste_Read:
   LDA #$50
   CLC
   ADC $C2
+  STA $C2
+  PLA
+  RTS
+  warnpc $9B98
+
+; Song initialization selects the expansion bank by header identity, independent
+; of stage number. Boss/theme/game-over/SFX therefore cannot inherit the bank.
+bank $1E
+org $816F
+  JSR Running_Init
+  NOP
+org $9A00
+Running_Init:
+  LDX #0
+  LDA $C2
+  CMP #{RUNNING_HEADER_HI}
+  BNE .store
+  LDA $C1
+  CMP #{RUNNING_HEADER_LO}
+  BNE .store
+  INX
+.store:
+  STX $60B3
+  LDX #1
+  STX $C9
+  LDA #0
+  RTS
+  warnpc $9A40
+org $9A40
+Running_Read:
+  SEC
+  SBC #$40
+  STA $C2
+  LDA #7
+  STA $8000
+  LDA #$52
+  STA $8001
+  LDA ($C1),y
+  PHA
+  LDA #7
+  STA $8000
+  LDA #$1F
+  STA $8001
+  LDA $C2
+  CLC
+  ADC #$40
   STA $C2
   PLA
   RTS

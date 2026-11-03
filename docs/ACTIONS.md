@@ -1517,3 +1517,28 @@ Not started:
 - Final Mesen Shovel regression PASS, including actual damage and clear/reward with all seven weapons. Plains scenery/checkpoints/menu/cave entry/exit/water/arena and all four stage actors PASS; Grasstown checkpoints, Quote visibility, rain, music and living Misery arena access PASS. Rebuilt without source upload variables and reproduced ROM SHA1 85be1093d76ecd5402782fe7e781359ddc84f393. Corrected runtime atlas exactly matches independent ROM image. Visually inspected natural encounter wind-up/swing screenshots and confirmed feet stay aligned.
 - Packaged exactly the tested bytes as build/releases/mm4quote-stage-polish-2026-10-31.nes; prior releases remain untouched. Updated shared Claude handoff and stage documentation. Remote main remains3ee8b17; preparing normal fast-forward source/test/generated-data/docs publication. No ROM, ZIP or uploaded sheet is staged.
 - Publication succeeded: origin/main fast-forwarded3ee8b17 ->2932b88 with the tested polish and handoff. Following documentation-only commit records publication; packaged ROM SHA1 remains85be1093d76ecd5402782fe7e781359ddc84f393.
+
+## Mega Man medley / Running Sky WIP (2026-11-03)
+
+- User requested an interconnected medley of all eight MM4 boss stages with native
+  enemies, Mega Man replacing Samus, supplied Running Sky theme, and all eight
+  Robot Master weapons in his fight. Created scene/source generators, bank/CHR
+  hooks, checkpoint data, native-pose packing and preliminary boss/projectile AI.
+  Implementation remains incomplete; see MEGAMAN_WIP.md for precise scope.
+- Downloaded the NSF to ignored attachments; generated a2534byte four-channel
+  adaptation and a130second MM4-driver WAV/MP3 preview. Corrected header bank1F
+  and selector low byteA8; CPU confirms song-bank flag/driver-bank restoration.
+  Extra N163 harmony voices are omitted. Source NSF/audio/ROM are not committed.
+  Requested Dropbox upload could not run: no tools available; plugin request failed.
+- Mesen stage startup FAILED (skull teleport timeout). A probe showed execution
+  returning into the unmapped bank50 after the scene loader changedF5. Source
+  now uses the fixed Quote_BankY trampoline; its runtime correction remains pending.
+  Scene banks also retain Quote's shared bank27 helper tail through a post-pass.
+- CPU save/music/weapons/Shovel PASS; existing spritebank/rewards assertions FAIL
+  on changed bank/contact entries. Vanilla checksum, Python syntax and whitespace
+  checks PASS. Additional required Mesen regressions are being recorded separately.
+- User requested pushing this work. Preparing an isolated WIP branch rather than
+  replacing playable main with a prototype whose new-stage startup is unverified.
+  Fetched remote main75b67ad; its newer Plains cleanup/route work is not overwritten.
+  Unrelated regenerated Grasstown/Plains art changes were discarded after saving
+  local patch copies under/tmp. No environment publication or binary upload.
