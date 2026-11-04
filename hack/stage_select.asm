@@ -1,5 +1,5 @@
 ; The four-boss stage select (user, 2026-10-30): Shovel Knight (Drill's slot), Misery
-; (Toad's), Mario (Pharaoh's), Samus (Skull's). Bright, Ring, Dust and Dive Man are cut:
+; (Toad's), Mario (Pharaoh's), Mega Man (Skull's). Bright, Ring, Dust and Dive Man are cut:
 ; they count as beaten ($A9 bits $71, set before the stage select draws), so MM4 blanks
 ; their portraits, drops their overlay sprites and opens the fortress after the other
 ; four; their grid slots are not selectable.
@@ -30,7 +30,7 @@ org $8875
 org $8878
   db $80
 ; free: MM4's weapon-name records 2-8 ($93EF-$9456), unused since Phase 9's reward text:
-; $93EF Shovel Knight's overlay, $9400 code below, $9418 Samus's overlay (gen)
+; $93EF Shovel Knight's overlay, $9400 code below, $9418 Mega Man's overlay (gen)
 org $9400
 Shovel_SelectPre:
   LDA $A9
@@ -44,7 +44,7 @@ Shovel_IntroType:
   LDA Guest_IntroTypes,y
   STA $0300
   RTS
-  warnpc $9418                  ; preserve Samus portrait overlay
+  warnpc $9418                  ; preserve Mega Man portrait overlay
 org $9457                       ; unused weapon-name bytes, before Misery's name
 Guest_IntroTypes:
   db $81,$DE,$DF,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81

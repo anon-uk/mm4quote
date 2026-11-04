@@ -116,7 +116,7 @@ print('PASS native middle layouts retain original metatile identities')
 source=mm4spr.Mapper(0x0C,0x0D)
 def rd(a):return ROM[0x51*B+(a&8191)]
 skin=body=0
-for aid,native in {1:0,2:4,3:7,4:2,5:0x10,10:0x18,13:0x20}.items():
+for aid,native in {1:0,2:4,3:7,4:2,5:0x10,10:0x18,13:0x20,14:2}.items():
     _,hdr,_,frames=mm4spr.anim(source,native)
     p=rd(0xBE00+aid)|rd(0xBF00+aid)<<8
     for i,f in enumerate(frames):
@@ -190,3 +190,49 @@ assert c.ram[0x334]==100 and c.ram[0x37C]==64
 for _ in range(8):c.call(SYM['Mega_ShotTick'])
 assert c.ram[0x334]==100 and c.ram[0x37C]>64
 print('PASS rain warns over a locked target before falling')
+
+for boss,player in ((160,100),(100,160),(100,40),(100,240)):
+    c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0x347]=boss;c.ram[0x330]=player
+    before=abs(boss-player);c.call(SYM['Mega_Spacing']);after=abs(c.ram[0x347]-player)
+    assert after==before if 80<=before<144 else after>=before if before<80 else after<before
+print('PASS spacing holds a firing band and retreats instead of crowding')
+for hp,used,state,damage,want in ((3,0,0,12,2),(10,0,0,12,9),(3,1,0,12,12),(20,1,5,8,0)):
+    c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71
+    c.ram[0x467]=hp;c.ram[0x4AF]=used;c.ram[0x497]=state;c.ram[0x12]=damage
+    c.call(SYM['Mega_HealGuard']);assert c.ram[0x12]==want
+print('PASS first lethal hit survives for E-tank; later lethal damage is allowed')
+c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0x4C7]=c.ram[0x38F]=180
+c.ram[0x467]=3;c.ram[0xBF]=3;c.ram[0x50F]=1
+c.call(SYM['Mega_Tick'])
+assert c.ram[0x4AF]==1 and c.ram[0x497]==5
+for _ in range(59):c.call(SYM['Mega_Tick'])
+assert c.ram[0x467]==31 and c.ram[0xBF]==31 and c.ram[0x497]==3
+c.ram[0x467]=3;c.ram[0xBF]=3;c.call(SYM['Mega_Tick'])
+assert c.ram[0x497]!=5 and c.ram[0x4AF]==1
+print('PASS E-tank refills to full exactly once and leaves second phase latched')
+
+c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0xBF]=31;c.ram[0x527]=1;c.ram[0x4DF]=2
+fired=[];c.stubs[SYM['Mega_Spawn']]=lambda cpu:fired.append(cpu.ram[0x4DF])
+c.call(SYM['Mega_Fire']);assert fired==[2,6]
+print('PASS paired weapons continue at full health after E-tank')
+c=CPU(banks=(0x7D,0x7D));c.x=23
+c.ram[0x317]=0x71;c.ram[0x467]=31;c.ram[0x4AF]=1;c.ram[0x50F]=1
+c.ram[0x497]=2;c.ram[0x4DF]=3;c.ram[0x47F]=70;c.ram[0x437]=1
+c.ram[0x347]=128;c.ram[0x4C7]=c.ram[0x38F]=180;c.ram[0x330]=0
+for _ in range(10):c.call(SYM['Mega_Tick'])
+assert c.ram[0x437]==1 and c.ram[0x347]>128
+print('PASS committed attacks do not turn to chase the player')
+
+expected=[0x21,0x21,0,0x21,0x1B,0x19,0x1A,0x21,0x17]
+for weapon,want in enumerate(expected):
+    c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0x4DF]=weapon;heard=[]
+    c.stubs[SYM['Sound_Play']]=lambda cpu:heard.append(cpu.a)
+    c.call(SYM['Mega_ShotSfx']);assert heard==([want] if want else [])
+c.ram[0x4DF]=0;c.ram[0x4F7]=1;heard.clear();c.call(SYM['Mega_ShotSfx']);assert heard==[0x3D]
+print('PASS native weapon SFX and charged buster cue; silent launches never send music ID zero')
+# Both text records and entrance animation/sprite bank select Mega Man.
+def rb(bank,address):return ROM[bank*B+(address&8191)]
+assert rb(0x39,0x945E)==0xDD and rb(0x3F,0xE0D7)==0x51
+assert [rb(0x51,a) for a in (0xBE4B,0xBF4B)]==[rb(0x51,a) for a in (0xBE01,0xBF01)]
+assert bytes(rb(0x39,a) for a in range(0x94C5,0x94CD))==bytes([0x8C,0x84,0x86,0x80,0x9A,0x8C,0x80,0x8D])
+print('PASS Mega Man entrance type, animation and text wiring')

@@ -159,7 +159,14 @@ def main():
  # Repack actual MM4 player frames with dedicated tiles/palettes for the boss.
  m=mm4spr.Mapper(0x0C,0x0D);tiles=[];tilemap={};data=bytearray();ptr=[];sid=1;oset=0
  def put(lo,hi,i,raw):ptr.append((lo+i,hi+i,0xB800+len(data)));data.extend(raw)
- chosen={1:0,2:4,3:7,4:2,5:0x10,10:0x18,13:0x20}
+ chosen={1:0,2:4,3:7,4:2,5:0x10,10:0x18,13:0x20,14:2}
+ # Code-native 8x16 E-tank: outline, light shell and a legible E glyph.
+ tank_rows=['01111110','12222221','12333321','12333321','12111121','12122221','12122221','12111221','12122221','12122221','12111121','12333321','12333321','12222221','01111110','00000000']
+ tank_ids=[]
+ for top in (0,8):
+  rows=tank_rows[top:top+8]
+  raw=bytes(sum((int(c)&1)<<(7-x) for x,c in enumerate(row)) for row in rows)+bytes(sum((int(c)>>1)<<(7-x) for x,c in enumerate(row)) for row in rows)
+  tilemap[raw]=len(tiles);tank_ids.append(len(tiles));tiles.append(raw)
  for aid,native in chosen.items():
   p,hdr,dur,frames=mm4spr.anim(m,native);new=[]
   for f in frames:
@@ -170,10 +177,14 @@ def main():
     # Native Mega Man uses two palettes: armour (0) and skin/face (1).
     # Relocate both into the two boss palettes, preserving that distinction.
     converted.extend([0xA0+tilemap[raw],(attr&0xE0)|2|(attr&1)])
+   if aid==14:
+    for t in tank_ids:converted.extend([0xA0+t,3])
    for flip in (0,1):
     o=m.b1(0xBC00+off+flip)|m.b1(0xBD00+off+flip)<<8
-    put(0xBC00,0xBD00,oset+flip,m.rd(o,len(ts)*2))
-   put(0xB800,0xBA00,sid,bytes([len(ts)-1,oset])+bytes(converted));new.append(sid);sid+=1;oset+=2
+    offsets=m.rd(o,len(ts)*2)
+    if aid==14:offsets+=bytes([243,242 if flip else 6,251,242 if flip else 6])
+    put(0xBC00,0xBD00,oset+flip,offsets)
+   put(0xB800,0xBA00,sid,bytes([len(converted)//2-1,oset])+bytes(converted));new.append(sid);sid+=1;oset+=2
   put(0xBE00,0xBF00,aid,bytes([len(new)-1,dur])+bytes(new))
  # Dedicated native weapon silhouettes, stored with the same sprite-bank contract.
  # Draw 8x8/16x16 source weapon patterns from original player CHR, never Quote's.
@@ -182,16 +193,19 @@ def main():
   if raw not in tilemap:tilemap[raw]=len(tiles);tiles.append(raw)
   put(0xBC00,0xBD00,oset,bytes([252,252]));put(0xBC00,0xBD00,oset+1,bytes([252,252]))
   put(0xB800,0xBA00,sid,bytes([0,oset,0xA0+tilemap[raw],3]));put(0xBE00,0xBF00,aid,bytes([0,8,sid]));sid+=1;oset+=2
+ # Stage7 introduction requests animation4B; reuse the native idle animation.
+ idle=next(a for lo,hi,a in ptr if lo==0xBE01)
+ ptr.append((0xBE4B,0xBF4B,idle))
  assert len(tiles)<=96,(len(tiles),'boss CHR')
- # Metadata tables/data fit in the unused upper2K of arena data bank7C.
- assert len(data)<0x800
+ # Boss metadata uses bank51 A800-B7FF; CHR remains below A600.
+ assert len(data)<0x1000,len(data)
  # Avoid pointer-table collisions by packing data into table tails through a
  # dedicated metadata bank51 upper4K, leaving its lower4K for boss tiles.
  at(0x51,0xA000,b''.join(tiles)+bytes(1536-len(tiles)*16))
- # Metadata data atB000; pointer tablesB800..BFFF.
- at(0x51,0xB000,data)
+ # Metadata data atA800; pointer tablesB800..BFFF.
+ at(0x51,0xA800,data)
  for lo,hi,a in ptr:
-  a-=0x800;at(0x51,lo,[a&255]);at(0x51,hi,[a>>8])
+  a-=0x1000;at(0x51,lo,[a&255]);at(0x51,hi,[a>>8])
  Path('hack/gen/megaman_stage.asm').write_text('\n'.join(lines)+'\n')
  Path('build/megaman').mkdir(exist_ok=True)
  Path('build/megaman/stage.json').write_text(json.dumps(dict(sections=report,enemies=records,boss_tiles=len(tiles)),indent=2))

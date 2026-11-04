@@ -2,6 +2,7 @@
 ; boss tiles/metadata51, Running Sky52. SRAM60B3 only: music bank selector.
 incsrc ../hack/gen/megaman_stage.asm
 incsrc ../hack/gen/music_running_sky.asm
+incsrc ../hack/gen/megaman_presentation.asm
 
 ; Add a stage7 case ahead of the existing Plains bank mapper. These30 bytes
 ; replace unreferenced vanilla inline-dispatch bytes, not live movement code.
@@ -255,6 +256,8 @@ Mega_Init:
   STA $0480,x
   STA $04C8,x                  ; attack index0 buster,1..8 Robot Master weapons
   STA $04F8,x
+  STA $0498,x                  ; E-tank unused, once per fight
+  STA $0510,x                  ; phase-two latch survives E-tank recovery
   STA $04E0,x
   STA $03D8,x
   STA $03F0,x
@@ -276,14 +279,36 @@ Mega_Tick:
 +
   INC $04F8,x
 .active:
+  LDA $0450,x
+  CMP #16
+  BCS +
+  LDA #1
+  STA $0510,x
++
+  LDA $0480,x
+  CMP #5
+  BNE +
+  JMP Mega_Heal
++
+  LDA $0498,x
+  BNE .normal
+  LDA $0450,x
+  CMP #5
+  BCS .normal
+  LDA #1
+  STA $0498,x
+  LDA #5
+  STA $0480,x
+  LDA #60
+  STA $0468,x
+  JMP Mega_Heal
+.normal:
   JSR Mega_Jump               ; airborne motion survives attack/state changes
   LDA $0480,x
   CMP #4
   BNE +
   JMP Mega_Slide
 +
-  JSR $F4DC
-  JSR $F4F6
   LDA $0480,x
   BEQ Mega_Run
   CMP #1
@@ -296,33 +321,24 @@ Mega_Tick:
 +
   JMP Mega_Recover
 Mega_Run:
+  ; Reposition into a firing band, never pursue into contact range.
   LDA #$C1
   STA $0408,x
-  LDA #2
-  LDY $03F0,x
-  BNE .airPose
-  LDY $03D8,x
-  BEQ .pose
-.airPose:
-  LDA #3
-.pose:
-  JSR Mega_Anim
+  JSR Mega_Spacing
+  DEC $0468,x
+  BEQ .tell
+  RTS
+.tell:
+  JSR $F4DC
+  JSR $F4F6                  ; lock heading before the advertised attack
   LDA #1
-  STA $03C0,x
-  LDA #$4C                   ; native player walk speed $01.4C
-  STA $03A8,x
-  JSR Mega_MoveX
-  LDA $0468,x
-  CMP #36
-  BNE .noShot
-  JSR Mega_Fire              ; fire while running, rather than always stopping
-.noShot:
-  LDA $0468,x
-  CMP #24
-  BNE .noSlide
-  LDA $0378,x
-  CMP $04B0,x
-  BNE .noSlide
+  STA $0480,x
+  LDA #24
+  STA $0468,x
+  LDA #4
+  JMP Mega_Anim
+Mega_Spacing:
+  JSR $F4DC
   LDA $0330,x
   SEC
   SBC $0330
@@ -332,28 +348,28 @@ Mega_Run:
   ADC #1
 +
   CMP #80
-  BCS .noSlide
-  LDA #4
-  STA $0480,x
-  LDA #26
-  STA $0468,x
-  LDA #5
-  JMP Mega_Anim
-.noSlide:
-  DEC $0468,x
-  BEQ .tell
-  RTS
-.tell:
+  BCC .retreat
+  CMP #144
+  BCS .walk
   LDA #1
-  STA $0480,x
-  LDA #12
-  STA $0468,x
-  LDA #4
+  JMP Mega_Anim
+.retreat:
+  LDA $0420,x
+  EOR #3
+  STA $0420,x
+.walk:
+  JSR $F4F6
+  LDA #1
+  STA $03C0,x
+  LDA #$4C
+  STA $03A8,x
+  JSR Mega_MoveX
+  LDA #2
   JMP Mega_Anim
 Mega_Tell:
   LDA #$C1
   STA $0408,x
-  ; Skull Barrier is visible/solid during its active phase only, never its tell.
+  ; Stand still throughout the wind-up; direction is already committed.
   DEC $0468,x
   BEQ .attack
   RTS
@@ -364,8 +380,12 @@ Mega_Tell:
   STA $0468,x
   LDA #0
   STA $04E0,x
-  LDA $0378,x
-  CMP $04B0,x
+  LDA $04C8,x
+  CMP #1                    ; Bright: hop, then a spaced volley
+  BEQ .jump
+  CMP #4                    ; Pharaoh: jump-and-shoot
+  BEQ .jump
+  CMP #5                    ; Ring: high hop, then a short committed run
   BNE .ready
 .jump:
   LDA #3
@@ -374,6 +394,10 @@ Mega_Tell:
   STA $03D8,x
   LDA #5
   STA $03F0,x
+  LDA $04C8,x
+  CMP #5
+  BNE .ready
+  INC $03F0,x               ; Ring's higher jump
 .ready:
   RTS
 Mega_Attack:
@@ -389,11 +413,7 @@ Mega_Attack:
   ; Every weapon stays damageable: an invisible immunity phase is unfair.
   LDA #$C1
   STA $0408,x
-  LDA #1
-  STA $03C0,x
-  LDA #$4C
-  STA $03A8,x
-  JSR Mega_MoveX
+  JSR Mega_ProfileMotion
 .fire:
   LDA $0468,x
   CMP #72
@@ -421,7 +441,7 @@ Mega_Attack:
   STA $0408,x
   LDA #3
   STA $0480,x
-  LDA #12
+  LDA #30
   STA $0468,x
   LDA #1
   JSR Mega_Anim
@@ -442,6 +462,183 @@ Mega_Recover:
   STA $0480,x
   LDA #54
   STA $0468,x
+  RTS
+Mega_Heal:
+  LDA #$81                    ; visible, not shootable while using the tank
+  STA $0408,x
+  JSR Mega_Jump               ; finish a jump before the drinking pose
+  LDA $0378,x
+  CMP $04B0,x
+  BEQ .drink
+  LDA #3
+  JMP Mega_Anim
+.drink:
+  LDA #14
+  JSR Mega_Anim
+  LDA $0468,x
+  AND #1
+  BNE .timer
+  LDA $0450,x
+  CMP #31
+  BCS .timer
+  INC $0450,x
+  LDA $0450,x
+  STA $BF
+  AND #3
+  BNE .timer
+  LDA #$29                    ; native energy refill
+  JSR Sound_Play
+.timer:
+  DEC $0468,x
+  BNE .done
+  LDA #31
+  STA $0450,x
+  STA $BF
+  LDA #$C1
+  STA $0408,x
+  LDA #3
+  STA $0480,x
+  LDA #45
+  STA $0468,x
+  LDA #1
+  JMP Mega_Anim
+.done:
+  RTS
+Mega_ProfileMotion:
+  LDA $04C8,x
+  CMP #1
+  BNE +
+  JMP .hop
++
+  CMP #2
+  BNE +
+  JMP .toad
++
+  CMP #3
+  BNE +
+  JMP .drill
++
+  CMP #4
+  BNE +
+  JMP .hop
++
+  CMP #5
+  BNE +
+  JMP .ring
++
+  CMP #7
+  BNE +
+  JMP .dive
++
+  CMP #8
+  BNE +
+  JMP .skull
++
+  RTS                        ; buster / Dust: hold ground and fire
+.hop:
+  LDA $0378,x
+  CMP $04B0,x
+  BNE +
+  JMP .done
++
+  LDA #1
+  STA $03C0,x
+  LDA #$00
+  STA $03A8,x
+  JMP Mega_MoveX
+.toad:
+  LDA $0468,x
+  CMP #36
+  BCS +
+  JMP .hop
++
+  LDA $0378,x
+  CMP $04B0,x
+  BNE .hop
+  LDA $14                    ; native Toad reacts to a new player B press
+  AND #$40
+  BNE +
+  JMP .done
++
+  LDA #6
+  STA $03F0,x
+  LDA #0
+  STA $03D8,x
+  RTS
+.drill:
+  LDA $0468,x
+  CMP #56
+  BCS .rush
+  CMP #48
+  BCC +
+  JMP .done
++
+  CMP #32
+  BCS .rush
+  CMP #24
+  BCC +
+  JMP .done
++
+  CMP #8
+  BCS +
+  JMP .done
++
+.rush:
+  LDA #2
+  STA $03C0,x
+  LDA #0
+  STA $03A8,x
+  LDA #2
+  JSR Mega_Anim
+  JMP Mega_MoveX
+.ring:
+  LDA $0468,x
+  CMP #24
+  BCC +
+  JMP .hop
++
+  JMP .rush
+.dive:
+  LDA $0468,x
+  CMP #72
+  BEQ .aim
+  CMP #48
+  BEQ .aim
+  CMP #24
+  BNE .charge
+.aim:
+  JSR $F4DC
+  JSR $F4F6                  ; aim once per charge, never track during it
+.charge:
+  LDA $0468,x
+  SEC
+.loop:
+  SBC #24
+  BCS .loop
+  ADC #24
+  CMP #12
+  BCS +
+  JMP .done
++
+  LDA #3
+  STA $03C0,x
+  LDA #0
+  STA $03A8,x
+  LDA #5
+  JSR Mega_Anim
+  JMP Mega_MoveX
+.skull:
+  LDA $0468,x
+  CMP #36
+  BCC +
+  JMP .done                  ; wait and fire, then counter-advance
++
+  CMP #18
+  BCS +
+  JMP .done
++
+  JMP .rush
+.done:
   RTS
 Mega_Slide:
   ; Same speed and duration as Player_StartSlide ($3C8156).
@@ -516,6 +713,8 @@ Mega_Jump:
   STA $03F0,x
   STA $03D8,x
   STA $0360,x
+  LDA #$23                    ; native player landing
+  JSR Sound_Play
 .done:
   RTS
 Mega_Fire:
@@ -524,7 +723,12 @@ Mega_Fire:
   AND #31
   BEQ .done
   CMP #16
-  BCS .single
+  BCS .phase
+  LDA #1
+  STA $0510,x
+.phase:
+  LDA $0510,x
+  BEQ .single
   LDA $04C8,x
   PHA
   ; Convert buster to a boss weapon; pair opposite entries in the roster.
@@ -585,8 +789,25 @@ Mega_Spawn:
   STA $0378,y
   LDA #120
   STA $0468,y
+  JSR Mega_ShotSfx
 .done:
   RTS
+Mega_ShotSfx:
+  LDY $04C8,x
+  LDA Mega_WeaponSfx,y
+  CPY #0
+  BNE .play
+  LDY $04E0,x
+  BEQ .play
+  LDA #$3D                    ; fully charged native buster
+.play:
+  CMP #0
+  BEQ .done                   ; native Rain Flush launch is silent
+  JSR Sound_Play
+.done:
+  RTS
+Mega_WeaponSfx:
+  db $21,$21,$00,$21,$1B,$19,$1A,$21,$17
 Mega_ShotInit:
   LDA #Mega_ShotTick
   STA $0588,x
@@ -740,3 +961,38 @@ Mega_Anim:
   RTS
 Mega_CodeEnd:
   warnpc $B580
+
+; Every weapon passes through this bank46 damage calculation. Preserve X/Y;
+; cap only the first lethal hit, so the AI gets a turn to consume its E-tank.
+bank $46
+org Quote_BladeEnd
+Mega_HealGuard:
+  LDA $22
+  CMP #7
+  BNE .done
+  LDA $0300,x
+  CMP #$71
+  BNE .done
+  LDA $0480,x
+  CMP #5
+  BEQ .immune
+  LDA $0498,x
+  BNE .done
+  LDA $0450,x
+  CMP $12
+  BCC .cap
+  BEQ .cap
+.done:
+  RTS
+.cap:
+  LDA $0450,x
+  BEQ .immune
+  SEC
+  SBC #1
+  STA $12
+  RTS
+.immune:
+  LDA #0
+  STA $12
+  RTS
+  warnpc $A000

@@ -17,8 +17,7 @@ also uses the eight MM4 Robot Master weapons. Do not publish environment changes
   ten data banks73..7C, isolated native Mega Man poses in bank51.
 - `hack/megaman.asm`: stage7 bank mapping, scene CHR loading, checkpoints,
   native Skull boss/reward identity71, prototype AI and dedicated projectileCF.
-  All Robot Master weapon behaviors/art are **not complete**. Existing Samus
-  portrait/name/intro are also **not replaced yet**. Do not call this a finished
+  All Robot Master weapon behaviors/art are **not complete**. Mega Man portrait/name/intro are now replaced; see MEGAMAN_PREVIEW.md. Do not call this a finished
   Mega Man fight or a faithful implementation of all eight weapons.
 - `tools/megaman_post.py`: copy assembled Quote helpersB7C0..BFFF from logical
   bank27 into each room bank, because Quote far calls also map bank27.

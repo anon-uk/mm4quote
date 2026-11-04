@@ -1,24 +1,29 @@
-# Mega Man boss-test preview - 2026-11-04
+# Mega Man mixed-pattern preview - 2026-11-04
 
-Selecting the stage in Skull's slot now starts Quote in the boss hallway.
-Hold Select throughout stage loading to start at the full medley opening.
-Existing midpoint and hallway checkpoints remain available.
+Selecting Skull's slot starts Quote in the boss hallway. Hold Select throughout
+stage loading for the full medley. Normal damage is enabled.
 
-The build includes aligned section joins, the revised NSF-derived Running Sky
-arrangement, native buster graphics and speed, and an18-frame warning before
-rain falls on its locked target. At15/31 HP, volleys pair two distinct boss
-weapons. The boss is still an adaptation: remaining weapon art/effects, slide
-hurtbox and select/intro presentation need more work.
+Mega Man keeps a firing distance instead of constant pursuit, with committed
+attacks and recovery windows. His eight weapon phases mix hops, reactive jumps,
+stationary shooting, interrupted rushes and aim-once charges inspired by MM4's
+Robot Masters. These are adaptations rather than native AI transplants.
 
-Validated with assembled CPU tests, music and weapon checks, plus Mesen hallway
-entry, Select full-stage entry, checkpoints, phase-two and real-shot defeat/
-save/reward checks. Fight automation protects player health; distributed ROM
-uses normal damage. Full-game completion and natural difficulty unverified.
+At half health, volleys pair two distinct weapons permanently. Near defeat he
+uses one visible E-tank, refills to31HP and resumes. A lethal hit cannot bypass
+the first tank; after it is spent he can be defeated normally.
 
-ROM SHA1: `296af4c93b2c8cfa29fe768f71c9d254f3df67bb`
+The build includes native normal/charged buster art, native weapon/landing/refill
+sound cues, correct Mega Man select/entrance sprites and MEGA MAN labels, aligned
+section joins and the polished four-channel Running Sky arrangement.
 
-Regenerate music with `RUNNING_SKY_NSF` pointing to the supplied untracked NSF.
-Run `python3 -I tools/test_running_sky.py` after assembly/postprocessing.
-`python3 -I tools/verify_megaman.py hallway` checks default entry without
-checkpoint memory writes; `startup`, `boss` and `phase` cover other fixtures.
-The WAV preview is offline driver synthesis, not a Mesen recording.
+Verified:30 CPU checks, weapon/music checks, Mesen select/entrance captures,
+one-time refill, full real-shot defeat/save/reward and paired weapons. Fight
+automation protects Quote's health; natural difficulty remains unverified.
+
+Other weapon effects remain adaptations. Full-game completion unverified.
+ROM SHA1: `56dcd6161579ca7b238f38c981741d459d4737c3`
+
+Build generators: megaman_stage.py, megaman_presentation.py, running_sky.py, then
+assembly and plains_post.py / megaman_post.py / expand.py. build.sh includes this
+order; full script requires the complete repository and existing dependencies.
+Runtime fixtures: tools/verify_megaman.py hallway|startup|presentation|heal|sfx|boss|phase.

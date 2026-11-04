@@ -33,6 +33,7 @@ else
   python3 -I tools/plains_runtime_art.py
   python3 -I tools/boss_arena_intro.py
   python3 -I tools/megaman_stage.py
+  python3 -I tools/megaman_presentation.py
   python3 -I tools/running_sky.py
   SRC="assemble.asm ../hack/main.asm"
 fi
@@ -50,3 +51,4 @@ if [ -n "$1" ] && command -v flips >/dev/null 2>&1; then
   flips --create --bps "$1" "$OUT" build/mm4quote.bps
   echo "patch: build/mm4quote.bps"
 fi
+

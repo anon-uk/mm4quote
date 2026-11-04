@@ -66,7 +66,9 @@ ROUTE = r"""elseif s[1] == "route" then
       if (rd(0x2B)&15)==9 then pad={} end
       if left<=0 then pad={};left=-1;i=i+1 else return end"""
 FIGHT = r"""elseif s[1] == "fight" then
-      if left<0 then left=s[2];t=0 end
+      if left<0 then left=s[2];t=0;healing=false end
+      if rd(0x497)==5 and not healing then print('ETANK_USE '..t);healing=true end
+      if rd(0x497)~=5 then healing=false end
       local bx=rd(0x347);local px=rd(0x330);local dx=bx-px
       pad={b=(t%12)==1}
       if t%12==0 or math.abs(dx)>72 then
@@ -107,6 +109,36 @@ def main():
         assert not any(r[4]==7 for r in rows),'Route died despite health fixture'
         assert set(range(10)) <= {r[1]&15 for r in rows}
         print('PASS continuous opening-to-boss controller route with health protection')
+    elif case=='sfx':
+        global HEAD
+        saved_head=HEAD
+        HEAD="""emu.addMemoryCallback(function()
+          local state=emu.getState()
+          if state['cpu.x']==23 then print('BOSS_SFX '..state['cpu.a']) end
+        end,emu.callbackType.exec,0xF6BE)
+        """+HEAD
+        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",1247,0}','{"write",1175,2}','{"write",1151,24}','{"hold",3,{}}','{"write",1247,5}','{"write",1151,72}','{"hold",3,{}}','{"write",1247,1}','{"write",1175,1}','{"write",1151,1}','{"hold",45,{}}','{"write",1127,4}','{"write",191,4}','{"hold",80,{}}']
+        p=run('sfx',steps)
+        HEAD=saved_head
+        ids=set(map(int,re.findall(r'BOSS_SFX (\d+)',p.stdout)))
+        assert p.returncode==0 and {0x3D,0x19,0x23,0x29}<=ids and 0 not in ids
+        print('PASS native charged shot, Ring, landing and refill SFX reach the sound queue')
+    elif case=='presentation':
+        steps=start(-1)
+        steps.insert(7,'{"snap","select"}')
+        pos=next(i for i,x in enumerate(steps) if '"until",48,10' in x)
+        steps[pos:pos]=['{"hold",240,{}}','{"snap","intro-name"}']
+        p=run('names',steps)
+        assert p.returncode==0
+        print('PASS select and entrance presentation captured through normal entry')
+    elif case=='heal':
+        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",1127,4}','{"write",191,4}','{"hold",20,{}}','{"snap","tank"}','{"read","drinking",1199,1175,1391}','{"hold",60,{}}','{"read","full",1127,191,1199,1319}','{"write",1127,4}','{"write",191,4}','{"hold",3,{}}','{"read","spent",1199,1175}']
+        p=run('etank',steps)
+        assert p.returncode==0 and 'READ drinking 1,5,14' in p.stdout
+        assert 'READ full 31,31,1,1' in p.stdout
+        match=re.search(r'READ spent 1,(\d+)',p.stdout)
+        assert match and int(match[1])!=5
+        print('PASS visible E-tank heals full once and phase two remains latched')
     elif case=='phase':
         # Deterministic combat fixture: enter normally, then set health and
         # one volley timer to inspect simultaneously live enemy projectiles.
@@ -124,14 +156,15 @@ def main():
         print('PASS simultaneous Rain and Dust projectiles at 15 HP')
     elif case=='boss':
         handler=FIGHT.replace('if (t%65)<22 then pad.a=true end','if (t%65)<22 then pad.a=true end\n      emu.write(0xB0,0x9C,emu.memType.nesDebug)')
-        s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",3600}','{"hold",900,{}}']
+        s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",6500}','{"hold",900,{}}']
         for _ in range(6):s+=['{"hold",6,{a=true,start=true}}','{"hold",120,{}}']
         s+=['{"snap","clear"}','{"read","clear",169,24689,24692}']
-        p=run('boss',s,handler,110)
+        p=run('boss',s,handler,180)
         m=re.search(r'READ clear (\d+),(\d+),(\d+)',p.stdout)
         assert p.returncode==0 and m
         mask,saved,flags=map(int,m.groups())
         assert mask&128 and saved&128 and flags&1
+        assert p.stdout.count('ETANK_USE ')==1
         print('PASS real weapon damage, native death, stage completion, save and barrier reward')
     else:raise SystemExit('Choose startup, menu, route or boss')
 if __name__=='__main__':main()

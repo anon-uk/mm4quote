@@ -1727,3 +1727,35 @@ Not started:
 - Remaining: other weapon graphics/effects are adaptations, slide still uses
   boss hurtbox, select/intro presentation unfinished. No full-game or natural
   difficulty pass claimed. GitHub checkpoint is WIP, not a finished release.
+
+### 2026-11-04 - mixed boss patterns, one E-tank, presentation and SFX
+- Replace constant facing/movement pursuit with an80..143px firing band, retreat
+  when crowded,24-frame stationary wind-up and30-frame recovery. Weapon phases
+  use distinct movement rules: Bright committed hop/volley; Toad B-edge reactive
+  hop/rain; Drill interrupted ground rushes; Pharaoh hopping shots; Ring high
+  hop then short run; Dust stationary fire; Dive three aim-once charges; Skull
+  delayed counter-advance. These are adaptations, not copied native state machines
+  (Drill burrowing, Dust suction and Skull barrier semantics are not reproduced).
+- At4HP or below, one E-tank is consumed. First lethal weapon hit is capped to
+  leave1HP, allowing the heal state to run. Boss finishes any jump, visibly holds
+  an E-tank, refills to31HP over60 frames and resumes. Damage is blocked during
+  drinking only; consumed flag prevents another heal. Phase-two paired weapons
+  latch permanently on reaching half health, including after the refill.
+- Actual native body frames retained for idle/run/fire/jump/slide; drinking pose
+  adds a code-native E-tank icon. Metadata moves into bank51 A800-B7FF;68 tiles
+  and2726 metadata bytes fit existing allocation. Palette/pose regressions pass.
+- Native sound IDs: buster21, charged3D, landing23, energy refill29; Pharaoh1B,
+  Ring19, Dust1A, Skull17, other native basic launches21. Rain launch remains
+  silent as in the original player routine. Native jump takeoff is silent; no
+  invented jump sound. Zero sound IDs are not sent as song commands.
+- Replace stage7 portrait/overlay, intro sprite/type/CHR, names and ending credit
+  with native Mega Man art, MEGA MAN text and CAPCOM credit. Other portrait data
+  retained. Full entrance name and select portrait visually inspected in Mesen.
+  Generator is idempotent and is integrated after stage generators in build.sh.
+- Thirty assembled CPU checks pass, plus existing weapon and focused music
+  checks. Mesen heal fixture shows animation14, full31HP and no second refill.
+  Final continuous real-shot fight observes one E-tank then normal defeat/save/
+  barrier reward (F1 masks); player health protected only in test automation.
+  Paired weapons fixture and fresh hallway/full-stage/boss states pass.
+- ROM SHA1 56dcd6161579ca7b238f38c981741d459d4737c3. Natural difficulty and full-game completion unverified.
+  Audio queue traces verify triggers; no claim of listening verification.
