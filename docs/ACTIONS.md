@@ -1618,3 +1618,112 @@ Not started:
   and a vanilla-style boss rewrite remain unresolved in this checkpoint.
 - Music remains deferred. This checkpoint does not claim finished stage polish
   or faithful base-game boss behavior.
+
+### 2026-11-04 - movement polish and half-health paired weapons
+- Boss now integrates native fractional walk ($01.4C), jump ($05.00), gravity
+  ($00.40), and slide speed/duration ($02.80 / 26 frames). Jump continues across
+  attack transitions, lands naturally, and does not stop at zero apex velocity.
+  Pose changes preserve native animation timers. Running fire, shorter pauses,
+  muzzle offsets, and Ring return direction corrected; invisible immunity removed.
+- At 15/31 HP and below, volleys launch two different boss weapon actors in
+  the same tick. Opposite roster entries pair deterministically; buster is replaced
+  with a boss weapon in phase two. Original attack index and stack preserved.
+- Scene reload invalidates the weapon tile stream cache and restarts it cleanly.
+  Seam tiles sample each source entry's actual floor/sky rather than arbitrary
+  metatiles with equivalent collision. Interior maps and spawn lists preserved.
+- Assembled CPU regression: nineteen checks pass, including exact fractional
+  movement/jump trajectory, animation timer preservation, and phase threshold.
+  Existing weapon regression suite passes. Mesen continuous route reaches boss
+  at frame5250 and all three menu background restores pass before the phase-only
+  code addition. Final-ROM boss clear uses real shots, grants reward and saves F1.
+  Both route and fight use explicit health protection; natural survival not proven.
+- Final-ROM Mesen phase fixture at15 HP shows simultaneously live types2 and6
+  (Rain/Dust), plus a lingering earlier buster. Fixture sets HP/attack/timer after
+  entering normally; does not establish natural phase difficulty or all pairs.
+- ROM SHA1 ce33244513dc43eb757cbe78dc5d4a90f13f9e9e. Remaining: weapon art/effects are still adaptations,
+  slide uses existing boss hurtbox, select/intro presentation and stage-specific
+  physics/visual polish are incomplete. No claim of full vanilla fidelity or
+  elimination of every reported glitch. Music remains deferred.
+
+### 2026-11-04 - align medley section joins
+- All eight excerpts now share a 192px joining floor with 64px flat clearance
+  on both sides of each pan. Interior approach steps bridge to the retained
+  native terrain, capped at32px changes. Source surface/fill tiles are distinct;
+  sky is selected from common open tiles in the upper rows of each excerpt.
+- Reserve only live excerpt block definitions when allocating rebuilt edge
+  blocks, and reserve reused block indices to prevent later allocation aliasing.
+  Middle256px of each excerpt retains native metatile identities.
+- Twenty CPU regressions pass. Mesen continuous controller route reaches boss
+  at frame5151, covering all ten rooms; health is protected, so this does not
+  establish natural difficulty. Toad/Dive entry screenshots visually inspected.
+- ROM changes are confined to eight stage data banks73..7A. Boss engine,
+  half-health paired attacks, graphics descriptors, corridor and arena unchanged.
+  ROM SHA1 7adb5863efbe5103718cf23329442918a4ecedcb. Fresh native Mesen states included in aligned preview.
+
+### 2026-11-04 - revised NSF music preview
+- Regenerated Running Sky directly from the supplied untracked NSF (SHA256
+  2bcb380290aa903b041a62e6c48814738907d8f607f7c7b8cd258b6b92af2848).
+  Both source pulse lines retained, dedicated N163 voice0 supplies bass, native
+  noise retains drums. Additional expansion chord voices remain omitted.
+- Correct isolated one-frame pulse pitch scoops to the immediately settled
+  pitch. Use source six-frame note grid, retain 12/4 loud/echo levels and source
+  duty changes, and retain repeated attacks. Loop1584..6384 source frames.
+  Arrangement3004bytes in existing bank52; no mapper or expansion-audio change.
+- Fresh direct NSF regeneration exactly matches cached-analysis build used
+  for render. Only header bank1F and music data bank52 differ from aligned ROM.
+  test_running_sky.py passes against executed driver opening melody59, harmony62,
+  bass33 and echo dynamics. General test_music.py could not run in partial source
+  snapshot: missing eyes_of_flame module (and its external Organya input).
+- MM4 driver executes130seconds /62340 APU writes; synthesized with apu_render,
+  then DC filtered at35Hz and peak limited. PCM mono44100Hz,130.000seconds;
+  FFmpeg decodes without errors. This is synthesized driver output, not Mesen
+  audio capture; no listening or subjective fidelity claim.
+
+### 2026-11-04 - reduce reported background hiss
+- Traced noise controls: fixed loud transcription boosts source quiet hats and
+  echoes, and MM4 noise instruments retain a nonzero sustained tail. Merely
+  shortening the gate does not silence the register output.
+- Scale noise hits to source dynamics at55%, use three-tick hits with explicit
+  volume-zero rests between hits, and initialize the percussion instrument once.
+  Arrangement3945bytes; no changes to encoded melody/countermelody/bass prefix
+  (2872bytes), source tempo or loop.
+- Executed driver first30seconds: mean noise level2.481/15 and51.28% zero-volume
+  frames; previous version mostly9/15 with5.11% zero frames. Focused regression
+  confirms quieter percussion with real silent gaps and original opening notes.
+- New130second preview synthesized from actual MM4 driver output with the same
+  DC filter/limiter as before. No listening claim; user should judge the result.
+
+### 2026-11-04 - further Running Sky balance/render polish
+- Restore source-dependent pulse accents and echo levels instead of a single
+  fixed foreground volume. Both pulse lines retain their original pitches,
+  rhythm, duty changes and alternating roles; bass gate increases E0 toF0.
+- Preserve short noise hits and explicit zero-volume gaps from the hiss fix.
+  Assembled opening regression passes. Full130second driver trace:63153 APU
+  writes, mean noise2.464/15 and4024/7800 silent noise frames.
+- Arrangement5280bytes fits existing bank52. No mapper/expansion changes.
+- Preview synthesized at88200Hz and downsampled to44100Hz with anti-alias
+  filtering, DC removal, limiter and short final fade. This improves the offline
+  render path only; ROM music changes are pulse dynamics and bass gate.
+  No claim of listening verification or Mesen audio capture.
+
+### 2026-11-04 - next boss-test ROM and source push
+- User requested polished music in the next ROM, source push, further boss work
+  and hallway spawning. Stage7 checkpoint0 now defaults to hallway checkpoint2
+  unless Select is held during loading. Existing checkpoints and other stages
+  retain their behavior. Full-stage Select entry and natural hallway default
+  observed in Mesen; default test makes no checkpoint RAM write.
+- Replace unused boss poses and placeholder buster art with native MM4 normal
+  ($18) and charged ($20) buster animations, repacked into the existing boss CHR.
+  Native buster fractional speed $04.33 uses fixed X integration helpers.
+  Rain locks its target once and waits18 frames overhead before falling.
+- Twenty-three assembled medley/boss regressions, focused music and existing
+  weapon suites pass. Final Mesen boss uses real firing/collisions to defeat,
+  save F1 progress and grant barrier. Health protected only in automated fight;
+  normal damage remains in ROM. Phase fixture confirms two live weapon types,
+  all checkpoints land alive, and Select still reaches opening room0.
+- All preceding aligned-stage, half-health dual weapons and music polish are
+  included. Music data5280bytes, no expansion mapper. ROM SHA1 296af4c93b2c8cfa29fe768f71c9d254f3df67bb.
+  ROM/audio/states delivered as local preview artifacts, not Git source blobs.
+- Remaining: other weapon graphics/effects are adaptations, slide still uses
+  boss hurtbox, select/intro presentation unfinished. No full-game or natural
+  difficulty pass claimed. GitHub checkpoint is WIP, not a finished release.

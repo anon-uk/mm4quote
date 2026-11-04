@@ -188,6 +188,10 @@ Mega_LoadScene:
 .done:
   LDA #$FF
   STA $18
+  STA {QTILES}                ; room reload overwrote the streamed weapon page
+  STA {QTWANT}
+  LDA #0
+  STA {QTPOS}
   PLA
   STA $F6
   JSR $FF37
@@ -252,12 +256,15 @@ Mega_Init:
   STA $04C8,x                  ; attack index0 buster,1..8 Robot Master weapons
   STA $04F8,x
   STA $04E0,x
-  LDA #60
+  STA $03D8,x
+  STA $03F0,x
+  STA $0360,x
+  LDA #54
   STA $0468,x
   LDA #$C1
   STA $0408,x
   LDA #1
-  JMP $F446
+  JMP Mega_Anim
 Mega_Tick:
   LDA $04F8,x
   BNE .active
@@ -269,6 +276,12 @@ Mega_Tick:
 +
   INC $04F8,x
 .active:
+  JSR Mega_Jump               ; airborne motion survives attack/state changes
+  LDA $0480,x
+  CMP #4
+  BNE +
+  JMP Mega_Slide
++
   JSR $F4DC
   JSR $F4F6
   LDA $0480,x
@@ -286,22 +299,57 @@ Mega_Run:
   LDA #$C1
   STA $0408,x
   LDA #2
-  JSR $F446
+  LDY $03F0,x
+  BNE .airPose
+  LDY $03D8,x
+  BEQ .pose
+.airPose:
+  LDA #3
+.pose:
+  JSR Mega_Anim
   LDA #1
   STA $03C0,x
-  LDA #$40
+  LDA #$4C                   ; native player walk speed $01.4C
   STA $03A8,x
   JSR Mega_MoveX
+  LDA $0468,x
+  CMP #36
+  BNE .noShot
+  JSR Mega_Fire              ; fire while running, rather than always stopping
+.noShot:
+  LDA $0468,x
+  CMP #24
+  BNE .noSlide
+  LDA $0378,x
+  CMP $04B0,x
+  BNE .noSlide
+  LDA $0330,x
+  SEC
+  SBC $0330
+  BCS +
+  EOR #$FF
+  CLC
+  ADC #1
++
+  CMP #80
+  BCS .noSlide
+  LDA #4
+  STA $0480,x
+  LDA #26
+  STA $0468,x
+  LDA #5
+  JMP Mega_Anim
+.noSlide:
   DEC $0468,x
   BEQ .tell
   RTS
 .tell:
   LDA #1
   STA $0480,x
-  LDA #36
+  LDA #12
   STA $0468,x
   LDA #4
-  JMP $F446
+  JMP Mega_Anim
 Mega_Tell:
   LDA #$C1
   STA $0408,x
@@ -316,14 +364,12 @@ Mega_Tell:
   STA $0468,x
   LDA #0
   STA $04E0,x
-  LDA $04C8,x
-  CMP #3
-  BEQ .jump
-  CMP #7
+  LDA $0378,x
+  CMP $04B0,x
   BNE .ready
 .jump:
   LDA #3
-  JSR $F446
+  JSR Mega_Anim
   LDA #$00
   STA $03D8,x
   LDA #5
@@ -331,19 +377,23 @@ Mega_Tell:
 .ready:
   RTS
 Mega_Attack:
-  LDA $04C8,x
-  CMP #8
-  BNE .shoot
-  LDA #$81                    ; short, advertised Skull Barrier immunity
+  LDA #4
+  LDY $03F0,x
+  BNE .airPose
+  LDY $03D8,x
+  BEQ .pose
+.airPose:
+  LDA #3
+.pose:
+  JSR Mega_Anim
+  ; Every weapon stays damageable: an invisible immunity phase is unfair.
+  LDA #$C1
   STA $0408,x
-  JMP .advance
-.shoot:
-  CMP #3
-  BEQ .jump
-  CMP #7
-  BNE .fire
-.jump:
-  JSR Mega_Jump
+  LDA #1
+  STA $03C0,x
+  LDA #$4C
+  STA $03A8,x
+  JSR Mega_MoveX
 .fire:
   LDA $0468,x
   CMP #72
@@ -361,7 +411,7 @@ Mega_Attack:
   LDA #1
   STA $04E0,x
 .spawn:
-  JSR Mega_Spawn
+  JSR Mega_Fire
 .advance:
   DEC $0468,x
   BEQ .recover
@@ -371,12 +421,10 @@ Mega_Attack:
   STA $0408,x
   LDA #3
   STA $0480,x
-  LDA #42
+  LDA #12
   STA $0468,x
   LDA #1
-  JSR $F446
-  LDA $04B0,x
-  STA $0378,x
+  JSR Mega_Anim
   RTS
 Mega_Recover:
   DEC $0468,x
@@ -395,28 +443,55 @@ Mega_Recover:
   LDA #54
   STA $0468,x
   RTS
+Mega_Slide:
+  ; Same speed and duration as Player_StartSlide ($3C8156).
+  ; Facing is locked for the slide, as with held directional input.
+  LDA #2
+  STA $03C0,x
+  LDA #$80
+  STA $03A8,x
+  JSR Mega_MoveX
+  DEC $0468,x
+  BNE .done
+  LDA #0
+  STA $0480,x
+  LDA #23                     ; resume after the slide trigger, then attack
+  STA $0468,x
+.done:
+  RTS
 Mega_MoveX:
   LDA $0420,x
   AND #1
   BEQ .left
+  JSR $F22D                   ; native fractional X integration
+  JMP .clamp
+.left:
+  JSR $F24B
+.clamp:
   LDA $0330,x
-  CLC
-  ADC #1
   CMP #232
-  BCC .set
+  BCC +
   LDA #232
   BNE .set
-.left:
-  LDA $0330,x
-  SEC
-  SBC #1
++
   CMP #24
-  BCS .set
+  BCS .done
   LDA #24
 .set:
   STA $0330,x
+  LDA #0
+  STA $0318,x
+.done:
   RTS
 Mega_Jump:
+  LDA $03F0,x
+  ORA $03D8,x
+  BNE .air
+  LDA $0378,x
+  CMP $04B0,x
+  BNE .air
+  RTS
+.air:
   LDA $0360,x
   SEC
   SBC $03D8,x
@@ -426,7 +501,7 @@ Mega_Jump:
   STA $0378,x
   LDA $03D8,x
   SEC
-  SBC #$30
+  SBC #$40                    ; native player gravity $00.40
   STA $03D8,x
   LDA $03F0,x
   SBC #0
@@ -440,8 +515,38 @@ Mega_Jump:
   LDA #0
   STA $03F0,x
   STA $03D8,x
+  STA $0360,x
 .done:
   RTS
+Mega_Fire:
+  ; Phase two starts at half of the native 31 HP bar, rounded down.
+  LDA $BF
+  AND #31
+  BEQ .done
+  CMP #16
+  BCS .single
+  LDA $04C8,x
+  PHA
+  ; Convert buster to a boss weapon; pair opposite entries in the roster.
+  BNE +
+  LDA #1
++
+  STA $04C8,x
+  JSR Mega_Spawn
+  LDA $04C8,x
+  CLC
+  ADC #3
+  AND #7
+  CLC
+  ADC #1
+  STA $04C8,x
+  JSR Mega_Spawn
+  PLA
+  STA $04C8,x
+.done:
+  RTS
+.single:
+  JMP Mega_Spawn
 Mega_Spawn:
   JSR $FB6C
   BCS .done
@@ -459,6 +564,21 @@ Mega_Spawn:
   STA $04E0,y
   LDA $0420,x
   STA $0420,y
+  LDA $0330,x
+  PHA
+  LDA $0420,x
+  AND #1
+  BEQ .muzzleLeft
+  PLA
+  CLC
+  ADC #12
+  JMP .muzzle
+.muzzleLeft:
+  PLA
+  SEC
+  SBC #12
+.muzzle:
+  STA $0330,y
   LDA $0378,x
   SEC
   SBC #6
@@ -475,14 +595,29 @@ Mega_ShotInit:
   LDA #0
   STA $0480,x
   STA $04C8,x
+  LDA #4
+  STA $03C0,x
+  LDA #$33                    ; native buster speed $04.33
+  STA $03A8,x
+  LDA #0
+  STA $0318,x
   LDA #10
-  JMP $F446
+  LDY $0510,x
+  BNE .pose
+  LDY $04E0,x
+  BEQ .pose
+  LDA #13                     ; original charged buster animation
+.pose:
+  JMP Mega_Anim
 Mega_ShotTick:
   DEC $0468,x
   BNE +
   JMP $DC00
 +
   LDA $0510,x
+  BNE +
+  JMP Mega_BusterStep
++
   CMP #1
   BEQ .bright
   CMP #2
@@ -498,11 +633,11 @@ Mega_ShotTick:
   ; Flash Stopper adaptation: a slow expanding shot, not an unavoidable full
   ; screen freeze of Quote. Collision/hurt remains the normal engine contract.
   LDA #11
-  JSR $F446
+  JSR Mega_Anim
   JMP .straight
 .rain:
   LDA #11
-  JSR $F446
+  JSR Mega_Anim
   LDA $0480,x
   BNE .fall
   LDA $0330
@@ -513,6 +648,9 @@ Mega_ShotTick:
   STA $0378,x
   INC $0480,x
 .fall:
+  LDA $0468,x
+  CMP #102                    ; 18-frame warning; no continued tracking
+  BCS .done
   LDA $0378,x
   CLC
   ADC #3
@@ -525,12 +663,12 @@ Mega_ShotTick:
   CMP #85
   BNE .straight
   LDA $0420,x
-  EOR #1
+  EOR #3                      ; facing is 1/right or 2/left
   STA $0420,x
   JMP .straight
 .dust:
   LDA #12
-  JSR $F446
+  JSR Mega_Anim
   LDA $0468,x
   CMP #90
   BNE .straight
@@ -576,5 +714,29 @@ Mega_ShotTick:
   RTS
 .kill:
   JMP $DC00
+Mega_BusterStep:
+  LDA $0420,x
+  AND #1
+  BEQ .left
+  JSR $F22D
+  LDA $0330,x
+  CMP #244
+  BCS .kill
+  RTS
+.left:
+  JSR $F24B
+  LDA $0330,x
+  CMP #12
+  BCC .kill
+  RTS
+.kill:
+  JMP $DC00
+; Keep native animation timers running when the requested pose is unchanged.
+Mega_Anim:
+  CMP $0558,x
+  BEQ .done
+  JMP $F446
+.done:
+  RTS
 Mega_CodeEnd:
   warnpc $B580

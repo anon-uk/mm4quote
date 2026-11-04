@@ -146,12 +146,24 @@ Plains_Start:
   LDA $22
   CMP #7
   BNE +
+  ; Boss-test default. Hold Select through stage loading for the full route.
+  LDA $1F
+  BNE .megaCheckpoint
+  LDA $16
+  AND #$20
+  BNE .megaFull
+  LDA #2
+  STA $1F
+.megaCheckpoint:
   LDA $1F
   BEQ .megaSet
   CMP #1
   BEQ .megaMid
   LDA #8
   BNE .megaSet
+.megaFull:
+  LDA #0
+  BEQ .megaSet
 .megaMid:
   LDA #4
 .megaSet:

@@ -64,6 +64,7 @@ for scene,(stage,room,_) in enumerate(SOURCES):
     assert c.banks==[0x50,0x30],(scene,c.banks)
     assert [c.ram[0xF5],c.ram[0xF6]]==[0x50,0x30]
     assert c.x==scene+11,('caller object index',scene,c.x)
+    assert c.ram[0x5E2]==c.ram[0x5E3]==255 and c.ram[0x5E4]==0
     expected=native_graphics(stage,room if scene<8 else 0)
     assert c.ppu[:0x1000]==expected[:0x1000],('background',scene)
     if scene<8:
@@ -87,26 +88,35 @@ for stage,bank,want in ((0,0x20,0x20),(1,0x21,0x21),(2,0x22,0x64)):
     assert c.banks==[0x38,want] and c.y==3
 print('PASS original stage banking and Plains room mapping remain intact')
 
-for scene in range(8):
+def map_tile(d,screen,x,y):
+    sid=d[0x1500+screen]
+    block=d[0x900+sid*64+(y//2)*8+x//2]
+    return d[0x500+block*4+(y%2)*2+x%2]
+for scene,(stage,_,start) in enumerate(SOURCES[:8]):
     d=ROM[(0x73+scene)*B:(0x74+scene)*B]
-    landings=[208,128,208,208,208,208,128,208,192]
-    for screen,cols in ((scene*2,range(4)),(scene*2+1,range(12,16))):
-        sid=d[0x1500+screen]
-        for y in range(15):
-            for x in cols:
-                block=d[0x900+sid*64+(y//2)*8+x//2]
-                tile=d[0x500+block*4+(y%2)*2+x%2]
-                floor=landings[scene]
-                if screen%2:
-                    target=landings[scene+1]
-                    floor=target+(15-x)*16 if target<160 else target
-                assert d[0x400+tile]&0xFC==(16 if y*16>=floor else 0),(scene,x,y,floor)
-print('PASS every room pan has aligned 64-pixel landings and stairs to high platforms')
+    native=VANILLA[(32+stage)*B:(33+stage)*B]
+    for k in range(2):
+        screen=scene*2+k
+        # Each pan has a flat, clear 64px landing, at exactly the same height.
+        for x in (range(4) if k==0 else range(12,16)):
+            for y in range(15):
+                tile=map_tile(d,screen,x,y)
+                assert d[0x400+tile]&0xFC==(16 if y>=12 else 0),(scene,k,x,y)
+        # The playable middle remains byte-for-byte native metatile identities.
+        for x in (range(8,16) if k==0 else range(8)):
+            for y in range(15):
+                assert map_tile(d,screen,x,y)==map_tile(native,start+k,x,y)
+        heights=[]
+        for x in range(8) if k==0 else range(8,16):
+            heights.append(next(y*16 for y in range(15) if d[0x400+map_tile(d,screen,x,y)]&0x10))
+        assert all(abs(a-b)<=32 for a,b in zip(heights,heights[1:])),(scene,k,heights)
+print('PASS all joins have matching 192px floors, clear landings and bounded steps')
+print('PASS native middle layouts retain original metatile identities')
 
 source=mm4spr.Mapper(0x0C,0x0D)
 def rd(a):return ROM[0x51*B+(a&8191)]
 skin=body=0
-for aid,native in {1:0,2:4,3:7,4:2,5:0x10,6:8,7:0x18,8:0x1A,9:0x1B}.items():
+for aid,native in {1:0,2:4,3:7,4:2,5:0x10,10:0x18,13:0x20}.items():
     _,hdr,_,frames=mm4spr.anim(source,native)
     p=rd(0xBE00+aid)|rd(0xBF00+aid)<<8
     for i,f in enumerate(frames):
@@ -120,3 +130,63 @@ assert skin and body
 print('PASS native skin and armour palettes preserved in every boss animation')
 assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==VANILLA[0x3F*B+0xFA:0x3F*B+0x100]
 print('PASS fixed code following reclaimed unused sprite entries is intact')
+
+# Native player kinematics, tested against fixed-point calculations.
+for facing,sign in ((1,1),(2,-1)):
+    c=CPU(banks=(0x7D,0x7D));c.x=23
+    c.ram[0x347]=128;c.ram[0x437]=facing
+    c.ram[0x3D7]=1;c.ram[0x3BF]=0x4C
+    for t in range(1,41):
+        c.call(SYM['Mega_MoveX'])
+        assert (c.ram[0x347]<<8|c.ram[0x32F])==128*256+sign*t*0x14C
+print('PASS boss native fractional walk in both directions')
+c=CPU(banks=(0x7D,0x7D));c.x=23
+c.ram[0x38F]=c.ram[0x4C7]=192;c.ram[0x407]=5
+pos=192*256;v=5*256;apex=192
+for t in range(1,50):
+    if v or pos<192*256:
+        pos-=v;v-=64
+        if v<0 and pos>=192*256:pos=192*256;v=0
+    c.call(SYM['Mega_Jump'])
+    actual=c.ram[0x38F]*256+c.ram[0x377]
+    assert actual==pos,(t,actual,pos)
+    apex=min(apex,actual//256)
+assert apex==139 and c.ram[0x407]==c.ram[0x3EF]==0
+print('PASS boss jump follows native gravity and lands without snapping')
+c.ram[0x557]=2;c.ram[0x56F]=3;c.ram[0x587]=7;c.a=3
+c.call(SYM['Mega_Anim'])
+assert c.ram[0x557]==2 and c.ram[0x587]==7
+print('PASS repeated poses preserve animation frame and timer')
+
+for hp,weapon,expected in ((31,0,[0]),(16,3,[3]),(15,0,[1,5]),(15,3,[3,7]),(1,8,[8,4]),(0,2,[])):
+    c=CPU(banks=(0x7D,0x7D));c.x=23
+    c.ram[0xBF]=hp;c.ram[0x4DF]=weapon
+    fired=[]
+    c.stubs[SYM['Mega_Spawn']]=lambda cpu:fired.append(cpu.ram[0x4DF])
+    c.call(SYM['Mega_Fire'])
+    assert fired==expected,(hp,weapon,fired)
+    assert c.ram[0x4DF]==weapon and c.sp==0xFD
+print('PASS half-health phase fires two distinct boss weapons and preserves attack state')
+
+for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,2,8),(7,0,32,0,0),(7,1,0,1,4),(7,2,0,2,8),(0,0,0,0,0)):
+    c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons
+    c.stubs[0xC457]=lambda cpu:None
+    c.call(SYM['Plains_Start'])
+    assert c.ram[0x1F]==want_cp and c.ram[0x2B]==want_room,(stage,checkpoint,buttons)
+print('PASS hallway default, Select full-stage bypass and existing checkpoints')
+for facing,sign in ((1,1),(2,-1)):
+    c=CPU(banks=(0x7D,0x7D));c.x=4;c.ram[0x334]=128;c.ram[0x424]=facing
+    c.ram[0x3C4]=4;c.ram[0x3AC]=0x33
+    for t in range(1,11):
+        c.call(SYM['Mega_BusterStep'])
+        assert c.ram[0x334]*256+c.ram[0x31C]==128*256+sign*t*0x433
+print('PASS buster native fractional speed in both directions')
+c=CPU(banks=(0x7D,0x7D));c.x=4;c.ram[0x514]=2;c.ram[0x46C]=120;c.ram[0x330]=100
+c.call(SYM['Mega_ShotTick'])
+assert c.ram[0x334]==100 and c.ram[0x37C]==64
+c.ram[0x330]=180
+for _ in range(10):c.call(SYM['Mega_ShotTick'])
+assert c.ram[0x334]==100 and c.ram[0x37C]==64
+for _ in range(8):c.call(SYM['Mega_ShotTick'])
+assert c.ram[0x334]==100 and c.ram[0x37C]>64
+print('PASS rain warns over a locked target before falling')

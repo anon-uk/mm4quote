@@ -1,6 +1,6 @@
 """Mesen medley preview checks. No cynes or Pillow dependency.
 
-Usage: python3 -I tools/verify_megaman.py startup|menu|route|boss
+Usage: python3 -I tools/verify_megaman.py startup|menu|route|boss|phase
 Set MESEN to the Mesen executable when it is not in the default location.
 Route is controller-driven with an explicit per-frame health fixture. Boss
 uses Lv3 Polar Star and a health fixture to check real damage/death/rewards.
@@ -16,11 +16,14 @@ def start(checkpoint=0):
     def tap(b,after=30):steps.extend(['{"hold",6,{'+b+'=true}}','{"hold",'+str(after)+',{}}'])
     for _ in range(3):tap('start',90)
     tap('up');tap('right');tap('start',60)
-    steps.append('{"write",31,'+str(checkpoint)+'}')
+    if checkpoint>=0:steps.append('{"write",31,'+str(checkpoint)+'}')
+    if checkpoint==0:steps.append('{"input",{select=true}}')
     steps+=['{"until",48,10,1600,"teleport"}','{"until",48,0,1000,"landing"}']
+    steps.append('{"input",{}}')
     return steps
 def run(name,steps,extra='',timeout=60):
     head=HEAD.replace('STEPS','{'+',\n'.join(steps)+'}',1)
+    head=head.replace('elseif s[1] == "write" then','elseif s[1] == "input" then pad=s[2];i=i+1\n    elseif s[1] == "write" then')
     if extra:head=head.replace('elseif s[1] == "write" then',extra+'\n    elseif s[1] == "write" then')
     out=ROOT/'build/megaman/verification';out.mkdir(parents=True,exist_ok=True)
     lua=out/(name+'.lua');lua.write_text(head)
@@ -79,7 +82,11 @@ FIGHT = r"""elseif s[1] == "fight" then
 
 def main():
     case=sys.argv[1] if len(sys.argv)>1 else 'startup'
-    if case=='startup':
+    if case=='hallway':
+        p=run('default-hallway',start(-1)+['{"snap","hallway"}','{"read","hallway",34,43,48,176,31,840}'])
+        assert p.returncode==0 and 'READ hallway 7,40,0,156,2,16' in p.stdout
+        print('PASS default entry spawns in hallway without checkpoint memory writes')
+    elif case=='startup':
         for cp in range(3):
             p=run('checkpoint'+str(cp),start(cp)+['{"snap","landing"}','{"read","landing",34,43,48,176}'])
             assert p.returncode==0 and 'TIMEOUT' not in p.stdout
@@ -100,6 +107,21 @@ def main():
         assert not any(r[4]==7 for r in rows),'Route died despite health fixture'
         assert set(range(10)) <= {r[1]&15 for r in rows}
         print('PASS continuous opening-to-boss controller route with health protection')
+    elif case=='phase':
+        # Deterministic combat fixture: enter normally, then set health and
+        # one volley timer to inspect simultaneously live enemy projectiles.
+        handler="""elseif s[1]=='pair' then
+          local kinds={}
+          for slot=4,22 do
+            if rd(0x300+slot)==0xCF then table.insert(kinds,rd(0x510+slot)) end
+          end
+          table.sort(kinds)
+          print('PAIR '..table.concat(kinds,','));i=i+1"""
+        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",1127,15}','{"write",191,15}','{"write",1247,6}','{"write",1175,2}','{"write",1151,72}','{"hold",3,{}}','{"pair"}','{"snap","phase2"}']
+        p=run('phase2',steps,handler)
+        match=re.search(r'^PAIR ([0-9,]+)$',p.stdout,re.M)
+        assert p.returncode==0 and match and {2,6}<=set(map(int,match[1].split(',')))
+        print('PASS simultaneous Rain and Dust projectiles at 15 HP')
     elif case=='boss':
         handler=FIGHT.replace('if (t%65)<22 then pad.a=true end','if (t%65)<22 then pad.a=true end\n      emu.write(0xB0,0x9C,emu.memType.nesDebug)')
         s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",3600}','{"hold",900,{}}']

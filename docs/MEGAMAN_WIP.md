@@ -23,12 +23,13 @@ also uses the eight MM4 Robot Master weapons. Do not publish environment changes
 - `tools/megaman_post.py`: copy assembled Quote helpersB7C0..BFFF from logical
   bank27 into each room bank, because Quote far calls also map bank27.
 - `tools/running_sky.py`: transcribes the supplied NSF into MM4 driver commands.
-  Native pulses retain melody/countermelody, the lowest active N163 voice becomes
-  triangle bass, native noise supplies percussion; extra chord voices are omitted.
-  Source speed17857us/update; detected repeated musical passage1583..6383 frames,
-  quantized to1584..6384 on the four-source-frame grid. Arrangement2534bytes in52.
-  The NSF stays untracked. `RUNNING_SKY_NSF` regenerates; otherwise keep generated
-  data. This is an adaptation, not an exact reproduction of expansion audio.
+  Native pulse melody/countermelody, dedicated N163 bass voice0 and noise drums
+  are retained. One-frame attack scoops resolve to settled pitches; quieter
+  echoes, repeated attacks and pulse duty changes are retained on the source
+  six-frame grid. Repeating passage1584..6384 frames; arrangement3004bytes.
+  Extra expansion chord voices are omitted. NSF remains untracked; regenerate
+  with `RUNNING_SKY_NSF`. Revised130second driver-synthesized WAV produced on
+  2026-11-04. This remains a four-channel adaptation.
 - The song-reader hook selects bank52 by song-header identity; starting another
   song clears60B3. CPU checks observed flag1 for track06 and0 for another song,
   and restoration of driver banks1E/1F. Header is1F:A3A8 (compare lowA8).
