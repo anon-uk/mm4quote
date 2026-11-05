@@ -61,5 +61,5 @@ incsrc ../hack/gen/plains_runtime_art.asm
 
 incsrc ../hack/plains_water.asm
 
-incsrc ../hack/megaman.asm
+incsrc ../hack/docrobot.asm
 incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitions

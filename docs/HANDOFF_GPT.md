@@ -1,6 +1,6 @@
 # Shared handoff for Claude and Codex
 
-**Current Mega Man task:** read [the native AI handoff](MEGAMAN_NATIVE_AI_HANDOFF.md)
+**Current Mega Man task:** read [the native AI handoff](DOCROBOT_NATIVE_AI_HANDOFF.md)
 first. It records the latest user requirement and the verified playable
 baseline. The older work sections below provide historical context.
 The Plains cleanup ROM (SHA1 `3e04271c…`, see “Pending ROM delivery” below) was

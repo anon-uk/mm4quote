@@ -35,6 +35,12 @@ for i, s in enumerate(stages):
     for w, lv in CASES + (EXTRA if i == 0 else []):
         d, err = drops(s, w, lv)
         want = CS[w][lv]
+        if s == "skull":
+            # Doc Robot's armour (hack/docrobot.asm Doc_HealGuard): each hit does half, rounded
+            # down or up by the carried half point (exact order depends on multi-hit contacts)
+            ok = bool(d) and all(x in (want // 2, (want + 1) // 2) for x in d[:-1]) and d[-1] <= (want + 1) // 2
+            check(f"{s}: weapon {w} Lv{lv + 1} hits for half of {want} (Doc Robot's armour)", ok, err or d)
+            continue
         # the last hit can be cut short by the boss running out of HP
         ok = bool(d) and all(x == want for x in d[:-1]) and d[-1] <= want
         check(f"{s}: weapon {w} Lv{lv + 1} hits for {want}", ok, err or d)

@@ -1,6 +1,6 @@
 # Mega Man with the eight native Robot Master patterns: design (Claude, 2026-11-05)
 
-Follows `docs/MEGAMAN_NATIVE_AI_HANDOFF.md`. Nothing here is implemented yet; the
+Follows `docs/DOCROBOT_NATIVE_AI_HANDOFF.md`. Nothing here is implemented yet; the
 facts below were read from the vanilla ROM / disassembly in this session.
 
 ## Facts that decide the design
@@ -42,10 +42,8 @@ facts below were read from the vanilla ROM / disassembly in this session.
 5. **Parity tests**: Mesen traces of each vanilla boss for one full cycle (pointer,
    anim/frame, positions, projectiles, SFX) against the same pattern run by Mega Man.
 
-## Decisions needed from the user
-- "Paired weapons after half health" with native AI: native patterns use one weapon.
-  Options: (a) after half HP, also fire a second boss's projectile at that pattern's
-  shot frames; (b) alternate two patterns more quickly; (c) drop pairing.
-- Arena-specific natives: Toad's rain-pull, Dive's water (Dive's arena is underwater),
-  Pharaoh's, Ring's jump heights assume their own floors. Run them in Skull's arena
-  as-is (keeps code native, gameplay may differ) or adapt.
+## User decisions (2026-11-05)
+- Paired weapons after half health: **(a)** - while a native pattern runs, at that
+  pattern's own shot frames a second boss's projectile is fired too.
+- Arena-specific patterns (Toad's rain pull, Dive's water, Ring/Pharaoh jump heights):
+  **adapt them to Skull's arena**. Each adaptation is listed in this file as it is made.

@@ -1413,7 +1413,7 @@ Quote_Damage46:
 .set:
   STA $12
 .rts:
-  JMP Mega_HealGuard
+  JMP Doc_HealGuard
 
 ; CSE2 Bullet.cpp gBulTbl, damage at Lv1/2/3, by $A0. The Missile's bullet does 0
 ; there and its explosion 1 per hit; that value stands in until the Missile exists.

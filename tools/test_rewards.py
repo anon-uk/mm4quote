@@ -87,9 +87,9 @@ contact_table[0x7F] = 4  # approved Shovel Knight tip; every other native type u
 for t, v in ((0x75, 2), (0x76, 3), (0x7C, 4), (0x7D, 4), (0x8B, 3), (0x8C, 0), (0x8D, 4)):
     contact_table[t] = v
 for t in (0x7A,0x7B): contact_table[t] = 2  # Grasstown enemies
-contact_table[0x71] = 4; contact_table[0xCF] = 3  # Mega Man (Skull's slot) and his shots, hack/megaman.asm
+contact_table[0x71] = 4; contact_table[0xCF] = 3  # Doc Robot (Skull's slot) and his shots, hack/docrobot.asm
 copied = ROM[0x49 * 0x2000 + (SYM["Reward_ContactDamage"] & 0x1FFF):][:256]
-check("contact damage matches vanilla except the shovel tip, Misery, Grasstown and Mega Man types", copied == contact_table)
+check("contact damage matches vanilla except the shovel tip, Misery, Grasstown and Doc Robot types", copied == contact_table)
 enemy = next(i for i, v in enumerate(contact_table) if v == 4)
 
 

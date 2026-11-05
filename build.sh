@@ -32,8 +32,9 @@ else
   python3 -I tools/plains_waterfalls.py > /dev/null
   python3 -I tools/plains_runtime_art.py
   python3 -I tools/boss_arena_intro.py
-  python3 -I tools/megaman_stage.py
-  python3 -I tools/megaman_presentation.py
+  python3 -I tools/docrobot_stage.py
+  python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
+  python3 -I tools/docrobot_presentation.py
   python3 -I tools/running_sky.py
   SRC="assemble.asm ../hack/main.asm"
 fi
@@ -42,7 +43,7 @@ cp "$DIS/mm4.nes" "$OUT"
 (cd "$DIS" && "../$XKAS" -o "../$OUT" -e "../${OUT%.nes}.sym" $SRC)
 
 [ -z "$VANILLA" ] && python3 -I tools/plains_post.py "$OUT"
-[ -z "$VANILLA" ] && python3 -I tools/megaman_post.py "$OUT"
+[ -z "$VANILLA" ] && python3 -I tools/docrobot_post.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
 echo "built $OUT"
 shasum -a 1 "$OUT"

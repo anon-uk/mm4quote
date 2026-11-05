@@ -1524,7 +1524,7 @@ Not started:
   enemies, Mega Man replacing Samus, supplied Running Sky theme, and all eight
   Robot Master weapons in his fight. Created scene/source generators, bank/CHR
   hooks, checkpoint data, native-pose packing and preliminary boss/projectile AI.
-  Implementation remains incomplete; see MEGAMAN_WIP.md for precise scope.
+  Implementation remains incomplete; see DOCROBOT_WIP.md for precise scope.
 - Downloaded the NSF to ignored attachments; generated a2534byte four-channel
   adaptation and a130second MM4-driver WAV/MP3 preview. Corrected header bank1F
   and selector low byteA8; CPU confirms song-bank flag/driver-bank restoration.
@@ -1764,7 +1764,7 @@ Not started:
 - User requested original MM4 patterns for all eight bosses. Checked the local
   source against the last pushed preview and recorded native object entries,
   bank differences, animation dependencies and parity checks in
-  MEGAMAN_NATIVE_AI_HANDOFF.md. This checkpoint adds handoff documentation.
+  DOCROBOT_NATIVE_AI_HANDOFF.md. This checkpoint adds handoff documentation.
   The previous playable ROM remains the reference for the custom fight.
 
 ## Resumed Plains route audit (2026-11-02)
@@ -1799,5 +1799,15 @@ Not started:
 - Fixes: tools/verify_megaman.py now runs on Linux (Xvfb, system libstdc++ preload, HOME as tools/mesen.py). tools/cpu6502.py no longer fails at import before the first build (running_sky.py broke ./build.sh on a fresh checkout). test_spritebank/test_rewards accept Mega Man's $71/$CF/$DD entries and the code in the D0-D2/E0-FF entries, and check that no map id spawns those types.
 - Review: no undefined labels or cross-scope locals in megaman/plains/stage-select asm; $BF writes match native damage code; the AND #$FE PPUCTRL write matches native $3EDA05.
 - Merged build: check.sh identical; CPU megaman/spritebank/rewards/save/music/weapons/shovel pass. Mesen verify_megaman: hallway, startup, menu, sfx, presentation, heal, phase PASS; route FAIL (reaches room 9 at frame 6480 of 6500, door state, no death); boss FAIL (fight budget ends with Mega Man at 23 HP after the E-tank; no clear). Both look like bot time budgets; the pre-merge comparison and test_mesen were still running at this commit. Pre-merge rebuild here gives SHA1 003f476f..., not the documented 56dcd616..., probably committed generated data instead of the user's sources.
-- Native AI design and the two open user decisions: docs/MEGAMAN_NATIVE_AI_PLAN.md.
+- Native AI design and the two open user decisions: docs/DOCROBOT_NATIVE_AI_PLAN.md.
 - Follow-up (Claude, 2026-11-05): the pre-merge branch build fails route/boss identically (route at frame 6480, room 9, door state; fight not won at 6500 frames), so the merge did not cause them. verify_megaman budgets raised (route 8000 frames, fight 14000). Mesen on the merged build: route PASS (boss ready at frame 6674, health fixture); boss PASS (clear mask $F1, save written, barrier flag; E-tank once; defeated near frame 13200, health fixture). test_mesen.py all passed (every stage lands, cynes/Mesen 85-frame match). All verify_megaman cases now pass on the merged build. Natural difficulty is still unverified.
+
+### 2026-11-05 - Claude: Mega Man -> Doc Robot (user)
+- User: replace Mega Man with Mega Man 3's Doc Robot; he copies the MM3 and MM4 Robot Masters (all 16, pattern + weapon); paired weapons after half health kept (option a); arena-specific patterns adapted to Skull's arena; rename everything that said Mega Man. Later: keep his stock red (yellow accents asked, then withdrawn); use MM3's own stage-select portrait; "a lot of HP"; boss theme = the user's Flower_Man.nsf (untracked upload).
+- Reference: refreshing-lemonade/megaman3-disassembly (build/references, ignored), assembled with our xkas by tools/mm3_rom.sh into ignored build/mm3/mm3.nes (SHA1 53197445...). Format reader tools/mm3spr.py: boss frames in sprite bank $15, sprite CHR $1800 = 1 KB bank $20, $1C00 = $21/$22, body palette $0F $0F $27 $15, face $0F $0F $30 $37 (found by rendering every page candidate; the stage-loader tables, not guessed).
+- Art: tools/docrobot2chr.py -> hack/gen/docrobot_gfx.asm (bank $51, 87 tiles): idle/walk/jump/shoot/rush/E-tank from MM3 anims $01/$05/$03/$02, entrance anim $4B = six frames of 8 (MM4's entrance anims are 6x8 and the intro waits for the last frame; a 2-frame anim hung the teleport-in). Shots still use MM4 buster art until the native weapons land.
+- Portrait: tools/docrobot_presentation.py takes MM3's Doc Robot stage-select face (nametable $C8-$FB, BG CHR bank $74, palette $0F $37 $17 $15, captured in Mesen with $60 = 9), drawn as 15 sprites (one-pixel tile (3,2) dropped: the $9418-$9456 overlay list holds 15). Name DOC ROBOT on select, intro and credits. Mesen screenshots checked.
+- HP: Doc_HealGuard (bank $46) halves every hit, carrying the odd half point ($60B5, cleared in Doc_Init): twice a normal boss's HP before his E-tank refill. Hitbox $01 -> $10 (24x24 half-extents) for his 32x40 body (DOC_FLAGS $D0).
+- Renames: hack/docrobot.asm (Doc_ labels), tools/docrobot_{stage,presentation,post}.py, test_docrobot.py, verify_docrobot.py, docs/DOCROBOT_*.md, build/docrobot.
+- Checks: build + check.sh identical; CPU docrobot (31 PASS, incl. new armour/carry and MM3 palette-split checks), spritebank, rewards, save, music, weapons, shovel pass. Mesen: verify_docrobot hallway/startup/menu/presentation/heal/phase/boss PASS (boss fight budget now 30000 frames: the armoured fight is longer; health fixture); verify_damage skull PASS (expects half damage on Skull's slot); verify_bossbar skull PASS.
+- Open: Flower Man arrangement (tools/flower_man.py; source is 2A03+MMC5+N163+DPCM at 64 Hz, the loop finder has not found the repeat yet), the 16 native Robot Master patterns.

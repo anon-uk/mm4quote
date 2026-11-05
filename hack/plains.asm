@@ -116,7 +116,7 @@ Plains_Horizontal:
   LDA $22
   CMP #7
   BNE +
-  JMP Mega_Horizontal
+  JMP Doc_Horizontal
 +
   JSR {Room_Pal}
   LDA $22
@@ -190,7 +190,7 @@ Plains_InitialGfx:
   LDA $22
   CMP #7
   BNE +
-  JMP Mega_LoadFar
+  JMP Doc_LoadFar
 +
   LDX $22
   JSR $DA05
@@ -224,7 +224,7 @@ Plains_LoadRoomCHR:
   LDA $22
   CMP #7
   BNE +
-  JMP Mega_LoadFar
+  JMP Doc_LoadFar
 +
   LDA #0
   STA $60B0

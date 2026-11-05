@@ -9,4 +9,4 @@ for bank in range(0x73,0x7D):
  dst=16+bank*8192
  r[dst+0x17C0:dst+0x2000]=r[start+0x17C0:start+0x2000]
 p.write_bytes(r)
-print('Mega Man: shared Quote helper tail in all ten scene banks')
+print('Doc Robot stage: shared Quote helper tail in all ten scene banks')

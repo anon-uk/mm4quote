@@ -90,6 +90,6 @@ dependencies. This workspace contains a partial snapshot, so the last ROM used
 xkas with `assemble.asm ../hack/main.asm` from `megaman4-disassembly`, then
 `tools/plains_post.py`, `tools/megaman_post.py`, and `tools/expand.py` on
 the output. The committed generators and existing verification entry points
-are listed in `docs/MEGAMAN_PREVIEW.md`. Use the original source and the
+are listed in `docs/DOCROBOT_PREVIEW.md`. Use the original source and the
 locally assembled vanilla ROM for reference. Keep ROMs and preview assets
 outside Git.

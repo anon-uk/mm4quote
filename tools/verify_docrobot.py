@@ -1,6 +1,6 @@
 """Mesen medley preview checks. No cynes or Pillow dependency.
 
-Usage: python3 -I tools/verify_megaman.py startup|menu|route|boss|phase
+Usage: python3 -I tools/verify_docrobot.py startup|menu|route|boss|phase
 Set MESEN to the Mesen executable when it is not in the default location.
 Route is controller-driven with an explicit per-frame health fixture. Boss
 uses Lv3 Polar Star and a health fixture to check real damage/death/rewards.
@@ -25,7 +25,7 @@ def run(name,steps,extra='',timeout=60):
     head=HEAD.replace('STEPS','{'+',\n'.join(steps)+'}',1)
     head=head.replace('elseif s[1] == "write" then','elseif s[1] == "input" then pad=s[2];i=i+1\n    elseif s[1] == "write" then')
     if extra:head=head.replace('elseif s[1] == "write" then',extra+'\n    elseif s[1] == "write" then')
-    out=ROOT/'build/megaman/verification';out.mkdir(parents=True,exist_ok=True)
+    out=ROOT/'build/docrobot/verification';out.mkdir(parents=True,exist_ok=True)
     lua=out/(name+'.lua');lua.write_text(head)
     env=dict(os.environ);xvfb=None
     if sys.platform!='darwin':   # Linux, as tools/mesen.py: system libstdc++ (Mesen 2.1.1's own clashes), its own HOME
@@ -164,10 +164,10 @@ def main():
         print('PASS simultaneous Rain and Dust projectiles at 15 HP')
     elif case=='boss':
         handler=FIGHT.replace('if (t%65)<22 then pad.a=true end','if (t%65)<22 then pad.a=true end\n      emu.write(0xB0,0x9C,emu.memType.nesDebug)')
-        s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",14000}','{"hold",900,{}}']
+        s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",30000}','{"hold",900,{}}']
         for _ in range(6):s+=['{"hold",6,{a=true,start=true}}','{"hold",120,{}}']
         s+=['{"snap","clear"}','{"read","clear",169,24689,24692}']
-        p=run('boss',s,handler,360)
+        p=run('boss',s,handler,720)
         m=re.search(r'READ clear (\d+),(\d+),(\d+)',p.stdout)
         assert p.returncode==0 and m
         mask,saved,flags=map(int,m.groups())

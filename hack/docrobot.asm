@@ -1,14 +1,19 @@
-; Mega Man, logical Skull slot7. Medley room banks73..7C, engine/AI7D,
+; Doc Robot (Mega Man 3), logical Skull slot7. Medley room banks73..7C, engine/AI7D,
 ; boss tiles/metadata51, Running Sky52. SRAM60B3 only: music bank selector.
-incsrc ../hack/gen/megaman_stage.asm
+; Doc Robot's $0408 flags: shootable + hurts Quote, hitbox $10 (24x24 half-extents in the
+; $F9B4/$F9F4 tables: his 32x40 body; Mega Man's $01 was 19x16); E-tank: not shootable
+define DOC_FLAGS $D0
+define DOC_FLAGS_TANK $90
+incsrc ../hack/gen/docrobot_stage.asm
+incsrc ../hack/gen/docrobot_gfx.asm
 incsrc ../hack/gen/music_running_sky.asm
-incsrc ../hack/gen/megaman_presentation.asm
+incsrc ../hack/gen/docrobot_presentation.asm
 
 ; Add a stage7 case ahead of the existing Plains bank mapper. These30 bytes
 ; replace unreferenced vanilla inline-dispatch bytes, not live movement code.
 bank $3E
 org $C4B8
-Mega_DataBank:
+Doc_DataBank:
   LDA $F6
   CMP #$27
   BNE .native
@@ -32,22 +37,22 @@ org $C8E3
 ; next room which MM4 queues before advancing $2B. Collision probes retain
 ; the ordinary current-room mapper above.
 org $D2D4
-  JSR Mega_RenderBank
+  JSR Doc_RenderBank
 bank $3F
 org $FF4E
-  JSR Mega_DataBank
+  JSR Doc_DataBank
   NOP
 
 ; Unused sprite-bank entries D0-D2 and E0-FF. Ordinary AI types stop at CF;
 ; the existing DE/DF intro sprite entries at E0D8/E0D9 are preserved.
 org $E0CA
-Mega_RenderNative:
+Doc_RenderNative:
   JMP $FF37
 org $E0DA
-Mega_RenderBank:
+Doc_RenderBank:
   LDA $22
   CMP #7
-  BNE Mega_RenderNative
+  BNE Doc_RenderNative
   TYA
   CPY #17
   BNE +
@@ -68,7 +73,7 @@ Mega_RenderBank:
 ; Isolated entry from the established bank50 transition trampoline.
 bank $50
 org $8500
-Mega_LoadFar:
+Doc_LoadFar:
   LDA $F6
   PHA
   LDA #$27                    ; Quote_BankY lives in the shared $A000 helper tail
@@ -80,11 +85,11 @@ Mega_LoadFar:
   PLA
   STA $F6
   JMP $FF37
-Mega_Horizontal:
+Doc_Horizontal:
   JSR $FF37
   JSR $CEE1
   JSR $C369
-  JSR Mega_LoadFar
+  JSR Doc_LoadFar
   LDX #15
   LDA #15
 -
@@ -101,7 +106,7 @@ Mega_Horizontal:
 
 bank $7D
 org $8000
-Mega_LoadScene:
+Doc_LoadScene:
   TXA
   PHA                         ; Quote_BankY's caller keeps its object index
   LDA $F6
@@ -116,9 +121,9 @@ Mega_LoadScene:
   LDA #0
 +
   TAX
-  LDA Mega_SceneLo,x
+  LDA Doc_SceneLo,x
   STA $02
-  LDA Mega_SceneHi,x
+  LDA Doc_SceneHi,x
   STA $03
   LDY #0
 .pal:
@@ -206,9 +211,9 @@ bank $3A
 org $8624
   db $7D
 org $86F4
-  db Mega_Init
+  db Doc_Init
 org $87C4
-  db Mega_Init>>8
+  db Doc_Init>>8
 org $8484
   db 4
 bank $49
@@ -224,9 +229,9 @@ bank $3A
 org $8682
   db $7D
 org $8752
-  db Mega_ShotInit
+  db Doc_ShotInit
 org $8822
-  db Mega_ShotInit>>8
+  db Doc_ShotInit>>8
 org $84E2
   db 3
 org $85B2
@@ -243,12 +248,14 @@ org $E0C9
 
 bank $7D
 org $8800
-  JMP Mega_LoadScene
+  JMP Doc_LoadScene
 org $A900
-Mega_Init:
-  LDA #Mega_Tick
+Doc_Init:
+  LDA #0
+  STA $60B5                    ; armour's carried half point (Doc_HealGuard)
+  LDA #Doc_Tick
   STA $0588,x
-  LDA #Mega_Tick>>8
+  LDA #Doc_Tick>>8
   STA $05A0,x
   LDA $0378,x
   STA $04B0,x                  ; original arena floor/root
@@ -264,11 +271,11 @@ Mega_Init:
   STA $0360,x
   LDA #54
   STA $0468,x
-  LDA #$C1
+  LDA #{DOC_FLAGS}
   STA $0408,x
   LDA #1
-  JMP Mega_Anim
-Mega_Tick:
+  JMP Doc_Anim
+Doc_Tick:
   LDA $04F8,x
   BNE .active
   LDA $BF
@@ -288,7 +295,7 @@ Mega_Tick:
   LDA $0480,x
   CMP #5
   BNE +
-  JMP Mega_Heal
+  JMP Doc_Heal
 +
   LDA $0498,x
   BNE .normal
@@ -301,30 +308,30 @@ Mega_Tick:
   STA $0480,x
   LDA #60
   STA $0468,x
-  JMP Mega_Heal
+  JMP Doc_Heal
 .normal:
-  JSR Mega_Jump               ; airborne motion survives attack/state changes
+  JSR Doc_Jump               ; airborne motion survives attack/state changes
   LDA $0480,x
   CMP #4
   BNE +
-  JMP Mega_Slide
+  JMP Doc_Slide
 +
   LDA $0480,x
-  BEQ Mega_Run
+  BEQ Doc_Run
   CMP #1
   BNE +
-  JMP Mega_Tell
+  JMP Doc_Tell
 +
   CMP #2
   BNE +
-  JMP Mega_Attack
+  JMP Doc_Attack
 +
-  JMP Mega_Recover
-Mega_Run:
+  JMP Doc_Recover
+Doc_Run:
   ; Reposition into a firing band, never pursue into contact range.
-  LDA #$C1
+  LDA #{DOC_FLAGS}
   STA $0408,x
-  JSR Mega_Spacing
+  JSR Doc_Spacing
   DEC $0468,x
   BEQ .tell
   RTS
@@ -336,8 +343,8 @@ Mega_Run:
   LDA #24
   STA $0468,x
   LDA #4
-  JMP Mega_Anim
-Mega_Spacing:
+  JMP Doc_Anim
+Doc_Spacing:
   JSR $F4DC
   LDA $0330,x
   SEC
@@ -352,7 +359,7 @@ Mega_Spacing:
   CMP #144
   BCS .walk
   LDA #1
-  JMP Mega_Anim
+  JMP Doc_Anim
 .retreat:
   LDA $0420,x
   EOR #3
@@ -363,11 +370,11 @@ Mega_Spacing:
   STA $03C0,x
   LDA #$4C
   STA $03A8,x
-  JSR Mega_MoveX
+  JSR Doc_MoveX
   LDA #2
-  JMP Mega_Anim
-Mega_Tell:
-  LDA #$C1
+  JMP Doc_Anim
+Doc_Tell:
+  LDA #{DOC_FLAGS}
   STA $0408,x
   ; Stand still throughout the wind-up; direction is already committed.
   DEC $0468,x
@@ -389,7 +396,7 @@ Mega_Tell:
   BNE .ready
 .jump:
   LDA #3
-  JSR Mega_Anim
+  JSR Doc_Anim
   LDA #$00
   STA $03D8,x
   LDA #5
@@ -400,7 +407,7 @@ Mega_Tell:
   INC $03F0,x               ; Ring's higher jump
 .ready:
   RTS
-Mega_Attack:
+Doc_Attack:
   LDA #4
   LDY $03F0,x
   BNE .airPose
@@ -409,11 +416,11 @@ Mega_Attack:
 .airPose:
   LDA #3
 .pose:
-  JSR Mega_Anim
+  JSR Doc_Anim
   ; Every weapon stays damageable: an invisible immunity phase is unfair.
-  LDA #$C1
+  LDA #{DOC_FLAGS}
   STA $0408,x
-  JSR Mega_ProfileMotion
+  JSR Doc_ProfileMotion
 .fire:
   LDA $0468,x
   CMP #72
@@ -431,22 +438,22 @@ Mega_Attack:
   LDA #1
   STA $04E0,x
 .spawn:
-  JSR Mega_Fire
+  JSR Doc_Fire
 .advance:
   DEC $0468,x
   BEQ .recover
   RTS
 .recover:
-  LDA #$C1
+  LDA #{DOC_FLAGS}
   STA $0408,x
   LDA #3
   STA $0480,x
   LDA #30
   STA $0468,x
   LDA #1
-  JSR Mega_Anim
+  JSR Doc_Anim
   RTS
-Mega_Recover:
+Doc_Recover:
   DEC $0468,x
   BEQ .next
   RTS
@@ -463,18 +470,18 @@ Mega_Recover:
   LDA #54
   STA $0468,x
   RTS
-Mega_Heal:
-  LDA #$81                    ; visible, not shootable while using the tank
+Doc_Heal:
+  LDA #{DOC_FLAGS_TANK}          ; visible, not shootable while using the tank
   STA $0408,x
-  JSR Mega_Jump               ; finish a jump before the drinking pose
+  JSR Doc_Jump               ; finish a jump before the drinking pose
   LDA $0378,x
   CMP $04B0,x
   BEQ .drink
   LDA #3
-  JMP Mega_Anim
+  JMP Doc_Anim
 .drink:
   LDA #14
-  JSR Mega_Anim
+  JSR Doc_Anim
   LDA $0468,x
   AND #1
   BNE .timer
@@ -494,17 +501,17 @@ Mega_Heal:
   LDA #31
   STA $0450,x
   STA $BF
-  LDA #$C1
+  LDA #{DOC_FLAGS}
   STA $0408,x
   LDA #3
   STA $0480,x
   LDA #45
   STA $0468,x
   LDA #1
-  JMP Mega_Anim
+  JMP Doc_Anim
 .done:
   RTS
-Mega_ProfileMotion:
+Doc_ProfileMotion:
   LDA $04C8,x
   CMP #1
   BNE +
@@ -545,7 +552,7 @@ Mega_ProfileMotion:
   STA $03C0,x
   LDA #$00
   STA $03A8,x
-  JMP Mega_MoveX
+  JMP Doc_MoveX
 .toad:
   LDA $0468,x
   CMP #36
@@ -589,8 +596,8 @@ Mega_ProfileMotion:
   LDA #0
   STA $03A8,x
   LDA #2
-  JSR Mega_Anim
-  JMP Mega_MoveX
+  JSR Doc_Anim
+  JMP Doc_MoveX
 .ring:
   LDA $0468,x
   CMP #24
@@ -625,8 +632,8 @@ Mega_ProfileMotion:
   LDA #0
   STA $03A8,x
   LDA #5
-  JSR Mega_Anim
-  JMP Mega_MoveX
+  JSR Doc_Anim
+  JMP Doc_MoveX
 .skull:
   LDA $0468,x
   CMP #36
@@ -640,14 +647,14 @@ Mega_ProfileMotion:
   JMP .rush
 .done:
   RTS
-Mega_Slide:
+Doc_Slide:
   ; Same speed and duration as Player_StartSlide ($3C8156).
   ; Facing is locked for the slide, as with held directional input.
   LDA #2
   STA $03C0,x
   LDA #$80
   STA $03A8,x
-  JSR Mega_MoveX
+  JSR Doc_MoveX
   DEC $0468,x
   BNE .done
   LDA #0
@@ -656,7 +663,7 @@ Mega_Slide:
   STA $0468,x
 .done:
   RTS
-Mega_MoveX:
+Doc_MoveX:
   LDA $0420,x
   AND #1
   BEQ .left
@@ -680,7 +687,7 @@ Mega_MoveX:
   STA $0318,x
 .done:
   RTS
-Mega_Jump:
+Doc_Jump:
   LDA $03F0,x
   ORA $03D8,x
   BNE .air
@@ -717,7 +724,7 @@ Mega_Jump:
   JSR Sound_Play
 .done:
   RTS
-Mega_Fire:
+Doc_Fire:
   ; Phase two starts at half of the native 31 HP bar, rounded down.
   LDA $BF
   AND #31
@@ -736,7 +743,7 @@ Mega_Fire:
   LDA #1
 +
   STA $04C8,x
-  JSR Mega_Spawn
+  JSR Doc_Spawn
   LDA $04C8,x
   CLC
   ADC #3
@@ -744,14 +751,14 @@ Mega_Fire:
   CLC
   ADC #1
   STA $04C8,x
-  JSR Mega_Spawn
+  JSR Doc_Spawn
   PLA
   STA $04C8,x
 .done:
   RTS
 .single:
-  JMP Mega_Spawn
-Mega_Spawn:
+  JMP Doc_Spawn
+Doc_Spawn:
   JSR $FB6C
   BCS .done
   LDA #10
@@ -789,12 +796,12 @@ Mega_Spawn:
   STA $0378,y
   LDA #120
   STA $0468,y
-  JSR Mega_ShotSfx
+  JSR Doc_ShotSfx
 .done:
   RTS
-Mega_ShotSfx:
+Doc_ShotSfx:
   LDY $04C8,x
-  LDA Mega_WeaponSfx,y
+  LDA Doc_WeaponSfx,y
   CPY #0
   BNE .play
   LDY $04E0,x
@@ -806,12 +813,12 @@ Mega_ShotSfx:
   JSR Sound_Play
 .done:
   RTS
-Mega_WeaponSfx:
+Doc_WeaponSfx:
   db $21,$21,$00,$21,$1B,$19,$1A,$21,$17
-Mega_ShotInit:
-  LDA #Mega_ShotTick
+Doc_ShotInit:
+  LDA #Doc_ShotTick
   STA $0588,x
-  LDA #Mega_ShotTick>>8
+  LDA #Doc_ShotTick>>8
   STA $05A0,x
   LDA #0
   STA $0480,x
@@ -829,15 +836,15 @@ Mega_ShotInit:
   BEQ .pose
   LDA #13                     ; original charged buster animation
 .pose:
-  JMP Mega_Anim
-Mega_ShotTick:
+  JMP Doc_Anim
+Doc_ShotTick:
   DEC $0468,x
   BNE +
   JMP $DC00
 +
   LDA $0510,x
   BNE +
-  JMP Mega_BusterStep
+  JMP Doc_BusterStep
 +
   CMP #1
   BEQ .bright
@@ -854,11 +861,11 @@ Mega_ShotTick:
   ; Flash Stopper adaptation: a slow expanding shot, not an unavoidable full
   ; screen freeze of Quote. Collision/hurt remains the normal engine contract.
   LDA #11
-  JSR Mega_Anim
+  JSR Doc_Anim
   JMP .straight
 .rain:
   LDA #11
-  JSR Mega_Anim
+  JSR Doc_Anim
   LDA $0480,x
   BNE .fall
   LDA $0330
@@ -889,7 +896,7 @@ Mega_ShotTick:
   JMP .straight
 .dust:
   LDA #12
-  JSR Mega_Anim
+  JSR Doc_Anim
   LDA $0468,x
   CMP #90
   BNE .straight
@@ -935,7 +942,7 @@ Mega_ShotTick:
   RTS
 .kill:
   JMP $DC00
-Mega_BusterStep:
+Doc_BusterStep:
   LDA $0420,x
   AND #1
   BEQ .left
@@ -953,26 +960,37 @@ Mega_BusterStep:
 .kill:
   JMP $DC00
 ; Keep native animation timers running when the requested pose is unchanged.
-Mega_Anim:
+Doc_Anim:
   CMP $0558,x
   BEQ .done
   JMP $F446
 .done:
   RTS
-Mega_CodeEnd:
+Doc_CodeEnd:
   warnpc $B580
 
 ; Every weapon passes through this bank46 damage calculation. Preserve X/Y;
 ; cap only the first lethal hit, so the AI gets a turn to consume its E-tank.
 bank $46
 org Quote_BladeEnd
-Mega_HealGuard:
+Doc_HealGuard:
   LDA $22
   CMP #7
   BNE .done
   LDA $0300,x
   CMP #$71
   BNE .done
+  ; Armour (user: "he should have a lot of HP"; MM4's bar holds 31): every hit does half,
+  ; the odd half point carried to the next hit ($60B5), so Doc Robot takes twice the
+  ; damage of a normal boss, before his E-tank refill.
+  LDA $12
+  CLC
+  ADC $60B5
+  ROR                           ; (damage + carry) / 2, 9-bit
+  STA $12
+  LDA #0
+  ROL
+  STA $60B5
   LDA $0480,x
   CMP #5
   BEQ .immune
