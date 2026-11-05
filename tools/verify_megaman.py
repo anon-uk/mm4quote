@@ -27,7 +27,15 @@ def run(name,steps,extra='',timeout=60):
     if extra:head=head.replace('elseif s[1] == "write" then',extra+'\n    elseif s[1] == "write" then')
     out=ROOT/'build/megaman/verification';out.mkdir(parents=True,exist_ok=True)
     lua=out/(name+'.lua');lua.write_text(head)
-    p=subprocess.run([MESEN,'--testrunner',str(ROOT/'build/mm4quote.nes'),str(lua),'--timeout='+str(timeout)],capture_output=True,text=True,timeout=timeout+10)
+    env=dict(os.environ);xvfb=None
+    if sys.platform!='darwin':   # Linux, as tools/mesen.py: system libstdc++ (Mesen 2.1.1's own clashes), its own HOME
+        env.update(LD_PRELOAD='/usr/lib/x86_64-linux-gnu/libstdc++.so.6',HOME=os.path.dirname(MESEN))
+    if sys.platform!='darwin' and not env.get('DISPLAY'):   # headless Linux: Mesen needs an X display
+        env['DISPLAY']=':96';xvfb=subprocess.Popen(['Xvfb',':96','-screen','0','640x480x24'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        import time;time.sleep(0.5)
+    try:p=subprocess.run([MESEN,'--testrunner','--timeout='+str(timeout),str(ROOT/'build/mm4quote.nes'),str(lua)],capture_output=True,text=True,timeout=timeout+10,env=env)
+    finally:
+        if xvfb:xvfb.terminate()
     (out/(name+'.log')).write_text(p.stdout+p.stderr)
     for label,data in re.findall(r'^SNAP (\S+) ([a-f0-9]+)$',p.stdout,re.M):(out/(name+'-'+label+'.png')).write_bytes(bytes.fromhex(data))
     print('\n'.join(l for l in p.stdout.splitlines() if not l.startswith(('SNAP ','CHR ','STATE '))))

@@ -3,6 +3,10 @@
 **Current Mega Man task:** read [the native AI handoff](MEGAMAN_NATIVE_AI_HANDOFF.md)
 first. It records the latest user requirement and the verified playable
 baseline. The older work sections below provide historical context.
+The Plains cleanup ROM (SHA1 `3e04271c…`, see “Pending ROM delivery” below) was
+delivered to the user directly in chat by Claude on 2026-11-05; GitHub Releases
+refuse creation from Claude Code sessions (HTTP 403 by session policy). Rules
+still apply.
 
 Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 `docs/BOSSES.md` before touching anything. Log every action and its outcome in
@@ -246,3 +250,172 @@ Divedrake behavior and full opening-to-clear coverage remain pending.
 
 Detail-pass publication: implementation committed and pushed as `2932b88`;
 the following documentation-only commit records the successful fast-forward.
+
+
+## Continuous Plains route audit (2026-11-02)
+
+Supersedes the earlier missing continuous-route coverage for the specific
+protected run below. Gameplay/ROM bytes are unchanged.
+
+- `python3 -I tools/verify_plains_route.py --clear` now plays all23 native
+  screens/all ten rooms from the opening, both doors, the31HP Shovel Knight
+  fight and native clear/reward path in Mesen: PASS. Only HP is held at28;
+  no post-initialization positioning, checkpoints, progress, enemy, weapon,
+  level/ammo or Booster-fuel writes. Starting Polar Star retained.
+- The old `verify_drill_reskin.py` / `drive_plains.py` entry points now invoke
+  this audit instead of the missing JSON/retired map/bank52 assumptions.
+  `--survival` disables every health write, including the common door helper.
+  `--clear` adds the fight and rewards. See PLAINS_ROUTE.md for exact scope.
+- Each test uses a unique ROM basename to isolate Mesen battery saves. Logs,
+  screenshots and hashed travel-input recordings stay under ignored build/.
+  Mesen Result now retains stderr for diagnosis; prior callers remain valid.
+- First formal run exited255 after defeating the boss, before the reward read.
+  It was not a pass and had no captured stderr. A subsequent complete protected
+  run passed. No gameplay fix or known cause of that earlier exit is claimed.
+- Vanilla checksum still matches MM4(U). Patched SHA1 remains
+  85be1093d76ecd5402782fe7e781359ddc84f393.
+- Divedrake source fidelity, human difficulty, alternate weapons/routes and
+  fortress/full-game coverage remain open. No Divedrake AI change was made.
+  The web reader can now read its wiki page (secondary lead); no requested
+  gameplay video was viewed. Seven-boss implementation remains pending.
+
+
+## Native enemy cleanup and release (2026-11-02)
+
+User explicitly requested removing leftover Mega Man enemies from Shovel Knight's
+stage, providing the ROM and pushing changes. This section supersedes the old
+claim that the earlier conversion had removed every native attacker.
+
+- Fixed the pickup whitelist: map5C/6B/72 were hostile objects8E/A1/B0, not
+  pickups. Removed13 native spawns (five cave, five outdoor, three ladder-room).
+  Real C1 pickups56/5A/7C and B8 entrance trigger79 stay at exact original
+  coordinates. Four converted Shovel Knight species, terrain and routes stay.
+- Spawn arrays and all48 per-screen indices now regenerate even without the
+  untracked source-art ZIP. Existing committed CHR/poses are retained. All ten
+  room banks receive identical cleaned spawn tables via the normal postprocessor.
+  Independent ROM tests classify retained native objects by their actual spawn
+  type, compare genuine pickups/trigger with vanilla, and check every room copy.
+- Clean-source rebuild reproduces SHA1
+  `3e04271c24f45cbaedba9dffd3b765e053f153da`. Packaged exactly those bytes as
+  `build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes` plus SHA1 sidecar.
+  ROMs and uploaded source assets remain excluded from Git.
+- Final continuous Mesen `--survival` PASS: all23 screens/ten rooms and both
+  doors, zero unconverted live attackers, living31HP Shovel Knight, Quote18HP.
+  No health, positioning, progress, enemy-state, weapon/level/ammo or fuel writes
+  after initialization. Starting Polar Star retained. The controller uses actual
+  cave Booster fuel and explicit ladder-room platform landings.
+- Final protected `verify_drill_reskin.py --clear` PASS: same route/hostile
+  audit, actual2639-frame starting-Polar-Star fight and native clear/Whimsical
+  Star reward `[117,2]`. Only HP held at28. Boss-fight survival remains open.
+- All four actor/CHR/state fixtures and real Polar Star enemy death PASS;
+  independent spawn/pickup/room-copy checks, all23 scenery/control checks,
+  spritebank/rewards/save/music/weapons/Shovel CPU suites and vanilla checksum
+  PASS. Core all-stage/cross-emulator regression PASS: all eight vanilla and patched
+  stage startups land at28HP;85-frame walking/jumping/firing cross-check matches.
+- Earlier silent Mesen255 exits were its own100-second default test-runner
+  deadline, verified against upstream2.1.1 CommandLineHelper/TestRunner source.
+  Python's timeout did not extend it. Run.go now passes --timeout from its
+  caller budget, with5 seconds for shutdown, and retains stderr. No gameplay
+  fix was involved. Details and source links: PLAINS_ROUTE.md.
+- Divedrake's source-faithful behavior, alternate routes/weapons, human
+  difficulty, new seven-boss implementation and fortress/full-game coverage
+  remain pending. No Divedrake AI change was made.
+
+Publication: implementation/tests/current handoff committed as `bfca2f8` and
+pushed to `origin/main` (fast-forward from38b4764). This following
+documentation-only commit records the successful push. Packaged ROM SHA1 stays
+`3e04271c24f45cbaedba9dffd3b765e053f153da`.
+
+
+## Pending ROM delivery — GitHub Releases (2026-11-02)
+
+### User request and actual delivery status
+
+The user could not access the `/workspace/...` ROM link. Do not repeat that path
+as a user-accessible download or claim the ROM has been delivered. The chat's
+`/codex/browser/projectless/0001-lets-continue-our-work/output` directory does not
+exist in this managed executor; its root filesystem is read-only, so it could
+not be created even with an additional filesystem grant.
+
+Dropbox was suggested but not confirmed connected. Google Drive was subsequently
+marked installed, but no Drive upload tools were exposed at the time of checking.
+No ROM was uploaded through either service. The user then explicitly requested:
+**“look can you just push it to github releases”**. GitHub Releases is the chosen
+delivery route; publishing the prepared ROM as a release asset is authorized.
+Keep the binary out of Git commits. Do not restart plugin suggestions or ask again
+for the already granted release-publication authorization.
+
+**No GitHub release or release asset has been published.** Source pushes are not
+ROM delivery. The repository is private; the connected GitHub metadata tool
+confirmed admin/push permission. Source implementation `bfca2f8` and publication
+record `b9e1dfc` were successfully pushed to `origin/main`. Later handoff-only
+commits do not change the tested ROM or its release target.
+
+### Prepared artifact and validation
+
+- Repository: `anon-uk/mm4quote`; checkout: `/workspace/mm4quote`.
+- ROM: `build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes`.
+- Sidecar: the same path with `.sha1` appended; file size: 1,048,592 bytes.
+- Required SHA1: `3e04271c24f45cbaedba9dffd3b765e053f153da` (rechecked when
+  preparing this handoff). The build output matches the packaged release.
+- Immutable release target: `b9e1dfc9663a6e1298d04479f15534eb69db6d1c`.
+- Proposed tag: `plains-enemy-cleanup-2026-11-02`; its remote Git tag was absent
+  when checked. Recheck release/tag state before creating anything on resumption.
+- Durable prepared release body:
+  `docs/releases/plains-enemy-cleanup-2026-11-02.md`.
+- Current scratch preparation also exists at `work/github-release-notes.md`
+  and `work/publish-github-release.sh`; these are untracked and must not be
+  assumed to survive a fresh checkout. Use the durable notes and command below.
+- Gameplay/tests are complete for the documented scope: all 13 native enemy
+  spawns removed; Mesen survival to the living boss with 18 HP; protected full
+  clear/reward path; live hostile audit, four actor fixtures, scenery/control
+  checks, CPU suites, vanilla checksum and core Mesen/cynes regression pass.
+  No new gameplay changes or test reruns are needed solely to upload these exact
+  bytes. If the artifact is missing, rebuild and require the same hash before
+  upload. Never report a new test run unless it actually happened.
+
+### Current blocker and next action
+
+`gh release list` and later `gh release view` both failed with
+`Post "https://api.github.com/graphql": Forbidden`. The latest retry after the
+user asked “ok how about now” still failed. The runtime status reported current,
+enforced networking, with only `tssf.gamemusic.ca` added to the package-manager
+preset hosts. `api.github.com` and `uploads.github.com` were still absent from
+the running policy. Git pushes to `github.com` work; release API/upload access
+does not. No release creation was attempted after the denied reads.
+
+The user was asked to allow `api.github.com` and `uploads.github.com` and
+apply/publish that configuration to the active environment. Do not assume a saved
+draft, an affirmative chat reply or an installed plugin changes running policy.
+Use the environment-status tool and an actual `gh release view` retry to confirm.
+Preserve the proxy; do not bypass network policy or inspect credential values.
+`gh auth status` also reported an invalid `GH_TOKEN` while API access was denied;
+that is not proof that the configured credential is missing or invalid, because
+it may be a proxy placeholder. Reassess real authentication after network access
+works. The GitHub connector can read repository metadata but currently exposes
+no release-creation or binary-upload operation.
+
+When access works, inspect the release first. If it exists, inspect its assets
+and reuse it without duplicating or overwriting unrelated assets. If absent,
+run from the repository root:
+
+```sh
+set -eu
+(cd build/releases && sha1sum -c mm4quote-plains-enemy-cleanup-2026-11-02.nes.sha1)
+gh release create plains-enemy-cleanup-2026-11-02 \
+  --repo anon-uk/mm4quote \
+  --target b9e1dfc9663a6e1298d04479f15534eb69db6d1c \
+  --title 'Plains enemy cleanup — 2026-11-02' \
+  --notes-file docs/releases/plains-enemy-cleanup-2026-11-02.md \
+  build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes \
+  build/releases/mm4quote-plains-enemy-cleanup-2026-11-02.nes.sha1
+```
+
+Verify the published release and both asset names/sizes, then return the actual
+GitHub download URL to the user. Do not invent the URL or claim success before
+GitHub confirms the upload. Log the result here and in ACTIONS.md.
+
+After delivery, gameplay priorities remain Divedrake source fidelity, the approved
+seven-boss implementation, alternate routes/weapons, human difficulty and full
+fortress/game coverage. Boss-fight survival without health protection is still
+unverified. The user asked to keep using NES Workbench when needed.

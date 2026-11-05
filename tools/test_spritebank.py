@@ -115,7 +115,13 @@ check("type $DE (Misery intro) draws from bank $5A", dffa(H, 0xDE) == 0x5A)
 check("Misery ($8D) and her projectiles ($8B/$8C Bright, $75/$76 Ring, $7C/$7D Dive: cut) draw from bank $57", [dffa(H, t) for t in (0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D)] == [0x57] * 7)
 check("Grasstown enemy types use bank $5D", [dffa(H,t) for t in (0x7A,0x7B)] == [0x5D,0x5D])
 check("native arena entrance draws from its dedicated shared bank", dffa(H, 0xB8) == 0x61)
-check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7A, 0x7B, 0x7E, 0x7F, 0xB8, 0xDE, 0xDF, 0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D) and t not in cut_types))
+check("Mega Man ($71 boss, $CF shots, $DD intro) draws from bank $51", [dffa(H, t) for t in (0x71, 0xCF, 0xDD)] == [0x51] * 3)
+# hack/megaman.asm puts code in the entries of types $D0-$D2 and $E0-$FF: no map spawn
+# (bank $38 $820F, $90 ids) and no immediate-type spawn in the fixed banks creates them
+mega_code = set(range(0xD0, 0xD3)) | set(range(0xE0, 0x100))
+check("no map id spawns a type whose sprite-bank entry now holds code",
+      not any(H[0x38 * B + 0x020F + i] in mega_code for i in range(0x90)))
+check("all other object types keep their sprite bank", all(dffa(H, t) == dffa(V, t) for t in range(256) if t not in (1, 2, 3, 4, 0x41, 0x42, 0x43, 0x7A, 0x7B, 0x7E, 0x7F, 0xB8, 0xDE, 0xDF, 0x8B, 0x8C, 0x8D, 0x75, 0x76, 0x7C, 0x7D, 0x71, 0xCF, 0xDD) and t not in cut_types and t not in mega_code))
 
 # --- cutscene bank copy ($44/$45 vs $0A/$0B) ---
 vc = reader(V, 0x0A, 0x0B)

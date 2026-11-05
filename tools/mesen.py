@@ -79,8 +79,9 @@ end, emu.eventType.endFrame)
 
 
 class Result:
-    def __init__(self, out, code):
+    def __init__(self, out, code, stderr=""):
         self.code, self.log, self.shots, self.reads, self.chr = code, out, [], {}, {}
+        self.stderr = stderr
         for line in out.splitlines():
             if m := re.match(r"SNAP (\S*) ([0-9a-f]+)$", line):
                 self.shots.append((m[1], Image.open(io.BytesIO(bytes.fromhex(m[2]))).convert("RGB")))
@@ -179,12 +180,16 @@ class Run:
         with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as f:
             f.write(LUA_HEAD.replace("STEPS", "{" + ",\n".join(self.steps) + "}", 1))
         try:
-            p = subprocess.run([MESEN, "--testrunner", self.rom, f.name], env=env,
+            # Mesen2.1.1 has its own100-second default deadline, independent
+            # of subprocess.run. Let long audits use the caller's budget, with
+            # time left for Mesen shutdown and stderr capture.
+            runner_timeout = max(1, int(timeout) - 5)
+            p = subprocess.run([MESEN, "--testrunner", f"--timeout={runner_timeout}", self.rom, f.name], env=env,
                                capture_output=True, text=True, timeout=timeout)
         finally:
             os.unlink(f.name)
             if xvfb: xvfb.terminate()
-        return Result(p.stdout, p.returncode)
+        return Result(p.stdout, p.returncode, p.stderr)
 
 
 if __name__ == "__main__":

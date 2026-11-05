@@ -35,9 +35,23 @@ if __name__=='__main__':
  data=R[16+0x22*8192:16+0x23*8192]
  actual=[tuple(data[a+i] for a in (0x1100,0x1180,0x1200,0x1280)) for i in range(128) if data[0x1100+i]!=255]
  check('ROM contains the exact new actor/pickup/boss placement list',actual==records)
+ original=Path('build/vanilla.nes').read_bytes()
+ vb=original[16+0x22*8192:16+0x23*8192]
+ code=original[16+0x38*8192:16+0x39*8192]
+ original_records=[tuple(vb[a+i] for a in (0x1100,0x1180,0x1200,0x1280)) for i in range(128) if vb[0x1100+i]!=255]
+ original_items=[e for e in original_records if e[3]<0x90 and code[0x20F+e[3]] in (0xC1,0xB8)]
+ check('every genuine vanilla pickup and the entrance trigger retained exactly',
+       sorted(e for e in actual if e[3] not in IDS.values())==sorted(original_items))
  check('all four series enemies placed',set(IDS.values())<=set(e[3] for e in records))
- check('native boss and pickups retained, no native stage attackers',all(e[3] in {*IDS.values(),0x5C,0x5A,0x7C,0x72,0x56,0x6B,0x79} for e in records))
+ check('native boss and pickups retained, no native stage attackers',all(e[3] in IDS.values() or R[16+0x38*8192+0x20F+e[3]] in (0xC1,0xB8) for e in actual))
+ for bank in (0x22,*range(0x64,0x6E)):
+  d=R[16+bank*8192:16+(bank+1)*8192]
+  check(f'bank {bank:02X}: exact filtered spawns and rebuilt indices',
+        d[0x1100:0x1300]==data[0x1100:0x1300] and
+        d[0x1300:0x1330]==bytes(sum(e[0]<sc for e in actual) for sc in range(48)))
  check('checkpoint/gate approaches clear of new enemies',all(e[0] not in (0,2,10,11,20,21,22) for e in records if e[3] in IDS.values()))
+ if sys.argv[1:]==['--static-only']:
+  print('all passed' if not fail else str(fail)+' FAILED',flush=True);raise SystemExit(bool(fail))
  with tempfile.TemporaryDirectory(prefix='shovel-enemies-') as tmp:
   for name in (sys.argv[1:] or IDS):
    q=fixture(name,tmp).chr('tiles',0x1A00,0x1FFF)

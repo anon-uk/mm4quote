@@ -1,4 +1,4 @@
-"""Build Shovel-stage enemy data. SHOVEL_ENEMY_ZIP regenerates; otherwise keep data."""
+"""Build Plains actors: always refresh spawns; regenerate art only with its ZIP."""
 import os,sys,json,zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -8,6 +8,9 @@ import drill_reskin as D
 import numpy as np
 OUT=Path('hack/gen/shovel_enemies.asm')
 IDS={'beeto':0x8A,'blorb':0x8B,'divedrake':0x8C,'boneclang':0x8E}
+# Map IDs, not runtime object types. Only real C1 pickups and the B8 boss
+# entrance survive. 5C/6B/72 are hostile objects8E/A1/B0, not pickups.
+PRESERVED_MAP_IDS=frozenset((0x56,0x5A,0x7C,0x79))
 
 def pack_frame(tiles,frame,patterns,cache,shift=(0,0)):
  """Reuse exact patterns across shifted grids without increasing row pressure."""
@@ -41,7 +44,7 @@ def placements():
  for i in range(128):
   e=tuple(b[a+i] for a in (0x1100,0x1180,0x1200,0x1280))
   if e[0]==255:break
-  if e[3] in (0x5C,0x5A,0x7C,0x72,0x56,0x6B,0x79):records.append(e)
+  if e[3] in PRESERVED_MAP_IDS:records.append(e)
  for sc in range(1,20):
   if sc in (2,10,11):continue
   mt,co=D.vanilla_grid(b,sc);g=D.classify(mt,co,D.screen_room(sc) not in D.CAVE_ROOMS)
@@ -59,6 +62,30 @@ def placements():
    if air:
     y,x=air[len(air)//2];records.append((sc,x*16+8,y*16+8,IDS['divedrake']))
  return sorted(records)
+
+def placement_asm():
+ """Independent of source art: replace all four arrays and every spawn index."""
+ records=placements()
+ assert len(records)<=128
+ lines=['org $B100']
+ def db(values):
+  for i in range(0,len(values),16):
+   lines.append('  db '+','.join(f'${v&255:02X}' for v in values[i:i+16]))
+ for k in range(4):db([e[k] for e in records]+[255]*(128-len(records)))
+ lines.append('org $B300')
+ db([sum(e[0]<sc for e in records) for sc in range(48)])
+ return '\n'.join(lines)+'\n'
+
+def refresh_placements():
+ # This generated section is the final section in bank22. Retain all committed
+ # CHR/poses/palettes when the untracked source ZIP is unavailable.
+ text=OUT.read_text()
+ marker='org $B100\n'
+ assert text.count(marker)==1, 'expected one final spawn section'
+ prefix,tail=text.split(marker)
+ assert 'org $B300\n' in tail and 'bank $' not in tail
+ OUT.write_text(prefix+placement_asm())
+ print(len(placements()),'stage records (placements regenerated without source art)')
 
 def build(source):
  sprites={};alltiles={};sid=0x20
@@ -102,13 +129,11 @@ def build(source):
  L+=['bank $29','org $B85D','  db $E0,$F0','org $B8BD','  db $B7,$B7','org $B7E0'];db(red+[0x60,96,0x80,0x1A,255]);L+=['org $B7F0'];db(bone+[0x60,96,0x90,0x1A,255])
  L+=['bank $28','org $B922'];db(red);L+=['org $B932'];db([4,1,0x93,0x19,0x60,6,0x80,0x1A,255]);L+=['org $BC55'];db(red+[0x60,6,0x80,0x1A,255])
  L+=['bank $22','org $B560'];db([0x5E if r in D.CAVE_ROOMS else D.vanilla()[0x1560+r] if r==9 else 0x5D for r in range(16)])
- records=placements();L+=['org $B100']
- for k in range(4):db([e[k] for e in records]+[255]*(128-len(records)))
- L+=['org $B300'];db([sum(e[0]<sc for e in records) for sc in range(48)])
- OUT.write_text('\n'.join(L)+'\n');print(len(records),'stage records')
+ OUT.write_text('\n'.join(L)+'\n'+placement_asm());print(len(placements()),'stage records')
 
 if __name__=='__main__':
  source=os.environ.get('SHOVEL_ENEMY_ZIP')
  if source:build(source)
  elif not OUT.exists():raise SystemExit('SHOVEL_ENEMY_ZIP is required for first generation')
- else:print('Shovel enemies: using committed generated data')
+ else:print('Shovel enemy art: using committed generated data')
+ refresh_placements()
