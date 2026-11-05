@@ -36,6 +36,7 @@ else
   python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
   python3 -I tools/docrobot_presentation.py
   python3 -I tools/running_sky.py
+  python3 -I tools/flower_man.py      # FLOWER_MAN_NSF optional; committed data otherwise
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header
