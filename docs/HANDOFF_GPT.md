@@ -1,8 +1,8 @@
 # Shared handoff for Claude and Codex
 
-**Current status: read “Active user-authorized work” below first.** Earlier
-checkpoint sections are historical; the current section supersedes their old
-preview-only, 15-sprite failure and Samus plans. Rules still apply.
+**Current Mega Man task:** read [the native AI handoff](MEGAMAN_NATIVE_AI_HANDOFF.md)
+first. It records the latest user requirement and the verified playable
+baseline. The older work sections below provide historical context.
 
 Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 `docs/BOSSES.md` before touching anything. Log every action and its outcome in

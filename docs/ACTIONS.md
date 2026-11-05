@@ -1759,3 +1759,10 @@ Not started:
   Paired weapons fixture and fresh hallway/full-stage/boss states pass.
 - ROM SHA1 56dcd6161579ca7b238f38c981741d459d4737c3. Natural difficulty and full-game completion unverified.
   Audio queue traces verify triggers; no claim of listening verification.
+
+### 2026-11-05 - native boss AI handoff
+- User requested original MM4 patterns for all eight bosses. Checked the local
+  source against the last pushed preview and recorded native object entries,
+  bank differences, animation dependencies and parity checks in
+  MEGAMAN_NATIVE_AI_HANDOFF.md. This checkpoint adds handoff documentation.
+  The previous playable ROM remains the reference for the custom fight.
