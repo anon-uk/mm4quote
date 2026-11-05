@@ -3,10 +3,10 @@
 **Current direction for Claude:** read the latest section of
 [docs/HANDOFF_GPT.md](docs/HANDOFF_GPT.md) before acting on historical plans below.
 
-**Immediate pending task:** deliver the tested cleanup ROM through GitHub Releases,
-as explicitly requested. Source changes are pushed; no release/asset is published.
-The user cannot access workspace file links. The latest handoff records the API
-network blocker, exact artifact/hash, durable release notes and publication command.
+**ROM delivery (2026-11-05):** GitHub Releases refuse creation from Claude Code
+sessions (HTTP 403, session policy). Claude sent the tested cleanup ROM (SHA1
+`3e04271c…`) to the user directly in chat instead. Current Mega Man work: branch
+`wip/megaman-medley-running-sky`, `docs/MEGAMAN_NATIVE_AI_PLAN.md`.
 
 - Fresh checkout (including cloud sessions): `tools/setup.sh` (builds `tools/bin/xkas`, installs the patched cynes emulator and, on Linux, Mesen 2 in `tools/mesen/`).
 - Build: `./build.sh` → `build/mm4quote.nes`. `tools/check.sh` confirms the vanilla build is still identical to MM4 (U).
