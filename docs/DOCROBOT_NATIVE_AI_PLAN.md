@@ -47,3 +47,12 @@ facts below were read from the vanilla ROM / disassembly in this session.
   pattern's own shot frames a second boss's projectile is fired too.
 - Arena-specific patterns (Toad's rain pull, Dive's water, Ring/Pharaoh jump heights):
   **adapt them to Skull's arena**. Each adaptation is listed in this file as it is made.
+
+## Status (2026-11-06)
+Implemented for MM4's eight: native code copy (bank $5F), random pattern order, Drill's
+burrow drawn blank underground, and paired weapons (option a): below half HP each time the
+pattern's own code fires (Toad Man: a hop or his Rain Flush starting), the partner's own spawn
+code fires its projectile too, at most once per 20 frames; partners Bright->Drill, Toad->Dive,
+Drill->Skull, Pharaoh->Ring, Ring->Skull, Dust->Pharaoh, Dive->Drill, Skull->Drill (tiles never
+shared; Bright's spawner changes its boss's $0480 and is not used). Open: arena adaptations
+(Toad's rain, Dive's water), the eight MM3 Robot Masters.

@@ -240,6 +240,10 @@ define DOC_TIME  $60BA           ; frames in the pattern (16 bits, with $60C0)
 define DOC_TIMEHI $60C0
 define DOC_HID   $60C1           ; Doc Robot drawn blank this frame (Drill Man's burrow)
 define DOC_ANIM  $60C2           ; the native animation id to give back before its code runs
+define DOC_PAIR  $60C3           ; paired weapons: set below half HP, kept after the E-tank
+define DOC_SHOTS $60C4           ; the pattern's projectiles before its code ran this frame
+define DOC_COOL  $60C5           ; frames until a partner projectile may fire again
+define DOC_PREVA $60C6           ; animation before the frame (Toad: his Rain Flush starting)
 define DOC_STEP  $60BB           ; sub-step of states 1 and 3
 define DOC_UP    $60BC           ; tiles streamed so far (state 1)
 define DOC_TANK  $60BD           ; the E-tank is spent
@@ -254,6 +258,8 @@ org $A000
 Doc_Init:
   LDA #0
   STA $60B5                    ; armour's carried half point (Doc_HealGuard)
+  STA {DOC_PAIR}
+  STA {DOC_COOL}
   STA {DOC_STATE}
   STA {DOC_TANK}
   STA {DOC_HID}
@@ -286,6 +292,12 @@ Doc_Main:
   BNE +
   JMP Doc_Heal
 +
+  LDA $0450,x                  ; paired weapons from half of the 31-HP bar
+  CMP #16
+  BCS +
+  LDA #1
+  STA {DOC_PAIR}
++
   LDA {DOC_TANK}               ; one E-tank, near defeat (Doc_HealGuard keeps him alive)
   BNE +
   LDA $0450,x
@@ -311,6 +323,10 @@ Doc_Native:
   LDA #0
   STA {DOC_HID}
 +
+  JSR Doc_CountShots
+  STA {DOC_SHOTS}
+  LDA $0558,x
+  STA {DOC_PREVA}
   LDA {DOC_NPLO}
   STA $0588,x
   STA $00
@@ -327,6 +343,7 @@ Doc_Native:
   STA $0588,x
   LDA #Doc_Main>>8
   STA $05A0,x
+  JSR Doc_Pair
   LDA {DOC_PAT}                ; Drill Man's burrow: below the floor line, drawn blank (the
   CMP #2                       ; vanilla boss is not seen underground); only $0558 changes,
   BNE .shown                   ; and only until his code runs again
@@ -378,6 +395,79 @@ Doc_Native:
   RTS
 .call:
   JMP ($0000)
+
+; Paired weapons (user, option a): below half HP, when the pattern's own code has just fired
+; (one more of its projectiles than before the frame; Toad Man: his Rain Flush animation
+; starting), the partner Robot Master's projectile is fired too, by that boss's own spawn
+; code (Doc_PartLo/Hi, tools/docrobot_native.py). At most one every 20 frames.
+Doc_Pair:
+  LDA {DOC_COOL}
+  BEQ +
+  DEC {DOC_COOL}
+  RTS
++
+  LDA {DOC_PAIR}
+  BEQ .rts
+  LDA {DOC_PAT}
+  CMP #1
+  BNE .shots
+  LDA $0558,x                  ; Toad Man fires nothing: a hop ($42) or his Rain Flush dance
+  CMP {DOC_PREVA}              ; ($43 / $6E) starting stands in for his shot
+  BEQ .rts
+  CMP #$42
+  BEQ .fire
+  CMP #$43
+  BEQ .fire
+  CMP #$6E
+  BEQ .fire
+  RTS
+.shots:
+  JSR Doc_CountShots
+  CMP {DOC_SHOTS}
+  BEQ .rts
+  BCC .rts
+.fire:
+  JSR $FB6C                    ; a free slot? (some spawners branch into their boss's code without one)
+  BCS .rts
+  LDA #20
+  STA {DOC_COOL}
+  LDY {DOC_PAT}
+  LDA Doc_PartLo,y
+  STA $00
+  LDA Doc_PartHi,y
+  STA $01
+  STX $0F                      ; (Pharaoh Man's spawner reads its boss slot from $0F)
+  JSR .call
+  LDX $EB
+.rts:
+  RTS
+.call:
+  JMP ($0000)
+
+; Native projectiles (and Doc Robot's copies of reused types) in slots 8-22 -> A.
+Doc_CountShots:
+  LDA #0
+  STA $02
+  LDY #22
+-
+  LDA $0300,y
+  BEQ +
+  STX $00
+  LDX #Doc_ProjTypesEnd-Doc_ProjTypes-1
+.type:
+  CMP Doc_ProjTypes,x
+  BNE .other
+  INC $02
+.other:
+  DEX
+  BPL .type
+  LDX $00
++
+  DEY
+  CPY #8
+  BCS -
+  LDA $02
+  RTS
 
 ; A random Robot Master other than the current one -> DOC_PAT (MM4's own random source, as
 ; Skull Man's code uses it: $E6 += $E4).

@@ -18,6 +18,11 @@ NAMES = ["bright", "toad", "drill", "pharaoh", "ring", "dust", "dive", "skull"]
 EXPECT = {"bright": {0x8F}, "toad": set(), "drill": {0x82, 0xCC}, "pharaoh": {0x86},
           "ring": {0x17}, "dust": {0x47, 0x55}, "dive": {0x6F}, "skull": {0x72, 0x81}}
 FRAMES = 1500
+# paired weapons (python3 -I tools/verify_docrobot_patterns.py pair [pattern ...]): fixture HP 15
+# (below half of 31), each pattern also fires its partner's projectile (docrobot_native.py)
+PARTNER_TYPE = {"bright": {0x79}, "toad": {0x6F}, "drill": {0x72}, "pharaoh": {0x17},
+                "ring": {0x72}, "dust": {0x86}, "dive": {0x79}, "skull": {0x79}}
+PAIR = "pair" in sys.argv
 BOSS = 23
 fails = 0
 def check(name, ok, detail=""):
@@ -29,8 +34,12 @@ def run(k):
     name = NAMES[k]
     r = mesen.Run().goto_boss("skull")
     r.write(0x60B6, k).write(0x60B4, 1).write(0x60BB, 0)
+    if PAIR:                                       # once the pattern runs (the intro waits for a full bar)
+        r.until(0x60B4, 2, limit=400, what="pattern start").write(0x450 + BOSS, 15).write(0xBF, 15)
+        r.write(0x60B6, k).write(0x60B4, 1).write(0x60BB, 0)    # (the first pick is random: start k again)
     for f in range(FRAMES):
         r.write(0xB0, 0x9C).write(0x60B6, k)
+        if PAIR: r.write(0x450 + BOSS, 15)          # (and no E-tank: HP held above 5)
         btn = (["b"] if f % 24 < 2 else []) + (["a"] if f % 96 < 18 else [])
         r.hold(1, *btn) if btn else r.wait(1)
         if f % 4 == 0:
@@ -49,6 +58,9 @@ def run(k):
     for f, s, o in rows:
         seen |= {t for t in s[8:30] if t}
     exp = EXPECT[name]
+    if PAIR:
+        check(f"{name}: paired with its partner's projectile at half HP", bool(PARTNER_TYPE[name] & seen),
+              sorted(hex(t) for t in seen))
     check(f"{name}: its native projectiles appear", bool(exp & seen) or not exp, sorted(hex(t) for t in seen))
     hidden = 0
     for f, s, o in rows:
@@ -66,7 +78,7 @@ def run(k):
     res.save_grid(f"build/docrobot/patterns/{name}.png", cols=4)
     json.dump([(f, s) for f, s, o in rows], open(f"build/docrobot/patterns/{name}.json", "w"))
 
-for n in (sys.argv[1:] or NAMES):
+for n in ([a for a in sys.argv[1:] if a != "pair"] or NAMES):
     run(NAMES.index(n))
 print("all passed" if not fails else f"{fails} FAILED", flush=True)
 sys.exit(bool(fails))

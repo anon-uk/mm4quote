@@ -34,6 +34,21 @@ PATTERNS = [
     ("skull",   0xA800, (0xA800, 0x02, 0x00, 0x00, 0x03), (0x00, 0x0850), (0x01, 0x1F00)),
 ]
 TILES_LO, TILES_HI = 11 * 16, 16 * 16        # bytes: tiles $85-$8F, $F0-$FF
+# Paired weapons below half HP (user, option a): each time the pattern's own code fires, a
+# partner Robot Master's projectile is fired too, by that boss's own spawn code (entered after
+# its INC $0540,x, so the current pattern's animation is untouched). Bright's spawner is never
+# a partner (it ends by changing the boss's $0480). Partners are chosen so the two patterns'
+# projectile tiles never share a tile: the tile set streamed for a pattern is its own, with
+# the partner's tiles in slots the pattern itself does not use.
+SPAWN = {"drill": 0xB0C3, "dive": 0xAF5C, "skull": 0xA993, "ring": 0xAC10, "pharaoh": 0xB4AB}
+PARTNER = {"bright": "drill", "toad": "dive", "drill": "skull", "pharaoh": "ring",
+           "ring": "skull", "dust": "pharaoh", "dive": "drill", "skull": "drill"}
+# tiles each pattern's projectiles use: page = its $85-$8F page; else tile ids in $F0-$FF
+USES = {"bright": "page", "toad": None, "drill": range(0xF0, 0xF5), "pharaoh": "page",
+        "ring": range(0xFA, 0x100), "dust": range(0xF6, 0x100), "dive": "page",
+        "skull": ("page", range(0xFD, 0x100))}
+PARTNER_USES = {"drill": range(0xF0, 0xF5), "dive": "page", "skull": "page",      # (skull: his shot only)
+                "ring": range(0xFA, 0x100), "pharaoh": "page"}
 
 def main():
     v = Path("build/vanilla.nes").read_bytes()[16:]
@@ -54,9 +69,20 @@ def main():
     L += ["", f"define DOC_AI ${DOC_AI:02X}", f"define DOC_TILEBANK ${TILE_BANK:02X}",
           f"define DOC_NPAT {len(PATTERNS)}", "", f"bank ${TILE_BANK:02X}", f"org ${TILE_ORG:04X}",
           "Doc_PatTiles:"]
+    src = {name: (v[b1 * B + o1:b1 * B + o1 + TILES_LO], v[b2 * B + o2:b2 * B + o2 + TILES_HI])
+           for name, hub, entry, (b1, o1), (b2, o2) in PATTERNS}
+    def parts(u):
+        u = u if isinstance(u, tuple) else (u,)
+        return "page" in u, {t for r in u if r not in ("page", None) for t in r}
     for name, hub, entry, (b1, o1), (b2, o2) in PATTERNS:
-        raw = v[b1 * B + o1:b1 * B + o1 + TILES_LO] + v[b2 * B + o2:b2 * B + o2 + TILES_HI]
-        L.append(f"; {name}: tiles $85-$8F, then $F0-$FF")
+        partner = PARTNER[name]
+        own_page, own_hi = parts(USES[name]); p_page, p_hi = parts(PARTNER_USES[partner])
+        assert not (own_page and p_page and src[name][0] != src[partner][0]) and not (own_hi & p_hi), name
+        page = src[partner][0] if p_page and not own_page else src[name][0]
+        hi = b"".join((src[partner][1] if (t in p_hi and t not in own_hi) else src[name][1])[(t - 0xF0) * 16:(t - 0xEF) * 16]
+                      for t in range(0xF0, 0x100))
+        raw = page + hi
+        L.append(f"; {name} (+ partner {partner}): tiles $85-$8F, then $F0-$FF")
         for i in range(0, len(raw), 16):
             L.append("  db " + ",".join(f"${x:02X}" for x in raw[i:i + 16]))
     L += ["", "; scheduler tables (bank DOC_AI)", f"bank ${DOC_AI:02X}", "org $A700"]
@@ -68,6 +94,8 @@ def main():
                         ("Doc_Entry468", [e[2] for _, _, e, _, _ in PATTERNS]),
                         ("Doc_Entry3A8", [e[3] for _, _, e, _, _ in PATTERNS]),
                         ("Doc_Entry3C0", [e[4] for _, _, e, _, _ in PATTERNS]),
+                        ("Doc_PartLo", [SPAWN[PARTNER[n]] & 255 for n, *_ in PATTERNS]),
+                        ("Doc_PartHi", [SPAWN[PARTNER[n]] >> 8 for n, *_ in PATTERNS]),
                         ("Doc_TilesLo", [(TILE_ORG + k * (TILES_LO + TILES_HI)) & 255 for k in range(len(PATTERNS))]),
                         ("Doc_TilesHi", [(TILE_ORG + k * (TILES_LO + TILES_HI)) >> 8 for k in range(len(PATTERNS))])):
         L += [f"{label}:", "  db " + ",".join(f"${x:02X}" for x in vals)]
