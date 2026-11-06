@@ -16,6 +16,9 @@ import mm3spr, mm4spr
 OUT = Path("hack/gen/docrobot_gfx.asm")
 PAL_BODY = (0x0F, 0x0F, 0x27, 0x15)
 PAL_FACE = (0x0F, 0x0F, 0x30, 0x37)
+# MM3 frames end 16 px below the object (feet of the idle frame: dy +8, 8 rows); MM4 objects
+# stand with their feet 12 px below (Mega Man's idle frame: dy +4): every frame 4 px up
+FLOOR_DY = -4
 # MM4-side animation id -> MM3 Doc Robot animation (bank $15) or ('mm4', native player anim)
 ANIMS = {
     1: 0x01,          # idle (frames $03/$08)
@@ -73,7 +76,7 @@ def build():
                         if flip == 0:
                             assert at & 3 in (1, 2), (hex(f), at)      # face / body palettes only
                             conv += [T(mm3.tile(t)), (at & 0xE0) | (3 if at & 3 == 1 else 2)]
-                        offs[flip] += bytes([dy & 255, dx & 255])
+                        offs[flip] += bytes([(dy + FLOOR_DY) & 255, dx & 255])
                 frames.append((conv, offs))
         new = []
         for conv, offs in frames:
