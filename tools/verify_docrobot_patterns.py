@@ -22,6 +22,7 @@ FRAMES = 1500
 # (below half of 31), each pattern also fires its MM3 weapon (type $CF, hack/docrobot_mm3.asm;
 # kinds: tools/docrobot_mm3weapons.py), seen as an object of type $CF with that kind ($04F8)
 PARTNER_TYPE = {n: {0xCF} for n in NAMES}
+ANIMS = {0: {0x76}, 1: {0x77, 0x78}, 2: {0x79, 0x7A}, 3: {0x7B}, 4: {0x7C, 0x7D}, 5: {0x7E}, 6: {0x7F}, 7: {0x80}}
 KIND = {"drill": 0, "dive": 1, "ring": 2, "pharaoh": 3, "toad": 4, "dust": 5, "bright": 6, "skull": 7}
 PAIR = "pair" in sys.argv
 BOSS = 23
@@ -64,6 +65,11 @@ def run(k):
         kinds = {s[52 + i] for f, s, o in rows for i in range(22) if s[8 + i] == 0xCF}
         check(f"{name}: paired with its MM3 weapon (kind {KIND[name]}) at half HP",
               bool(PARTNER_TYPE[name] & seen) and kinds == {KIND[name]}, (sorted(hex(t) for t in seen), kinds))
+        anims = {s[30 + i] for f, s, o in rows for i in range(22) if s[8 + i] == 0xCF}
+        check(f"{name}: the MM3 weapon shows only its own animations", anims <= ANIMS[KIND[name]], sorted(hex(a) for a in anims))
+        last = max(f for f, s, o in rows)
+        moving = len({tuple(s[8:30]) + tuple(s[30:52]) for f, s, o in rows if f > last - 400})
+        check(f"{name}: the fight keeps running to the end (objects still change)", moving > 3, moving)
     check(f"{name}: its native projectiles appear", bool(exp & seen) or not exp, sorted(hex(t) for t in seen))
     hidden = 0
     for f, s, o in rows:

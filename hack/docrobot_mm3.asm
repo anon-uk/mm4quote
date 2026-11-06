@@ -46,14 +46,15 @@ MM3_Fire:                        ; X = Doc Robot; Y, X clobbered (Doc_Pair resto
   STA $0408,y
   TXA
   STA $04F8,y
-  LDA MM3_SetLo,x
-  STA $00
-  LDA MM3_SetHi,x
-  STA $01
   TYA
   TAX
   JSR $F4DC                      ; face Quote: $0420 1 = right, 2 = left; $0528 bit 6
-  JSR $F4F6
+  JSR $F4F6                      ; (uses $00: the set-up pointer is read after it)
+  LDY $04F8,x
+  LDA MM3_SetLo,y
+  STA $00
+  LDA MM3_SetHi,y
+  STA $01
   JMP ($0000)
 .rts:
   RTS
