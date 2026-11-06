@@ -238,6 +238,8 @@ define DOC_NPHI  $60B8
 define DOC_HUBS  $60B9           ; arrivals at the pattern's hub state
 define DOC_TIME  $60BA           ; frames in the pattern (16 bits, with $60C0)
 define DOC_TIMEHI $60C0
+define DOC_HID   $60C1           ; Doc Robot drawn blank this frame (Drill Man's burrow)
+define DOC_ANIM  $60C2           ; the native animation id to give back before its code runs
 define DOC_STEP  $60BB           ; sub-step of states 1 and 3
 define DOC_UP    $60BC           ; tiles streamed so far (state 1)
 define DOC_TANK  $60BD           ; the E-tank is spent
@@ -253,8 +255,11 @@ Doc_Init:
   LDA #0
   STA $60B5                    ; armour's carried half point (Doc_HealGuard)
   STA {DOC_STATE}
-  STA {DOC_PAT}
   STA {DOC_TANK}
+  STA {DOC_HID}
+  LDA #$FF                     ; (none yet: any of the eight may come first)
+  STA {DOC_PAT}
+  JSR Doc_Random
   LDA #Doc_Main
   STA $0588,x
   LDA #Doc_Main>>8
@@ -299,6 +304,13 @@ Doc_Main:
 
 ; 2: one frame of the pattern's own code, with its own state pointer
 Doc_Native:
+  LDA {DOC_HID}                ; give the native animation back before its code runs
+  BEQ +
+  LDA {DOC_ANIM}
+  STA $0558,x
+  LDA #0
+  STA {DOC_HID}
++
   LDA {DOC_NPLO}
   STA $0588,x
   STA $00
@@ -315,6 +327,19 @@ Doc_Native:
   STA $0588,x
   LDA #Doc_Main>>8
   STA $05A0,x
+  LDA {DOC_PAT}                ; Drill Man's burrow: below the floor line, drawn blank (the
+  CMP #2                       ; vanilla boss is not seen underground); only $0558 changes,
+  BNE .shown                   ; and only until his code runs again
+  LDA $0378,x
+  CMP #190
+  BCC .shown
+  LDA $0558,x
+  STA {DOC_ANIM}
+  LDA #$75
+  STA $0558,x
+  LDA #1
+  STA {DOC_HID}
+.shown:
   LDY {DOC_PAT}
   LDA {DOC_NPLO}
   CMP Doc_HubLo,y
@@ -338,15 +363,8 @@ Doc_Native:
   LDA {DOC_TIMEHI}
   CMP #{DOC_MAXTIMEHI}
   BCC .rts
-.next:                         ; at the hub: on to the next Robot Master
-  LDA {DOC_PAT}
-  CLC
-  ADC #1
-  CMP #{DOC_NPAT}
-  BCC +
-  LDA #0
-+
-  STA {DOC_PAT}
+.next:                         ; at the hub: on to a random other Robot Master
+  JSR Doc_Random
   LDA #1
   STA {DOC_STATE}
   LDA #0
@@ -360,6 +378,22 @@ Doc_Native:
   RTS
 .call:
   JMP ($0000)
+
+; A random Robot Master other than the current one -> DOC_PAT (MM4's own random source, as
+; Skull Man's code uses it: $E6 += $E4).
+Doc_Random:
+  LDA $E4
+  ADC $E6
+  STA $E6
+  AND #7
+  CMP {DOC_PAT}
+  BNE +
+  CLC
+  ADC #1
+  AND #7
++
+  STA {DOC_PAT}
+  RTS
 
 ; Doc Robot stands on the floor (gravity, MM4's own vertical move and terrain probe).
 ; C = 1 once landed.
@@ -526,6 +560,7 @@ Doc_Change:
   STA {DOC_TIME}
   STA {DOC_TIMEHI}
   STA {DOC_ATHUB}
+  STA {DOC_HID}
   LDY {DOC_PAT}                ; entry values as the vanilla boss has them (docrobot_native.py)
   LDA Doc_Entry468,y
   STA $0468,x

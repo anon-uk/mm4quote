@@ -17,7 +17,7 @@ NAMES = ["bright", "toad", "drill", "pharaoh", "ring", "dust", "dive", "skull"]
 # (Toad's Rain Flush is no object; Drill's debris comes from his burrow)
 EXPECT = {"bright": {0x8F}, "toad": set(), "drill": {0x82, 0xCC}, "pharaoh": {0x86},
           "ring": {0x17}, "dust": {0x47, 0x55}, "dive": {0x6F}, "skull": {0x72, 0x81}}
-FRAMES = 900
+FRAMES = 1500
 BOSS = 23
 fails = 0
 def check(name, ok, detail=""):
@@ -53,6 +53,7 @@ def run(k):
     hidden = 0
     for f, s, o in rows:
         if s[7] != 0x71: continue
+        if name == "drill" and s[6] >= 190: continue      # underground in his burrow: drawn blank on purpose
         bx, by = s[5], s[6]
         near = lambda oam: sum(1 for i in range(0, 256, 4) if oam[i] < 0xEF and abs(oam[i + 3] + 4 - bx) < 24 and -40 < oam[i] - by < 16)
         hidden += max(near(o[0]), near(o[1])) < 6

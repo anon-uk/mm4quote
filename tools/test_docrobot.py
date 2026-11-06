@@ -122,6 +122,7 @@ mm3=mm3spr.MM3() if mm3spr.available() else None
 face=body=0
 for aid,(dur,items) in D.OWN.items():
     want=[]
+    if items==['blank']:continue
     for it in items:want+=[0x03] if it=='tank' else D.POSES[it] if isinstance(it,str) else [it]
     p=rd(0xBE00+aid)|rd(0xBF00+aid)<<8
     assert rd(p)+1==len(want) and rd(p+1)==dur,(hex(aid),rd(p),rd(p+1))

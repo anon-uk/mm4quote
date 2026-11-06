@@ -28,6 +28,8 @@ OWN = {
     0x72: (8, ["jump"]),
     0x73: (6, ["shoot"]),
     0x74: (8, ["tank"]),      # E-tank: idle pose + the tank below
+    0x75: (8, ["blank"]),     # underground in Drill Man's burrow: one transparent tile (MM4
+                              # deletes an object whose frame draws nothing)
     0x4B: (8, [0x03, 0x08, 0x08, 0x06, 0x06, 0x06]),   # stage 7 entrance: six frames of 8 like
                               # MM4's own entrance anims $44-$4B (the intro waits for the last frame)
 }
@@ -68,6 +70,12 @@ def build():
     sids, state = {}, {"sid": 1, "oset": 0}
     def frame_sid(key):
         if key in sids: return sids[key]
+        if key == "blank":
+            sid, oset = state["sid"], state["oset"]
+            put(0xBC00, 0xBD00, oset, bytes([0xF8, 0xFC])); put(0xBC00, 0xBD00, oset + 1, bytes([0xF8, 0xFC]))
+            put(0xB800, 0xBA00, sid, bytes([0, oset, T(bytes(16)), 2]))
+            sids[key] = sid; state["sid"] += 1; state["oset"] += 2
+            return sid
         f, tank_too = (0x03, True) if key == "tank" else (key, False)
         conv, offs = [], [bytearray(), bytearray()]
         for flip in (0, 1):
@@ -87,7 +95,7 @@ def build():
     def seq(items):
         out = []
         for it in items:
-            out += ["tank"] if it == "tank" else POSES[it] if isinstance(it, str) else [it]
+            out += [it] if it in ("tank", "blank") else POSES[it] if isinstance(it, str) else [it]
         return out
     for aid, (dur, items) in OWN.items():
         fr = [frame_sid(k) for k in seq(items)]
