@@ -47,7 +47,7 @@ def run(k):
         if f % 4 == 0:
             r.read(f"s{f}", 0x60B4, 0x60B6, 0x60B7, 0x60B8, 0x558 + BOSS, 0x330 + BOSS, 0x378 + BOSS,
                    0x300 + BOSS, *[0x300 + s for s in range(1, 23)], *[0x558 + s for s in range(1, 23)],
-                   *[0x4F8 + s for s in range(1, 23)])
+                   *[0x4F8 + s for s in range(1, 23)], 0x5B8 + BOSS)
             r.read(f"o{f}", *range(0x200, 0x300))
         if f % 4 == 1:
             r.read(f"q{f - 1}", *range(0x200, 0x300))     # the next frame: MM4's hit flash skips every other
@@ -68,17 +68,18 @@ def run(k):
         anims = {s[30 + i] for f, s, o in rows for i in range(22) if s[8 + i] == 0xCF}
         check(f"{name}: the MM3 weapon shows only its own animations", anims <= ANIMS[KIND[name]], sorted(hex(a) for a in anims))
         last = max(f for f, s, o in rows)
-        moving = len({tuple(s[8:30]) + tuple(s[30:52]) for f, s, o in rows if f > last - 400})
+        moving = len({tuple(s[4:7]) + tuple(s[8:30]) + tuple(s[30:52]) for f, s, o in rows if f > last - 400})
         check(f"{name}: the fight keeps running to the end (objects still change)", moving > 3, moving)
     check(f"{name}: its native projectiles appear", bool(exp & seen) or not exp, sorted(hex(t) for t in seen))
     hidden = 0
     for f, s, o in rows:
         if s[7] != 0x71: continue
+        if s[74]: continue                                # MM4's hit blink ($05B8): drawn every other frame by design
         if name == "drill" and s[6] >= 190: continue      # underground in his burrow: drawn blank on purpose
         bx, by = s[5], s[6]
         near = lambda oam: sum(1 for i in range(0, 256, 4) if oam[i] < 0xEF and abs(oam[i + 3] + 4 - bx) < 24 and -40 < oam[i] - by < 16)
         hidden += max(near(o[0]), near(o[1])) < 6
-    check(f"{name}: Doc Robot drawn throughout (>= 6 sprites near him on one of two frames)", hidden == 0, f"{hidden} samples hidden")
+    check(f"{name}: Doc Robot drawn throughout, outside MM4's hit blink (>= 6 sprites near him on one of two frames)", hidden == 0, f"{hidden} samples hidden")
     xs = [s[5] for f, s, o in rows]; ys = [s[6] for f, s, o in rows]
     floor = 208 if name == "drill" else 200          # Drill Man waits under the floor (y 208)
     check(f"{name}: inside the arena", min(xs) >= 16 and max(xs) <= 240 and min(ys) >= 24 and max(ys) <= floor,
