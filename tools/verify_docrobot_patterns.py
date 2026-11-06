@@ -1,0 +1,71 @@
+"""Mesen checks of Doc Robot's native MM4 patterns (hack/docrobot.asm scheduler, bank $5F).
+Fixture: in the boss room, once the bar is full, the scheduler is held on one pattern
+($60B6 = pattern every frame; $60B4 = 1 once: change pattern, so it starts at its hub and
+repeats it); Quote's HP is held and he fires every 24
+frames and jumps every 96 (as tools/trace_bosses.py does on vanilla, so reactive patterns
+respond). Per pattern: it starts at its hub, its native projectiles appear, Doc Robot stays
+visible (OAM sprites near him) and inside the arena. Screenshots: build/docrobot/patterns/.
+    python3 -I tools/verify_docrobot_patterns.py [pattern ...]
+"""
+import os, sys, json
+sys.path.insert(0, os.path.dirname(__file__))
+import mesen
+
+NAMES = ["bright", "toad", "drill", "pharaoh", "ring", "dust", "dive", "skull"]
+# projectile types each native pattern spawns (vanilla traces; reused types remapped,
+# tools/docrobot_post.py TYPE_MAP)
+# (Toad's Rain Flush is no object; Drill's debris comes from his burrow)
+EXPECT = {"bright": {0x8F}, "toad": set(), "drill": {0x82, 0xCC}, "pharaoh": {0x86},
+          "ring": {0x17}, "dust": {0x47, 0x55}, "dive": {0x6F}, "skull": {0x72, 0x81}}
+FRAMES = 900
+BOSS = 23
+fails = 0
+def check(name, ok, detail=""):
+    global fails
+    print(("PASS " if ok else "FAIL ") + name + (f" ({detail})" if detail else ""), flush=True)
+    fails += not ok
+
+def run(k):
+    name = NAMES[k]
+    r = mesen.Run().goto_boss("skull")
+    r.write(0x60B6, k).write(0x60B4, 1).write(0x60BB, 0)
+    for f in range(FRAMES):
+        r.write(0xB0, 0x9C).write(0x60B6, k)
+        btn = (["b"] if f % 24 < 2 else []) + (["a"] if f % 96 < 18 else [])
+        r.hold(1, *btn) if btn else r.wait(1)
+        if f % 4 == 0:
+            r.read(f"s{f}", 0x60B4, 0x60B6, 0x60B7, 0x60B8, 0x558 + BOSS, 0x330 + BOSS, 0x378 + BOSS,
+                   0x300 + BOSS, *[0x300 + s for s in range(1, 23)], *[0x558 + s for s in range(1, 23)])
+            r.read(f"o{f}", *range(0x200, 0x300))
+        if f % 4 == 1:
+            r.read(f"q{f - 1}", *range(0x200, 0x300))     # the next frame: MM4's hit flash skips every other
+        if f % 75 == 0: r.snap(f"p{f}")
+    res = r.go(timeout=600)
+    rows = [(f, res.reads.get(f"s{f}"), res.reads.get(f"o{f}"), res.reads.get(f"q{f}")) for f in range(0, FRAMES, 4)]
+    rows = [(f, s, (o, q)) for f, s, o, q in rows if s and o and q]
+    native = [s for f, s, o in rows if s[0] == 2 and s[1] == k]
+    check(f"{name}: the pattern runs (state 2, pattern {k})", len(native) > 50, len(native))
+    seen = set()
+    for f, s, o in rows:
+        seen |= {t for t in s[8:30] if t}
+    exp = EXPECT[name]
+    check(f"{name}: its native projectiles appear", bool(exp & seen) or not exp, sorted(hex(t) for t in seen))
+    hidden = 0
+    for f, s, o in rows:
+        if s[7] != 0x71: continue
+        bx, by = s[5], s[6]
+        near = lambda oam: sum(1 for i in range(0, 256, 4) if oam[i] < 0xEF and abs(oam[i + 3] + 4 - bx) < 24 and -40 < oam[i] - by < 16)
+        hidden += max(near(o[0]), near(o[1])) < 6
+    check(f"{name}: Doc Robot drawn throughout (>= 6 sprites near him on one of two frames)", hidden == 0, f"{hidden} samples hidden")
+    xs = [s[5] for f, s, o in rows]; ys = [s[6] for f, s, o in rows]
+    floor = 208 if name == "drill" else 200          # Drill Man waits under the floor (y 208)
+    check(f"{name}: inside the arena", min(xs) >= 16 and max(xs) <= 240 and min(ys) >= 24 and max(ys) <= floor,
+          (min(xs), max(xs), min(ys), max(ys)))
+    os.makedirs("build/docrobot/patterns", exist_ok=True)
+    res.save_grid(f"build/docrobot/patterns/{name}.png", cols=4)
+    json.dump([(f, s) for f, s, o in rows], open(f"build/docrobot/patterns/{name}.json", "w"))
+
+for n in (sys.argv[1:] or NAMES):
+    run(NAMES.index(n))
+print("all passed" if not fails else f"{fails} FAILED", flush=True)
+sys.exit(bool(fails))

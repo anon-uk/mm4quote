@@ -31,10 +31,11 @@ else
   python3 -I tools/plains_art_preview.py > /dev/null
   python3 -I tools/plains_waterfalls.py > /dev/null
   python3 -I tools/plains_runtime_art.py
-  python3 -I tools/boss_arena_intro.py
   python3 -I tools/docrobot_stage.py
   python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
+  python3 -I tools/boss_arena_intro.py   # after docrobot2chr: Doc Robot's arena entrance ($4B)
   python3 -I tools/docrobot_presentation.py
+  python3 -I tools/docrobot_native.py   # native pattern tables + tiles (needs build/vanilla.nes)
   python3 -I tools/running_sky.py
   python3 -I tools/flower_man.py      # FLOWER_MAN_NSF optional; committed data otherwise
   SRC="assemble.asm ../hack/main.asm"

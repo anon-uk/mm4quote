@@ -19,20 +19,33 @@ PAL_FACE = (0x0F, 0x0F, 0x30, 0x37)
 # MM3 frames end 16 px below the object (feet of the idle frame: dy +8, 8 rows); MM4 objects
 # stand with their feet 12 px below (Mega Man's idle frame: dy +4): every frame 4 px up
 FLOOR_DY = -4
-# MM4-side animation id -> MM3 Doc Robot animation (bank $15) or ('mm4', native player anim)
-ANIMS = {
-    1: 0x01,          # idle (frames $03/$08)
-    2: 0x05,          # walk ($09 $0A $0B $0A)
-    3: 0x03,          # jump ($06)
-    4: 0x02,          # shoot ($05 $04 $04 $04)
-    5: 0x05,          # committed rush: walk cycle
-    14: 0x01,         # E-tank: idle pose + the tank below
+# Doc Robot's own poses (MM3 frame ids, bank $15) and animations ($70+: the native MM4 ids
+# $00-$6F belong to the copied Robot Master patterns, below)
+POSES = {"idle": [0x03, 0x08], "walk": [0x09, 0x0A, 0x0B, 0x0A], "jump": [0x06], "shoot": [0x05, 0x04]}
+OWN = {
+    0x70: (8, ["idle"]),      # standing (MM3 anim $01 holds $03 then $08: blink-free here)
+    0x71: (6, ["walk"]),
+    0x72: (8, ["jump"]),
+    0x73: (6, ["shoot"]),
+    0x74: (8, ["tank"]),      # E-tank: idle pose + the tank below
     0x4B: (8, [0x03, 0x08, 0x08, 0x06, 0x06, 0x06]),   # stage 7 entrance: six frames of 8 like
-                      # MM4's own entrance anims $44-$4B (the intro waits for the last frame)
-    10: ("mm4", 0x18),  # shot objects (type $CF) keep MM4's buster pellets for now
-    13: ("mm4", 0x20),
+                              # MM4's own entrance anims $44-$4B (the intro waits for the last frame)
 }
-SHOTS = {11: 0x05, 12: 0x06}   # 8x8 weapon silhouettes from MM4 player CHR (bank $00)
+# MM4's Robot Master body animations (sprite bank $0F, ids $00-$6F) -> Doc Robot's pose, from
+# the vanilla traces (tools/trace_bosses.py): airborne > 50% -> jump, moving > 50% -> walk,
+# one frame -> idle, else (charging, barriers, the rain dance...) -> shoot. Frame counts and
+# durations are copied byte for byte: the native AI times its states with $0540/$0570.
+NATIVE_POSE = {
+    0x34: "idle", 0x35: "jump", 0x38: "shoot",                      # Bright
+    0x41: "idle", 0x42: "jump", 0x43: "shoot", 0x6E: "shoot",       # Toad
+    0x29: "idle", 0x2A: "shoot", 0x2C: "jump", 0x2D: "jump", 0x2E: "shoot", 0x2F: "jump", 0x30: "jump",  # Drill
+    0x39: "idle", 0x3A: "shoot", 0x3B: "jump", 0x3C: "jump",        # Pharaoh
+    0x09: "idle", 0x0A: "walk", 0x0B: "walk", 0x0C: "jump", 0x0D: "jump", 0x11: "shoot",  # Ring
+    0x12: "idle", 0x13: "shoot", 0x14: "jump", 0x15: "shoot", 0x1C: "shoot",              # Dust
+    0x1D: "shoot", 0x1E: "shoot", 0x24: "idle", 0x26: "walk", 0x28: "walk",               # Dive
+    0x02: "idle", 0x03: "walk", 0x04: "shoot", 0x05: "shoot", 0x06: "jump",               # Skull
+}
+TILE_LIMIT = 80          # body tiles $A0-$EF: $F0-$FF take each pattern's projectile tiles
 TANK = ['01111110', '12222221', '12333321', '12333321', '12111121', '12122221', '12122221', '12111221',
         '12122221', '12122221', '12111121', '12333321', '12333321', '12222221', '01111110', '00000000']
 
@@ -42,8 +55,7 @@ def rows_tile(rows):
 
 def build():
     mm3 = mm3spr.MM3()
-    van = Path("build/vanilla.nes").read_bytes()[16:]
-    m4 = mm4spr.Mapper(0x0C, 0x0D)
+    m0f = mm4spr.Mapper(0x0E, 0x0F)
     tiles, tid = [], {}
     def T(raw):
         if raw not in tid: tid[raw] = len(tiles); tiles.append(raw)
@@ -52,46 +64,47 @@ def build():
     data, ptr = bytearray(), []
     def put(lo, hi, i, raw):
         ptr.append((lo + i, hi + i, 0xB800 + len(data))); data.extend(raw)
-    sid, oset = 1, 0
-    for aid, src in ANIMS.items():
-        frames = []
-        if isinstance(src, tuple) and src[0] == "mm4":   # MM4 player shot art, as before
-            _, hdr, dur, fr = mm4spr.anim(m4, src[1])
-            for f in fr:
-                _, off, ts, _ = mm4spr.sprite(m4, f, bool(hdr & 128))
-                conv = []
-                for t, at in ts:
-                    conv += [T(van[t * 16:t * 16 + 16]), (at & 0xE0) | 2 | (at & 1)]
-                offs = []
-                for flip in (0, 1):
-                    o = m4.b1(0xBC00 + off + flip) | m4.b1(0xBD00 + off + flip) << 8
-                    offs.append(m4.rd(o, len(ts) * 2))
-                frames.append((conv, offs))
-        else:
-            dur, fr = src if isinstance(src, tuple) else mm3.anim(src)   # (duration, MM3 frames) or MM3 anim
-            for f in fr:
-                conv, offs = [], [bytearray(), bytearray()]
-                for flip in (0, 1):
-                    for t, at, dy, dx in mm3.frame(f, flip):
-                        if flip == 0:
-                            assert at & 3 in (1, 2), (hex(f), at)      # face / body palettes only
-                            conv += [T(mm3.tile(t)), (at & 0xE0) | (3 if at & 3 == 1 else 2)]
-                        offs[flip] += bytes([(dy + FLOOR_DY) & 255, dx & 255])
-                frames.append((conv, offs))
-        new = []
-        for conv, offs in frames:
-            if aid == 14:
-                conv = conv + [tank[0], 3, tank[1], 3]
-                offs = [offs[0] + bytes([243, 6, 251, 6]), offs[1] + bytes([243, 242, 251, 242])]
-            put(0xBC00, 0xBD00, oset, bytes(offs[0])); put(0xBC00, 0xBD00, oset + 1, bytes(offs[1]))
-            put(0xB800, 0xBA00, sid, bytes([len(conv) // 2 - 1, oset]) + bytes(conv))
-            new.append(sid); sid += 1; oset += 2
-        put(0xBE00, 0xBF00, aid, bytes([len(new) - 1, dur]) + bytes(new))
-    for aid, t in SHOTS.items():
-        put(0xBC00, 0xBD00, oset, bytes([252, 252])); put(0xBC00, 0xBD00, oset + 1, bytes([252, 252]))
-        put(0xB800, 0xBA00, sid, bytes([0, oset, T(van[t * 16:t * 16 + 16]), 3]))
-        put(0xBE00, 0xBF00, aid, bytes([0, 8, sid])); sid += 1; oset += 2
-    assert len(tiles) <= 96, (len(tiles), "boss CHR")
+    # one sprite definition per Doc Robot frame (and the E-tank variant of the idle frame)
+    sids, state = {}, {"sid": 1, "oset": 0}
+    def frame_sid(key):
+        if key in sids: return sids[key]
+        f, tank_too = (0x03, True) if key == "tank" else (key, False)
+        conv, offs = [], [bytearray(), bytearray()]
+        for flip in (0, 1):
+            for t, at, dy, dx in mm3.frame(f, flip):
+                if flip == 0:
+                    assert at & 3 in (1, 2), (hex(f), at)      # face / body palettes only
+                    conv += [T(mm3.tile(t)), (at & 0xE0) | (3 if at & 3 == 1 else 2)]
+                offs[flip] += bytes([(dy + FLOOR_DY) & 255, dx & 255])
+        if tank_too:
+            conv += [tank[0], 3, tank[1], 3]
+            offs[0] += bytes([243, 6, 251, 6]); offs[1] += bytes([243, 242, 251, 242])
+        sid, oset = state["sid"], state["oset"]
+        put(0xBC00, 0xBD00, oset, bytes(offs[0])); put(0xBC00, 0xBD00, oset + 1, bytes(offs[1]))
+        put(0xB800, 0xBA00, sid, bytes([len(conv) // 2 - 1, oset]) + bytes(conv))
+        sids[key] = sid; state["sid"] += 1; state["oset"] += 2
+        return sid
+    def seq(items):
+        out = []
+        for it in items:
+            out += ["tank"] if it == "tank" else POSES[it] if isinstance(it, str) else [it]
+        return out
+    for aid, (dur, items) in OWN.items():
+        fr = [frame_sid(k) for k in seq(items)]
+        put(0xBE00, 0xBF00, aid, bytes([len(fr) - 1, dur]) + bytes(fr))
+    # Native AI may set $0540 past an animation's count (Skull Man's jump uses frames 3-4 of
+    # anim $06, which lists 3): copy every frame byte up to the next animation's header
+    ptrs = sorted({m0f.b1(0xBE00 + a) | m0f.b1(0xBF00 + a) << 8 for a in range(0x70)})
+    for aid in range(0x00, 0x70):
+        if aid == 0x4B or aid in OWN: continue
+        p, hdr, dur, native = mm4spr.anim(m0f, aid)
+        nxt = min([q for q in ptrs if q > p], default=p + 2 + len(native))
+        native = list(m0f.rd(p + 2, max(len(native), min(nxt - p - 2, 32))))
+        pose = seq([NATIVE_POSE.get(aid, "idle")])
+        fr = [0 if n == 0 else frame_sid(pose[i % len(pose)]) for i, n in enumerate(native)]
+        count = (hdr & 0x7F)                      # the native count (frames past it stay reachable)
+        put(0xBE00, 0xBF00, aid, bytes([count, dur]) + bytes(fr))
+    assert len(tiles) <= TILE_LIMIT, (len(tiles), "boss CHR (tiles $F0-$FF are the patterns')")
     assert len(data) < 0x1000, len(data)
     return tiles, data, ptr
 
@@ -103,7 +116,7 @@ def emit(tiles, data, ptr):
         for i in range(0, len(raw), 16):
             L.append("  db " + ",".join(f"${v:02X}" for v in raw[i:i + 16]))
     L.append("bank $51")
-    at(0xA000, b"".join(tiles) + bytes(1536 - len(tiles) * 16))
+    at(0xA000, b"".join(tiles) + bytes(TILE_LIMIT * 16 - len(tiles) * 16))
     at(0xA800, bytes(data))
     for lo, hi, a in ptr:
         a -= 0x1000

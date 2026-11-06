@@ -27,7 +27,10 @@ def trace(name):
         btn = (["b"] if f % 24 < 2 else []) + (["a"] if f % 96 < 18 else [])
         r.hold(1, *btn) if btn else r.wait(1)
         r.read(f"b{f}", 0x300 + BOSS, 0x588 + BOSS, 0x5A0 + BOSS, 0x558 + BOSS, 0x540 + BOSS,
-               0x330 + BOSS, 0x348 + BOSS, 0x378 + BOSS, 0x420 + BOSS, 0x408 + BOSS, 0xBF, 0x330, 0x378)
+               0x330 + BOSS, 0x348 + BOSS, 0x378 + BOSS, 0x420 + BOSS, 0x408 + BOSS, 0xBF, 0x330, 0x378,
+               # 13..: per-object fields $0468-$0510, timer $0570, flags $0528, speeds $0390-$03F0
+               *[a + BOSS for a in range(0x468, 0x511, 0x18)], 0x570 + BOSS, 0x528 + BOSS,
+               *[a + BOSS for a in range(0x390, 0x3F1, 0x18)], 0x360 + BOSS, 0x318 + BOSS)
         if f % 2 == 0:
             r.read(f"o{f}", *[0x300 + s for s in slots], *[0x558 + s for s in slots],
                    *[0x330 + s for s in slots], *[0x378 + s for s in slots])

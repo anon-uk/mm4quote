@@ -70,7 +70,7 @@ for scene,(stage,room,_) in enumerate(SOURCES):
     if scene<8:
         assert c.ppu[0x1000:0x2000]==expected[0x1000:0x2000],('sprites',scene)
     else:
-        assert c.ppu[0x1A00:0x2000]==ROM[0x51*B:0x51*B+1536]
+        assert c.ppu[0x1A00:0x1F00]==ROM[0x51*B:0x51*B+1280]     # Doc Robot $A0-$EF; $F0-$FF: the patterns'
     print('PASS scene',scene,'exact native CHR, correct transfer lengths, caller banks restored')
 
 for screen in range(18):
@@ -114,65 +114,43 @@ print('PASS all joins have matching 192px floors, clear landings and bounded ste
 print('PASS native middle layouts retain original metatile identities')
 
 def rd(a):return ROM[0x51*B+(a&8191)]
-import mm3spr
+import mm3spr, docrobot2chr as D, docrobot_post as POST, docrobot_native as N
 # Doc Robot (tools/docrobot2chr.py): body pieces on boss palette 2, skull face on 3; with the
-# MM3 ROM present (tools/mm3_rom.sh) every piece matches MM3's own frame and palette split.
+# MM3 ROM present (tools/mm3_rom.sh) every piece of his own animations matches MM3's own
+# frame and palette split.
 mm3=mm3spr.MM3() if mm3spr.available() else None
 face=body=0
-for aid,native in {1:0x01,2:0x05,3:0x03,4:0x02,5:0x05,14:0x01}.items():
+for aid,(dur,items) in D.OWN.items():
+    want=[]
+    for it in items:want+=[0x03] if it=='tank' else D.POSES[it] if isinstance(it,str) else [it]
     p=rd(0xBE00+aid)|rd(0xBF00+aid)<<8
-    n=rd(p)+1
-    for i in range(n):
+    assert rd(p)+1==len(want) and rd(p+1)==dur,(hex(aid),rd(p),rd(p+1))
+    for i,f in enumerate(want):
         sid=rd(p+2+i);sp=rd(0xB800+sid)|rd(0xBA00+sid)<<8
-        cnt=rd(sp)+1
-        attrs=[rd(sp+3+j*2) for j in range(cnt)]
-        assert all(a&3 in (2,3) for a in attrs),(aid,i,attrs)
+        attrs=[rd(sp+3+j*2) for j in range(rd(sp)+1)]
+        assert all(a&3 in (2,3) for a in attrs),(hex(aid),i,attrs)
         if mm3:
-            fr=mm3.anim(native)[1][i]
-            src=[a&3 for t,a,dy,dx in mm3.frame(fr)]
-            assert [3 if v==1 else 2 for v in src]==[a&3 for a in attrs][:len(src)],(aid,i)
+            src=[a&3 for t,a,dy,dx in mm3.frame(f)]
+            assert [3 if v==1 else 2 for v in src]==[a&3 for a in attrs][:len(src)],(hex(aid),i)
         face+=sum(a&3==3 for a in attrs);body+=sum(a&3==2 for a in attrs)
 assert face and body
-print('PASS Doc Robot body and face palettes in every boss animation'+(' (matches MM3)' if mm3 else ''))
+print('PASS Doc Robot body and face palettes in every own animation'+(' (matches MM3)' if mm3 else ''))
+# Native MM4 body animations $00-$6F: count, duration and every reachable frame byte copied
+# (frames past the count included: Skull Man's jump uses them), each frame a Doc Robot pose.
+m0f=mm4spr.Mapper(0x0E,0x0F)
+ptrs=sorted({m0f.b1(0xBE00+a)|m0f.b1(0xBF00+a)<<8 for a in range(0x70)})
+for aid in range(0x70):
+    if aid==0x4B:continue
+    q,hdr,dur,native=mm4spr.anim(m0f,aid)
+    nxt=min([x for x in ptrs if x>q],default=q+2+len(native))
+    n=max(len(native),min(nxt-q-2,32))
+    p=rd(0xBE00+aid)|rd(0xBF00+aid)<<8
+    assert rd(p)==hdr&0x7F and rd(p+1)==dur,(hex(aid),rd(p),hdr,rd(p+1),dur)
+    raw=m0f.rd(q+2,n)
+    assert all((rd(p+2+i)==0)==(raw[i]==0) for i in range(n)),hex(aid)
+print('PASS native boss animations keep MM4 counts, durations and reachable frames')
 assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==VANILLA[0x3F*B+0xFA:0x3F*B+0x100]
 print('PASS fixed code following reclaimed unused sprite entries is intact')
-
-# Native player kinematics, tested against fixed-point calculations.
-for facing,sign in ((1,1),(2,-1)):
-    c=CPU(banks=(0x7D,0x7D));c.x=23
-    c.ram[0x347]=128;c.ram[0x437]=facing
-    c.ram[0x3D7]=1;c.ram[0x3BF]=0x4C
-    for t in range(1,41):
-        c.call(SYM['Doc_MoveX'])
-        assert (c.ram[0x347]<<8|c.ram[0x32F])==128*256+sign*t*0x14C
-print('PASS boss native fractional walk in both directions')
-c=CPU(banks=(0x7D,0x7D));c.x=23
-c.ram[0x38F]=c.ram[0x4C7]=192;c.ram[0x407]=5
-pos=192*256;v=5*256;apex=192
-for t in range(1,50):
-    if v or pos<192*256:
-        pos-=v;v-=64
-        if v<0 and pos>=192*256:pos=192*256;v=0
-    c.call(SYM['Doc_Jump'])
-    actual=c.ram[0x38F]*256+c.ram[0x377]
-    assert actual==pos,(t,actual,pos)
-    apex=min(apex,actual//256)
-assert apex==139 and c.ram[0x407]==c.ram[0x3EF]==0
-print('PASS boss jump follows native gravity and lands without snapping')
-c.ram[0x557]=2;c.ram[0x56F]=3;c.ram[0x587]=7;c.a=3
-c.call(SYM['Doc_Anim'])
-assert c.ram[0x557]==2 and c.ram[0x587]==7
-print('PASS repeated poses preserve animation frame and timer')
-
-for hp,weapon,expected in ((31,0,[0]),(16,3,[3]),(15,0,[1,5]),(15,3,[3,7]),(1,8,[8,4]),(0,2,[])):
-    c=CPU(banks=(0x7D,0x7D));c.x=23
-    c.ram[0xBF]=hp;c.ram[0x4DF]=weapon
-    fired=[]
-    c.stubs[SYM['Doc_Spawn']]=lambda cpu:fired.append(cpu.ram[0x4DF])
-    c.call(SYM['Doc_Fire'])
-    assert fired==expected,(hp,weapon,fired)
-    assert c.ram[0x4DF]==weapon and c.sp==0xFD
-print('PASS half-health phase fires two distinct boss weapons and preserves attack state')
 
 for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,2,8),(7,0,32,0,0),(7,1,0,1,4),(7,2,0,2,8),(0,0,0,0,0)):
     c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons
@@ -180,68 +158,43 @@ for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,2,8),(7,0,32,0,0),(7,1
     c.call(SYM['Plains_Start'])
     assert c.ram[0x1F]==want_cp and c.ram[0x2B]==want_room,(stage,checkpoint,buttons)
 print('PASS hallway default, Select full-stage bypass and existing checkpoints')
-for facing,sign in ((1,1),(2,-1)):
-    c=CPU(banks=(0x7D,0x7D));c.x=4;c.ram[0x334]=128;c.ram[0x424]=facing
-    c.ram[0x3C4]=4;c.ram[0x3AC]=0x33
-    for t in range(1,11):
-        c.call(SYM['Doc_BusterStep'])
-        assert c.ram[0x334]*256+c.ram[0x31C]==128*256+sign*t*0x433
-print('PASS buster native fractional speed in both directions')
-c=CPU(banks=(0x7D,0x7D));c.x=4;c.ram[0x514]=2;c.ram[0x46C]=120;c.ram[0x330]=100
-c.call(SYM['Doc_ShotTick'])
-assert c.ram[0x334]==100 and c.ram[0x37C]==64
-c.ram[0x330]=180
-for _ in range(10):c.call(SYM['Doc_ShotTick'])
-assert c.ram[0x334]==100 and c.ram[0x37C]==64
-for _ in range(8):c.call(SYM['Doc_ShotTick'])
-assert c.ram[0x334]==100 and c.ram[0x37C]>64
-print('PASS rain warns over a locked target before falling')
 
-for boss,player in ((160,100),(100,160),(100,40),(100,240)):
-    c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0x347]=boss;c.ram[0x330]=player
-    before=abs(boss-player);c.call(SYM['Doc_Spacing']);after=abs(c.ram[0x347]-player)
-    assert after==before if 80<=before<144 else after>=before if before<80 else after<before
-print('PASS spacing holds a firing band and retreats instead of crowding')
-for hp,used,state,damage,want in ((3,0,0,12,2),(10,0,0,12,6),(3,1,0,12,6),(20,1,5,8,0)):   # after armour: half
+# Native patterns: bank DOC_AI holds bank $38's $A800-$BFFF as assembled, except the ten
+# spawn immediates of reused types; each remapped type's table entries are its original's.
+ai,b38=POST.DOC_AI*B,0x38*B
+diff=[a for a in range(0x0800,0x2000) if ROM[ai+a]!=ROM[b38+a]]
+assert sorted(0xA000+a-1 for a in diff)==sorted(POST.PATCHES),[hex(0xA000+a) for a in diff]
+assert all(ROM[ai+(a&8191)+1]==POST.TYPE_MAP[ROM[b38+(a&8191)+1]] for a in POST.PATCHES)
+print('PASS native boss code copied exactly, only the reused projectile types remapped')
+def tb(bank,addr):return ROM[bank*B+(addr&8191)]
+def vb(bank,addr):return VANILLA[bank*B+(addr&8191)]
+def dffa(r,t):a=0xDFFA+t;return r[(0x3E if a<0xE000 else 0x3F)*B+(a&8191)]
+for old,new in POST.TYPE_MAP.items():
+    assert tb(0x3A,0x85B3+new)==POST.DOC_AI
+    assert (tb(0x3A,0x8683+new),tb(0x3A,0x8753+new))==(vb(0x3A,0x8683+old),vb(0x3A,0x8753+old))
+    assert tb(0x3A,0x8413+new)==vb(0x3A,0x8413+old)==tb(0x49,0x9E00+new)
+    assert tb(0x3A,0x84E3+new)==vb(0x3A,0x84E3+old) and tb(0x20,0xB700+new)==vb(0x20,0xB700+old)
+    assert dffa(ROM,new)==0x0F
+print('PASS Doc Robot projectile types carry their originals\' vanilla table entries')
+assert tb(0x3A,0x85B3+0x71)==POST.DOC_AI and (tb(0x3A,0x8683+0x71)|tb(0x3A,0x8753+0x71)<<8)==SYM['Doc_Init']
+for k,(name,hub,entry,_,_) in enumerate(N.PATTERNS):
+    assert tb(POST.DOC_AI,SYM['Doc_HubLo']+k)|tb(POST.DOC_AI,SYM['Doc_HubHi']+k)<<8==hub
+    assert tb(POST.DOC_AI,SYM['Doc_EntryLo']+k)|tb(POST.DOC_AI,SYM['Doc_EntryHi']+k)<<8==entry[0]
+    assert 0xA800<=hub<0xC000 and 0xA800<=entry[0]<0xC000
+    assert SYM['Doc_CodeEnd']<=0xA700
+print('PASS scheduler: Doc Robot runs from the copy bank; hubs and entries inside the native code')
+
+for hp,used,state,damage,want in ((3,0,2,12,2),(10,0,2,12,6),(3,1,2,12,6),(20,1,3,8,0)):   # after armour: half
     c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71
-    c.ram[0x467]=hp;c.ram[0x4AF]=used;c.ram[0x497]=state;c.ram[0x12]=damage
-    c.call(SYM['Doc_HealGuard']);assert c.ram[0x12]==want
-print('PASS first lethal hit survives for E-tank; later lethal damage is allowed')
+    c.ram[0x467]=hp;c.sram[0xBD]=used;c.sram[0xB4]=state;c.ram[0x12]=damage
+    c.call(SYM['Doc_HealGuard']);assert c.ram[0x12]==want,(hp,used,state,damage,c.ram[0x12])
+print('PASS first lethal hit survives for E-tank; immune while drinking; later lethal damage is allowed')
 got=[]
-c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71;c.ram[0x467]=31;c.ram[0x4AF]=1
+c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71;c.ram[0x467]=31;c.sram[0xBD]=1;c.sram[0xB4]=2
 for dmg in (1,1,1,1,3,3,255):
     c.ram[0x12]=dmg;c.call(SYM['Doc_HealGuard']);got.append(c.ram[0x12])
 assert got==[0,1,0,1,1,2,127],got
 print('PASS armour halves every hit, carrying the odd half point (no damage lost)')
-c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0x4C7]=c.ram[0x38F]=180
-c.ram[0x467]=3;c.ram[0xBF]=3;c.ram[0x50F]=1
-c.call(SYM['Doc_Tick'])
-assert c.ram[0x4AF]==1 and c.ram[0x497]==5
-for _ in range(59):c.call(SYM['Doc_Tick'])
-assert c.ram[0x467]==31 and c.ram[0xBF]==31 and c.ram[0x497]==3
-c.ram[0x467]=3;c.ram[0xBF]=3;c.call(SYM['Doc_Tick'])
-assert c.ram[0x497]!=5 and c.ram[0x4AF]==1
-print('PASS E-tank refills to full exactly once and leaves second phase latched')
-
-c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0xBF]=31;c.ram[0x527]=1;c.ram[0x4DF]=2
-fired=[];c.stubs[SYM['Doc_Spawn']]=lambda cpu:fired.append(cpu.ram[0x4DF])
-c.call(SYM['Doc_Fire']);assert fired==[2,6]
-print('PASS paired weapons continue at full health after E-tank')
-c=CPU(banks=(0x7D,0x7D));c.x=23
-c.ram[0x317]=0x71;c.ram[0x467]=31;c.ram[0x4AF]=1;c.ram[0x50F]=1
-c.ram[0x497]=2;c.ram[0x4DF]=3;c.ram[0x47F]=70;c.ram[0x437]=1
-c.ram[0x347]=128;c.ram[0x4C7]=c.ram[0x38F]=180;c.ram[0x330]=0
-for _ in range(10):c.call(SYM['Doc_Tick'])
-assert c.ram[0x437]==1 and c.ram[0x347]>128
-print('PASS committed attacks do not turn to chase the player')
-
-expected=[0x21,0x21,0,0x21,0x1B,0x19,0x1A,0x21,0x17]
-for weapon,want in enumerate(expected):
-    c=CPU(banks=(0x7D,0x7D));c.x=23;c.ram[0x4DF]=weapon;heard=[]
-    c.stubs[SYM['Sound_Play']]=lambda cpu:heard.append(cpu.a)
-    c.call(SYM['Doc_ShotSfx']);assert heard==([want] if want else [])
-c.ram[0x4DF]=0;c.ram[0x4F7]=1;heard.clear();c.call(SYM['Doc_ShotSfx']);assert heard==[0x3D]
-print('PASS native weapon SFX and charged buster cue; silent launches never send music ID zero')
 # Both text records and entrance animation/sprite bank select Doc Robot.
 def rb(bank,address):return ROM[bank*B+(address&8191)]
 assert rb(0x39,0x945E)==0xDD and rb(0x3F,0xE0D7)==0x51

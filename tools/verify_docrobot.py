@@ -1,6 +1,6 @@
 """Mesen medley preview checks. No cynes or Pillow dependency.
 
-Usage: python3 -I tools/verify_docrobot.py startup|menu|route|boss|phase
+Usage: python3 -I tools/verify_docrobot.py hallway|startup|menu|route|presentation|heal|boss
 Set MESEN to the Mesen executable when it is not in the default location.
 Route is controller-driven with an explicit per-frame health fixture. Boss
 uses Lv3 Polar Star and a health fixture to check real damage/death/rewards.
@@ -75,8 +75,8 @@ ROUTE = r"""elseif s[1] == "route" then
       if left<=0 then pad={};left=-1;i=i+1 else return end"""
 FIGHT = r"""elseif s[1] == "fight" then
       if left<0 then left=s[2];t=0;healing=false end
-      if rd(0x497)==5 and not healing then print('ETANK_USE '..t);healing=true end
-      if rd(0x497)~=5 then healing=false end
+      if rd(0x60B4)==3 and not healing then print('ETANK_USE '..t);healing=true end
+      if rd(0x60B4)~=3 then healing=false end
       local bx=rd(0x347);local px=rd(0x330);local dx=bx-px
       pad={b=(t%12)==1}
       if t%12==0 or math.abs(dx)>72 then
@@ -85,7 +85,7 @@ FIGHT = r"""elseif s[1] == "fight" then
         pad.left=(dx>0 and px>40) or px>220;pad.right=(dx<0 and px<220) or px<40
       end
       if (t%65)<22 then pad.a=true end
-      if t%120==0 then print('FIGHT '..t..','..rd(0x317)..','..rd(0xBF)..','..rd(0x467)..','..rd(0x497)..','..rd(0x4df)..','..px..','..bx..','..rd(0x38f)..','..rd(0xB0)..','..rd(0x30)) end
+      if t%120==0 then print('FIGHT '..t..','..rd(0x317)..','..rd(0xBF)..','..rd(0x467)..','..rd(0x60B4)..','..rd(0x60B6)..','..px..','..bx..','..rd(0x38f)..','..rd(0xB0)..','..rd(0x30)) end
       if t%600==0 then print("SNAP fight"..t.." "..hex(emu.takeScreenshot())) end
       t=t+1;left=left-1
       if left<=0 or rd(0x317)~=0x71 or rd(0x30)==7 then pad={};left=-1;i=i+1 else return end"""
@@ -117,20 +117,6 @@ def main():
         assert not any(r[4]==7 for r in rows),'Route died despite health fixture'
         assert set(range(10)) <= {r[1]&15 for r in rows}
         print('PASS continuous opening-to-boss controller route with health protection')
-    elif case=='sfx':
-        global HEAD
-        saved_head=HEAD
-        HEAD="""emu.addMemoryCallback(function()
-          local state=emu.getState()
-          if state['cpu.x']==23 then print('BOSS_SFX '..state['cpu.a']) end
-        end,emu.callbackType.exec,0xF6BE)
-        """+HEAD
-        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",1247,0}','{"write",1175,2}','{"write",1151,24}','{"hold",3,{}}','{"write",1247,5}','{"write",1151,72}','{"hold",3,{}}','{"write",1247,1}','{"write",1175,1}','{"write",1151,1}','{"hold",45,{}}','{"write",1127,4}','{"write",191,4}','{"hold",80,{}}']
-        p=run('sfx',steps)
-        HEAD=saved_head
-        ids=set(map(int,re.findall(r'BOSS_SFX (\d+)',p.stdout)))
-        assert p.returncode==0 and {0x3D,0x19,0x23,0x29}<=ids and 0 not in ids
-        print('PASS native charged shot, Ring, landing and refill SFX reach the sound queue')
     elif case=='presentation':
         steps=start(-1)
         steps.insert(7,'{"snap","select"}')
@@ -140,28 +126,17 @@ def main():
         assert p.returncode==0
         print('PASS select and entrance presentation captured through normal entry')
     elif case=='heal':
-        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",1127,4}','{"write",191,4}','{"hold",20,{}}','{"snap","tank"}','{"read","drinking",1199,1175,1391}','{"hold",60,{}}','{"read","full",1127,191,1199,1319}','{"write",1127,4}','{"write",191,4}','{"hold",3,{}}','{"read","spent",1199,1175}']
+        # Fixture: once the bar is full, Doc Robot's HP is set to 4. Scheduler state $60B4,
+        # tank flag $60BD, anim $0558+23 ($74 = drinking), HP $0450+23 / $BF.
+        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",120,{}}','{"write",1127,4}','{"write",191,4}','{"until",24756,3,300,"tank"}','{"hold",40,{}}','{"snap","tank"}','{"read","drinking",24756,24765,1391}','{"hold",120,{}}','{"read","full",1127,191,24765,24756}','{"write",1127,4}','{"write",191,4}','{"hold",30,{}}','{"read","spent",24765,24756}']
         p=run('etank',steps)
-        assert p.returncode==0 and 'READ drinking 1,5,14' in p.stdout
-        assert 'READ full 31,31,1,1' in p.stdout
-        match=re.search(r'READ spent 1,(\d+)',p.stdout)
-        assert match and int(match[1])!=5
-        print('PASS visible E-tank heals full once and phase two remains latched')
-    elif case=='phase':
-        # Deterministic combat fixture: enter normally, then set health and
-        # one volley timer to inspect simultaneously live enemy projectiles.
-        handler="""elseif s[1]=='pair' then
-          local kinds={}
-          for slot=4,22 do
-            if rd(0x300+slot)==0xCF then table.insert(kinds,rd(0x510+slot)) end
-          end
-          table.sort(kinds)
-          print('PAIR '..table.concat(kinds,','));i=i+1"""
-        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",1127,15}','{"write",191,15}','{"write",1247,6}','{"write",1175,2}','{"write",1151,72}','{"hold",3,{}}','{"pair"}','{"snap","phase2"}']
-        p=run('phase2',steps,handler)
-        match=re.search(r'^PAIR ([0-9,]+)$',p.stdout,re.M)
-        assert p.returncode==0 and match and {2,6}<=set(map(int,match[1].split(',')))
-        print('PASS simultaneous Rain and Dust projectiles at 15 HP')
+        assert p.returncode==0 and 'TIMEOUT' not in p.stdout,p.stdout[-400:]
+        assert 'READ drinking 3,1,116' in p.stdout,re.findall(r'READ drinking .*',p.stdout)
+        m=re.search(r'READ full (\d+),(\d+),(\d+),(\d+)',p.stdout)
+        assert m and m.groups()[:3]==('31','31','1') and m[4]!='3',m and m.groups()
+        m=re.search(r'READ spent 1,(\d+)',p.stdout)
+        assert m and m[1]!='3',p.stdout[-300:]
+        print('PASS visible E-tank heals full once; a second low-HP moment does not drink again')
     elif case=='boss':
         handler=FIGHT.replace('if (t%65)<22 then pad.a=true end','if (t%65)<22 then pad.a=true end\n      emu.write(0xB0,0x9C,emu.memType.nesDebug)')
         s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",30000}','{"hold",900,{}}']

@@ -148,7 +148,7 @@ def main():
    while b[o]!=255:commands.extend(b[o:o+4]);o+=4
   if room>=8:
    pal=bytes([15,15,0x27,0x15,15,15,0x30,0x37])   # Doc Robot body / face (MM3 colours)
-   commands.extend([0x51,96,0x80,0x1A])
+   commands.extend([0x51,80,0x80,0x1A])      # Doc Robot tiles $A0-$EF; $F0-$FF are the patterns'
   descs.append(bytes(pal)+bytes(commands)+bytes([255]))
  at(0x7D,0x8600,[])
  for i,d in enumerate(descs):lines.append(f'Doc_Scene{i}:');db(d)

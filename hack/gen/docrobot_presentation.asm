@@ -19,7 +19,7 @@ org $E0D7
 bank $28
 org $B7E4
 Doc_IntroGfx:
-  db $FF,$51,$06,$80,$1A,$02,$01,$B3,$18,$FF
+  db $FF,$51,$05,$80,$1A,$02,$01,$B3,$18,$FF
 org $B81F
   db $E4
 org $B88F
