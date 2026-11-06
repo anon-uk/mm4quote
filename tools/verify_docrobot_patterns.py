@@ -19,9 +19,10 @@ EXPECT = {"bright": {0x8F}, "toad": set(), "drill": {0x82, 0xCC}, "pharaoh": {0x
           "ring": {0x17}, "dust": {0x47, 0x55}, "dive": {0x6F}, "skull": {0x72, 0x81}}
 FRAMES = 1500
 # paired weapons (python3 -I tools/verify_docrobot_patterns.py pair [pattern ...]): fixture HP 15
-# (below half of 31), each pattern also fires its partner's projectile (docrobot_native.py)
-PARTNER_TYPE = {"bright": {0x79}, "toad": {0x6F}, "drill": {0x72}, "pharaoh": {0x17},
-                "ring": {0x72}, "dust": {0x86}, "dive": {0x79}, "skull": {0x79}}
+# (below half of 31), each pattern also fires its MM3 weapon (type $CF, hack/docrobot_mm3.asm;
+# kinds: tools/docrobot_mm3weapons.py), seen as an object of type $CF with that kind ($04F8)
+PARTNER_TYPE = {n: {0xCF} for n in NAMES}
+KIND = {"drill": 0, "dive": 1, "ring": 2, "pharaoh": 3, "toad": 4, "dust": 5, "bright": 6, "skull": 7}
 PAIR = "pair" in sys.argv
 BOSS = 23
 fails = 0
@@ -44,7 +45,8 @@ def run(k):
         r.hold(1, *btn) if btn else r.wait(1)
         if f % 4 == 0:
             r.read(f"s{f}", 0x60B4, 0x60B6, 0x60B7, 0x60B8, 0x558 + BOSS, 0x330 + BOSS, 0x378 + BOSS,
-                   0x300 + BOSS, *[0x300 + s for s in range(1, 23)], *[0x558 + s for s in range(1, 23)])
+                   0x300 + BOSS, *[0x300 + s for s in range(1, 23)], *[0x558 + s for s in range(1, 23)],
+                   *[0x4F8 + s for s in range(1, 23)])
             r.read(f"o{f}", *range(0x200, 0x300))
         if f % 4 == 1:
             r.read(f"q{f - 1}", *range(0x200, 0x300))     # the next frame: MM4's hit flash skips every other
@@ -59,8 +61,9 @@ def run(k):
         seen |= {t for t in s[8:30] if t}
     exp = EXPECT[name]
     if PAIR:
-        check(f"{name}: paired with its partner's projectile at half HP", bool(PARTNER_TYPE[name] & seen),
-              sorted(hex(t) for t in seen))
+        kinds = {s[52 + i] for f, s, o in rows for i in range(22) if s[8 + i] == 0xCF}
+        check(f"{name}: paired with its MM3 weapon (kind {KIND[name]}) at half HP",
+              bool(PARTNER_TYPE[name] & seen) and kinds == {KIND[name]}, (sorted(hex(t) for t in seen), kinds))
     check(f"{name}: its native projectiles appear", bool(exp & seen) or not exp, sorted(hex(t) for t in seen))
     hidden = 0
     for f, s, o in rows:

@@ -195,7 +195,33 @@ org $A800
   db $00,$08,$01,$00,$08,$01,$07,$04,$01,$02,$01,$02,$01,$02,$01,$02
   db $04,$04,$01,$02,$01,$02,$01,$00,$08,$01,$02,$05,$01,$02,$01,$03
   db $05,$01,$02,$01,$02,$02,$05,$01,$02,$01,$0B,$02,$01,$02,$01,$02
-  db $01,$02,$01,$02,$01,$02,$01,$02,$01,$0A,$07,$08,$00,$08,$01
+  db $01,$02,$01,$02,$01,$02,$01,$02,$01,$0A,$07,$08,$00,$08,$01,$FC
+  db $FC,$FC,$FC,$00,$14,$85,$03,$00,$08,$0B,$F8,$F8,$F8,$00,$00,$F8
+  db $00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$16,$F0,$02,$F1,$02
+  db $F0,$82,$F1,$82,$F8,$F8,$F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8
+  db $00,$00,$00,$F8,$03,$18,$F2,$82,$F2,$C2,$F3,$82,$F3,$C2,$00,$08
+  db $0C,$00,$08,$0D,$FC,$FC,$FC,$FC,$00,$1A,$85,$03,$FC,$FC,$FC,$FC
+  db $00,$1C,$86,$03,$00,$08,$0E,$00,$08,$0F,$F8,$F7,$F8,$FF,$00,$F7
+  db $00,$FF,$F8,$01,$F8,$F9,$00,$01,$00,$F9,$03,$1E,$F0,$03,$F1,$03
+  db $F2,$03,$F3,$03,$F8,$F8,$F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8
+  db $00,$00,$00,$F8,$03,$20,$F4,$03,$F5,$03,$F6,$03,$F7,$03,$F8,$F8
+  db $F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$22
+  db $F1,$43,$F0,$43,$F3,$43,$F2,$43,$03,$02,$10,$11,$12,$11,$FC,$F8
+  db $FC,$00,$FC,$00,$FC,$F8,$01,$24,$85,$03,$86,$03,$FB,$F8,$FC,$00
+  db $FB,$00,$FC,$F8,$01,$26,$85,$03,$86,$83,$F8,$FC,$00,$FC,$F8,$FC
+  db $00,$FC,$01,$28,$87,$03,$88,$03,$F8,$FC,$00,$FC,$F8,$FC,$00,$FC
+  db $01,$2A,$87,$43,$89,$03,$01,$08,$13,$14,$01,$08,$15,$16,$F8,$F8
+  db $F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$2C
+  db $85,$03,$85,$43,$85,$83,$85,$C3,$F8,$F8,$F8,$00,$00,$F8,$00,$00
+  db $F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$2E,$86,$03,$86,$43,$86,$83
+  db $86,$C3,$01,$02,$17,$18,$F4,$FC,$FC,$F4,$FC,$FC,$FC,$04,$04,$FC
+  db $F4,$FC,$FC,$04,$FC,$FC,$FC,$F4,$04,$FC,$04,$30,$F0,$03,$F1,$03
+  db $F2,$03,$F3,$03,$F4,$03,$F4,$F4,$F4,$FC,$F4,$04,$FC,$F4,$FC,$FC
+  db $FC,$04,$04,$F4,$04,$FC,$04,$04,$F4,$04,$F4,$FC,$F4,$F4,$FC,$04
+  db $FC,$FC,$FC,$F4,$04,$04,$04,$FC,$04,$F4,$08,$32,$F5,$03,$F6,$03
+  db $F7,$03,$F8,$03,$F9,$03,$FA,$03,$FB,$03,$FC,$03,$FD,$03,$01,$02
+  db $19,$1A,$FC,$F8,$FC,$00,$FC,$00,$FC,$F8,$01,$34,$F0,$03,$F1,$03
+  db $00,$08,$1B
 org $BC00
   db $00
 org $BD00
@@ -788,6 +814,254 @@ org $BE6F
   db $0C
 org $BF6F
   db $AF
+org $BC14
+  db $0F
+org $BD14
+  db $AF
+org $BC15
+  db $11
+org $BD15
+  db $AF
+org $B80B
+  db $13
+org $BA0B
+  db $AF
+org $BE76
+  db $17
+org $BF76
+  db $AF
+org $BC16
+  db $1A
+org $BD16
+  db $AF
+org $BC17
+  db $22
+org $BD17
+  db $AF
+org $B80C
+  db $2A
+org $BA0C
+  db $AF
+org $BC18
+  db $34
+org $BD18
+  db $AF
+org $BC19
+  db $3C
+org $BD19
+  db $AF
+org $B80D
+  db $44
+org $BA0D
+  db $AF
+org $BE77
+  db $4E
+org $BF77
+  db $AF
+org $BE78
+  db $51
+org $BF78
+  db $AF
+org $BC1A
+  db $54
+org $BD1A
+  db $AF
+org $BC1B
+  db $56
+org $BD1B
+  db $AF
+org $B80E
+  db $58
+org $BA0E
+  db $AF
+org $BC1C
+  db $5C
+org $BD1C
+  db $AF
+org $BC1D
+  db $5E
+org $BD1D
+  db $AF
+org $B80F
+  db $60
+org $BA0F
+  db $AF
+org $BE79
+  db $64
+org $BF79
+  db $AF
+org $BE7A
+  db $67
+org $BF7A
+  db $AF
+org $BC1E
+  db $6A
+org $BD1E
+  db $AF
+org $BC1F
+  db $72
+org $BD1F
+  db $AF
+org $B810
+  db $7A
+org $BA10
+  db $AF
+org $BC20
+  db $84
+org $BD20
+  db $AF
+org $BC21
+  db $8C
+org $BD21
+  db $AF
+org $B811
+  db $94
+org $BA11
+  db $AF
+org $BC22
+  db $9E
+org $BD22
+  db $AF
+org $BC23
+  db $A6
+org $BD23
+  db $AF
+org $B812
+  db $AE
+org $BA12
+  db $AF
+org $BE7B
+  db $B8
+org $BF7B
+  db $AF
+org $BC24
+  db $BE
+org $BD24
+  db $AF
+org $BC25
+  db $C2
+org $BD25
+  db $AF
+org $B813
+  db $C6
+org $BA13
+  db $AF
+org $BC26
+  db $CC
+org $BD26
+  db $AF
+org $BC27
+  db $D0
+org $BD27
+  db $AF
+org $B814
+  db $D4
+org $BA14
+  db $AF
+org $BC28
+  db $DA
+org $BD28
+  db $AF
+org $BC29
+  db $DE
+org $BD29
+  db $AF
+org $B815
+  db $E2
+org $BA15
+  db $AF
+org $BC2A
+  db $E8
+org $BD2A
+  db $AF
+org $BC2B
+  db $EC
+org $BD2B
+  db $AF
+org $B816
+  db $F0
+org $BA16
+  db $AF
+org $BE7C
+  db $F6
+org $BF7C
+  db $AF
+org $BE7D
+  db $FA
+org $BF7D
+  db $AF
+org $BC2C
+  db $FE
+org $BD2C
+  db $AF
+org $BC2D
+  db $06
+org $BD2D
+  db $B0
+org $B817
+  db $0E
+org $BA17
+  db $B0
+org $BC2E
+  db $18
+org $BD2E
+  db $B0
+org $BC2F
+  db $20
+org $BD2F
+  db $B0
+org $B818
+  db $28
+org $BA18
+  db $B0
+org $BE7E
+  db $32
+org $BF7E
+  db $B0
+org $BC30
+  db $36
+org $BD30
+  db $B0
+org $BC31
+  db $40
+org $BD31
+  db $B0
+org $B819
+  db $4A
+org $BA19
+  db $B0
+org $BC32
+  db $56
+org $BD32
+  db $B0
+org $BC33
+  db $68
+org $BD33
+  db $B0
+org $B81A
+  db $7A
+org $BA1A
+  db $B0
+org $BE7F
+  db $8E
+org $BF7F
+  db $B0
+org $BC34
+  db $92
+org $BD34
+  db $B0
+org $BC35
+  db $96
+org $BD35
+  db $B0
+org $B81B
+  db $9A
+org $BA1B
+  db $B0
+org $BE80
+  db $A0
+org $BF80
+  db $B0
 
 define DOC_PAL_BODY $0F,$0F,$27,$15
 define DOC_PAL_FACE $0F,$0F,$30,$37

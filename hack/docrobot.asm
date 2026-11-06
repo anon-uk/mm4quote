@@ -396,10 +396,11 @@ Doc_Native:
 .call:
   JMP ($0000)
 
-; Paired weapons (user, option a): below half HP, when the pattern's own code has just fired
-; (one more of its projectiles than before the frame; Toad Man: his Rain Flush animation
-; starting), the partner Robot Master's projectile is fired too, by that boss's own spawn
-; code (Doc_PartLo/Hi, tools/docrobot_native.py). At most one every 20 frames.
+; Paired weapons (user, option a; 2026-11-06: the partner is a Mega Man 3 Robot Master's
+; weapon): below half HP, when the pattern's own code has just fired (one more of its
+; projectiles than before the frame; Toad Man: his Rain Flush animation starting), the
+; pattern's MM3 weapon (Doc_PartKind, tools/docrobot_mm3weapons.py) is fired too
+; (MM3_Fire). At most one every 20 frames.
 Doc_Pair:
   LDA {DOC_COOL}
   BEQ +
@@ -431,18 +432,10 @@ Doc_Pair:
   BCS .rts
   LDA #20
   STA {DOC_COOL}
-  LDY {DOC_PAT}
-  LDA Doc_PartLo,y
-  STA $00
-  LDA Doc_PartHi,y
-  STA $01
-  STX $0F                      ; (Pharaoh Man's spawner reads its boss slot from $0F)
-  JSR .call
+  JSR MM3_Fire
   LDX $EB
 .rts:
   RTS
-.call:
-  JMP ($0000)
 
 ; Native projectiles (and Doc Robot's copies of reused types) in slots 8-22 -> A.
 Doc_CountShots:
@@ -516,7 +509,7 @@ Doc_Projectiles:
   SEC
   RTS
 Doc_ProjTypes:
-  db $72,$81,$82,$CC,$86,$A0,$17,$47,$55,$6F,$79,$8F
+  db $72,$81,$82,$CC,$86,$A0,$17,$47,$55,$6F,$79,$8F,{MM3_TYPE}
 Doc_ProjTypesEnd:
 Doc_KillProjectiles:
   LDY #22
@@ -722,8 +715,9 @@ Doc_Anim:
   JMP $F446
 +
   RTS
+incsrc ../hack/docrobot_mm3.asm
 Doc_CodeEnd:
-  warnpc $A700
+  warnpc $A780
 
 ; Every weapon passes through this bank46 damage calculation. Preserve X/Y;
 ; cap only the first lethal hit, so the AI gets a turn to consume its E-tank.

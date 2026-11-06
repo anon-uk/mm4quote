@@ -182,8 +182,23 @@ for k,(name,hub,entry,_,_) in enumerate(N.PATTERNS):
     assert tb(POST.DOC_AI,SYM['Doc_HubLo']+k)|tb(POST.DOC_AI,SYM['Doc_HubHi']+k)<<8==hub
     assert tb(POST.DOC_AI,SYM['Doc_EntryLo']+k)|tb(POST.DOC_AI,SYM['Doc_EntryHi']+k)<<8==entry[0]
     assert 0xA800<=hub<0xC000 and 0xA800<=entry[0]<0xC000
-    assert SYM['Doc_CodeEnd']<=0xA700
+    assert SYM['Doc_CodeEnd']<=0xA780 and SYM['Doc_HubLo']>=SYM['Doc_CodeEnd']
 print('PASS scheduler: Doc Robot runs from the copy bank; hubs and entries inside the native code')
+# paired MM3 weapons: type $CF in the copy bank, init MM3_Init, contact 4, sprite bank $51; each
+# pattern's kind matches docrobot_mm3weapons.py and its jump tables resolve inside the bank
+import json
+W=json.load(open('hack/gen/docrobot_mm3_weapons.json'))
+assert tb(0x3A,0x85B3+0xCF)==POST.DOC_AI and (tb(0x3A,0x8683+0xCF)|tb(0x3A,0x8753+0xCF)<<8)==SYM['MM3_Init']
+assert tb(0x3A,0x8413+0xCF)==4==tb(0x49,0x9E00+0xCF) and dffa(ROM,0xCF)==0x51
+for k,(name,*_) in enumerate(N.PATTERNS):
+    w=[w for w in W if w['pattern']==name][0]
+    assert tb(POST.DOC_AI,SYM['Doc_PartKind']+k)==w['kind'],name
+for lo,hi in (('MM3_SetLo','MM3_SetHi'),('MM3_TickLo','MM3_TickHi')):
+    for k in range(8):
+        a=tb(POST.DOC_AI,SYM[lo]+k)|tb(POST.DOC_AI,SYM[hi]+k)<<8
+        assert SYM['MM3_Fire']<=a<SYM['Doc_CodeEnd'],(lo,k,hex(a))
+assert 0xCF in [tb(POST.DOC_AI,SYM['Doc_ProjTypes']+i) for i in range(SYM['Doc_ProjTypesEnd']-SYM['Doc_ProjTypes'])]
+print('PASS paired MM3 weapons: type $CF tables, pattern kinds and jump tables')
 
 for hp,used,state,damage,want in ((3,0,2,12,2),(10,0,2,12,6),(3,1,2,12,6),(20,1,3,8,0)):   # after armour: half
     c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71

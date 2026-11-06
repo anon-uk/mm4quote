@@ -88,6 +88,7 @@ for t, v in ((0x75, 2), (0x76, 3), (0x7C, 4), (0x7D, 4), (0x8B, 3), (0x8C, 0), (
     contact_table[t] = v
 for t in (0x7A,0x7B): contact_table[t] = 2  # Grasstown enemies
 contact_table[0x71] = 4  # Doc Robot (Skull's slot), hack/docrobot.asm
+contact_table[0xCF] = 4  # his paired MM3 weapons (hack/docrobot_mm3.asm)
 # his copies of reused projectile types carry their originals' vanilla contact damage
 for old, new in {0x76: 0x17, 0x7A: 0x47, 0x7B: 0x55, 0x7D: 0x6F, 0x7F: 0x79, 0x8C: 0x8F}.items():
     contact_table[new] = VANILLA[0x3A * 0x2000 + 0x0413 + old]

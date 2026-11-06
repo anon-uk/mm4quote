@@ -6,11 +6,13 @@ Writes hack/gen/docrobot_native.asm:
     pointer, contact damage, death replacement, weapon hit, sprite bank $0F);
   - per pattern: the native hub state the scheduler enters and returns to, the animation
     to set on entry, and the sprite tiles (MM4's per-boss page $85-$8F and tiles $F0-$FF)
-    found in the vanilla CHR, copied into bank TILE_BANK for streaming.
+    found in the vanilla CHR, with the pattern's paired MM3 weapon's tiles in slots it does
+    not use (tools/docrobot_mm3weapons.py), copied into bank TILE_BANK for streaming;
+  - type $CF (the paired MM3 weapons) and the pattern -> weapon kind table.
 Hubs and entry animations: from the vanilla traces (tools/trace_bosses.py, Mesen).
     python3 -I tools/docrobot_native.py
 """
-import sys
+import sys, json
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from docrobot_post import DOC_AI, TYPE_MAP
@@ -34,21 +36,20 @@ PATTERNS = [
     ("skull",   0xA800, (0xA800, 0x02, 0x00, 0x00, 0x03), (0x00, 0x0850), (0x01, 0x1F00)),
 ]
 TILES_LO, TILES_HI = 11 * 16, 16 * 16        # bytes: tiles $85-$8F, $F0-$FF
-# Paired weapons below half HP (user, option a): each time the pattern's own code fires, a
-# partner Robot Master's projectile is fired too, by that boss's own spawn code (entered after
-# its INC $0540,x, so the current pattern's animation is untouched). Bright's spawner is never
-# a partner (it ends by changing the boss's $0480). Partners are chosen so the two patterns'
-# projectile tiles never share a tile: the tile set streamed for a pattern is its own, with
-# the partner's tiles in slots the pattern itself does not use.
-SPAWN = {"drill": 0xB0C3, "dive": 0xAF5C, "skull": 0xA993, "ring": 0xAC10, "pharaoh": 0xB4AB}
-PARTNER = {"bright": "drill", "toad": "dive", "drill": "skull", "pharaoh": "ring",
-           "ring": "skull", "dust": "pharaoh", "dive": "drill", "skull": "drill"}
+# Paired weapons below half HP (user, 2026-11-06): each time the pattern's own code fires,
+# one Mega Man 3 Robot Master's weapon is fired too (type MM3_TYPE, hack/docrobot.asm
+# MM3_Fire; kind and art: tools/docrobot_mm3weapons.py). Its tiles go in slots the pattern's
+# own projectiles do not use, streamed with the pattern's tiles.
+WEAPONS = Path("hack/gen/docrobot_mm3_weapons.json")
+MM3_TYPE = 0xCF
 # tiles each pattern's projectiles use: page = its $85-$8F page; else tile ids in $F0-$FF
 USES = {"bright": "page", "toad": None, "drill": range(0xF0, 0xF5), "pharaoh": "page",
         "ring": range(0xFA, 0x100), "dust": range(0xF6, 0x100), "dive": "page",
         "skull": ("page", range(0xFD, 0x100))}
-PARTNER_USES = {"drill": range(0xF0, 0xF5), "dive": "page", "skull": "page",      # (skull: his shot only)
-                "ring": range(0xFA, 0x100), "pharaoh": "page"}
+# MM3_TYPE's per-type entries: like Skull Man's shot ($72: contact damage 4, no death
+# replacement, never hit by Quote's weapons since it is not shootable), AI in DOC_AI,
+# drawn from Doc Robot's sprite bank $51
+MM3_ENTRIES = dict(contact=0x04, death=0x00, hit=0x00, sprite=0x51)
 
 def main():
     v = Path("build/vanilla.nes").read_bytes()[16:]
@@ -66,7 +67,17 @@ def main():
               "bank $49", f"org ${0x9E00 + new:04X}", f"  db ${at(0x3A, 0x8413 + old):02X}",
               "bank $20", f"org ${0xB700 + new:04X}", f"  db ${at(0x20, 0xB700 + old):02X}",
               f"bank ${0x3E if 0xDFFA + new < 0xE000 else 0x3F:02X}", f"org ${0xDFFA + new:04X}", "  db $0F"]
-    L += ["", f"define DOC_AI ${DOC_AI:02X}", f"define DOC_TILEBANK ${TILE_BANK:02X}",
+    e = MM3_ENTRIES
+    L += [f"; ${MM3_TYPE:02X}: the paired MM3 weapons (init MM3_Init, hack/docrobot.asm)", "bank $3A",
+          f"org ${0x85B3 + MM3_TYPE:04X}", f"  db ${DOC_AI:02X}",
+          f"org ${0x8683 + MM3_TYPE:04X}", "  db MM3_Init",
+          f"org ${0x8753 + MM3_TYPE:04X}", "  db MM3_Init>>8",
+          f"org ${0x8413 + MM3_TYPE:04X}", f"  db ${e['contact']:02X}",
+          f"org ${0x84E3 + MM3_TYPE:04X}", f"  db ${e['death']:02X}",
+          "bank $49", f"org ${0x9E00 + MM3_TYPE:04X}", f"  db ${e['contact']:02X}",
+          "bank $20", f"org ${0xB700 + MM3_TYPE:04X}", f"  db ${e['hit']:02X}",
+          f"bank ${0x3E if 0xDFFA + MM3_TYPE < 0xE000 else 0x3F:02X}", f"org ${0xDFFA + MM3_TYPE:04X}", f"  db ${e['sprite']:02X}"]
+    L += ["", f"define MM3_TYPE ${MM3_TYPE:02X}", f"define DOC_AI ${DOC_AI:02X}", f"define DOC_TILEBANK ${TILE_BANK:02X}",
           f"define DOC_NPAT {len(PATTERNS)}", "", f"bank ${TILE_BANK:02X}", f"org ${TILE_ORG:04X}",
           "Doc_PatTiles:"]
     src = {name: (v[b1 * B + o1:b1 * B + o1 + TILES_LO], v[b2 * B + o2:b2 * B + o2 + TILES_HI])
@@ -74,18 +85,20 @@ def main():
     def parts(u):
         u = u if isinstance(u, tuple) else (u,)
         return "page" in u, {t for r in u if r not in ("page", None) for t in r}
+    weapons = {w["pattern"]: w for w in json.loads(WEAPONS.read_text())}
     for name, hub, entry, (b1, o1), (b2, o2) in PATTERNS:
-        partner = PARTNER[name]
-        own_page, own_hi = parts(USES[name]); p_page, p_hi = parts(PARTNER_USES[partner])
-        assert not (own_page and p_page and src[name][0] != src[partner][0]) and not (own_hi & p_hi), name
-        page = src[partner][0] if p_page and not own_page else src[name][0]
-        hi = b"".join((src[partner][1] if (t in p_hi and t not in own_hi) else src[name][1])[(t - 0xF0) * 16:(t - 0xEF) * 16]
-                      for t in range(0xF0, 0x100))
-        raw = page + hi
-        L.append(f"; {name} (+ partner {partner}): tiles $85-$8F, then $F0-$FF")
+        w = weapons[name]
+        own_page, own_hi = parts(USES[name])
+        raw = bytearray(src[name][0] + src[name][1])
+        for t, art in w["tiles"]:
+            assert not (own_page and 0x85 <= t <= 0x8F) and t not in own_hi, (name, hex(t))
+            o = (t - 0x85) * 16 if t <= 0x8F else TILES_LO + (t - 0xF0) * 16
+            raw[o:o + 16] = bytes.fromhex(art)
+        L.append(f"; {name} (+ MM3 {w['name']}): tiles $85-$8F, then $F0-$FF")
         for i in range(0, len(raw), 16):
             L.append("  db " + ",".join(f"${x:02X}" for x in raw[i:i + 16]))
-    L += ["", "; scheduler tables (bank DOC_AI)", f"bank ${DOC_AI:02X}", "org $A700"]
+    L += ["", "; scheduler tables (bank DOC_AI)", f"bank ${DOC_AI:02X}", "org $A780"]
+    # (tables end before the copied boss code at $A800)
     for label, vals in (("Doc_HubLo", [h & 255 for _, h, _, _, _ in PATTERNS]),
                         ("Doc_HubHi", [h >> 8 for _, h, _, _, _ in PATTERNS]),
                         ("Doc_EntryLo", [e[0] & 255 for _, _, e, _, _ in PATTERNS]),
@@ -94,8 +107,7 @@ def main():
                         ("Doc_Entry468", [e[2] for _, _, e, _, _ in PATTERNS]),
                         ("Doc_Entry3A8", [e[3] for _, _, e, _, _ in PATTERNS]),
                         ("Doc_Entry3C0", [e[4] for _, _, e, _, _ in PATTERNS]),
-                        ("Doc_PartLo", [SPAWN[PARTNER[n]] & 255 for n, *_ in PATTERNS]),
-                        ("Doc_PartHi", [SPAWN[PARTNER[n]] >> 8 for n, *_ in PATTERNS]),
+                        ("Doc_PartKind", [weapons[n]["kind"] for n, *_ in PATTERNS]),
                         ("Doc_TilesLo", [(TILE_ORG + k * (TILES_LO + TILES_HI)) & 255 for k in range(len(PATTERNS))]),
                         ("Doc_TilesHi", [(TILE_ORG + k * (TILES_LO + TILES_HI)) >> 8 for k in range(len(PATTERNS))])):
         L += [f"{label}:", "  db " + ",".join(f"${x:02X}" for x in vals)]

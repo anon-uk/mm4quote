@@ -51,8 +51,29 @@ facts below were read from the vanilla ROM / disassembly in this session.
 ## Status (2026-11-06)
 Implemented for MM4's eight: native code copy (bank $5F), random pattern order, Drill's
 burrow drawn blank underground, and paired weapons (option a): below half HP each time the
-pattern's own code fires (Toad Man: a hop or his Rain Flush starting), the partner's own spawn
-code fires its projectile too, at most once per 20 frames; partners Bright->Drill, Toad->Dive,
-Drill->Skull, Pharaoh->Ring, Ring->Skull, Dust->Pharaoh, Dive->Drill, Skull->Drill (tiles never
-shared; Bright's spawner changes its boss's $0480 and is not used). Open: arena adaptations
-(Toad's rain, Dive's water), the eight MM3 Robot Masters.
+pattern's own code fires (Toad Man: a hop or his Rain Flush starting), a second weapon fires
+too, at most once per 20 frames.
+
+The paired weapon is a Mega Man 3 Robot Master's (user, 2026-11-06), replacing the earlier MM4
+partners: type $CF (hack/docrobot_mm3.asm, bank $5F; contact damage 4, not shootable),
+one kind per pattern:
+
+| MM4 pattern | MM3 weapon | movement (MM3 code / recordings, MM4 units) | tiles |
+|---|---|---|---|
+| Drill   | Needle Cannon  | aimed, 4 px/f | $85 |
+| Dive    | Magnet Missile | level 2 px/f until above Quote, then dives 4 px/f | $F0-$F3 |
+| Ring    | Gemini Laser   | level 3 px/f; first wall turns it 45 degrees up; bounces | $85-$86 |
+| Pharaoh | Top Spin top   | rises forward 24 f, hovers 16, then aimed 4 px/f | $F0-$F7 |
+| Toad    | Search Snake   | falls, crawls toward Quote 1.5 px/f, climbs the wall | $85-$89 |
+| Dust    | Spark Shock    | aimed, 3 px/f | $85-$86 |
+| Bright  | Shadow Blade   | aimed, 4 px/f, spinning | $F0-$FD |
+| Skull   | Hard Knuckle   | level 2.5 px/f, follows Quote's height 1 px/f | $F0-$F1 |
+
+Art: MM3's own frames (bank $15) with the tiles and colours the MM3 fights show (Mesen
+recordings, tools/mm3_boss_probe.py --chr; tools/docrobot_mm3weapons.py), matching the
+user's sprite sheets. Colours are mapped onto Doc Robot's boss palettes 2/3 (palettes 0/1
+are Quote's), nearest NES colour: Gemini's blue becomes white, Hard Knuckle's greys become
+tan/black, Magnet Missile's white becomes orange. Arena walls/floor are constants
+(Skull's room). Simplified from MM3: Spark Man's big charge ball and the Magnet Missile's
+explosion are not used; Hard Knuckle uses one frame.
+Open: arena adaptations (Toad's rain, Dive's water), the eight MM3 Robot Masters as patterns.

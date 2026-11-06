@@ -8,12 +8,13 @@ Colours: MM3's own (user, 2026-11-05: keep the stock red).
   boss palette 3 = face   $0F $0F $30 $37   (MM3 global sprite palette 1)
     python3 -I tools/docrobot2chr.py [preview.png]
 """
-import sys
+import sys, json
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mm3spr, mm4spr
 
 OUT = Path("hack/gen/docrobot_gfx.asm")
+WEAPONS = Path("hack/gen/docrobot_mm3_weapons.json")
 PAL_BODY = (0x0F, 0x0F, 0x27, 0x15)
 PAL_FACE = (0x0F, 0x0F, 0x30, 0x37)
 # MM3 frames end 16 px below the object (feet of the idle frame: dy +8, 8 rows); MM4 objects
@@ -112,6 +113,20 @@ def build():
         fr = [0 if n == 0 else frame_sid(pose[i % len(pose)]) for i, n in enumerate(native)]
         count = (hdr & 0x7F)                      # the native count (frames past it stay reachable)
         put(0xBE00, 0xBF00, aid, bytes([count, dur]) + bytes(fr))
+    # paired MM3 weapons (tools/docrobot_mm3weapons.py): frames whose tiles are streamed with
+    # their MM4 pattern's tiles ($85-$8F / $F0-$FF), animations $76-$80
+    for w in json.loads(WEAPONS.read_text()):
+        wsid = {}
+        for key, fd in w["frames"].items():
+            sid, oset = state["sid"], state["oset"]
+            for flip in (0, 1):
+                put(0xBC00, 0xBD00, oset + flip, bytes(v & 255 for dy, dx in fd["offsets"][flip] for v in (dy, dx)))
+            put(0xB800, 0xBA00, sid, bytes([len(fd["sprites"]) - 1, oset]) + bytes(v for sp in fd["sprites"] for v in sp))
+            wsid[int(key, 16)] = sid; state["sid"] += 1; state["oset"] += 2
+        for aid, dur, fs in w["anims"]:
+            assert aid not in OWN and aid >= 0x70, hex(aid)
+            put(0xBE00, 0xBF00, aid, bytes([len(fs) - 1, dur]) + bytes(wsid[f] for f in fs))
+    assert state["sid"] < 256 and state["oset"] < 256, state
     assert len(tiles) <= TILE_LIMIT, (len(tiles), "boss CHR (tiles $F0-$FF are the patterns')")
     assert len(data) < 0x1000, len(data)
     return tiles, data, ptr
