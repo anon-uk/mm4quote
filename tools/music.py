@@ -188,6 +188,7 @@ def drums_merge(org, mapping):
 # An arranged channel is a list of events (start_tick, ticks, midi or None, style).
 # A style is a tuple of setup commands (instrument, volume, duty, gate, ...) that is
 # emitted whenever it differs from the previous note's.
+DIFF_STYLES = False      # tools/mm11_boss.py: emit only changed style commands
 def encode_events(ch, events, a_tick, b_tick, styles):
     pos = a_tick
     evs = sorted(e for e in events if a_tick <= e[0] < b_tick)
@@ -197,7 +198,16 @@ def encode_events(ch, events, a_tick, b_tick, styles):
         if t <= 0: continue
         if s > pos: ch.note(0, s - pos)
         if style != ch.style:
-            ch.cmd(*styles[style]); ch.style = style
+            if DIFF_STYLES:          # only the commands whose value changes (op, value pairs)
+                cur = getattr(ch, "cur", None)
+                if cur is None: cur = ch.cur = {}
+                cs = styles[style]
+                for i in range(0, len(cs), 2):
+                    if cur.get(cs[i]) != cs[i + 1]:
+                        ch.cmd(cs[i], cs[i + 1]); cur[cs[i]] = cs[i + 1]
+            else:
+                ch.cmd(*styles[style])
+            ch.style = style
         if m is None: ch.note(0, t)
         elif ch.kind == "noise": ch.note(m, t)
         else: ch.midi(m, t)

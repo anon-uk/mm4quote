@@ -117,7 +117,7 @@ def encode_channel(kind, setup, ev, styles, intro=INTRO, loop=LOOP):
     i = 0
     while i < len(units):
         if units[i][0] == intro * STEP:
-            out.style = None; out.oct = None
+            out.style = None; out.oct = None; out.cur = None
             loop_off = len(out.b)
         best = None
         for g in range(1, 9):
@@ -131,7 +131,7 @@ def encode_channel(kind, setup, ev, styles, intro=INTRO, loop=LOOP):
                 if save > 0 and (best is None or save > best[0]): best = (save, g, k)
         if best:
             _, g, k = best
-            out.style = None; out.oct = None
+            out.style = None; out.oct = None; out.cur = None
             body = len(out.b)
             for j in range(i, i + g): enc(*units[j], out)
             out.cmd(0x0E, k - 1, ("J", body), 0)
