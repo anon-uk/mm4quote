@@ -38,6 +38,7 @@ define MA_SJUMP    $43
 define MA_FLICKER  $48             ; big/small flicker (shrinking, growing)
 define MA_SMALLTICKS 225           ; Small Mario's time before growing back: 225 x 4 frames (15 s)
 incsrc ../hack/gen/mario_gfx.asm
+incsrc ../hack/gen/mario_sfx.asm   ; SMB3 sound effects, ids $47-$4B (tools/mario_sfx.py)
 
 ; --- object tables: type $84 -------------------------------------------------------------
 bank $3A
@@ -144,11 +145,15 @@ Mario_Form:
   BNE .rts
   DEC $04C8,x
   BNE .rts
-  LDA #$83                         ; time is up: grow back into Fire Mario
+  LDA #{SFX_MARIO_POWER}           ; time is up: grow back into Fire Mario (SMB3's power-up)
+  JSR $F6BE                        ; Sound_Play (keeps X)
+  LDA #$83
   STA $0510,x
   LDA #7
   BNE .start
 .shrink:
+  LDA #{SFX_MARIO_PIPE}            ; SMB3's power-down (pipe / shrink)
+  JSR $F6BE
   LDA #$81
   STA $0510,x
   LDA #5
@@ -315,6 +320,8 @@ Mario_Run:
   JMP Mario_Anim
 
 Mario_Jump:                        ; SMB3: -$38 minus Player_SpeedJumpInc by speed
+  LDA #{SFX_MARIO_JUMP}
+  JSR $F6BE
   JSR Mario_Face
   JSR Mario_Speed
   LDA $03C0,x                      ; whole px/f (1 walking, 2 running)
@@ -664,6 +671,8 @@ Mario_Fireball:                    ; X = Mario; SMB3's limit: 2 on screen (3 bel
   SEC
   SBC #4
   STA $0378,y
+  LDA #{SFX_MARIO_FIRE}
+  JMP $F6BE
 .rts:
   RTS
 
@@ -704,6 +713,7 @@ Fireball_Tick:
   LSR
   TAY
   LDA Mario_ArenaFloor,y
+  BEQ .bump                        ; the arena's side walls
   SEC
   SBC #4                           ; the ball's bottom 4 px below its centre
   CMP $0378,x
@@ -713,7 +723,7 @@ Fireball_Tick:
   SEC
   SBC $00
   CMP #8
-  BCS .pop                         ; deeper than a fall step: it hit the side of a step
+  BCS .bump                        ; deeper than a fall step: it hit the side of a step
   LDA $00
   SEC
   SBC #2                           ; SMB3: 2 px up and bounce at -3
@@ -722,6 +732,9 @@ Fireball_Tick:
   STA $0498,x
 .rts:
   RTS
+.bump:
+  LDA #{SFX_MARIO_BUMP}            ; SMB3: a fireball hitting a wall bumps (PRG007_A637)
+  JSR $F6BE
 .pop:
   JMP $DC00                        ; Obj_Delete
 

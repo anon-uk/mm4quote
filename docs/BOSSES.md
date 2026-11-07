@@ -112,6 +112,18 @@ No Mario boss exists in SMB3: an original fight from his SMB3 moveset and physic
   type branch).
 - Fireballs copy Mario's facing `$0420` (they sometimes flew the wrong way when he turned in
   the throw frame).
+- Sounds (user, 2026-11-07: "mario lacks his sound effects"): SMB3's own jump, fireball, bump
+  (a fireball hitting a wall, PRG007; the arena's side walls now pop fireballs too), pipe
+  (power-down) and power-up, as sound ids `$47`-`$4B` (`tools/mario_sfx.py` ->
+  `hack/gen/mario_sfx.asm`). MM4's sound-effect records reach the registers only on frames that
+  read no new record (2 frames per change at least), too coarse for SMB3's hardware sweeps, so a
+  placeholder sound effect holds SMB3's pulse (music off it, MM4's priorities and end) while a
+  hook after the driver's frame (`$1E:$8000`) replays SMB3's register writes; the real APU
+  sweeps/decays as in SMB3. Priorities: jump/fire/bump 7 (Quote's buster, 8, cuts them),
+  power-down/up `$15` (MM4's highest; the boss-hit sound `$29` is `$15`). Code and data in Dust
+  Man's cut stage song space (track `$07`, `$1F:$A78A`; track `$07` now plays Dive's song `$05`), state `$60D1-$60D5`. Checks: `tools/test_mario_sfx.py`
+  (driver output = SMB3 model, frame by frame), `tools/verify_mario_sfx.py` (Mesen: all five
+  play at their triggers in the fight; pipe/power/bump streams complete).
 - The approved Raccoon phase is superseded (user: Fire Mario).
 - Checks (Mesen): `verify_damage.py pharaoh` (all weapons, `boss_pin` holds him on the low
   floor), fight recordings (states, fireball limits, phases), defeat sets the beaten bit.
