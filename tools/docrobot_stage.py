@@ -115,7 +115,26 @@ def main():
         floor=192+round((entries[room]-192)*(tilecol-3)/5/16)*16
        elif k==1 and tilecol<12:
         floor=exits[room]+round((192-exits[room])*(tilecol-7)/5/16)*16
-       cells[q]=air if y<floor else surfaces[k] if y==floor else fills[k]
+       # Keep the native cell when its collision already has the seam's shape (open
+       # above the shared floor, solid from it down): only mismatched cells change.
+       # (User, 2026-11-07: "doc robot's stage still doesn't look right": whole
+       # 128px join bands were one repeated sky metatile over a flat filler floor.)
+       kind=d[0x400+old[q]]&0xFC
+       if y<floor and kind==0:continue
+       if y>=floor and kind==0x10:continue
+       if y<floor:
+        # the nearest native open tile in the same row of this excerpt, so a cleared
+        # cell continues its surroundings rather than one repeated sky tile
+        row16=y//16;here=k*16+x//16;best=None
+        for kk in range(2):
+         for cc in range(16):
+          t=tile_at(d,base+kk,cc,row16)
+          if d[0x400+t]&0xFC==0:
+           dist=abs(kk*16+cc-here)
+           if best is None or dist<best[0]:best=(dist,t)
+        cells[q]=best[1] if best else air
+        continue
+       cells[q]=surfaces[k] if y==floor else fills[k]
       value=tuple(cells)
       if value not in allblocks:
        assert free,('no seam blocks',stage)

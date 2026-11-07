@@ -99,9 +99,12 @@ Doc_Horizontal:
   STA $0610
   LDA #$FF
   STA $18
-  LDA #1
+  LDA $F9                     ; the pan's target screen + 1: the palette stays black until
+  CLC                         ; the camera has left the previous excerpt (its screen would
+  ADC #2                      ; show in the new excerpt's CHR); FC = 0 alone held at the start
   STA $60B2
-  JMP $C373
+  JSR $C373
+  JMP Medley_ParkCycles       ; (hack/plains_water.asm) after the room's palette setup
   warnpc $8800
 
 bank $7D
