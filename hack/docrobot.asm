@@ -388,7 +388,13 @@ Doc_Native:
   CMP #{DOC_MAXTIMEHI}
   BCC .rts
 .next:                         ; at the hub: below half HP, the paired MM3 Robot Master's
-  LDA {DOC_PAIR}               ; move turn (state 4); then on to a random other Robot Master
+  LDA $0378,x                  ; move turn (state 4); then on to a random other Robot Master
+  CMP #181                     ; (a turn that timed out in Drill Man's burrow: back up to
+  BCC +                        ; the floor, y 180)
+  LDA #180
+  STA $0378,x
++
+  LDA {DOC_PAIR}
   BEQ .newpat
   LDA {DOC_HID}                ; (Drill Man's burrow: give the native animation back)
   BEQ +

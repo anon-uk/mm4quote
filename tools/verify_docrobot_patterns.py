@@ -75,8 +75,13 @@ def run(k):
         turn = [(f, s) for f, s, o in rows if s[0] == 4]
         check(f"{name}: MM3 move turns run (state 4) and end", len(turn) > 20 and rows[-1][1][0] != 4 or
               any(a[1][0] == 4 and b[1][0] != 4 for a, b in zip(rows, rows[1:])), len(turn))
-        most = max([sum(1 for i in range(22) if s[8 + i] == 0xCF) for f, s in turn] or [0])
-        check(f"{name}: the MM3 turn fires its volley (>= {VOLLEY[name]} at once)", most >= VOLLEY[name], most)
+        # volley: weapons spawned within one MM3 turn (new $CF objects between samples)
+        best = cur = 0
+        for (f0, a, _), (f1, b, _) in zip(rows, rows[1:]):
+            if b[0] != 4: cur = 0; continue
+            cur += sum(1 for i in range(22) if b[8 + i] == 0xCF and (a[8 + i] != 0xCF or b[52 + i] != a[52 + i]))
+            best = max(best, cur)
+        check(f"{name}: an MM3 turn fires its volley (>= {VOLLEY[name]} weapons)", best >= VOLLEY[name], best)
         rise = 180 - min([s[6] for f, s in turn] or [180]); xs = [s[5] for f, s in turn] or [0]
         need = MOVE[name]
         check(f"{name}: Doc Robot moves as the MM3 boss (rise >= {need[0]}, travel >= {need[1]})",
@@ -87,15 +92,15 @@ def run(k):
         moving = len({tuple(s[4:7]) + tuple(s[8:30]) + tuple(s[30:52]) for f, s, o in rows if f > last - 400})
         check(f"{name}: the fight keeps running to the end (objects still change)", moving > 3, moving)
     check(f"{name}: its native projectiles appear", bool(exp & seen) or not exp, sorted(hex(t) for t in seen))
-    hidden = 0
+    hidden = 0; hid_at = []
     for f, s, o in rows:
         if s[7] != 0x71: continue
         if s[74]: continue                                # MM4's hit blink ($05B8): drawn every other frame by design
         if name == "drill" and s[6] >= 190: continue      # underground in his burrow: drawn blank on purpose
         bx, by = s[5], s[6]
         near = lambda oam: sum(1 for i in range(0, 256, 4) if oam[i] < 0xEF and abs(oam[i + 3] + 4 - bx) < 24 and -40 < oam[i] - by < 16)
-        hidden += max(near(o[0]), near(o[1])) < 6
-    check(f"{name}: Doc Robot drawn throughout, outside MM4's hit blink (>= 6 sprites near him on one of two frames)", hidden == 0, f"{hidden} samples hidden")
+        if max(near(o[0]), near(o[1])) < 6: hidden += 1; hid_at.append((f, s[0], hex(s[4])))
+    check(f"{name}: Doc Robot drawn throughout, outside MM4's hit blink (>= 6 sprites near him on one of two frames)", hidden == 0, f"{hidden} samples hidden: (frame, state, anim) {hid_at[:6]}")
     xs = [s[5] for f, s, o in rows]; ys = [s[6] for f, s, o in rows]
     floor = 208 if name == "drill" else 200          # Drill Man waits under the floor (y 208)
     check(f"{name}: inside the arena", min(xs) >= 16 and max(xs) <= 240 and min(ys) >= 24 and max(ys) <= floor,

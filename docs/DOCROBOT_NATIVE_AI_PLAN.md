@@ -76,4 +76,29 @@ are Quote's), nearest NES colour: Gemini's blue becomes white, Hard Knuckle's gr
 tan/black, Magnet Missile's white becomes orange. Arena walls/floor are constants
 (Skull's room). Simplified from MM3: Spark Man's big charge ball and the Magnet Missile's
 explosion are not used; Hard Knuckle uses one frame.
+
+### MM3 move turns (user, 2026-11-07: "adapt and combine the patterns", option "mix in MM3 movement")
+Below half HP every MM4 turn is followed by a turn of its paired MM3 Robot Master (scheduler
+state 4, Doc_MM3Turn; at most 768 frames), then the next random pattern. Each MM3 turn is a
+script (hack/docrobot_mm3.asm M3_Script) of jumps (MM4 gravity/floor, Obj_MoveVertical probe 8;
+Obj_MoveHorizontal probe $14, as Skull Man's code), runs and volleys, after the recorded MM3
+fights (tools/mm3_boss_probe.py):
+
+| MM3 boss (MM4 pattern) | turn | volley |
+|---|---|---|
+| Needle (Drill)   | high, low, high jumps toward Quote | 2 aimed needles at each apex, 10 f apart |
+| Magnet (Dive)    | two hops, a high jump hanging at the apex | 3 missiles, 18 f apart |
+| Gemini (Ring)    | fire, run across, fire, run on, fire | 3 lasers rising at three angles |
+| Top (Pharaoh)    | throw, then spin-dash to the far wall | 3 tops at 4 / 2.75 / 1.75 px/f |
+| Snake (Toad)     | hop, high jump, fire, hop | 2 snakes, 16 f apart |
+| Spark (Dust)     | hanging jump with the burst, twice | 8 sparks, one per direction, 1 px/f |
+| Shadow (Bright)  | jump (blades at the apex), slide toward Quote, twice | 2 blades above/below the aim |
+| Hard (Skull)     | 2 knuckles, then a jump landing on Quote | 2 knuckles, 28 f apart |
+
+During MM4 turns the paired weapon still fires one shot with the pattern's own shots.
+Not copied: Gemini's clone, Magnet's pull, Hard's screen shake/stun, Needle's head spike;
+Top's spin uses the jump pose (Doc Robot has no spin frames). The MM3 half (weapons and turns)
+lives in bank $50 $9200-$9FFF, reached through Doc_Far (bank $5F) mapping it at $8000.
+A native turn that ends with Doc Robot under the floor (Drill's burrow timing out) puts him
+back on the floor (y 180) first.
 Open: arena adaptations (Toad's rain, Dive's water), the eight MM3 Robot Masters as patterns.
