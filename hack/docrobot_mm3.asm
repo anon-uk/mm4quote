@@ -108,6 +108,45 @@ M3_Tick:
   LDA $0468,x
   CMP #{MM3_LIFE}
   BCS MM3_Kill
+  ; OAM budget: MM4 draws HUD, slots 0-23 on even frames ($95, counted by the draw) and the
+  ; reverse on odd ones, so Doc Robot (slot 23) comes last every other frame. With 12+
+  ; sprites of MM3 weapons alive, they are not drawn on those frames ($0528 bit 2: MM4's
+  ; draw skips such an object; bit 7 is the draw's own on-screen mark), so he
+  ; always is; big volleys flicker as in MM3. (Mesen: Spark's burst / Shadow's blades
+  ; filled the 64 sprites and he went missing.)
+  LDY #22
+  LDA #0
+  STA $02
+-
+  LDA $0300,y
+  CMP #{MM3_TYPE}
+  BNE +
+  STY $03
+  LDA $04F8,y
+  TAY
+  LDA M3_Sprites,y
+  CLC
+  ADC $02
+  STA $02
+  LDY $03
++
+  DEY
+  CPY #8
+  BCS -
+  LDY $02
+  CPY #12
+  BCC .show
+  LDA $95                        ; odd now: the draw's increment makes it even (forward)
+  LSR
+  BCC .show
+  LDA $0528,x
+  ORA #$04
+  BCS .set
+.show:
+  LDA $0528,x
+  AND #$FB
+.set:
+  STA $0528,x
   LDY $04F8,x
   LDA MM3_TickLo,y
   STA $00
@@ -638,6 +677,8 @@ MM3_TickLo:
   db MM3_TickMove,MM3_TickMagnet,MM3_TickGemini,MM3_TickTop,MM3_TickSnake,MM3_TickMove,MM3_TickMove,MM3_TickHard
 MM3_TickHi:
   db MM3_TickMove>>8,MM3_TickMagnet>>8,MM3_TickGemini>>8,MM3_TickTop>>8,MM3_TickSnake>>8,MM3_TickMove>>8,MM3_TickMove>>8,MM3_TickHard>>8
+M3_Sprites:                      ; sprites per frame (largest frame)
+  db 1,4,1,4,2,4,9,2
 M3_VolCount:
   db 2,3,3,3,2,8,2,2
 M3_VolGap:                       ; frames between shots (0: all in one frame)
