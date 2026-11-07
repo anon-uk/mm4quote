@@ -193,12 +193,23 @@ assert tb(0x3A,0x8413+0xCF)==4==tb(0x49,0x9E00+0xCF) and dffa(ROM,0xCF)==0x51
 for k,(name,*_) in enumerate(N.PATTERNS):
     w=[w for w in W if w['pattern']==name][0]
     assert tb(POST.DOC_AI,SYM['Doc_PartKind']+k)==w['kind'],name
-for lo,hi in (('MM3_SetLo','MM3_SetHi'),('MM3_TickLo','MM3_TickHi')):
+for lo,hi in (('MM3_SetLo','MM3_SetHi'),('MM3_TickLo','MM3_TickHi')):     # the MM3 half: bank $50 $9200+
     for k in range(8):
-        a=tb(POST.DOC_AI,SYM[lo]+k)|tb(POST.DOC_AI,SYM[hi]+k)<<8
-        assert SYM['MM3_Fire']<=a<SYM['Doc_CodeEnd'],(lo,k,hex(a))
+        a=tb(0x50,SYM[lo]+k)|tb(0x50,SYM[hi]+k)<<8
+        assert 0x9200<=a<SYM['M3_End'],(lo,k,hex(a))
+assert [tb(0x50,0x9200+3*k) for k in range(4)]==[0x4C]*4 and SYM['M3_End']<=0xA000
+assert [tb(0x50,0x9201+3*k)|tb(0x50,0x9202+3*k)<<8 for k in range(4)]==[SYM[n] for n in ('M3_FireOne','M3_Tick','M3M_Frame','M3M_Start')]
+# move-turn scripts: each starts inside M3_Script and ends with op 0 after whole ops
+lens={0:1,1:2,2:4,3:5,4:1}
+for k in range(8):
+    p=SYM['M3_Script']+tb(0x50,SYM['M3_ScriptAt']+k); ops=[]
+    while True:
+        op=tb(0x50,p); assert op in lens,(k,op); ops.append(op)
+        if op==0: break
+        p+=lens[op]
+    assert p<SYM['M3_End'] and len(ops)>2,(k,ops)
 assert 0xCF in [tb(POST.DOC_AI,SYM['Doc_ProjTypes']+i) for i in range(SYM['Doc_ProjTypesEnd']-SYM['Doc_ProjTypes'])]
-print('PASS paired MM3 weapons: type $CF tables, pattern kinds and jump tables')
+print('PASS paired MM3 weapons and move turns: type $CF tables, pattern kinds, bank $50 jump tables and scripts')
 
 for hp,used,state,damage,want in ((3,0,2,12,2),(10,0,2,12,6),(3,1,2,12,6),(20,1,3,8,0)):   # after armour: half
     c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71

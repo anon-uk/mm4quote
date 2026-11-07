@@ -231,7 +231,7 @@ org $8800
   JMP Doc_LoadScene
 
 ; Scheduler state (battery RAM $60B4-$60C0, free: docs/SAVE.md map ends at $60B3; $60B5 = armour)
-define DOC_STATE $60B4           ; 0 intro wait, 1 change pattern, 2 native pattern, 3 E-tank
+define DOC_STATE $60B4           ; 0 intro wait, 1 change pattern, 2 native pattern, 3 E-tank, 4 MM3 move turn
 define DOC_PAT   $60B6           ; current pattern 0-7 (Doc_HubLo...)
 define DOC_NPLO  $60B7           ; the pattern's own state pointer ($0588/$05A0 while it runs)
 define DOC_NPHI  $60B8
@@ -248,6 +248,9 @@ define DOC_STEP  $60BB           ; sub-step of states 1 and 3
 define DOC_UP    $60BC           ; tiles streamed so far (state 1)
 define DOC_TANK  $60BD           ; the E-tank is spent
 define DOC_ATHUB $60BE           ; the pattern was at its hub last frame
+define DOC_F5    $60CE           ; Doc_Far: the caller's $8000 bank
+define DOC_FARVL $60CF          ; Doc_Far: the entry in bank $50
+define DOC_FARVH $60D0
 define DOC_WAIT  $60BF           ; frames waited for the old pattern's projectiles
 define DOC_CYCLES 3              ; hub arrivals per pattern (entry + two full cycles)
 define DOC_MAXTIMEHI 4           ; or 1024 frames
@@ -310,6 +313,10 @@ Doc_Main:
   JMP Doc_Heal
 +
   LDA {DOC_STATE}
+  CMP #4
+  BNE +
+  JMP Doc_MM3Turn
++
   CMP #1
   BNE Doc_Native
   JMP Doc_Change
@@ -380,7 +387,24 @@ Doc_Native:
   LDA {DOC_TIMEHI}
   CMP #{DOC_MAXTIMEHI}
   BCC .rts
-.next:                         ; at the hub: on to a random other Robot Master
+.next:                         ; at the hub: below half HP, the paired MM3 Robot Master's
+  LDA {DOC_PAIR}               ; move turn (state 4); then on to a random other Robot Master
+  BEQ .newpat
+  LDA {DOC_HID}                ; (Drill Man's burrow: give the native animation back)
+  BEQ +
+  LDA {DOC_ANIM}
+  STA $0558,x
+  LDA #0
+  STA {DOC_HID}
++
+  LDA #4
+  STA {DOC_STATE}
+  LDA #0
+  STA {DOC_TIME}
+  STA {DOC_TIMEHI}
+  LDY #9
+  JMP Doc_Far
+.newpat:
   JSR Doc_Random
   LDA #1
   STA {DOC_STATE}
@@ -432,7 +456,8 @@ Doc_Pair:
   BCS .rts
   LDA #20
   STA {DOC_COOL}
-  JSR MM3_Fire
+  LDY #0                       ; MM3_Fire, a single shot (bank $50)
+  JSR Doc_Far
   LDX $EB
 .rts:
   RTS
@@ -715,7 +740,62 @@ Doc_Anim:
   JMP $F446
 +
   RTS
-incsrc ../hack/docrobot_mm3.asm
+; --- MM3 half (hack/docrobot_mm3.asm, bank $50 $9200, mapped at $8000 for the call) -------
+; Y = entry: 0 Doc_Pair's single shot, 3 a weapon's frame, 6 a move turn's frame (C = 1:
+; over), 9 start a move turn. The object loop's $8000 bank (its own, $3A) comes back after.
+Doc_Far:
+  LDA $F5
+  STA {DOC_F5}
+  LDA #$50
+  STA $F5
+  TYA
+  STA {DOC_FARVL}
+  LDA #$92
+  STA {DOC_FARVH}
+  JSR $FF37
+  JSR .go
+  PHP
+  LDA {DOC_F5}
+  STA $F5
+  JSR $FF37
+  PLP
+  RTS
+.go:
+  JMP ({DOC_FARVL})
+MM3_Init:                        ; type {MM3_TYPE}'s AI: its frame in bank $50
+  LDA #MM3_TickStub
+  STA $0588,x
+  LDA #MM3_TickStub>>8
+  STA $05A0,x
+  RTS
+MM3_TickStub:
+  LDY #3
+  JMP Doc_Far
+
+; 4: a move turn of the pattern's paired MM3 Robot Master (below half HP, after each MM4
+; turn; user, 2026-11-07), at most 768 frames; then on to a random other pattern.
+Doc_MM3Turn:
+  INC {DOC_TIME}
+  BNE +
+  INC {DOC_TIMEHI}
++
+  LDA {DOC_TIMEHI}
+  CMP #3
+  BCS .end
+  LDY #6
+  JSR Doc_Far
+  BCC .rts
+.end:
+  LDA #0
+  STA $03A8,x
+  STA $03C0,x
+  JSR Doc_Random
+  LDA #1
+  STA {DOC_STATE}
+  LDA #0
+  STA {DOC_STEP}
+.rts:
+  RTS
 Doc_CodeEnd:
   warnpc $A780
 
@@ -764,3 +844,5 @@ Doc_HealGuard:
   STA $12
   RTS
   warnpc $A000
+
+incsrc ../hack/docrobot_mm3.asm

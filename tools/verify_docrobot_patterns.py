@@ -18,6 +18,7 @@ NAMES = ["bright", "toad", "drill", "pharaoh", "ring", "dust", "dive", "skull"]
 EXPECT = {"bright": {0x8F}, "toad": set(), "drill": {0x82, 0xCC}, "pharaoh": {0x86},
           "ring": {0x17}, "dust": {0x47, 0x55}, "dive": {0x6F}, "skull": {0x72, 0x81}}
 FRAMES = 1500
+PAIR_FRAMES = 2400                       # pair mode: room for native turns and MM3 move turns
 # paired weapons (python3 -I tools/verify_docrobot_patterns.py pair [pattern ...]): fixture HP 15
 # (below half of 31), each pattern also fires its MM3 weapon (type $CF, hack/docrobot_mm3.asm;
 # kinds: tools/docrobot_mm3weapons.py), seen as an object of type $CF with that kind ($04F8)
@@ -25,6 +26,12 @@ PARTNER_TYPE = {n: {0xCF} for n in NAMES}
 ANIMS = {0: {0x76}, 1: {0x77, 0x78}, 2: {0x79, 0x7A}, 3: {0x7B}, 4: {0x7C, 0x7D}, 5: {0x7E}, 6: {0x7F}, 7: {0x80}}
 KIND = {"drill": 0, "dive": 1, "ring": 2, "pharaoh": 3, "toad": 4, "dust": 5, "bright": 6, "skull": 7}
 PAIR = "pair" in sys.argv
+if PAIR: FRAMES = PAIR_FRAMES
+# MM3 move turns (state 4, hack/docrobot_mm3.asm): most weapons alive at once in the volley,
+# and how Doc Robot must move: (min rise above the floor y 180, min x travel)
+VOLLEY = {"drill": 2, "dive": 3, "ring": 3, "pharaoh": 3, "toad": 2, "dust": 8, "bright": 2, "skull": 2}
+MOVE = {"drill": (40, 0), "dive": (60, 0), "ring": (0, 60), "pharaoh": (0, 60), "toad": (40, 0),
+        "dust": (30, 0), "bright": (30, 40), "skull": (60, 0)}
 BOSS = 23
 fails = 0
 def check(name, ok, detail=""):
@@ -65,6 +72,15 @@ def run(k):
         kinds = {s[52 + i] for f, s, o in rows for i in range(22) if s[8 + i] == 0xCF}
         check(f"{name}: paired with its MM3 weapon (kind {KIND[name]}) at half HP",
               bool(PARTNER_TYPE[name] & seen) and kinds == {KIND[name]}, (sorted(hex(t) for t in seen), kinds))
+        turn = [(f, s) for f, s, o in rows if s[0] == 4]
+        check(f"{name}: MM3 move turns run (state 4) and end", len(turn) > 20 and rows[-1][1][0] != 4 or
+              any(a[1][0] == 4 and b[1][0] != 4 for a, b in zip(rows, rows[1:])), len(turn))
+        most = max([sum(1 for i in range(22) if s[8 + i] == 0xCF) for f, s in turn] or [0])
+        check(f"{name}: the MM3 turn fires its volley (>= {VOLLEY[name]} at once)", most >= VOLLEY[name], most)
+        rise = 180 - min([s[6] for f, s in turn] or [180]); xs = [s[5] for f, s in turn] or [0]
+        need = MOVE[name]
+        check(f"{name}: Doc Robot moves as the MM3 boss (rise >= {need[0]}, travel >= {need[1]})",
+              rise >= need[0] and max(xs) - min(xs) >= need[1], (rise, max(xs) - min(xs)))
         anims = {s[30 + i] for f, s, o in rows for i in range(22) if s[8 + i] == 0xCF}
         check(f"{name}: the MM3 weapon shows only its own animations", anims <= ANIMS[KIND[name]], sorted(hex(a) for a in anims))
         last = max(f for f, s, o in rows)
