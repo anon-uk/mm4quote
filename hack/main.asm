@@ -50,6 +50,7 @@ incsrc ../hack/stage_select.asm     ; four-boss stage select: names, portraits, 
 incsrc ../hack/misery.asm           ; Misery in Toad Man's slot (docs/BOSSES.md)
 
 incsrc ../hack/gen/grasstown_data.asm ; Claude's Grasstown conversion
+incsrc ../hack/gen/mario_desert.asm   ; Mario's stage: Pharaoh's in SMB3 desert tiles (tools/mario_desert_reskin.py)
 incsrc ../hack/grasstown.asm
 incsrc ../hack/shovel_stage_enemies.asm
 incsrc ../hack/grasstown_roster.asm

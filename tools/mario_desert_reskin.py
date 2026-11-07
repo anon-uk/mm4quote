@@ -4,7 +4,10 @@ rooms, checkpoints, doors and every cell's collision stay; only the art changes,
 from SMB3's own data (SMB3_DIR: a checkout of github.com/captainsouthbird/smb3; CHR/*.pcx,
 PRG/prg020.asm Tile_Layout_TS9 and prg027.asm PalSet_Desert; block names from smb3.asm):
   outdoor sky       TILE9_SKY $80 (the desert's light-blue sky, palette set 0)
-  (cell classes: bit 4 = firm; $01 sand surface and $C1 body = quicksand, $11 firm stone)
+  (MM4 cell byte = collision | palette: $1x firm, $Cx quicksand, $3x spikes, $5x door, $0x air)
+  dune lip ($01)    MM4 draws its dunes in this air row over the quicksand; SMB3's quicksand
+                    top carries its own surface edge, so the row is sky and the top quicksand
+                    row is TILE3_QUICKSAND_TOP: the surface meets Quote's feet
   ground / walls    the sand-brick nine-patch TILE9_BRICK_UL..LR $55-$5D (UM $56 is also
                     SMB3's plain desert ground), edge pieces where a side is exposed
   firm stone ($11)  TILE9_THINVBLOCK_T/B $9B/$88 (one cell wide), else TILE9_BIGBLOCK $98-$87,
@@ -12,13 +15,21 @@ PRG/prg020.asm Tile_Layout_TS9 and prg027.asm PalSet_Desert; block names from sm
   quicksand         SMB3's quicksand, TILE3_QUICKSAND_TOP/MID $49/$4A of the Hills tileset
                     (World 2's quicksand levels), in the desert palette; animated in SMB3
   spikes ($33)      TILE9_SPIKEUP $7E, or TILE9_SPIKEDOWN $7D hanging from a ceiling
-  pyramid back wall ($02, and air pockets inside the pyramid): black, as SMB3's pyramid
-                    interior (drawn with the palettes' black ink: one universal sky colour)
+  pyramid back wall ($02, and air pockets inside the pyramid): SMB3's dark desert bricks $8D
+                    (user, 2026-11-07: "the underground area needs a background"; opaque, so the
+                    stage keeps one universal sky colour)
+  ? blocks, bricks  (user, 2026-11-07) one-cell-thick floating platforms are SMB3 bricks
+                    TILEA_BRICK $67 with a ? block TILEA_QBLOCK $60 every 4th; lone firm cells
+                    are ? blocks. Collision is unchanged (they are not hittable)
   decoration        background cactus TILE9_CACTUS $93 / palm TILE9_TREETOP_* + TILE9_TREE on
                     open-desert ground
-  lone firm cells   TILE9_BLOCK $7F
   boss door ($53)   MM4's own door (as Grasstown and Plains)
-    python3 -I tools/mario_desert_reskin.py preview out.png
+Build: stage bank $23 (metatiles, blocks, screens, palettes; palette cycling off) and the
+background tiles at $54:$9000, loaded by every graphics entry that loaded Pharaoh's background
+(stage set $28:$B94B, the interior set $BACF/$BAD3, pause restore $BB8E).
+BG palettes: 1/2 = SMB3's desert palettes 1/2, 3 = MM4's door, 0 = the door frame; colour 0 =
+the desert sky $22.
+    python3 -I tools/mario_desert_reskin.py preview out.png | emit
 """
 import os, sys, re
 sys.path.insert(0, os.path.dirname(__file__))
@@ -32,10 +43,15 @@ STAGE_BANK = 0x23
 NSCREENS = 33
 OUTDOOR = range(0, 11)                  # the open desert before the drop into the pyramid
 SKY = 0x22
-SOLID = {0x11, 0x12, 0x13}             # bit 4: firm (tools/docrobot_stage.py floor_at)
-PILLAR = {0x11, 0x12}                   # firm stone in the open desert (columns among the sand)
-QSAND = {0x01, 0xC1}                    # $01 the sand surface Quote sinks through, $C1 the body
+# MM4's cell byte ($A400+metatile) = collision (bits 7-2) | palette (bits 1-0):
+SOLID = {0x11, 0x12, 0x13}              # collision $10, firm
+PILLAR = {0x11, 0x12}                   # firm, palette 1/2 in the open desert: stone columns
+QSAND = {0xC1}                          # collision $C0: quicksand
+# ($00/$01/$02 are air in palettes 0/1/2: outdoors $01 is MM4's dune lip drawn over the
+# quicksand's top, inside the pyramid $01 the paired wall decorations and $02 the back wall)
 SPIKE, DOOR, BACKWALL = 0x33, 0x53, 0x02
+QBLOCK, BRICK = 0x60, 0x67              # TILEA_QBLOCKFLOWER (? block), TILEA_BRICK
+BACKBRICK = 0x8D                        # SMB3's dark desert bricks: opaque, dark behind the tan walls
 
 def chr_tiles(n):
     im = Image.open(f"{SMB3}/CHR/chr{n:03d}.pcx"); px = im.load()
@@ -110,7 +126,8 @@ def choose(m, scr):
             a = m[y, x]
             if a < 0: continue
             inside = scr[y, x] not in OUTDOOR
-            if a == DOOR: out[y, x] = "door"; continue
+            if a == DOOR or (a == 0x12 and DOOR in (at(y, x - 1), at(y, x + 1))):
+                out[y, x] = "door"; continue       # the door and its frame ($12): MM4's own art
             if a in QSAND:
                 out[y, x] = (0x49 if at(y - 1, x) not in QSAND else 0x4A, True, inside); continue
             if a == SPIKE:
@@ -119,8 +136,12 @@ def choose(m, scr):
                 if not inside and a in PILLAR and not solid(y, x - 1) and not solid(y, x + 1):
                     out[y, x] = (0x9B if not solid(y - 1, x) else 0x88, False, False); continue
                 up, dn, lf, rt = (not solid(y - 1, x)), (not solid(y + 1, x)), (not solid(y, x - 1)), (not solid(y, x + 1))
-                if up and dn and lf and rt:           # a lone firm cell: SMB3's plain block
-                    out[y, x] = (0x7F, False, inside); continue
+                if up and dn and lf and rt:           # a lone firm cell: a ? block (user)
+                    out[y, x] = (QBLOCK, False, inside); continue
+                if up and dn:                         # a floating one-cell-thick platform:
+                    run = x                           # bricks, a ? block every 4th from its left end
+                    while solid(y, run - 1) and not solid(y - 1, run - 1) and not solid(y + 1, run - 1): run -= 1
+                    out[y, x] = (QBLOCK if (x - run) % 4 == 1 else BRICK, False, inside); continue
                 row = 0 if up else (2 if dn else 1)
                 col = 0 if (lf and not rt) else (2 if (rt and not lf) else 1)
                 if not inside and a in PILLAR:
@@ -129,18 +150,19 @@ def choose(m, scr):
                 else:
                     out[y, x] = (0x55 + row * 3 + col, False, inside)
                 continue
-            # air / back wall
+            # air / back wall: SMB3's dark bricks inside the pyramid (user: not black)
             if inside:
-                out[y, x] = (0x80, False, True)
+                out[y, x] = (BACKBRICK, False, True)
             else:
                 out[y, x] = (0x80, False, False)
     # decoration on the open desert: a palm every 14 cells and a cactus between, on the
     # ground surface, where 3 rows above are open sky
     for y in range(H):
         for x in range(W):
-            if scr[y, x] in OUTDOOR and m[y, x] == 0 and y + 1 < H and (m[y + 1, x] in SOLID or m[y + 1, x] in QSAND) and \
-               all(0 <= y - k and m[y - k, x] == 0 for k in range(1, 4)):
-                if x % 14 == 3 and all(m[y, x + d] == 0 and m[y - 1, x + d] == 0 for d in (-1, 1) if 0 <= x + d < W):
+            air = lambda yy, xx: 0 <= yy < H and 0 <= xx < W and m[yy, xx] in (0x00, 0x01)
+            if scr[y, x] in OUTDOOR and air(y, x) and y + 1 < H and (m[y + 1, x] in SOLID or m[y + 1, x] in QSAND) and \
+               all(air(y - k, x) for k in range(1, 4)):
+                if x % 14 == 3 and all(air(y, x + d) and air(y - 1, x + d) for d in (-1, 1)):
                     out[y, x] = (0x92, False, False); out[y - 1, x] = (0x92, False, False)
                     out[y - 2, x - 1] = (0x8F, False, False); out[y - 2, x] = (0x90, False, False); out[y - 2, x + 1] = (0x91, False, False)
                 elif x % 14 == 10:
@@ -160,7 +182,113 @@ def render(m, scr, out, door):
         img[y * 16:y * 16 + 16, x * 16:x * 16 + 16] = rgb
     return Image.fromarray(img.astype(np.uint8))
 
+PALETTE_EVENTS = (0xD9, 0xDA, 0xDD)
+CHR_BANK, CHR_SRC = 0x54, 0x90           # $54:$9000-$9FFF (bank $54 holds data to $055F)
+OUT = "hack/gen/mario_desert.asm"
+
+def vanilla_mt_pixels(rom, mt):
+    """MM4 metatile mt of Pharaoh's stage as pixel indices; its tiles below $80 come from the
+    pyramid's tile half ($26:$9800, where the door and its frame are), the rest from $11:$1800"""
+    bk = G.bank(rom, STAGE_BANK); rd = lambda a: bk[a & 0x1FFF]
+    out = np.zeros((16, 16), int)
+    for q in range(4):
+        t = rd(0xA000 + q * 0x100 + mt)
+        src = G.bank(rom, 0x26)[0x1800 + t * 16:] if t < 0x80 else G.bank(rom, 0x11)[0x1800 + (t - 0x80) * 16:]
+        for y in range(8):
+            for x in range(8):
+                out[(q >> 1) * 8 + y, (q & 1) * 8 + x] = ((src[y] >> (7 - x)) & 1) | (((src[y + 8] >> (7 - x)) & 1) << 1)
+    return out, rd(0xA400 + mt) & 3
+
+def screens_for_rom():
+    """-> grasstown_reskin.tables() screens (img indices, pal slot, col nibble, control) + palettes"""
+    rom = G.vanilla(); bk = G.bank(rom, STAGE_BANK); rd = lambda a: bk[a & 0x1FFF]
+    pos, att = grids()
+    m, scr = world(pos, att)
+    out = choose(m, scr)
+    xs = [p[0] for p in pos.values()]; ys = [p[1] for p in pos.values()]
+    X0, Y0 = min(xs), min(ys)
+    Bk = Blocks()
+    interior = [rd(0xB590 + 20 + i) for i in range(16)]           # vanilla interior palettes
+    door_px, door_p = vanilla_mt_pixels(rom, 0xFF)
+    SLOT = {1: 1, 2: 2}
+    pals = [interior[2 * 4 + 1:2 * 4 + 4], Bk.pal[1][1:], Bk.pal[2][1:], interior[3 * 4 + 1:3 * 4 + 4]]
+    frames = {}
+    res = []
+    for si in range(NSCREENS):
+        x0, y0 = (pos[si][0] - X0) * 16, (pos[si][1] - Y0) * 16
+        img = np.zeros((256, 256), np.uint8); pal = np.zeros((16, 16), np.uint8)
+        a = att[si]; col = a >> 4; control = a & 0xFC
+        for r in range(16):
+            for c in range(16):
+                cell = out[y0 + r, x0 + c]
+                if cell == "door":
+                    if a[r, c] == DOOR:
+                        px, p = door_px, 3
+                    else:                                   # the door frame: vanilla metatile
+                        mt = None
+                        sid = rd(0xB500 + si)
+                        blk = rd(0xA900 + sid * 0x40 + (r // 2) * 8 + c // 2)
+                        mt = rd(0xA500 + blk * 4 + (r & 1) * 2 + (c & 1))
+                        if mt not in frames: frames[mt] = vanilla_mt_pixels(rom, mt)[0]
+                        px, p = frames[mt], 0
+                else:
+                    b, hills, _ = cell
+                    px, sp = Bk.pix(b, hills)
+                    p = SLOT[sp]
+                img[r * 16:r * 16 + 16, c * 16:c * 16 + 16] = px
+                pal[r, c] = p
+        res.append(dict(img=img, pal=pal, col=col, control=control))
+    return res, pals
+
+def emit():
+    import plains_build as PB
+    rom = G.vanilla(); bk = G.bank(rom, STAGE_BANK); rd = lambda a: bk[a & 0x1FFF]
+    screens, pals = screens_for_rom()
+    pats, mts, blocks, lays, which = G.tables(screens)
+    print(f"Mario desert: {len(pats)} tiles, {sum(1 for x in mts if any(x))} metatiles, {len(blocks)} blocks, {len(lays)} screens")
+    assert len(pats) <= 256
+    L = ["; generated by tools/mario_desert_reskin.py: Pharaoh Man's stage in SMB3's desert tiles",
+         f"; bank ${STAGE_BANK:02X}: metatiles, blocks, screens, screen list, palettes;",
+         f"; bank ${CHR_BANK:02X} ${CHR_SRC:02X}00: the background tiles", "", f"bank ${STAGE_BANK:02X}", "org $A000"]
+    for q in range(5):
+        PB.db(L, [x[q] for x in mts])
+    L.append("org $A500"); PB.db(L, [v for b4 in blocks for v in b4] + [0] * (4 * (256 - len(blocks))))
+    L.append("org $A900"); PB.db(L, [v for l in lays for v in l])
+    L.append("org $B500"); PB.db(L, [which[i] for i in range(len(screens))])
+    # all four room palette sets are the desert set, with no palette cycling (vanilla cycled
+    # the night sky / torches: bytes 16-17 of each set)
+    pb = []
+    for p in pals: pb += [SKY] + list(p)
+    L.append("org $B590"); PB.db(L, (pb + [0, 0, 0, 0]) * 4, 20)
+    # MM4's palette-event controllers (map ids $D9/$DA at screens 5 and 10, $DD at 18; at
+    # 0,0) would set vanilla's night/pyramid colours over the desert palettes (Mesen: green
+    # pyramid walls from checkpoint 1): removed. Every enemy and pickup stays (until SMB3's).
+    ens = []
+    for i in range(128):
+        e = tuple(rd(a + i) for a in (0xB100, 0xB180, 0xB200, 0xB280))
+        if e[0] == 0xFF: break
+        if e[3] not in PALETTE_EVENTS: ens.append(e)
+    pad = lambda v: v + [0xFF] * (128 - len(v))
+    L.append("org $B100")
+    for k in range(4):
+        PB.db(L, pad([e[k] for e in ens]))
+    # first enemy per screen, 33 screens ($B321+ holds other data in this stage)
+    L.append("org $B300"); PB.db(L, [sum(1 for e in ens if e[0] < sc) for sc in range(NSCREENS)])
+    L += ["", "bank $28",
+          "org $B94B", f"  db ${CHR_BANK:02X}, $10, ${CHR_SRC:02X}, $00",        # stage set
+          "org $BACF", f"  db ${CHR_BANK:02X}, $08, ${CHR_SRC:02X}, $00",        # interior set:
+          "org $BAD3", f"  db ${CHR_BANK:02X}, $08, ${CHR_SRC + 8:02X}, $08",    # both halves ours
+          "org $BB8E", f"  db ${CHR_BANK:02X}, $08, ${CHR_SRC:02X}, $00"]        # pause restore
+    L += ["", f"bank ${CHR_BANK:02X}", f"org ${CHR_SRC:02X}00"]
+    PB.db(L, list(PB.chr_bytes(pats) + bytes(16 * (256 - len(pats)))))
+    open(OUT, "w").write("\n".join(L) + "\n")
+    print("Mario desert:", OUT)
+
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "emit":
+        if not os.path.isdir(SMB3):
+            print("Mario desert: SMB3_DIR absent; keeping", OUT); return
+        return emit()
     if len(sys.argv) < 3 or sys.argv[1] != "preview":
         raise SystemExit(__doc__)
     pos, att = grids()

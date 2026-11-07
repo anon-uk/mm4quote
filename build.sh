@@ -27,6 +27,7 @@ else
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
   python3 -I tools/grasstown_enemies.py
   python3 -I tools/grasstown_reskin.py emit
+  python3 -I tools/mario_desert_reskin.py emit   # SMB3_DIR (build/references/smb3) optional; committed data otherwise
   python3 -I tools/shovel_stage_enemies.py
   python3 -I tools/plains_art_preview.py > /dev/null
   python3 -I tools/plains_waterfalls.py > /dev/null
