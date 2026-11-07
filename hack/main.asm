@@ -48,7 +48,6 @@ incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot
 incsrc ../hack/plains.asm          ; Plains of Passage replaces Drill Man's stage
 incsrc ../hack/stage_select.asm     ; four-boss stage select: names, portraits, intro
 incsrc ../hack/misery.asm           ; Misery in Toad Man's slot (docs/BOSSES.md)
-incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOSSES.md)
 
 incsrc ../hack/gen/grasstown_data.asm ; Claude's Grasstown conversion
 incsrc ../hack/gen/mario_desert.asm   ; Mario's stage: Pharaoh's in SMB3 desert tiles (tools/mario_desert_reskin.py)
@@ -64,4 +63,5 @@ incsrc ../hack/gen/plains_runtime_art.asm
 incsrc ../hack/plains_water.asm
 
 incsrc ../hack/docrobot.asm
+incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOSSES.md)
 incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitions

@@ -26,6 +26,7 @@ TILE_BANK, TILE_SRC, TILE0 = 0x55, 0x84, 0xA0     # $55:$8400 -> sprite tiles $A
 TILE_LIMIT = 64
 SPRITE_BANK = 0x55
 MARIO_PAL = (0x0F, 0x27, 0x36, 0x16)               # sprite palette 2 (PowerUp_Palettes[2])
+SMALL_PAL = (0x0F, 0x16, 0x36, 0x0F)               # palette 2 while small (PowerUp_Palettes[0])
 FIRE_PAL = (0x0F, 0x17, 0x27, 0x36)                # sprite palette 3 (SMB3 sprite palette 1)
 FEET = 16                                  # vanilla Pharaoh: y 176 on the floor at 192
 # animations (id: (duration, [frames])); frames are SMB3 Player_Frame ids or "fb0".."fb3"
@@ -42,6 +43,12 @@ ANIMS = {
     0x3F: (8, [0x30]),                       # skid (PF_SKID_BIG)
     0x40: (4, ["fb0", "fb1", "fb2", "fb3"]), # fireball (PlayerFireball_Pats, every 4 ticks)
     0x47: (8, [0x06, 0x06, 0x06, 0x0E, 0x0E, 0x0E]),  # arena entrance (native $B8's anim $47)
+    # Small Mario (user, 2026-11-07: his bar refills once as Small Mario): SMB3's small frames
+    # (root page $50), drawn in sprite palette 2 recoloured to Mario's own $16 $36 $0F at runtime
+    0x41: (8, ["s3E"]),                      # standing (PF_WALKSMALL_BASE)
+    0x42: (6, ["s3E", "s3F"]),               # walking (PF_WALKSMALL_BASE $3E-$3F)
+    0x43: (8, ["s40"]),                      # jump / fall (PF_JUMPFALLSMALL)
+    0x48: (4, [0x0E, "s3E"]),                # shrinking / growing: SMB3's big/small flicker
 }
 
 def chr_page(n):
@@ -64,10 +71,13 @@ def frames():
     out = {}
     for _, (_, fr) in ANIMS.items():
         for f in fr:
-            if f in out or isinstance(f, str): continue
-            pg = chr_page(0x54 + off[f])
+            if f in out or (isinstance(f, str) and not f.startswith("s")): continue
+            small = isinstance(f, str)                   # "s3E": Small Mario's frame $3E
+            n = int(f[1:], 16) if small else f
+            pg = chr_page((0x50 if small else 0x54) + off[n])   # Player_PUpRootPage Small / Fire
+            f_ = n
             sprs = []
-            for i, p in enumerate(pf[f]):
+            for i, p in enumerate(pf[f_]):
                 if p == 0xF1: continue
                 t = p & 0x3E
                 col, row = i % 3, i // 3
@@ -143,6 +153,8 @@ def emit(tiles, data, ptr):
           f"define MARIO_TILESRC ${TILE_SRC:02X}", f"define MARIO_SPRBANK ${SPRITE_BANK:02X}",
           "define MARIO_PAL " + ",".join(f"${v:02X}" for v in MARIO_PAL),
           "define MARIO_FIREPAL " + ",".join(f"${v:02X}" for v in FIRE_PAL)]
+    L += ["define MARIO_PAL_LO " + ",".join(f"${v:02X}" for v in MARIO_PAL[1:]),
+          "define MARIO_SMALLPAL_LO " + ",".join(f"${v:02X}" for v in SMALL_PAL[1:])]
     OUT.write_text("\n".join(L) + "\n")
 
 def preview(path):

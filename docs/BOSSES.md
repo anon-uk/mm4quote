@@ -92,8 +92,10 @@ No Mario boss exists in SMB3: an original fight from his SMB3 moveset and physic
   SMB3's flips, palette `$17 $27 $36`). Animation ids `$39`-`$40` (never 0: MM4 neither draws
   id 0 nor counts down the hurt blink then).
 - Physics (SMB3 PRG008, 1/16 px/f): walk `$18`, run `$28`, jump `-$38` minus Player_SpeedJumpInc,
-  gravity +5 (+1 while rising faster than `-$20`, a full jump), fall cap `$40`; applied through
-  MM4's own vertical/horizontal movers with Pharaoh's probe sets (the arena's stepped hump).
+  gravity +5 (+1 while rising faster than `-$20`, a full jump), fall cap `$40`. Collision is
+  Mario's own, against the arena's floor table `Mario_ArenaFloor` (columns 0/15 walls, the stepped
+  hump): MM4's terrain movers `$F0F8`/`$F3ED` cost ~25% of the frames in lag (Mesen: 30% lag,
+  so SMB3's arc ran at ~70% speed; own collision: 5%, Misery's fight 3%).
 - Fireballs: SMB3's player fireball (3 px/f, Y +3 at the throw, +1 every 4 frames to 4, bounce
   at -3, pop on a wall), type `$84` with their own AI pointer, not shootable; at most 2 on
   screen (SMB3's limit), 3 below half HP. Floor bounces use the arena's floor table.
@@ -102,6 +104,14 @@ No Mario boss exists in SMB3: an original fight from his SMB3 moveset and physic
   Below half HP (16 of 31): run speed, bursts of 3, a fireball at the top of every jump.
 - Presentation: arena entrance and stage-select intro (type `$DC`, sprite bank `$55`, intro set
   `$1B` loads his tiles) use his anim `$47` (falls in, stands); intro palettes stage 3.
+- Power-down (user, 2026-11-07): the first lethal hit leaves him at 1 HP and starts the
+  SMB3 shrink (big/small flicker, anim `$48`, immune, form byte `$0510` bit 7); his bar refills
+  to 31 as Small Mario (SMB3 small frames, palette `$16 $36 $0F`, no fireballs). If he isn't
+  beaten within 900 frames (`$04C8` x4) he grows back into Fire Mario (palette restored, form 2)
+  and the next lethal hit is final. Damage guard `Mario_Guard` in bank `$46` (Doc_HealGuard's
+  type branch).
+- Fireballs copy Mario's facing `$0420` (they sometimes flew the wrong way when he turned in
+  the throw frame).
 - The approved Raccoon phase is superseded (user: Fire Mario).
 - Checks (Mesen): `verify_damage.py pharaoh` (all weapons, `boss_pin` holds him on the low
   floor), fight recordings (states, fireball limits, phases), defeat sets the beaten bit.

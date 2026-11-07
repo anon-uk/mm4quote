@@ -815,7 +815,7 @@ org Quote_BladeEnd
 Doc_HealGuard:
   LDA $22
   CMP #7
-  BNE .done
+  BNE Mario_Guard              ; (other stages: Fire Mario's shrink, hack/mario.asm)
   LDA $0300,x
   CMP #$71
   BNE .done
@@ -852,6 +852,7 @@ Doc_HealGuard:
   LDA #0
   STA $12
   RTS
+Doc_HealGuardEnd:
   warnpc $A000
 
 incsrc ../hack/docrobot_mm3.asm
