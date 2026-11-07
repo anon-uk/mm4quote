@@ -255,10 +255,11 @@ def finish():
     B.reduce_tiles(scr, "toad", 255, door)
     return scr, pals
 
-def tables(screens):
+def tables(screens, tile0=bytes(64)):
     """-> tile patterns, metatiles (tl, tr, bl, br, attr), blocks, layouts, screen -> layout.
-    The door keeps metatile $FF (MM4's door code looks for it)."""
-    pats = [bytes(64)]
+    The door keeps metatile $FF (MM4's door code looks for it). tile0: pattern 0's pixels
+    (MM4 clears an opened boss door to tile 0)."""
+    pats = [tile0]
     pid = {pats[0]: 0}
     def tid(q):
         q = q.tobytes()

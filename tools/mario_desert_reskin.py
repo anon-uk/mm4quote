@@ -27,8 +27,9 @@ PRG/prg020.asm Tile_Layout_TS9 and prg027.asm PalSet_Desert; block names from sm
 Build: stage bank $23 (metatiles, blocks, screens, palettes; palette cycling off) and the
 background tiles at $54:$9000, loaded by every graphics entry that loaded Pharaoh's background
 (stage set $28:$B94B, the interior set $BACF/$BAD3, pause restore $BB8E).
-BG palettes: 1/2 = SMB3's desert palettes 1/2, 3 = MM4's door, 0 = the door frame; colour 0 =
-the desert sky $22.
+BG palettes: 1/2 = SMB3's desert palettes 1/2 (0 and 3 repeat 2); colour 0 = the desert sky
+$22. MM4's door and frame are recoloured into palette 2 with black ink where MM4 showed its
+black background; spikes in the pyramid get black gaps.
     python3 -I tools/mario_desert_reskin.py preview out.png | emit
 """
 import os, sys, re
@@ -199,6 +200,12 @@ def vanilla_mt_pixels(rom, mt):
                 out[(q >> 1) * 8 + y, (q & 1) * 8 + x] = ((src[y] >> (7 - x)) & 1) | (((src[y + 8] >> (7 - x)) & 1) << 1)
     return out, rd(0xA400 + mt) & 3
 
+# MM4 drew the door and its frame over a black background colour; here the background colour
+# is the desert sky, so they are recoloured into SMB3's desert palette 2 ($0F $27 $17) with
+# their background as black ink (Mesen: the sky showed through the door and the spikes)
+INK_DOOR = np.array([1, 2, 3, 1])         # vanilla door: bg, $38, $17, $07
+INK_FRAME = np.array([1, 2, 3, 1])        # vanilla frame: bg, $26, $16, $08
+
 def screens_for_rom():
     """-> grasstown_reskin.tables() screens (img indices, pal slot, col nibble, control) + palettes"""
     rom = G.vanilla(); bk = G.bank(rom, STAGE_BANK); rd = lambda a: bk[a & 0x1FFF]
@@ -211,7 +218,7 @@ def screens_for_rom():
     interior = [rd(0xB590 + 20 + i) for i in range(16)]           # vanilla interior palettes
     door_px, door_p = vanilla_mt_pixels(rom, 0xFF)
     SLOT = {1: 1, 2: 2}
-    pals = [interior[2 * 4 + 1:2 * 4 + 4], Bk.pal[1][1:], Bk.pal[2][1:], interior[3 * 4 + 1:3 * 4 + 4]]
+    pals = [Bk.pal[2][1:], Bk.pal[1][1:], Bk.pal[2][1:], Bk.pal[2][1:]]
     frames = {}
     res = []
     for si in range(NSCREENS):
@@ -223,18 +230,20 @@ def screens_for_rom():
                 cell = out[y0 + r, x0 + c]
                 if cell == "door":
                     if a[r, c] == DOOR:
-                        px, p = door_px, 3
+                        px, p = INK_DOOR[door_px], 2
                     else:                                   # the door frame: vanilla metatile
                         mt = None
                         sid = rd(0xB500 + si)
                         blk = rd(0xA900 + sid * 0x40 + (r // 2) * 8 + c // 2)
                         mt = rd(0xA500 + blk * 4 + (r & 1) * 2 + (c & 1))
                         if mt not in frames: frames[mt] = vanilla_mt_pixels(rom, mt)[0]
-                        px, p = frames[mt], 0
+                        px, p = INK_FRAME[frames[mt]], 2
                 else:
-                    b, hills, _ = cell
+                    b, hills, inside = cell
                     px, sp = Bk.pix(b, hills)
                     p = SLOT[sp]
+                    if inside and b in (0x7D, 0x7E):        # spikes in the pyramid: black gaps
+                        px = np.where(px == 0, 1, px)
                 img[r * 16:r * 16 + 16, c * 16:c * 16 + 16] = px
                 pal[r, c] = p
         res.append(dict(img=img, pal=pal, col=col, control=control))
@@ -270,7 +279,10 @@ def anim_asm(pats):
     n = len(anim); parts = (n + 3) // 4
     L = ["", "; SMB3 background animation (? blocks, quicksand): Desert_Anim, bank $50",
          "bank $50", f"org ${ANIM_ORG:04X}", "Desert_Anim:",
-         "  LDA $19", "  BNE .rts", "  INC $60B0", "  LDA $60B0", "  AND #7", f"  CMP #{parts}", "  BCS .rts",
+         # the queue $0780 is shared: $19 = row writes (+1), $1A = MM4's scroll columns (+32);
+         # with both set the NMI writes the one buffer both ways (Mesen: striped tiles and
+         # smeared columns while scrolling), so nothing is queued while either is pending
+         "  LDA $19", "  ORA $1A", "  BNE .rts", "  INC $60B0", "  LDA $60B0", "  AND #7", f"  CMP #{parts}", "  BCS .rts",
          "  ASL", "  ASL", "  STA $02", "  CLC", "  ADC #4", f"  CMP #{n}", "  BCC +", f"  LDA #{n}", "+",
          "  STA $04", "  LDA $60B0", "  LSR", "  LSR", "  LSR", "  AND #3", "  TAY", "  LDA Desert_PhaseN,y",
          "  STA $03", "  LDX #0", ".tile:", "  LDY $02", "  CPY $04", "  BCS .end", "  LDA Desert_AnimTiles,y",
@@ -298,7 +310,9 @@ def emit():
     import plains_build as PB
     rom = G.vanilla(); bk = G.bank(rom, STAGE_BANK); rd = lambda a: bk[a & 0x1FFF]
     screens, pals = screens_for_rom()
-    pats, mts, blocks, lays, which = G.tables(screens)
+    # tile 0 is solid black ink: MM4 clears the opened boss door to tile 0 (vanilla's tile 0
+    # drew its black background); the sky gets its own all-transparent tile
+    pats, mts, blocks, lays, which = G.tables(screens, tile0=np.ones((8, 8), np.uint8).tobytes())
     print(f"Mario desert: {len(pats)} tiles, {sum(1 for x in mts if any(x))} metatiles, {len(blocks)} blocks, {len(lays)} screens")
     assert len(pats) <= 256
     L = ["; generated by tools/mario_desert_reskin.py: Pharaoh Man's stage in SMB3's desert tiles",
