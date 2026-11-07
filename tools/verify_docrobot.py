@@ -17,7 +17,7 @@ def start(checkpoint=0):
     for _ in range(3):tap('start',90)
     tap('up');tap('right');tap('start',60)
     if checkpoint>=0:steps.append('{"write",31,'+str(checkpoint)+'}')
-    if checkpoint==0:steps.append('{"input",{select=true}}')
+    if checkpoint==-2:steps.append('{"input",{select=true}}')   # test shortcut: the boss hallway
     steps+=['{"until",48,10,1600,"teleport"}','{"until",48,0,1000,"landing"}']
     steps.append('{"input",{}}')
     return steps
@@ -93,9 +93,14 @@ FIGHT = r"""elseif s[1] == "fight" then
 def main():
     case=sys.argv[1] if len(sys.argv)>1 else 'startup'
     if case=='hallway':
-        p=run('default-hallway',start(-1)+['{"snap","hallway"}','{"read","hallway",34,43,48,176,31,840}'])
-        assert p.returncode==0 and 'READ hallway 7,40,0,156,2,16' in p.stdout
-        print('PASS default entry spawns in hallway without checkpoint memory writes')
+        # A new start lands in the medley's opening room (user, 2026-11-07); Select held
+        # through loading is the boss-test shortcut to the hallway (checkpoint 2, screen 16).
+        p=run('default-opening',start(-1)+['{"snap","opening"}','{"read","opening",34,48,176,31,840}'])
+        assert p.returncode==0 and 'READ opening 7,0,156,0,0' in p.stdout,p.stdout[-400:]
+        print('PASS default entry spawns in the opening room (checkpoint 0, screen 0) without checkpoint memory writes')
+        p=run('select-hallway',start(-2)+['{"snap","hallway"}','{"read","hallway",34,43,48,176,31,840}'])
+        assert p.returncode==0 and 'READ hallway 7,40,0,156,2,16' in p.stdout,p.stdout[-400:]
+        print('PASS Select through loading still reaches the boss hallway')
     elif case=='startup':
         for cp in range(3):
             p=run('checkpoint'+str(cp),start(cp)+['{"snap","landing"}','{"read","landing",34,43,48,176}'])

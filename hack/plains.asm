@@ -146,12 +146,14 @@ Plains_Start:
   LDA $22
   CMP #7
   BNE +
-  ; Boss-test default. Hold Select through stage loading for the full route.
+  ; A new start begins at the medley's opening, room 0 (user, 2026-11-07: "have the player
+  ; spawn in the right place for doc robot's stage"; it defaulted to the boss hallway for boss
+  ; tests since 2026-11-04). Test shortcut: hold Select through stage loading for the hallway.
   LDA $1F
   BNE .megaCheckpoint
   LDA $16
   AND #$20
-  BNE .megaFull
+  BEQ .megaFull
   LDA #2
   STA $1F
 .megaCheckpoint:

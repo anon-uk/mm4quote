@@ -153,12 +153,12 @@ print('PASS native boss animations keep MM4 counts, durations and reachable fram
 assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==VANILLA[0x3F*B+0xFA:0x3F*B+0x100]
 print('PASS fixed code following reclaimed unused sprite entries is intact')
 
-for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,2,8),(7,0,32,0,0),(7,1,0,1,4),(7,2,0,2,8),(0,0,0,0,0)):
+for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,0,0),(7,0,32,2,8),(7,1,0,1,4),(7,2,0,2,8),(0,0,0,0,0)):
     c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons
     c.stubs[0xC457]=lambda cpu:None
     c.call(SYM['Plains_Start'])
     assert c.ram[0x1F]==want_cp and c.ram[0x2B]==want_room,(stage,checkpoint,buttons)
-print('PASS hallway default, Select full-stage bypass and existing checkpoints')
+print('PASS opening-room default, Select hallway shortcut and existing checkpoints')
 
 # Native patterns: bank DOC_AI holds bank $38's $A800-$BFFF as assembled, except the ten
 # spawn immediates of reused types; each remapped type's table entries are its original's.
