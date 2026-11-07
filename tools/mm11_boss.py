@@ -46,8 +46,14 @@ def midi(v): return round(69 + 12 * math.log2(v[0] / 440)) if v[0] > 0 and v[1] 
 #   VOLS     pulse volume levels a note's peak is rounded to
 #   TRI      triangle pitch per sub-step: "first" frame (the kick's sweep) or "last" (settled)
 #   NOISE    noise volume levels
-PARAMS = dict(SUB={"p1": 2, "p2": 2, "tri": 2, "noise": 1}, PULSE={"p1": (0x12, 0xF0), "p2": (0x12, 0xF0)}, VOLS=(15, 12, 9, 6),
-              TRI="first", NOISE=(10, 7, 4))
+PARAMS = dict(SUB={"p1": 2, "p2": 2, "tri": 2, "noise": 1},
+              PULSE={"p1": (0x1A, 0xF0), "p2": (0x1A, 0xF0)}, VOLS=(15, 12, 9, 6),
+              TRI="first", NOISE=(9, 6, 3, 1))
+# Scores (MM4 driver render vs source, 1200 frames; pitch agreement / mean volume error):
+#   first arrangement ($11, 2 volumes, whole steps): lead 0.79 / 3.8, bass 0.60
+#   this one: lead 0.88 / 1.8, harmony 0.81 / 2.5, bass 0.74, drums onsets 0.74 / 2.0.
+#   Instrument search over $00-$1F (minus the pitch-swing $04/$0E/$0F/$18): $1A gate $F0 best
+#   ($09/$02 within 0.01); $11 among the worst (its pitch movement).
 
 def load_states():
     import pickle

@@ -68,9 +68,19 @@ checkpoints and the switch back to the shared Eyes of Flame boss theme.
   (tools/flower_man.py and its data removed); the fortress bosses keep Eyes of Flame.
 - tools/mm11_boss.py (source: MM11_BOSS_NSF, default build/mm11/MM11_Boss_Theme.nsf,
   untracked) -> hack/gen/music_mm11_boss.asm: 2A03 only, so pulse 1 / pulse 2 / triangle /
-  noise map one to one. Step = 5.5 source frames (onset fit), 85-step intro then a 588-step
-  loop (~54 s), 3,565 bytes in bank $43 ($E000 window, Flower Man's former bank).
-  Vibrato, slides and one-frame grace notes are not reproduced (MM4's format holds steps).
+  noise map one to one. Sixteenth = 5.5 source frames (onset fit), 85-sixteenth intro then a
+  588-sixteenth loop (~54 s), in bank $43 ($E000 window, Flower Man's former bank).
+- Refined (user, 2026-11-07: "refine it further"), each choice scored by rendering through
+  MM4's driver against the source frame by frame (pitch agreement, volume error):
+  half-sixteenth timing (3 driver ticks) for pulses and triangle, so fast runs and the
+  triangle's kick sweep (taken from each half-step's first frame) survive; instrument $1A,
+  gate $F0 on both pulses (best of $00-$1F; the first version's $11 was among the worst);
+  pulse volumes rounded to 15/12/9/6 and the lead's own duty per note; drums at 9/6/3/1.
+  Only changed style commands are written (music.DIFF_STYLES) to fit 8 KB: 7,489 bytes.
+  Lead 0.79 -> 0.88 pitch agreement, volume error 3.8 -> 1.8; bass 0.60 -> 0.74; drum onsets
+  0.64 -> 0.74. Over 73 s the driver's tempo step (5.505 vs 5.5 frames) drifts ~4 frames;
+  lead agreement stays 0.85-0.99 per 10 s window, 0.92 after the loop restarts.
+  Not reproduced: vibrato, slides, one-frame grace notes.
 - hack/music_ste.asm Running_Init: on stages 0-7 ($22 < 8) track $11's header is swapped
   for the MM11 header and $60B3 = 2 routes its $E000+ reads to bank $43 (Boss_Check).
 - Checks: tools/verify_bossmusic.py (Mesen: Mario's and Doc Robot's fights play it; the Eyes

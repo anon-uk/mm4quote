@@ -552,8 +552,11 @@ Doc_KillProjectiles:
 .type:
   CMP Doc_ProjTypes,x
   BNE .other
-  LDA #0
-  STA $0300,y
+  LDA #0                       ; as Obj_Delete ($DC00): $05A0 too, or the next object
+  STA $0300,y                  ; spawned in the slot skips its type's init and runs this
+  STA $05A0,y                  ; one's AI pointer in its own bank (Mesen: a Skull Man shot
+  STA $05B8,y                  ; ran an MM3 weapon's pointer in bank $38 and hung the game)
+  STA $0450,y
 .other:
   DEX
   BPL .type
