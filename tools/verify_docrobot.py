@@ -139,10 +139,10 @@ def main():
         print('PASS visible E-tank heals full once; a second low-HP moment does not drink again')
     elif case=='boss':
         handler=FIGHT.replace('if (t%65)<22 then pad.a=true end','if (t%65)<22 then pad.a=true end\n      emu.write(0xB0,0x9C,emu.memType.nesDebug)')
-        s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",30000}','{"hold",900,{}}']
+        s=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",60,{}}','{"write",24581,2}','{"write",24624,2}','{"fight",60000}','{"hold",900,{}}']
         for _ in range(6):s+=['{"hold",6,{a=true,start=true}}','{"hold",120,{}}']
         s+=['{"snap","clear"}','{"read","clear",169,24689,24692}']
-        p=run('boss',s,handler,720)
+        p=run('boss',s,handler,1500)   # 60000 frames: below half HP the MM3 move turns make the scripted bot miss more
         m=re.search(r'READ clear (\d+),(\d+),(\d+)',p.stdout)
         assert p.returncode==0 and m
         mask,saved,flags=map(int,m.groups())
