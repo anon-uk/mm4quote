@@ -16,7 +16,7 @@ arena sprite set change.
 | Boss | MM4 slot | object type | arena sprite set | AI bank | sprite tables / tiles |
 |---|---|---|---|---|---|
 | Misery | Toad (stage 1, room 12) | `$8D` | `$2E` (bank `$29`, only Toad's arena) | `$56` | `$57` / `$55` |
-| Mario | Pharaoh (stage 3) | `$84` | (tbd) | (tbd) | (tbd) |
+| Mario | Pharaoh (stage 3) | `$84` (and his fireballs) | `$2C` (bank `$29`, Pharaoh's arena, rewritten) | `$5B` | `$55` / `$55` |
 | Samus | Skull (stage 7) | `$71` | (tbd) | (tbd) | (tbd) |
 
 Projectile object types: the cut bosses' own types are free (their stages only run in
@@ -81,14 +81,30 @@ intro completion, phase/refight resets and proportional bar support it; the play
 retains 28 HP. Wily phases each have their own 31-HP pool. Full fortress traversal
 has not been validated.
 
-## Mario (approved by the user, 2026-10-30)
+## Mario (done: Fire Mario, user 2026-11-07 "it'll be fireball mario")
 
-No Mario boss exists in SMB3, so this is an original fight built from his SMB3 moveset,
-using SMB3's own sprites (`captainsouthbird/smb3` CHR, Super/Fire Mario):
-1. Run and jump toward Quote (SMB3 run speed / jump arc), stomp landing.
-2. Fire Mario: bouncing fireballs (SMB3's fireball, bouncing along the floor), 2-3 in
-   a row.
-3. Below half HP: Raccoon tail spin when close, and a flying jump across the arena.
+Code `hack/mario.asm` (bank `$5B` `$A400`), art `tools/mario2chr.py` -> `hack/gen/mario_gfx.asm`
+(tiles `$55:$8400` loaded to sprite tiles `$A0`+ by Pharaoh's arena set `$2C`; sprites, offsets
+and animations in sprite bank `$55`). SMB3 source: `captainsouthbird/smb3` (SMB3_DIR).
+No Mario boss exists in SMB3: an original fight from his SMB3 moveset and physics.
+- Art: SMB3's own Fire Mario frames (PRG029 SPPF_Table, CHR page `$54`+offset, PowerUp_Palettes
+  Fire `$27 $36 $16`), his fireball (PlayerFireball_Pats from sprite page `$04`, 4 frames with
+  SMB3's flips, palette `$17 $27 $36`). Animation ids `$39`-`$40` (never 0: MM4 neither draws
+  id 0 nor counts down the hurt blink then).
+- Physics (SMB3 PRG008, 1/16 px/f): walk `$18`, run `$28`, jump `-$38` minus Player_SpeedJumpInc,
+  gravity +5 (+1 while rising faster than `-$20`, a full jump), fall cap `$40`; applied through
+  MM4's own vertical/horizontal movers with Pharaoh's probe sets (the arena's stepped hump).
+- Fireballs: SMB3's player fireball (3 px/f, Y +3 at the throw, +1 every 4 frames to 4, bounce
+  at -3, pop on a wall), type `$84` with their own AI pointer, not shootable; at most 2 on
+  screen (SMB3's limit), 3 below half HP. Floor bounces use the arena's floor table.
+- Fight: decide (random, MM4's `$E4/$E6`) between running at Quote (jumping a step or when
+  within 40 px: a stomp) and standing to throw a burst (2 fireballs, 16 frames apart).
+  Below half HP (16 of 31): run speed, bursts of 3, a fireball at the top of every jump.
+- Presentation: arena entrance and stage-select intro (type `$DC`, sprite bank `$55`, intro set
+  `$1B` loads his tiles) use his anim `$47` (falls in, stands); intro palettes stage 3.
+- The approved Raccoon phase is superseded (user: Fire Mario).
+- Checks (Mesen): `verify_damage.py pharaoh` (all weapons, `boss_pin` holds him on the low
+  floor), fight recordings (states, fireball limits, phases), defeat sets the beaten bit.
 
 ## Samus (approved by the user, 2026-10-30)
 

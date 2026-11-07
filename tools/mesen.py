@@ -155,10 +155,17 @@ class Run:
     def boss_pin(self, name):
         """Fixture for weapon/boss-bar tests of a flying boss: hold Misery (Toad's slot,
         hack/misery.asm) hovering, shootable, at floor height, so floor-level shots
-        measure weapon damage rather than her AI. Other bosses: nothing."""
+        measure weapon damage rather than her AI; Fire Mario (Pharaoh's slot) standing.
+        Other bosses: nothing."""
         if name == "toad":
             # 64 px in front of Quote (the Polar Star has Cave Story's short range), at shot height
             self.write(0x480 + 23, 1).write(0x468 + 23, 200).write(0x378 + 23, 184).write(0x330 + 23, 104).write(0x408 + 23, 0xC1)
+        elif name == "pharaoh":
+            # Fire Mario (hack/mario.asm): held in his landing pause (state 4), standing on the
+            # low floor in front of the hump's first step (x 58; rolling shots stop at the step)
+            # with Quote held at x 24 against the wall, so his shots have room to reach him;
+            # no jump speed (he jumps over floor-level shots)
+            self.write(0x480 + 23, 4).write(0x468 + 23, 200).write(0x378 + 23, 176).write(0x330 + 23, 58).write(0x498 + 23, 0).write(0x330, 24)
         return self
 
     def goto_boss(self, name):

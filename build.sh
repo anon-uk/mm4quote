@@ -35,6 +35,7 @@ else
   python3 -I tools/docrobot_stage.py
   python3 -I tools/docrobot_mm3weapons.py   # paired MM3 weapon art (needs build/mm3 recordings; else committed)
   python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
+  python3 -I tools/mario2chr.py   # Fire Mario (SMB3_DIR optional; committed data otherwise)
   python3 -I tools/boss_arena_intro.py   # after docrobot2chr: Doc Robot's arena entrance ($4B)
   python3 -I tools/docrobot_presentation.py
   python3 -I tools/docrobot_native.py   # native pattern tables + tiles (needs build/vanilla.nes)

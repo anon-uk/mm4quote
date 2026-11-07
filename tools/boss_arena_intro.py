@@ -25,7 +25,8 @@ def main():
  # Doc Robot (Skull's slot, $4B): his own entrance animation (tools/docrobot2chr.py, bank $51:
  # six MM3 frames of 8, tiles $A0+ as the arena loads them, palettes 2/3)
  source={0x45:bytes(8192)+misery,0x46:bytes(8192)+bank('hack/gen/shovel_intro.asm',0x53),
-         0x4B:bytes(8192)+bank('hack/gen/docrobot_gfx.asm',0x51)}
+         0x4B:bytes(8192)+bank('hack/gen/docrobot_gfx.asm',0x51),
+         0x47:bytes(8192)+bank('hack/gen/mario_gfx.asm',0x55)}   # Fire Mario (Pharaoh's slot, tools/mario2chr.py)
  data=bytearray();ptr=[];sid=1;offset=0
  def addr(b,lo,hi,i):return (b[(lo&16383)+i]|b[(hi&16383)+i]<<8)&16383
  def put(lo,hi,i,b):ptr.append((lo+i,hi+i,0xA000+len(data)));data.extend(b)
