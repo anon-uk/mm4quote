@@ -335,6 +335,143 @@ org $BAD3
 org $BB8E
   db $54, $08, $90, $00
 
+; SMB3 background animation (? blocks, quicksand): Desert_Anim, bank $50
+bank $50
+org $9C00
+Desert_Anim:
+  LDA $19
+  BNE .rts
+  INC $60B0
+  LDA $60B0
+  AND #7
+  CMP #3
+  BCS .rts
+  ASL
+  ASL
+  STA $02
+  CLC
+  ADC #4
+  CMP #10
+  BCC +
+  LDA #10
++
+  STA $04
+  LDA $60B0
+  LSR
+  LSR
+  LSR
+  AND #3
+  TAY
+  LDA Desert_PhaseN,y
+  STA $03
+  LDX #0
+.tile:
+  LDY $02
+  CPY $04
+  BCS .end
+  LDA Desert_AnimTiles,y
+  PHA
+  LSR
+  LSR
+  LSR
+  LSR
+  STA $0780,x
+  PLA
+  ASL
+  ASL
+  ASL
+  ASL
+  STA $0781,x
+  LDA #15
+  STA $0782,x
+  TYA
+  CLC
+  ADC $03
+  PHA
+  ASL
+  ASL
+  ASL
+  ASL
+  STA $00
+  PLA
+  LSR
+  LSR
+  LSR
+  LSR
+  CLC
+  ADC #$9D
+  STA $01
+  LDY #0
+.copy:
+  LDA ($00),y
+  STA $0783,x
+  INX
+  INY
+  CPY #16
+  BNE .copy
+  INX
+  INX
+  INX
+  INC $02
+  JMP .tile
+.end:
+  CPX #0
+  BEQ .rts
+  LDA #$FF
+  STA $0780,x
+  STA $19
+.rts:
+  RTS
+Desert_AnimTiles:
+  db $22, $24, $23, $25, $1E, $20, $1F, $21, $16, $15
+Desert_PhaseN:
+  db $00, $0A, $14, $1E
+  warnpc $9D00
+org $9D00
+Desert_AnimData:
+  db $FF, $80, $BF, $B0, $A0, $A3, $BF, $BC, $00, $7F, $5F, $7F, $7F, $7C, $71, $7F
+  db $BC, $BF, $BC, $BC, $BF, $BF, $BF, $FF, $7F, $7E, $7F, $7F, $7E, $5F, $7F, $00
+  db $FF, $01, $FF, $1F, $0F, $8F, $8F, $1F, $00, $FE, $FA, $FE, $FE, $76, $F6, $E6
+  db $7F, $FF, $7F, $7F, $FF, $FF, $FF, $FF, $8E, $3E, $FE, $BE, $3E, $FA, $FE, $00
+  db $FF, $90, $97, $97, $97, $97, $90, $FF, $00, $6F, $6F, $6F, $6F, $6F, $6F, $00
+  db $82, $BA, $BA, $BA, $BA, $BA, $82, $FF, $7D, $7D, $7D, $7D, $7D, $7D, $7D, $00
+  db $FF, $09, $E9, $E9, $E9, $E9, $09, $FF, $00, $F6, $F6, $F6, $F6, $F6, $F6, $00
+  db $41, $5D, $5D, $5D, $5D, $5D, $41, $FF, $BE, $BE, $BE, $BE, $BE, $BE, $BE, $00
+  db $FF, $BF, $FF, $FF, $FE, $FF, $DF, $FF, $FF, $FB, $FF, $FF, $EF, $7F, $FD, $FF
+  db $FF, $00, $FF, $FF, $FE, $FF, $DF, $FF, $00, $FF, $FF, $FF, $EF, $7F, $FD, $FF
+  db $FF, $80, $BF, $BF, $BE, $BE, $BF, $BF, $00, $7F, $5F, $7F, $7F, $7F, $7F, $7F
+  db $BF, $BF, $BF, $BF, $BF, $BF, $BF, $FF, $7F, $7F, $7F, $7F, $7F, $5F, $7F, $00
+  db $FF, $01, $FF, $01, $01, $39, $F9, $C1, $00, $FE, $FA, $FE, $FE, $C6, $1E, $FE
+  db $C7, $FF, $C7, $C7, $FF, $FF, $FF, $FF, $F8, $E2, $FE, $FA, $E2, $FA, $FE, $00
+  db $FF, $90, $97, $97, $97, $97, $90, $FF, $00, $6F, $6F, $6F, $6F, $6F, $6F, $00
+  db $82, $BA, $BA, $BA, $BA, $BA, $82, $FF, $7D, $7D, $7D, $7D, $7D, $7D, $7D, $00
+  db $FF, $09, $E9, $E9, $E9, $E9, $09, $FF, $00, $F6, $F6, $F6, $F6, $F6, $F6, $00
+  db $41, $59, $51, $41, $41, $41, $41, $FF, $BE, $BE, $BE, $BE, $BE, $BE, $BE, $00
+  db $DF, $FF, $FF, $BF, $FF, $FF, $FE, $FF, $FD, $FF, $FF, $FB, $FF, $FF, $EF, $7F
+  db $FF, $00, $FF, $BF, $FF, $FF, $FE, $FF, $00, $FF, $FF, $FB, $FF, $FF, $EF, $7F
+  db $FF, $80, $BF, $8F, $87, $87, $87, $8F, $00, $7F, $5F, $7F, $7F, $7B, $7B, $73
+  db $BF, $BF, $BF, $BF, $BF, $BF, $BF, $FF, $47, $5F, $7F, $7F, $7F, $5F, $7F, $00
+  db $FF, $01, $FF, $F1, $E1, $E3, $FF, $FD, $00, $FE, $FA, $FE, $FE, $FC, $F0, $FE
+  db $FD, $FF, $FD, $FD, $FF, $FF, $FF, $FF, $FE, $FE, $FE, $FE, $FE, $FA, $FE, $00
+  db $FF, $90, $97, $97, $97, $97, $90, $FF, $00, $6F, $6F, $6F, $6F, $6F, $6F, $00
+  db $82, $B2, $A2, $82, $82, $82, $82, $FF, $7D, $7D, $7D, $7D, $7D, $7D, $7D, $00
+  db $FF, $09, $E9, $C9, $89, $09, $09, $FF, $00, $F6, $F6, $F6, $F6, $F6, $F6, $00
+  db $41, $41, $41, $41, $45, $4D, $41, $FF, $BE, $BE, $BE, $BE, $BE, $BE, $BE, $00
+  db $FE, $FF, $DF, $FF, $FF, $BF, $FF, $FF, $EF, $7F, $FD, $FF, $FF, $FB, $FF, $FF
+  db $FF, $00, $DF, $FF, $FF, $BF, $FF, $FF, $00, $FF, $FD, $FF, $FF, $FB, $FF, $FF
+  db $FF, $80, $BF, $80, $80, $98, $B8, $80, $00, $7F, $5F, $7F, $7F, $67, $4F, $7F
+  db $83, $BF, $87, $87, $BF, $BF, $BF, $FF, $7C, $71, $7F, $7B, $73, $5F, $7F, $00
+  db $FF, $01, $FF, $FF, $7F, $7F, $7F, $FF, $00, $FE, $FA, $FE, $FE, $BE, $BE, $3E
+  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $7E, $FE, $FE, $FE, $FE, $FA, $FE, $00
+  db $FF, $90, $90, $90, $90, $90, $90, $FF, $00, $6F, $6F, $6F, $6F, $6F, $6F, $00
+  db $82, $82, $82, $82, $82, $82, $82, $FF, $7D, $7D, $7D, $7D, $7D, $7D, $7D, $00
+  db $FF, $09, $09, $09, $09, $09, $09, $FF, $00, $F6, $F6, $F6, $F6, $F6, $F6, $00
+  db $41, $5D, $5D, $5D, $5D, $5D, $41, $FF, $BE, $BE, $BE, $BE, $BE, $BE, $BE, $00
+  db $FF, $FF, $FE, $FF, $DF, $FF, $FF, $BF, $FF, $FF, $EF, $7F, $FD, $FF, $FF, $FB
+  db $FF, $00, $FE, $FF, $DF, $FF, $FF, $BF, $00, $FF, $EF, $7F, $FD, $FF, $FF, $FB
+Desert_AnimEnd:
+  warnpc $A000
+
 bank $54
 org $9000
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00

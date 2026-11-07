@@ -1002,4 +1002,4 @@ M3S_Shadow:
 M3S_Hard:
   db 4, 1,8, 2,7,2,0, 1,30, 0
 M3_End:
-  warnpc $A000
+  warnpc $9C00                    ; $9C00+: the desert stage's animation (mario_desert.asm)

@@ -240,6 +240,60 @@ def screens_for_rom():
         res.append(dict(img=img, pal=pal, col=col, control=control))
     return res, pals
 
+ANIM_PAGES = (0x60, 0x62, 0x64, 0x66)     # SMB3's PT2_Anim: the background's animated half
+ANIM_ORG = 0x9C00                         # bank $50, after the MM3 code (docrobot_mm3.asm)
+ANIM_DATA = 0x9D00                        # frame data (code computes ANIM_DATA + index * 16)
+
+def anim_asm(pats):
+    """SMB3 animates its background by cycling the CHR of tiles $80-$FF through four pages
+    (PRG030 PT2_Anim, every 8 frames): here the ? block's sparkle and the quicksand. Each used
+    tile that differs across the pages gets its four frames; Desert_Anim (called every frame
+    from Plains_WaterTick on stage 3) uploads one frame's tiles through MM4's NMI queue,
+    4 tiles a frame, on the first frames of each 8."""
+    B = Blocks()
+    pos, att = grids(); m, scr = world(pos, att); out = choose(m, scr)
+    used = set()
+    for c in set(v for v in out.values() if v != "door"):
+        b, h, _ = c; UL, LL, UR, LR = B.ts3 if h else B.ts9
+        used |= {(h, t) for t in (UL[b], LL[b], UR[b], LR[b])}
+    base = lambda h, t: np.array((B.t3 if h else B.t9)[t], np.uint8).tobytes()
+    pages = [chr_tiles(p) + chr_tiles(p + 1) for p in ANIM_PAGES]
+    anim = []
+    for h, t in sorted(used):
+        if t < 0x80: continue
+        fr = [np.array(pg[t - 0x80], np.uint8).tobytes() for pg in pages]
+        if any(f != fr[0] for f in fr):
+            # its frame-0 pattern must be its own tile (no static cell shares it)
+            assert sum(1 for u in used if base(*u) == base(h, t)) == 1, (h, hex(t))
+            anim.append((pats.index(base(h, t)), fr))
+    import plains_build as PB
+    n = len(anim); parts = (n + 3) // 4
+    L = ["", "; SMB3 background animation (? blocks, quicksand): Desert_Anim, bank $50",
+         "bank $50", f"org ${ANIM_ORG:04X}", "Desert_Anim:",
+         "  LDA $19", "  BNE .rts", "  INC $60B0", "  LDA $60B0", "  AND #7", f"  CMP #{parts}", "  BCS .rts",
+         "  ASL", "  ASL", "  STA $02", "  CLC", "  ADC #4", f"  CMP #{n}", "  BCC +", f"  LDA #{n}", "+",
+         "  STA $04", "  LDA $60B0", "  LSR", "  LSR", "  LSR", "  AND #3", "  TAY", "  LDA Desert_PhaseN,y",
+         "  STA $03", "  LDX #0", ".tile:", "  LDY $02", "  CPY $04", "  BCS .end", "  LDA Desert_AnimTiles,y",
+         "  PHA", "  LSR", "  LSR", "  LSR", "  LSR", "  STA $0780,x", "  PLA", "  ASL", "  ASL", "  ASL", "  ASL",
+         "  STA $0781,x", "  LDA #15", "  STA $0782,x", "  TYA", "  CLC", "  ADC $03",
+         # frame data at ANIM_DATA + index * 16
+         "  PHA", "  ASL", "  ASL", "  ASL", "  ASL", "  STA $00", "  PLA", "  LSR", "  LSR", "  LSR", "  LSR",
+         "  CLC", f"  ADC #${ANIM_DATA >> 8:02X}", "  STA $01", "  LDY #0", ".copy:",
+         "  LDA ($00),y", "  STA $0783,x", "  INX", "  INY", "  CPY #16", "  BNE .copy", "  INX", "  INX", "  INX",
+         "  INC $02", "  JMP .tile", ".end:", "  CPX #0", "  BEQ .rts", "  LDA #$FF", "  STA $0780,x", "  STA $19",
+         ".rts:", "  RTS", "Desert_AnimTiles:"]
+    PB.db(L, [i for i, _ in anim])
+    L.append("Desert_PhaseN:"); PB.db(L, [ph * n for ph in range(4)])
+    L += ["  warnpc $%04X" % ANIM_DATA, "org $%04X" % ANIM_DATA, "Desert_AnimData:"]
+    for ph in range(4):
+        for _, fr in anim:
+            px = np.frombuffer(fr[ph], np.uint8).reshape(8, 8)
+            PB.db(L, list(PB.chr_bytes([px.tobytes()])))
+    L.append("Desert_AnimEnd:")
+    L.append("  warnpc $A000")
+    assert ANIM_DATA + n * 4 * 16 <= 0xA000
+    return L
+
 def emit():
     import plains_build as PB
     rom = G.vanilla(); bk = G.bank(rom, STAGE_BANK); rd = lambda a: bk[a & 0x1FFF]
@@ -279,6 +333,7 @@ def emit():
           "org $BACF", f"  db ${CHR_BANK:02X}, $08, ${CHR_SRC:02X}, $00",        # interior set:
           "org $BAD3", f"  db ${CHR_BANK:02X}, $08, ${CHR_SRC + 8:02X}, $08",    # both halves ours
           "org $BB8E", f"  db ${CHR_BANK:02X}, $08, ${CHR_SRC:02X}, $00"]        # pause restore
+    L += anim_asm(pats)
     L += ["", f"bank ${CHR_BANK:02X}", f"org ${CHR_SRC:02X}00"]
     PB.db(L, list(PB.chr_bytes(pats) + bytes(16 * (256 - len(pats)))))
     open(OUT, "w").write("\n".join(L) + "\n")

@@ -6,6 +6,11 @@ org $8800
   JMP Plains_WaterTick
 Plains_WaterTick:
   LDA $22
+  CMP #3                        ; Mario's desert (stage 3): SMB3's animated ? blocks and
+  BNE +                         ; quicksand (tools/mario_desert_reskin.py, Desert_Anim)
+  JMP Desert_Anim
++
+  LDA $22
   CMP #7
   BNE +
   JMP Plains_RestoreHorizontalPalette
