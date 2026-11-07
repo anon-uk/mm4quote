@@ -4,12 +4,12 @@
 ; $C000-$DFFF from bank $1D mapped at $A000. Here $E000-$FFFF reads bank {STE_BANK}
 ; the same way. The code sits in track $03's old song data, unused now.
 incsrc ../hack/gen/music_ste.asm
-incsrc ../hack/gen/music_flower_man.asm ; Doc Robot's boss theme, $E000-$FFFF in bank {FLOWER_BANK}
+incsrc ../hack/gen/music_mm11_boss.asm ; the Robot Masters' boss theme (MM11), $E000-$FFFF in bank {BOSS_BANK}
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF, separate from STE’s $E000-$EFFF
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
-  JMP Flower_Check
+  JMP Boss_Check
 
 org $9786                       ; track $03's old channel data ($9786-$9B97)
 Ste_Read:
@@ -103,20 +103,21 @@ Running_Init:
   INX                           ; 1: Running Sky
   BNE .store
 .boss:
-  ; Doc Robot (stage 7) has his own boss theme, Flower Man (tools/flower_man.py): the
-  ; shared boss theme's header (track $11) is swapped for his, and 2 routes its reads
+  ; The eight Robot Master fights (stages 0-7, Doc Robot included; user, 2026-11-07) have
+  ; the MM11 boss theme (tools/mm11_boss.py): the shared boss theme's header (track $11) is
+  ; swapped for it, and 2 routes its reads. The fortress bosses keep Eyes of Flame.
   LDA $22
-  CMP #7
-  BNE .store
+  CMP #8
+  BCS .store
   LDA $C2
   CMP #{BOSS_HEADER_HI}
   BNE .store
   LDA $C1
   CMP #{BOSS_HEADER_LO}
   BNE .store
-  LDA #{FLOWER_HEADER_LO}
+  LDA #{MM11_HEADER_LO}
   STA $C1
-  LDA #{FLOWER_HEADER_HI}
+  LDA #{MM11_HEADER_HI}
   STA $C2
   LDX #2
 .store:
@@ -147,26 +148,26 @@ Running_Read:
   STA $C2
   PLA
   RTS
-; Song bytes at $E000+ while Flower Man plays ($60B3 = 2) come from bank {FLOWER_BANK}, through
+; Song bytes at $E000+ while the MM11 boss theme plays ($60B3 = 2) come from bank {BOSS_BANK}, through
 ; the $A000 window as Ste_Read does; $C000-$DFFF stays MM4's bank $1D (sound effects).
-Flower_Check:
+Boss_Check:
   CMP #$E0
   BCC .native
   PHA
   LDA $60B3
   CMP #2
-  BEQ .flower
+  BEQ .boss
   PLA
 .native:
   JMP Ste_Read
-.flower:
+.boss:
   PLA
   SEC
   SBC #$40
   STA $C2
   LDA #$07
   STA $8000
-  LDA #{FLOWER_BANK}
+  LDA #{BOSS_BANK}
   STA $8001
   LDA ($C1),y
   PHA

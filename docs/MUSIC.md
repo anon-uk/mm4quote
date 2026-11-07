@@ -59,3 +59,21 @@ harmony/countermelody, 328 bass note midpoints), tempo, loop repeat and noise. A
 optional baseline comparison confirms Strike the Earth still produces identical
 driver output. `tools/verify_misery_stage.py` checks the live stage track at all three
 checkpoints and the switch back to the shared Eyes of Flame boss theme.
+
+
+# MM11 boss theme (the eight Robot Master fights)
+
+- User, 2026-11-07: the supplied "MM 11 - Boss Theme [8 bit]" NSF (WeaseL) is the boss theme
+  of every Robot Master fight, Doc Robot included. It replaces Doc Robot's Flower Man theme
+  (tools/flower_man.py and its data removed); the fortress bosses keep Eyes of Flame.
+- tools/mm11_boss.py (source: MM11_BOSS_NSF, default build/mm11/MM11_Boss_Theme.nsf,
+  untracked) -> hack/gen/music_mm11_boss.asm: 2A03 only, so pulse 1 / pulse 2 / triangle /
+  noise map one to one. Step = 5.5 source frames (onset fit), 85-step intro then a 588-step
+  loop (~54 s), 3,565 bytes in bank $43 ($E000 window, Flower Man's former bank).
+  Vibrato, slides and one-frame grace notes are not reproduced (MM4's format holds steps).
+- hack/music_ste.asm Running_Init: on stages 0-7 ($22 < 8) track $11's header is swapped
+  for the MM11 header and $60B3 = 2 routes its $E000+ reads to bank $43 (Boss_Check).
+- Checks: tools/verify_bossmusic.py (Mesen: Mario's and Doc Robot's fights play it; the Eyes
+  of Flame battery copy stays intact); tools/test_music.py renders Eyes of Flame on a fortress
+  stage (apu_render.run_driver stage=8). Listen: build/audio/mm11_boss_theme.wav
+  (`python3 -I tools/apu_render.py 11 75 build/audio/mm11_boss_theme.wav build/mm4quote.nes`).

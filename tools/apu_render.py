@@ -5,13 +5,15 @@
 import os, sys, struct, math
 sys.path.insert(0, os.path.dirname(__file__))
 
-def run_driver(track, frames, rom_path="build/mm4quote.nes", sram=None):
+def run_driver(track, frames, rom_path="build/mm4quote.nes", sram=None, stage=0):
+    """stage: $22 (track $11 is the MM11 theme on Robot Master stages 0-7, else Eyes of Flame)"""
     os.environ["ROM"] = rom_path
     import importlib, cpu6502
     importlib.reload(cpu6502)
     c = cpu6502.CPU(banks=(0x1E, 0x1F))
     if sram is not None:
         c.sram[:len(sram)] = sram
+    c.ram[0x22] = stage
     c.a = track
     c.call(0x8003)                       # play
     per_frame = []

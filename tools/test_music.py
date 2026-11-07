@@ -34,7 +34,7 @@ rom = open("build/mm4quote.nes", "rb").read()[16:]
 h = 0x1F * 0x2000 + (E.HEADER - 0xA000)
 check("track $11 header points at the copy", rom[h:h + 9] == bytes([0] + [b for a in starts for b in (a >> 8, a & 0xFF)]))
 
-pf = run_driver(E.TRACK, 80 * 60, "build/mm4quote.nes", bytes(c.sram))
+pf = run_driver(E.TRACK, 80 * 60, "build/mm4quote.nes", bytes(c.sram), stage=8)   # a fortress stage: Robot Masters have the MM11 theme
 def played(ch, div, f0=0):
     seq, last = [], None
     for f, (per, vol) in enumerate(notes(pf, ch)):
