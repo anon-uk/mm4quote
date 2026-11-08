@@ -117,6 +117,12 @@ Plains_Horizontal:
   LDA $22
   CMP #2
   BNE .done
+  LDA $2B                       ; the new room's patterns already loaded (rooms 8/9 share
+  AND #15                       ; one set): an ordinary pan, no blackout
+  TAX
+  LDA Plains_ChrGroup,x
+  CMP $60DC
+  BEQ .done
   LDX #15
   LDA #$0F
 -
@@ -177,6 +183,8 @@ Plains_Start:
   STA $60B2
 .native:
   JMP {Stage_Init2}
+Plains_ChrGroup:                ; Plains room -> pattern set (tools/plains_runtime_art.py SHARED)
+  db 0,1,2,3,4,5,6,7,8,8,10,11,12,13,14,15
 Plains_OwnRooms:                ; Plains (2), the Doc Robot chain (0, 4, 5, 7)
   db 1,0,1,0,1,1,0,1
 Plains_InitialGfx:
@@ -215,6 +223,15 @@ Plains_LoadRoomCHR:
   LDA $22
   CMP #2
   BNE .done
+  TXA
+  PHA
+  LDA $2B
+  AND #15
+  TAX
+  LDA Plains_ChrGroup,x
+  STA $60DC                     ; the pattern set now loaded
+  PLA
+  TAX
   TXA
   PHA
   LDA $F6

@@ -20,7 +20,10 @@ args=parser.parse_args()
 OUT=args.out
 OUT.mkdir(parents=True,exist_ok=True)
 PALS = {
- 'out': [(0x30,0x3C,0x21),(0x0A,0x1C,0x21),(0x07,0x17,0x27),(0x1A,0x07,0x27)],
+ # outdoor (2026-11-08 polish; user: as close to the original as possible): the three scenery
+ # palettes with the least colour error over the map window (searched), and one terrain palette
+ # (Shovel Knight's grass is lime and its earth exactly black/dark brown/ochre)
+ 'out': [(0x30,0x3C,0x21),(0x30,0x1A,0x21),(0x1C,0x1A,0x21),(0x29,0x07,0x27)],
  'cave': [(0x2C,0x1C,0x0C),(0x30,0x17,0x0C),(0x30,0x17,0x07),(0x1A,0x07,0x17)]}
 NES = np.array(P.NES,np.int32)
 kit=P.load_kit(); bank=D.vanilla(); els=S.elements()
@@ -51,18 +54,34 @@ def source_cell(k,pal):
  return q,rgba[:,:,3]>0
 
 
-def scene(room,tower):
- blocked={c for sc in range(*[D.ROOMS[room][0],D.ROOMS[room][1]+1])
-          for r,c in zip(*np.where(D.classify(*D.vanilla_grid(bank,sc),True)=='H'))}
- # Keep green pines out of ladder sight lines. Gold ladder bars then share the
- # exact sky/cloud or teal/sky palette of the pixels visible between the bars.
- S.BIG_X = (112,) if 2 in blocked and 13 in blocked else ((64,160) if 13 in blocked else ((112,208) if 2 in blocked else (64,192)))
- S.TEAL_X=(96,)
- rgb=np.array(S.render(*S.compose(els,tower)))
- rgb[:96]=cloud
- rgb[96:112]=NES[0x21]
- return rgb
-
+# Outdoor backdrop (2026-11-08 polish, user: the stage "looks really rough"): a 128-pixel,
+# seamless, sprite-free window of the real Plains of Passage map at native resolution (full-size
+# pines, teal pines, clouds), repeated across each screen, its grass line on MM4's floor row 12.
+# Each 16x16 cell takes the scenery palette (sky / green pines / teal pines) that fits it best.
+MAPRGB=np.array(Image.open('assets/plains/shovel-knight-plains-pc-map.webp').convert('RGB')).astype(np.int32)
+WIN_X,WIN_Y,WIN_H=16+145,640,174         # from the first sky row; grass line at screen y 192
+WIN=MAPRGB[WIN_Y:WIN_Y+WIN_H,WIN_X:WIN_X+128]
+def _bg():
+ pals=PALS['out'];idx=np.zeros((256,256),np.uint8);cp=np.zeros((16,16),np.uint8)
+ rgb=np.zeros((256,256,3),np.int32)
+ rgb[:]=NES[0x21]
+ rgb[18:18+WIN_H]=np.concatenate([WIN,WIN],1)
+ rgb[0:18]=np.concatenate([WIN[:1],WIN[:1]],1)
+ rgb[18+WIN_H:]=0
+ for r in range(16):
+  for c in range(16):
+   cell=rgb[r*16:r*16+16,c*16:c*16+16]
+   # tree pixels (foliage/dark) weigh 12x sky/cloud ones, so a cell mixing a pine with clouds keeps
+   # the whole branch (user, 2026-11-08: "missing chunks") and gives up cloud shading instead
+   wt=np.where((cell[:,:,1]>cell[:,:,2])|((cell[:,:,0]<60)&(cell[:,:,2]<160)),12,1)
+   best=None
+   for p in range(3):
+    cols=NES[[0x0F,*pals[p]]];d=((cell[:,:,None,:]-cols[None,None])**2).sum(3)
+    e=(d.min(2)*wt).sum()
+    if best is None or e<best[0]:best=(e,p,d.argmin(2))
+   cp[r,c]=best[1];idx[r*16:r*16+16,c*16:c*16+16]=best[2]
+ return idx,cp
+BG_IDX,BG_PAL=_bg()
 
 def dirt(k,pal):
  q,_=source_cell(k,pal)
@@ -74,7 +93,7 @@ for sc in range(23):
  room=D.screen_room(sc);tset=D.SETS[room];pals=PALS[tset]
  mt,co=D.vanilla_grid(bank,sc);g=D.classify(mt,co,tset=='out')
  bg=np.zeros((256,256,3),np.uint8)
- if tset=='out':bg[:240]=scene(room,sc%2==0);bg[240:]=bg[224:240]
+ if tset=='out':pass
  else:
   a,pa=S.cave();bg=np.array(S.render(a,pa,B.PALS['cave']))
  img=np.zeros((256,256),np.uint8);pal=np.zeros((16,16),np.uint8)
@@ -83,10 +102,11 @@ for sc in range(23):
   for c in range(16):
    sl=(slice(r*16,r*16+16),slice(c*16,c*16+16));ch=g[r,c];rgb=bg[sl]
    if ch=='.':
-    p=0 if tset=='cave' or r<7 else 1;q=quant(rgb,pals[p])
+    if tset=='out':p=int(BG_PAL[r,c]);q=BG_IDX[sl].copy()
+    else:p=0;q=quant(rgb,pals[p])
    elif ch in '#B':
     top=r>0 and not solid(r-1,c)
-    p=3 if top else 2
+    p=3 if top or tset=='out' else 2
     patch=(((12,15),(13,15),(12,15),(9,15)),
            ((9,15),(10,15),(16,14),(13,15)),
            ((13,15),(12,15),(10,15),(9,15)),
@@ -109,15 +129,16 @@ for sc in range(23):
      for dy,dx in ((-1,0),(1,0),(0,-1),(0,1)):
       neighbor|=np.roll(np.roll(green,dy,axis=0),dx,axis=1)
      shadows=np.all(raw==0,axis=2)&neighbor
-     q[shadows]=0
+     # (2026-11-08, user: "get rid of those black pixels": no black blade outlines or sprouts in
+     # the grass, and no black outline row on top of it)
+     q[shadows&(np.arange(16)[:,None]<8)]=1
      # Fine blade separation comes from the original plant's opaque outlines.
      leaf=kit[[(1,15),(2,15),(3,15)][c%3]]
      fine=np.all(leaf[6:12,:,:3]==0,axis=2)&(leaf[6:12,:,3]>0)
      fine[:2]=False
-     surface=q[:6]
-     surface[(surface==1)&fine]=0
-     soil_pixels=~(green|shadows)
-     original=NES[[0x0F,*pals[2]]][dirt(ground_key,pals[2])]
+     q[0][q[0]==0]=1
+     soil_pixels=~(green|shadows);soil_pixels[0]=False
+     original=NES[[0x0F,*pals[3 if tset=='out' else 2]]][dirt(ground_key,pals[3 if tset=='out' else 2])]
      actual=NES[[0x0F,*pals[p]]][q]
      assert np.array_equal(actual[soil_pixels],original[soil_pixels]),(sc,r,c,'soil transition')
     else:
@@ -125,8 +146,10 @@ for sc in range(23):
      if not solid(r,c+1):q=dirt((8,14),pals[p])
      if not solid(r+1,c):q=dirt((6,14),pals[p])
    elif ch=='H':
-    p=2 if tset=='cave' else (0 if r<7 else 1)
-    q=quant(rgb,pals[p]);bars,opaque=source_cell((5,14),pals[p])
+    p=2 if tset=='cave' else int(BG_PAL[r,c])
+    if tset=='out':q=BG_IDX[sl].copy();rgb=NES[[0x0F,*pals[p]]][q]
+    else:q=quant(rgb,pals[p])
+    bars,opaque=source_cell((5,14),pals[p])
     if tset=='out':
      # Cool metal highlights share the exact cloud/forest palette; the gaps
      # retain all selected cloud shades and the complete backdrop.
@@ -144,9 +167,9 @@ for sc in range(23):
    elif ch in 'DEF':
     # Preserve every native MM4 gate pixel. Only replace the native colours:
     # black, highlight, midtone, shade -> black, tan, medium brown, dark brown.
-    p=2
     native=B.door_art()[{'F':0xFD,'E':0xFE,'D':0xFF}[ch]][1]
-    q=np.choose(native,[0,3,2,1]).astype(np.uint8)
+    if tset=='out':p=3;q=np.choose(native,[0,3,2,0]).astype(np.uint8)   # ochre/brown/black
+    else:p=2;q=np.choose(native,[0,3,2,1]).astype(np.uint8)
    else:raise ValueError(ch)
    img[sl]=q;pal[r,c]=p
  screens.append(dict(img=img,pal=pal,coll=g,set=tset))
@@ -162,8 +185,7 @@ for sc,scr in enumerate(screens):
    above=(slice((r-1)*16,r*16),slice(c*16,(c+1)*16))
    previous=NES[[0x0F,*pals[int(scr['pal'][r-1,c])]]][scr['img'][above]]
    if scr['set']=='out':
-    if r-1<7:continue
-    p=1
+    continue                      # (the map's own grass line already has the tufts)
    else:
     if np.any(previous):continue
     p=3
@@ -212,7 +234,6 @@ for rooms in ((0,1,2,5,6),(7,8,9)):
  B.PALS=old
 
 # Standalone selected-cloud and native-gate comparison for art review.
-assert np.array_equal(np.array(render(screens[0]))[:96],cloud)
 Image.fromarray(cloud).resize((768,288),Image.Resampling.NEAREST).save(OUT/'clouds.png')
 orig_palette=[int(v) for v in bank[0x1590:0x15A0]]
 comparison=Image.new('RGB',(384,552),'#171a20');cd=ImageDraw.Draw(comparison)
