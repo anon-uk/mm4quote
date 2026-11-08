@@ -1,4 +1,5 @@
-"""Doc Robot stage (MM3 Doc Robot stages, tools/doc_mm3_stage.py) loader, banks, joins, and Doc Robot regression checks.
+"""Doc Robot's stages (MM3's four Doc Robot stages chained, tools/doc_mm3_stages.py): graphics,
+shutters, checkpoints, the chain, and Doc Robot regression checks.
 
 Runs assembled code with the project's CPU interpreter. Runtime playability is
 checked separately in Mesen; this does not substitute for a continuous route.
@@ -35,58 +36,74 @@ class GraphicsCPU(CPU):
         return super().rd(a)
 
 import json
-STAGE=json.load(open('hack/gen/docrobot_stage.json'))
-SECTION=lambda r: STAGE['rooms'][r][0] if r < len(STAGE['rooms']) else 'arena'
-for room in range(len(STAGE['rooms'])):
-    c=GraphicsCPU()
-    c.x=room+11
-    c.ram[0x22]=7;c.ram[0x2B]=room;c.ram[0xFF]=0x88
-    c.call(SYM['Doc_LoadFar'],limit=400000)
-    assert c.banks==[0x50,0x30],(room,c.banks)
-    assert [c.ram[0xF5],c.ram[0xF6]]==[0x50,0x30]
-    assert c.x==room+11,('caller object index',room,c.x)
-    sec=SECTION(room); sec='shadow' if sec=='arena' else sec
-    bank,off,n=STAGE['chr'][sec]
-    want=ROM[bank*B+off:bank*B+off+n*16]
-    assert c.ppu[:n*16]==want,('background',room,sec)
-    assert c.ppu[0x1000:0x1900]==ROM[0:0x900],('Quote sprites',room)
-    assert c.ppu[0x1900:0x1A00]==ROM[4*B+0x1300:4*B+0x1400],('weapon page',room)
-    assert c.sram[0xDA]==['needle','gemini','spark','shadow','arena'].index(SECTION(room))+1,('scene id',room)
-    if SECTION(room)=='arena':
-        assert c.ppu[0x1A00:0x1F00]==ROM[0x51*B:0x51*B+1280]     # Doc Robot $A0-$EF; $F0-$FF: the patterns'
-    print('PASS room',room,sec,'scene: its MM3 tiles,',n,'tiles; Quote pages; caller banks restored')
+import mm3stage
+STAGES=json.load(open('hack/gen/docrobot_stages.json'))
+CHAIN=[(n,STAGES[n]) for n in ('needle','gemini','spark','shadow')]
+assert [v['slot'] for _,v in CHAIN]==[0,4,5,7]
+# graphics: each chain stage's set loads its MM3 BG CHR (256 tiles), the same as MM3's own two
+# 2 KB BG banks when the MM3 ROM is present (tools/mm3_rom.sh)
+for name,v in CHAIN:
+    cb,off=v['chr']
+    for e in v['gfx_entries']:
+        a=0x28*B+(int(e,16)&8191)
+        assert ROM[a]==cb and ROM[a+2]==0x80+(off>>8) and ROM[a+3]==0 and ROM[a+1] in (8,16),(name,e,ROM[a:a+4].hex())
+    if mm3stage.available():
+        st=mm3stage.Stage(mm3stage.DOC_STAGES[name])
+        assert ROM[cb*B+off:cb*B+off+0x1000]==st.chr[st.c0*0x400:st.c0*0x400+0x800]+st.chr[st.c1*0x400:st.c1*0x400+0x800],name
+    assert ROM[0x3E*B+0x085B+v['slot']]==0x06,(name,'Running Sky')
+    print('PASS',name,'(stage',v['slot'],'): MM3 BG CHR loaded by',len(v['gfx_entries']),'graphics entries'+(', identical to MM3' if mm3stage.available() else '')+'; Running Sky')
+rec=ROM[0x29*B+0x1B67:0x29*B+0x1B67+17]
+assert list(rec[:8])==[15,15,0x27,0x15,15,15,0x30,0x37] and list(rec[12:])==[0x51,80,0x80,0x1A,0xFF],rec.hex()
+print("PASS Doc Shadow's arena (room set $28) loads Doc Robot's palettes and 80 tiles")
 
-nscreens=STAGE['screens']
-for screen in range(nscreens):
-    c=CPU(banks=(0x38,0x73));c.ram[0xF5]=0x38;c.ram[0xF6]=0x27
-    c.ram[0x22]=7;c.ram[0x2B]=0;c.y=screen
-    c.call(SYM['Doc_RenderBank'])
-    assert c.banks==[0x38,0x73+screen//4],(screen,c.banks)
-    assert c.y==screen and c.ram[0xF4]==0x73+screen//4
-print('PASS all',nscreens,'screens render from bank $73 + screen/4')
-for stage,bank,want in ((0,0x20,0x20),(1,0x21,0x21),(2,0x22,0x64)):
-    c=CPU(banks=(0x38,bank));c.ram[0xF5]=0x38;c.ram[0xF6]=bank
-    c.ram[0x22]=stage;c.y=3
-    c.call(SYM['Doc_RenderBank'])
-    assert c.banks==[0x38,want] and c.y==3
-print('PASS original stage banking and Plains room mapping remain intact')
-
-def cell(screen,x,y):
-    d=ROM[(0x73+screen//4)*B:(0x74+screen//4)*B]
+def cell(bank,screen,x,y):
+    d=ROM[bank*B:(bank+1)*B]
     sid=d[0x1500+screen]
     block=d[0x900+sid*64+(y//2)*8+x//2]
     m=d[0x500+block*4+(y%2)*2+x%2]
     return m,d[0x400+m]&0xF0
-for door in STAGE['doors']:
-    o,i,rows=door['out'],door['inn'],door['rows']
-    for y in range(16):
-        m,a=cell(o,15,y)
-        assert (m,a)==(0xFF,0x50) if y in rows else a==0x10,(door,y,m,a)
-    for y in rows:
-        assert cell(i,0,y)[1]==0x10,(door,'frame',y)
-        for x in (1,2,3): assert cell(i,x,y)[1] in (0,0x20,0x40,0x60),(door,'landing',x,y)
-print('PASS',len(STAGE['doors']),'stage joins: a 4-cell shutter ($FF/$50) in the last column, wall around it,'
-      ' a solid frame and an open 3-column landing on the far side')
+for name,v in CHAIN:
+    for door in v['doors']:
+        o,i,rows=door['out'],door['inn'],door['rows']
+        assert len(rows)==4 and rows==list(range(rows[0],rows[0]+4))
+        for y in rows:
+            assert cell(v['bank'],o,15,y)==(0xFF,0x50),(name,door,y)
+            assert cell(v['bank'],i,0,y)[1]==0x10,(name,door,'frame',y)
+            for x in (1,2,3): assert cell(v['bank'],i,x,y)[1] in (0,0x20,0x40,0x60),(name,door,'landing',x,y)
+    print('PASS',name,len(v['doors']),"shutters: MM4 doors ($FF/$50, 4 cells) in MM3's shutter places, a solid frame and an open landing beyond")
+    for k in (0,1):
+        scr,room=v['checkpoints'][k]
+        row=ROM[0x3E*B+0x08A7+v['slot']*8+4+k*4:][:2]
+        assert list(row)==[scr,room],(name,k,row.hex())
+print("PASS checkpoint rows: MM3's own two checkpoints per stage")
+
+# the chain: choosing Doc Robot starts Doc Needle's stage; checkpoints, the Select test shortcut
+# and the chain's own arrival at stage 7 are kept; the checkpoint's room comes from the table
+cp=lambda n,k: STAGES[n]['checkpoints'][k][1]
+for stage,checkpoint,buttons,chain,want in ((7,0,0,0,(0,0,0)),(7,0,32,0,(7,2,cp('shadow',1))),(7,1,0,0,(7,1,cp('shadow',0))),
+        (7,0,0,1,(7,0,0)),(0,1,0,0,(0,1,cp('needle',0))),(4,2,0,0,(4,2,cp('gemini',1))),(5,1,0,0,(5,1,cp('spark',0)))):
+    c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons;c.sram[0xDB]=chain
+    c.ram[0x2B]=0x99
+    c.stubs[0xC457]=lambda cpu:None
+    c.call(SYM['Plains_Start'])
+    assert (c.ram[0x22],c.ram[0x1F],c.ram[0x2B])==want,(stage,checkpoint,buttons,chain,(c.ram[0x22],c.ram[0x1F],c.ram[0x2B]))
+c=CPU(banks=(0x50,0x21));c.ram[0x22]=1;c.ram[0x1F]=1;c.ram[0x2B]=0x99;c.stubs[0xC457]=lambda cpu:None
+c.call(SYM['Plains_Start']);assert c.ram[0x2B]==0x99
+print('PASS Doc Robot starts at Doc Needle; checkpoints, Select shortcut, chain arrival; native stages untouched')
+for (name,v),nxt in zip(CHAIN,(4,5,7,None)):
+    for room,fc,state,fire in ((v['arena'],0,0,True),(v['arena'],1,0,False),(v['arena'],0,3,False),(v['arena']-1,0,0,False)):
+        c=CPU(banks=(0x50,v['bank']));c.ram[0x22]=v['slot'];c.ram[0x2B]=0x20|room;c.ram[0xFC]=fc;c.ram[0x30]=state;c.sram[0xDB]=0
+        c.call(SYM['DocChain_Tick'])
+        if fire and nxt is not None:
+            assert (c.ram[0x22],c.ram[0x30],c.ram[0x1F],c.ram[0x133],c.ram[0x134],c.sram[0xDB])==(nxt,0x11,0,1,0,int(nxt==7)),(name,room)
+        else:
+            assert c.ram[0x22]==v['slot'] and c.ram[0x30]==state,(name,room,fc,state)
+print("PASS the chain: a stage's arena, the door's pan over, Quote standing -> the next stage (MM4's restart);"
+      " Doc Shadow's arena stays (Doc Robot's fight)")
+c=CPU(banks=(0x39,0x27));c.sram[0xDB]=1;c.ram[0xA9]=0
+c.stubs[0x8495]=lambda cpu:None
+c.call(SYM['Shovel_SelectPre']);assert c.sram[0xDB]==0 and c.ram[0xA9]&0x71==0x71
+print('PASS the stage select starts the chain over')
 
 def rd(a):return ROM[0x51*B+(a&8191)]
 import mm3spr, docrobot2chr as D, docrobot_post as POST, docrobot_native as N
@@ -128,14 +145,7 @@ print('PASS native boss animations keep MM4 counts, durations and reachable fram
 assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==VANILLA[0x3F*B+0xFA:0x3F*B+0x100]
 print('PASS fixed code following reclaimed unused sprite entries is intact')
 
-CP=dict(l.split()[1:] for l in open('hack/gen/docrobot_stage_defs.asm') if l.startswith('define'))
-CP1,CP2=int(CP['DOC_CP1_ROOM']),int(CP['DOC_CP2_ROOM'])
-for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,0,0),(7,0,32,2,CP2),(7,1,0,1,CP1),(7,2,0,2,CP2),(0,0,0,0,0)):
-    c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons
-    c.stubs[0xC457]=lambda cpu:None
-    c.call(SYM['Plains_Start'])
-    assert c.ram[0x1F]==want_cp and c.ram[0x2B]==want_room,(stage,checkpoint,buttons)
-print('PASS opening-room default, Select hallway shortcut and existing checkpoints')
+
 
 # Native patterns: bank DOC_AI holds bank $38's $A800-$BFFF as assembled, except the ten
 # spawn immediates of reused types; each remapped type's table entries are its original's.

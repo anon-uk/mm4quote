@@ -1,12 +1,12 @@
-"""Mesen medley preview checks. No cynes or Pillow dependency.
+"""Mesen checks of Doc Robot's stages and fight. No cynes or Pillow dependency.
 
 Usage: python3 -I tools/verify_docrobot.py hallway|startup|menu|route|presentation|heal|boss
 Set MESEN to the Mesen executable when it is not in the default location.
-Route: runs tools/verify_doc_joins.py and tools/test_doc_reach.py (the stage is MM3's Doc Robot stages). Boss
+Route: runs tools/verify_doc_joins.py and tools/test_doc_reach.py (MM3's four Doc Robot stages, chained). Boss
 uses Lv3 Polar Star and a health fixture to check real damage/death/rewards.
 These fixtures do not establish natural-difficulty survival or full-game parity.
 """
-import ast, pathlib, subprocess, re, sys, os
+import ast, json, pathlib, subprocess, re, sys, os
 MESEN=os.environ.get('MESEN', '/Applications/Mesen.app/Contents/MacOS/Mesen' if sys.platform=='darwin' else str(pathlib.Path(__file__).resolve().parent/'mesen/Mesen'))
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 tree=ast.parse((ROOT/'tools/mesen.py').read_text())
@@ -42,37 +42,6 @@ def run(name,steps,extra='',timeout=60):
     print('exit',p.returncode)
     return p
 
-ROUTE = r"""elseif s[1] == "route" then
-      if left<0 then left=s[2];t=0;lastx=-1;stuck=0 end
-      local x=rd(0x348)*256+rd(0x330)
-      if x==lastx then stuck=stuck+1 else stuck=0 end
-      lastx=x
-      pad={right=true,b=(t%12)<2}
-      if left==s[2] then jumpLeft=0;jumpCooldown=0 end
-      local function solid(wx,wy)
-        if wy<0 or wy>=240 then return false end
-        local screen=wx//256
-        if screen>39 then return true end
-        local base=(0x73+screen//4)*8192        -- screen s renders from bank $73 + s/4
-        local function rom(a)return emu.read(base+a,emu.memType.nesPrgRom)end
-        local col=(wx%256)//16;local row=wy//16
-        local sid=rom(0x1500+screen)
-        local block=rom(0x900+sid*64+(row//2)*8+col//2)
-        local tile=rom(0x500+block*4+(row%2)*2+col%2)
-        local a=rom(0x400+tile)&0xF0               -- ground: solid or a ladder top (spikes $30 are not)
-        return a==0x10 or a==0x40
-      end
-      if jumpLeft>0 then jumpLeft=jumpLeft-1;pad.a=true
-      elseif jumpCooldown>0 then jumpCooldown=jumpCooldown-1
-      elseif rd(0x30)==0 and (solid(x+12,rd(0x378)+4) or not solid(x+22,rd(0x378)+15) or stuck>10) then
-        jumpLeft=28;jumpCooldown=8;pad.a=true
-      end
-      if t%120==0 then print("ROUTE "..t..","..rd(0x2B)..","..x..","..rd(0x378)..","..rd(0x30)..","..rd(0xB0)..","..rd(0x317)..","..rd(0xBF)..","..rd(0xF0)..","..rd(0xF1)) end
-      if t%600==0 then print("SNAP route"..t.." "..hex(emu.takeScreenshot())) end
-      t=t+1;left=left-1
-      if rd(0x317)==0x71 and (rd(0xBF)&31)==31 then print('ROUTE_BOSS_READY '..t);left=0 end
-      if (rd(0x2B)&15)==9 then pad={} end
-      if left<=0 then pad={};left=-1;i=i+1 else return end"""
 FIGHT = r"""elseif s[1] == "fight" then
       if left<0 then left=s[2];t=0;healing=false end
       if rd(0x60B4)==3 and not healing then print('ETANK_USE '..t);healing=true end
@@ -92,26 +61,28 @@ FIGHT = r"""elseif s[1] == "fight" then
 
 def main():
     case=sys.argv[1] if len(sys.argv)>1 else 'startup'
+    STAGES=json.load(open(ROOT/'hack/gen/docrobot_stages.json'))
+    SH=STAGES['shadow']['checkpoints']
     if case=='hallway':
-        # A new start lands in the medley's opening room (user, 2026-11-07); Select held
-        # through loading is the boss-test shortcut to the hallway (checkpoint 2, screen 16).
-        p=run('default-opening',start(-1)+['{"snap","opening"}','{"read","opening",34,48,176,31,840}'])
-        assert p.returncode==0 and 'READ opening 7,0,156,0,0' in p.stdout,p.stdout[-400:]
-        print('PASS default entry spawns in the opening room (checkpoint 0, screen 0) without checkpoint memory writes')
+        # Choosing Doc Robot starts the chain at Doc Needle's stage (stage 0, its opening);
+        # Select held through loading is the boss-test shortcut: stage 7 (Doc Shadow's) at
+        # checkpoint 2, MM3's boss corridor.
+        p=run('default-opening',start(-1)+['{"snap","opening"}','{"read","opening",34,43,48,31,840}'])
+        v=list(map(int,re.search(r'READ opening ([\d,]+)',p.stdout).group(1).split(',')))
+        assert p.returncode==0 and v[0]==0 and v[1]&15==0 and v[2]==0 and v[3]==0 and v[4]==0,(v,p.stdout[-400:])
+        print("PASS choosing Doc Robot spawns in Doc Needle's opening (stage 0, room 0, screen 0)")
         p=run('select-hallway',start(-2)+['{"snap","hallway"}','{"read","hallway",34,43,48,176,31,840}'])
-        CP=dict(l.split()[1:] for l in open(ROOT/'hack/gen/docrobot_stage_defs.asm') if l.startswith('define'))
         v=list(map(int,re.search(r'READ hallway ([\d,]+)',p.stdout).group(1).split(',')))
-        assert p.returncode==0 and v[0]==7 and v[1]&15==int(CP['DOC_CP2_ROOM']) and v[2]==0 and v[4]==2 and v[5]==int(CP['DOC_CP2_SCREEN']),(v,p.stdout[-400:])
-        print('PASS Select through loading still reaches the boss hallway')
+        assert p.returncode==0 and v[0]==7 and v[1]&15==SH[1][1] and v[2]==0 and v[4]==2 and v[5]==SH[1][0],(v,p.stdout[-400:])
+        print("PASS Select through loading reaches Doc Shadow's boss corridor")
     elif case=='startup':
         for cp in range(3):
-            p=run('checkpoint'+str(cp),start(cp)+['{"snap","landing"}','{"read","landing",34,43,48,176}'])
+            p=run('checkpoint'+str(cp),start(cp)+['{"snap","landing"}','{"read","landing",34,43,48,176,840}'])
             assert p.returncode==0 and 'TIMEOUT' not in p.stdout
-            CP=dict(l.split()[1:] for l in open(ROOT/'hack/gen/docrobot_stage_defs.asm') if l.startswith('define'))
-            want=[0,int(CP['DOC_CP1_ROOM']),int(CP['DOC_CP2_ROOM'])][cp]
             v=list(map(int,re.search(r'READ landing ([\d,]+)',p.stdout).group(1).split(',')))
-            assert v[0]==7 and v[1]&15==want and v[2]==0 and v[3]==156,(cp,v)
-        print('PASS all three native checkpoints land alive')
+            want=[(0,0,0),(7,)+tuple(SH[0][::-1]),(7,)+tuple(SH[1][::-1])][cp]
+            assert (v[0],v[1]&15,v[4])==want and v[2]==0 and v[3]==156,(cp,v)
+        print("PASS a new start lands in Doc Needle's stage; stage 7's checkpoints 1 and 2 land alive")
     elif case=='menu':
         for cp in range(3):
             s=start(cp)+['{"chr","before",0,4095}','{"hold",6,{start=true}}','{"hold",90,{}}','{"snap","menu"}','{"hold",6,{start=true}}','{"hold",90,{}}','{"chr","after",0,4095}','{"snap","restored"}']
@@ -124,9 +95,9 @@ def main():
             assert p.returncode==0 and chunks['before']==chunks['after']
         print('PASS menu restores exact background CHR at all three checkpoints')
     elif case=='route':
-        # The stage is MM3's Doc Robot stages (tools/doc_mm3_stage.py): MM3 routes (upper paths,
-        # swimming, ladders) the walk-right bot can't play. Route coverage: every join and Gemini's
-        # climb in Mesen (verify_doc_joins.py) and static reachability (test_doc_reach.py).
+        # The stages are MM3's Doc Robot stages (tools/doc_mm3_stages.py): MM3 routes (upper paths,
+        # swimming, ladders, the Booster) the walk-right bot can't play. Route coverage: every
+        # shutter and the chain in Mesen (verify_doc_joins.py), static reachability (test_doc_reach.py).
         for tool in ('verify_doc_joins.py','test_doc_reach.py'):
             q=subprocess.run([sys.executable,'-I',str(ROOT/'tools'/tool)],cwd=ROOT,capture_output=True,text=True)
             print(q.stdout.strip())

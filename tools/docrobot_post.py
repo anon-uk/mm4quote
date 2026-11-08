@@ -1,8 +1,7 @@
 """Post-assembly steps for Doc Robot (stage 7, hack/docrobot.asm):
-1. Share logical bank27's existing Quote helpers across the medley data banks. The engine
-   maps bank27 for both stage data and Quote far calls; the stage banks must therefore
-   retain the assembled helper tail, not vanilla filler.
-2. Doc Robot's native patterns: copy MM4's own Robot Master code (bank $38 $A800-$BFFF, as
+(The medley's data banks $73-$7C, which needed bank $27's helper tail, are gone: the stage
+is now MM3's Doc Robot stages in MM4 stage slots, tools/doc_mm3_stages.py.)
+Doc Robot's native patterns: copy MM4's own Robot Master code (bank $38 $A800-$BFFF, as
    assembled, so the hack's fixes there come along) into bank DOC_AI at the same addresses,
    then point the projectile spawns whose types are reused elsewhere in this hack (Misery,
    Grasstown, Shovel Knight) at Doc Robot's own copies of those types (TYPE_MAP; their table
@@ -18,10 +17,6 @@ PATCHES = [0xAA94, 0xAACB, 0xABB5, 0xAC2C, 0xAD75, 0xAE81, 0xAEE7, 0xAF70, 0xB0D
 
 def main(path):
     p = Path(path); r = bytearray(p.read_bytes()); H = 16; B = 8192
-    start = H + 0x27 * B
-    for bank in range(0x73, 0x7D):
-        dst = H + bank * B
-        r[dst + 0x17C0:dst + 0x2000] = r[start + 0x17C0:start + 0x2000]
     src, dst = H + 0x38 * B, H + DOC_AI * B
     r[dst + 0x0800:dst + 0x2000] = r[src + 0x0800:src + 0x2000]
     for a in PATCHES:
@@ -29,7 +24,7 @@ def main(path):
         assert r[o] == 0xA9 and r[o + 1] in TYPE_MAP, (hex(a), r[o:o + 2].hex())
         r[o + 1] = TYPE_MAP[r[o + 1]]
     p.write_bytes(r)
-    print(f"Doc Robot: Quote helper tail in ten scene banks; native boss code in bank ${DOC_AI:02X} "
+    print(f"Doc Robot: native boss code in bank ${DOC_AI:02X} "
           f"({len(PATCHES)} projectile types remapped)")
 
 if __name__ == "__main__":

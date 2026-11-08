@@ -113,11 +113,6 @@ org $8000
   BEQ Plains_Horizontal
   JMP Plains_LoadRoomCHR
 Plains_Horizontal:
-  LDA $22
-  CMP #7
-  BNE +
-  JMP Doc_Horizontal
-+
   JSR {Room_Pal}
   LDA $22
   CMP #2
@@ -143,57 +138,48 @@ Plains_Horizontal:
 .done:
   RTS
 Plains_Start:
+  ; Doc Robot (stage 7) is a chain of MM3's four Doc Robot stages (hack/docrobot_stages.asm):
+  ; choosing him starts Doc Needle's stage (0). Stage 7 itself (Doc Shadow's) starts when the
+  ; chain arrives ($60DB), at a checkpoint, or, for tests, with Select held (the boss corridor).
   LDA $22
   CMP #7
-  BNE +
-  ; A new start begins at the medley's opening, room 0 (user, 2026-11-07: "have the player
-  ; spawn in the right place for doc robot's stage"; it defaulted to the boss hallway for boss
-  ; tests since 2026-11-04). Test shortcut: hold Select through stage loading for the hallway.
+  BNE .rooms
   LDA $1F
-  BNE .megaCheckpoint
+  ORA $60DB
+  BNE .rooms
   LDA $16
   AND #$20
-  BEQ .megaFull
+  BEQ .chainStart
   LDA #2
   STA $1F
-.megaCheckpoint:
-  LDA $1F
-  BEQ .megaSet
-  CMP #1
-  BEQ .megaMid
-  LDA #{DOC_CP2_ROOM}         ; the boss corridor (tools/doc_mm3_stage.py)
-  BNE .megaSet
-.megaFull:
-  LDA #0
-  BEQ .megaSet
-.megaMid:
-  LDA #{DOC_CP1_ROOM}         ; Gemini's start
-.megaSet:
-  STA $2B
-+
-  LDA $22
-  CMP #2
-  BNE .native
+  BNE .rooms
+.chainStart:
+  STA $22                       ; (A = 0)
+.rooms:
+  ; stages whose room layout is the hack's own: the checkpoint's room from its table row
+  LDX $22
+  CPX #8
+  BCS .native
+  LDA Plains_OwnRooms,x
+  BEQ .native
   LDA $1F
   BEQ .set
+  TXA
+  ASL
+  ADC $1F
   ASL
   ASL
-  CLC
-  ADC #16
   TAY
-  LDA $C8A8,y
+  LDA $C8A8,y                   ; $C8A7 + stage * 8 + checkpoint * 4 + 1
 .set:
   STA $2B
   LDA #0
   STA $60B2
 .native:
   JMP {Stage_Init2}
+Plains_OwnRooms:                ; Plains (2), the Doc Robot chain (0, 4, 5, 7)
+  db 1,0,1,0,1,1,0,1
 Plains_InitialGfx:
-  LDA $22
-  CMP #7
-  BNE +
-  JMP Doc_LoadFar
-+
   LDX $22
   JSR $DA05
   LDA $22
@@ -223,11 +209,6 @@ Plains_Trans:
 .rts:
   RTS
 Plains_LoadRoomCHR:
-  LDA $22
-  CMP #7
-  BNE +
-  JMP Doc_LoadFar
-+
   LDA #0
   STA $60B0
   STA $60B1

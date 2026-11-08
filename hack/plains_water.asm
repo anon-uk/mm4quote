@@ -1,6 +1,5 @@
 ; Four background patterns, one coherent update through MM4's normal NMI queue.
-; $60B0/B1 = waterfall tick/phase; $60B2 = horizontal palette pending (medley: target screen + 1);
-; $60D6-$60D9 = the medley's palette cycles parked during a pan.
+; $60B0/B1 = waterfall tick/phase; $60B2 = horizontal palette pending.
 ; All are below protected music RAM at $6100.
 bank $50
 org $8800
@@ -11,11 +10,7 @@ Plains_WaterTick:
   BNE +                         ; quicksand (tools/mario_desert_reskin.py, Desert_Anim)
   JMP Desert_Anim
 +
-  LDA $22
-  CMP #7
-  BNE +
-  JMP Plains_RestoreHorizontalPalette
-+
+  JSR DocChain_Tick             ; Doc Robot's stage chain (hack/docrobot_stages.asm)
   LDA $22
   CMP #2
   BNE .early
@@ -116,58 +111,11 @@ Plains_WaterTick:
 Plains_WaterEnd:
   warnpc $8C00
 
-; Doc Robot's medley pan: park the room's palette cycles ($06F0-$06F3, bit 7 = running) in
-; $60D6-$60D9 so they can't repaint the blacked-out palette while the outgoing excerpt is still
-; on screen in the new excerpt's CHR (Mesen: Toad's rain cycle lit it in light blue).
-Medley_ParkCycles:
-  LDX #3
--
-  LDA $06F0,x
-  BPL .parked
-  STA $60D6,x
-  LDA #0
-  STA $06F0,x
-.parked:
-  DEX
-  BPL -
-  RTS
-
 Plains_RestoreHorizontalPalette:
   LDA $60B2
   BEQ .done
   LDA $FC
   BNE .done
-  LDA $22                       ; Doc Robot's medley: $60B2 = target screen + 1
-  CMP #7
-  BNE +
-  LDA $F9
-  CLC
-  ADC #1
-  CMP $60B2
-  BCS .medleyArrived
-  JSR Medley_ParkCycles         ; still panning: keep the background black
-  LDX #15
-  LDA #$0F
--
-  STA $0600,x
-  DEX
-  BPL -
-  STA $0610
-  LDA #$FF
-  STA $18
-  RTS
-.medleyArrived:
-  LDX #3                        ; the parked cycles run again
--
-  LDA $60D6,x
-  BEQ .unparked
-  STA $06F0,x
-  LDA #0
-  STA $60D6,x
-.unparked:
-  DEX
-  BPL -
-+
   LDX #15
 -
   LDA $0620,x

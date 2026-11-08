@@ -36,6 +36,8 @@ emu.addEventCallback(function()
       left = left - 1
       if left > 0 then return end
       left, pad, i = -1, {}, i + 1
+    elseif s[1] == "pad" then   -- buttons held through the following "until" steps
+      pad = s[2]; i = i + 1
     elseif s[1] == "until" then
       if left < 0 then left = s[4] end
       if rd(s[2]) == s[3] then left, i = -1, i + 1
@@ -113,6 +115,10 @@ class Run:
         return self
 
     def wait(self, frames): return self.hold(frames)
+    def press(self, *buttons):
+        """hold these buttons through the following until() steps (the next hold/wait releases them)"""
+        self.steps.append('{"pad",{' + ",".join(f"{BUTTON[b]}=true" for b in buttons) + '}}')
+        return self
     def tap(self, *buttons, after=30): return self.hold(6, *buttons).wait(after)
 
     def until(self, addr, value, limit=1200, what="condition"):

@@ -33,6 +33,8 @@ org $8878
 ; $93EF Shovel Knight's overlay, $9400 code below, $9418 Doc Robot's overlay (gen)
 org $9400
 Shovel_SelectPre:
+  LDA #0                        ; Doc Robot's stage chain starts over (hack/docrobot_stages.asm)
+  STA $60DB
   LDA $A9
   ORA #{CUT_BOSSES}
   STA $A9

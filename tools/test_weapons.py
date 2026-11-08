@@ -506,7 +506,8 @@ VANROM = open("build/vanilla.nes", "rb").read()[16:]
 bad0 = [f"${b:02X}:{0x8000 + (i % 0x2000) if b % 2 == 0 else 0xA000 + (i % 0x2000):04X}"
         for i in range(0, 0x80000 - 2) for b in [i // 0x2000]
         if ROM[i] in (0x20, 0x4C) and ROM[i + 1] == 0 and ROM[i + 2] == 0
-        and (i >= len(VANROM) or VANROM[i:i + 3] != ROM[i:i + 3]) and (b >= 0x40 or b in (0x27, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F))]
+        and (i >= len(VANROM) or VANROM[i:i + 3] != ROM[i:i + 3]) and (b >= 0x40 or b in (0x27, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F))
+        and not (b == 0x27 and i % 0x2000 < 0x1700)]     # (bank $27 below $B700: Doc Shadow's stage data, tools/doc_mm3_stages.py)
 check("no JSR/JMP $0000 added anywhere (xkas's unresolved labels)", not bad0, bad0[:8])
 
 print("all passed" if not fails else f"{fails} FAILED")
