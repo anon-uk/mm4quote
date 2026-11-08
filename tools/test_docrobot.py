@@ -1,4 +1,4 @@
-"""Medley loader, room seams and Doc Robot palette regression checks.
+"""Doc Robot stage (MM3 Doc Robot stages, tools/doc_mm3_stage.py) loader, banks, joins, and Doc Robot regression checks.
 
 Runs assembled code with the project's CPU interpreter. Runtime playability is
 checked separately in Mesen; this does not substitute for a continuous route.
@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(__file__))
 from cpu6502 import CPU, ROM, VANILLA
-from docrobot_stage import SOURCES
 import mm4spr
 
 SYM={m[2]:int(m[1],16) for m in re.finditer(r'base \$([0-9a-f]+); ([\w.]+):',Path('build/mm4quote.sym').read_text())}
@@ -35,52 +34,36 @@ class GraphicsCPU(CPU):
         if a==0x2002:self.latch=0;return 0
         return super().rd(a)
 
-def native_graphics(stage,room):
-    out=bytearray(0x2000)
-    def descriptor(bank,index,hi,tiles):
-        base=bank*B
-        p=VANILLA[base+0x1800+index]|VANILLA[base+hi+index]<<8
-        p=base+(p&8191)
-        p+=1 if VANILLA[p]&128 else 8
-        while VANILLA[p]!=255:
-            source,n,src,dst=VANILLA[p:p+4]
-            length=n*(16 if tiles else 256)
-            off=source*B+(src-0x80)*256
-            # The shared player pages in bank 0 are intentionally Quote's CHR;
-            # stage backgrounds and native enemy source banks stay vanilla.
-            data=ROM if source==0 or dst==0x19 else VANILLA
-            out[dst*256:dst*256+length]=data[off:off+length]
-            p+=4
-    descriptor(0x28,stage,0x1870,False)
-    overlay=VANILLA[(32+stage)*B+0x1560+room]
-    if overlay:descriptor(0x29,overlay,0x1860,True)
-    return out
-
-for scene,(stage,room,_) in enumerate(SOURCES):
+import json
+STAGE=json.load(open('hack/gen/docrobot_stage.json'))
+SECTION=lambda r: STAGE['rooms'][r][0] if r < len(STAGE['rooms']) else 'arena'
+for room in range(len(STAGE['rooms'])):
     c=GraphicsCPU()
-    c.x=scene+11
-    c.ram[0x22]=7;c.ram[0x2B]=scene;c.ram[0xFF]=0x88
-    c.call(SYM['Doc_LoadFar'],limit=300000)
-    assert c.banks==[0x50,0x30],(scene,c.banks)
+    c.x=room+11
+    c.ram[0x22]=7;c.ram[0x2B]=room;c.ram[0xFF]=0x88
+    c.call(SYM['Doc_LoadFar'],limit=400000)
+    assert c.banks==[0x50,0x30],(room,c.banks)
     assert [c.ram[0xF5],c.ram[0xF6]]==[0x50,0x30]
-    assert c.x==scene+11,('caller object index',scene,c.x)
-    assert c.ram[0x5E2]==c.ram[0x5E3]==255 and c.ram[0x5E4]==0
-    expected=native_graphics(stage,room if scene<8 else 0)
-    assert c.ppu[:0x1000]==expected[:0x1000],('background',scene)
-    if scene<8:
-        assert c.ppu[0x1000:0x2000]==expected[0x1000:0x2000],('sprites',scene)
-    else:
+    assert c.x==room+11,('caller object index',room,c.x)
+    sec=SECTION(room); sec='shadow' if sec=='arena' else sec
+    bank,off,n=STAGE['chr'][sec]
+    want=ROM[bank*B+off:bank*B+off+n*16]
+    assert c.ppu[:n*16]==want,('background',room,sec)
+    assert c.ppu[0x1000:0x1900]==ROM[0:0x900],('Quote sprites',room)
+    assert c.ppu[0x1900:0x1A00]==ROM[4*B+0x1300:4*B+0x1400],('weapon page',room)
+    assert c.sram[0xDA]==['needle','gemini','spark','shadow','arena'].index(SECTION(room))+1,('scene id',room)
+    if SECTION(room)=='arena':
         assert c.ppu[0x1A00:0x1F00]==ROM[0x51*B:0x51*B+1280]     # Doc Robot $A0-$EF; $F0-$FF: the patterns'
-    print('PASS scene',scene,'exact native CHR, correct transfer lengths, caller banks restored')
+    print('PASS room',room,sec,'scene: its MM3 tiles,',n,'tiles; Quote pages; caller banks restored')
 
-for screen in range(18):
+nscreens=STAGE['screens']
+for screen in range(nscreens):
     c=CPU(banks=(0x38,0x73));c.ram[0xF5]=0x38;c.ram[0xF6]=0x27
-    c.ram[0x22]=7;c.ram[0x2B]=max(0,screen//2-1);c.y=screen
+    c.ram[0x22]=7;c.ram[0x2B]=0;c.y=screen
     c.call(SYM['Doc_RenderBank'])
-    room=screen//2 if screen<16 else screen-8
-    assert c.banks==[0x38,0x73+room],(screen,c.banks)
-    assert c.y==screen and c.ram[0xF4]==0x73+room
-print('PASS all eighteen render screens map independently of the previous room')
+    assert c.banks==[0x38,0x73+screen//4],(screen,c.banks)
+    assert c.y==screen and c.ram[0xF4]==0x73+screen//4
+print('PASS all',nscreens,'screens render from bank $73 + screen/4')
 for stage,bank,want in ((0,0x20,0x20),(1,0x21,0x21),(2,0x22,0x64)):
     c=CPU(banks=(0x38,bank));c.ram[0xF5]=0x38;c.ram[0xF6]=bank
     c.ram[0x22]=stage;c.y=3
@@ -88,30 +71,22 @@ for stage,bank,want in ((0,0x20,0x20),(1,0x21,0x21),(2,0x22,0x64)):
     assert c.banks==[0x38,want] and c.y==3
 print('PASS original stage banking and Plains room mapping remain intact')
 
-def map_tile(d,screen,x,y):
+def cell(screen,x,y):
+    d=ROM[(0x73+screen//4)*B:(0x74+screen//4)*B]
     sid=d[0x1500+screen]
     block=d[0x900+sid*64+(y//2)*8+x//2]
-    return d[0x500+block*4+(y%2)*2+x%2]
-for scene,(stage,_,start) in enumerate(SOURCES[:8]):
-    d=ROM[(0x73+scene)*B:(0x74+scene)*B]
-    native=VANILLA[(32+stage)*B:(33+stage)*B]
-    for k in range(2):
-        screen=scene*2+k
-        # Each pan has a flat, clear 64px landing, at exactly the same height.
-        for x in (range(4) if k==0 else range(12,16)):
-            for y in range(15):
-                tile=map_tile(d,screen,x,y)
-                assert d[0x400+tile]&0xFC==(16 if y>=12 else 0),(scene,k,x,y)
-        # The playable middle remains byte-for-byte native metatile identities.
-        for x in (range(8,16) if k==0 else range(8)):
-            for y in range(15):
-                assert map_tile(d,screen,x,y)==map_tile(native,start+k,x,y)
-        heights=[]
-        for x in range(8) if k==0 else range(8,16):
-            heights.append(next(y*16 for y in range(15) if d[0x400+map_tile(d,screen,x,y)]&0x10))
-        assert all(abs(a-b)<=32 for a,b in zip(heights,heights[1:])),(scene,k,heights)
-print('PASS all joins have matching 192px floors, clear landings and bounded steps')
-print('PASS native middle layouts retain original metatile identities')
+    m=d[0x500+block*4+(y%2)*2+x%2]
+    return m,d[0x400+m]&0xF0
+for door in STAGE['doors']:
+    o,i,rows=door['out'],door['inn'],door['rows']
+    for y in range(16):
+        m,a=cell(o,15,y)
+        assert (m,a)==(0xFF,0x50) if y in rows else a==0x10,(door,y,m,a)
+    for y in rows:
+        assert cell(i,0,y)[1]==0x10,(door,'frame',y)
+        for x in (1,2,3): assert cell(i,x,y)[1] in (0,0x20,0x40,0x60),(door,'landing',x,y)
+print('PASS',len(STAGE['doors']),'stage joins: a 4-cell shutter ($FF/$50) in the last column, wall around it,'
+      ' a solid frame and an open 3-column landing on the far side')
 
 def rd(a):return ROM[0x51*B+(a&8191)]
 import mm3spr, docrobot2chr as D, docrobot_post as POST, docrobot_native as N
@@ -153,7 +128,9 @@ print('PASS native boss animations keep MM4 counts, durations and reachable fram
 assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==VANILLA[0x3F*B+0xFA:0x3F*B+0x100]
 print('PASS fixed code following reclaimed unused sprite entries is intact')
 
-for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,0,0),(7,0,32,2,8),(7,1,0,1,4),(7,2,0,2,8),(0,0,0,0,0)):
+CP=dict(l.split()[1:] for l in open('hack/gen/docrobot_stage_defs.asm') if l.startswith('define'))
+CP1,CP2=int(CP['DOC_CP1_ROOM']),int(CP['DOC_CP2_ROOM'])
+for stage,checkpoint,buttons,want_cp,want_room in ((7,0,0,0,0),(7,0,32,2,CP2),(7,1,0,1,CP1),(7,2,0,2,CP2),(0,0,0,0,0)):
     c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons
     c.stubs[0xC457]=lambda cpu:None
     c.call(SYM['Plains_Start'])

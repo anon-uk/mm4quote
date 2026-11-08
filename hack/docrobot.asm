@@ -1,4 +1,5 @@
-; Doc Robot (Mega Man 3), logical Skull slot7. Medley room banks73..7C, engine/AI7D,
+; Doc Robot (Mega Man 3), logical Skull slot7. Stage: MM3's four Doc Robot stages (tools/doc_mm3_stage.py),
+; data banks $73-$7C (room r: $73+r; screen s renders from $73+s/4), engine/AI7D,
 ; boss tiles/metadata51, Running Sky52. SRAM60B3 only: music bank selector.
 ; Doc Robot's $0408 flags: shootable + hurts Quote, hitbox $10 (24x24 half-extents in the
 ; $F9B4/$F9F4 tables: his 32x40 body; Mega Man's $01 was 19x16); E-tank: not shootable
@@ -31,8 +32,8 @@ Doc_DataBank:
 .native:
   JMP Plains_DataBank
   warnpc $C4D7
-org $C8E3
-  db 8,4,0,1,16,8,0,1
+org $C8E3                    ; checkpoints: Gemini's start, the boss corridor (tools/doc_mm3_stage.py)
+  db {DOC_CP1_SCREEN},{DOC_CP1_ROOM},0,1,{DOC_CP2_SCREEN},{DOC_CP2_ROOM},0,1
 ; Render the requested screen's metatiles, including the first column of the
 ; next room which MM4 queues before advancing $2B. Collision probes retain
 ; the ordinary current-room mapper above.
@@ -53,11 +54,8 @@ Doc_RenderBank:
   LDA $22
   CMP #7
   BNE Doc_RenderNative
-  TYA
-  CPY #17
-  BNE +
-  LDA #18                     ; single-screen corridor16, arena17
-+
+  TYA                         ; four screens per data bank (tools/doc_mm3_stage.py)
+  LSR
   LSR
   CLC
   ADC #$73
@@ -74,6 +72,11 @@ Doc_RenderBank:
 bank $50
 org $8500
 Doc_LoadFar:
+  LDA $2B                     ; remember the section being loaded (Doc_Horizontal)
+  AND #15
+  TAY
+  LDA Doc_RoomScene,y
+  STA $60DA
   LDA $F6
   PHA
   LDA #$27                    ; Quote_BankY lives in the shared $A000 helper tail
@@ -86,6 +89,18 @@ Doc_LoadFar:
   STA $F6
   JMP $FF37
 Doc_Horizontal:
+  PHA
+  LDA $2B                     ; the new room's section already loaded? ($60DA = section + 1)
+  AND #15
+  TAY
+  LDA Doc_RoomScene,y
+  CMP $60DA
+  BNE .load
+  PLA
+  JSR $FF37
+  JMP {Room_Pal}              ; same tiles: a normal room change
+.load:
+  PLA
   JSR $FF37
   JSR $CEE1
   JSR $C369
@@ -99,12 +114,31 @@ Doc_Horizontal:
   STA $0610
   LDA #$FF
   STA $18
+  LDA $2002                   ; and black in the PPU now, while rendering is off: the queued
+  LDA #$3F                    ; upload lands a frame late (Mesen: one frame of the old screen in
+  STA $2006                   ; the new section's tiles)
+  LDA #$00
+  STA $2006
+  LDX #16
+  LDA #$0F
+-
+  STA $2007
+  DEX
+  BNE -
+  LDA #$3F
+  STA $2006
+  LDA #$00
+  STA $2006
+  STA $2006
+  STA $2006
   LDA $F9                     ; the pan's target screen + 1: the palette stays black until
   CLC                         ; the camera has left the previous excerpt (its screen would
   ADC #2                      ; show in the new excerpt's CHR); FC = 0 alone held at the start
   STA $60B2
   JSR $C373
   JMP Medley_ParkCycles       ; (hack/plains_water.asm) after the room's palette setup
+Doc_RoomScene:                ; room -> section + 1 (needle, gemini, spark, shadow, arena)
+  db {DOC_ROOM_SCENES}
   warnpc $8800
 
 bank $7D

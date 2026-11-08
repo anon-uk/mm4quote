@@ -161,13 +161,13 @@ Plains_Start:
   BEQ .megaSet
   CMP #1
   BEQ .megaMid
-  LDA #8
+  LDA #{DOC_CP2_ROOM}         ; the boss corridor (tools/doc_mm3_stage.py)
   BNE .megaSet
 .megaFull:
   LDA #0
   BEQ .megaSet
 .megaMid:
-  LDA #4
+  LDA #{DOC_CP1_ROOM}         ; Gemini's start
 .megaSet:
   STA $2B
 +

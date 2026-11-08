@@ -2,7 +2,7 @@
 
 Usage: python3 -I tools/verify_docrobot.py hallway|startup|menu|route|presentation|heal|boss
 Set MESEN to the Mesen executable when it is not in the default location.
-Route is controller-driven with an explicit per-frame health fixture. Boss
+Route: runs tools/verify_doc_joins.py and tools/test_doc_reach.py (the stage is MM3's Doc Robot stages). Boss
 uses Lv3 Polar Star and a health fixture to check real damage/death/rewards.
 These fixtures do not establish natural-difficulty survival or full-game parity.
 """
@@ -52,15 +52,15 @@ ROUTE = r"""elseif s[1] == "route" then
       local function solid(wx,wy)
         if wy<0 or wy>=240 then return false end
         local screen=wx//256
-        local room=screen<16 and screen//2 or screen-8
-        if room<0 or room>9 then return true end
-        local base=(0x73+room)*8192
+        if screen>39 then return true end
+        local base=(0x73+screen//4)*8192        -- screen s renders from bank $73 + s/4
         local function rom(a)return emu.read(base+a,emu.memType.nesPrgRom)end
         local col=(wx%256)//16;local row=wy//16
         local sid=rom(0x1500+screen)
         local block=rom(0x900+sid*64+(row//2)*8+col//2)
         local tile=rom(0x500+block*4+(row%2)*2+col%2)
-        return (rom(0x400+tile)&0x10)~=0
+        local a=rom(0x400+tile)&0xF0               -- ground: solid or a ladder top (spikes $30 are not)
+        return a==0x10 or a==0x40
       end
       if jumpLeft>0 then jumpLeft=jumpLeft-1;pad.a=true
       elseif jumpCooldown>0 then jumpCooldown=jumpCooldown-1
@@ -99,29 +99,39 @@ def main():
         assert p.returncode==0 and 'READ opening 7,0,156,0,0' in p.stdout,p.stdout[-400:]
         print('PASS default entry spawns in the opening room (checkpoint 0, screen 0) without checkpoint memory writes')
         p=run('select-hallway',start(-2)+['{"snap","hallway"}','{"read","hallway",34,43,48,176,31,840}'])
-        assert p.returncode==0 and 'READ hallway 7,40,0,156,2,16' in p.stdout,p.stdout[-400:]
+        CP=dict(l.split()[1:] for l in open(ROOT/'hack/gen/docrobot_stage_defs.asm') if l.startswith('define'))
+        v=list(map(int,re.search(r'READ hallway ([\d,]+)',p.stdout).group(1).split(',')))
+        assert p.returncode==0 and v[0]==7 and v[1]&15==int(CP['DOC_CP2_ROOM']) and v[2]==0 and v[4]==2 and v[5]==int(CP['DOC_CP2_SCREEN']),(v,p.stdout[-400:])
         print('PASS Select through loading still reaches the boss hallway')
     elif case=='startup':
         for cp in range(3):
             p=run('checkpoint'+str(cp),start(cp)+['{"snap","landing"}','{"read","landing",34,43,48,176}'])
             assert p.returncode==0 and 'TIMEOUT' not in p.stdout
-            assert re.search(r'READ landing 7,(32|36|40),0,156',p.stdout)
+            CP=dict(l.split()[1:] for l in open(ROOT/'hack/gen/docrobot_stage_defs.asm') if l.startswith('define'))
+            want=[0,int(CP['DOC_CP1_ROOM']),int(CP['DOC_CP2_ROOM'])][cp]
+            v=list(map(int,re.search(r'READ landing ([\d,]+)',p.stdout).group(1).split(',')))
+            assert v[0]==7 and v[1]&15==want and v[2]==0 and v[3]==156,(cp,v)
         print('PASS all three native checkpoints land alive')
     elif case=='menu':
         for cp in range(3):
             s=start(cp)+['{"chr","before",0,4095}','{"hold",6,{start=true}}','{"hold",90,{}}','{"snap","menu"}','{"hold",6,{start=true}}','{"hold",90,{}}','{"chr","after",0,4095}','{"snap","restored"}']
             p=run('menu'+str(cp),s)
             chunks=dict(re.findall(r'^CHR (\S+) ([0-9a-f]+)$',p.stdout,re.M))
+            if chunks['before']!=chunks['after']:
+                b,a=bytes.fromhex(chunks['before']),bytes.fromhex(chunks['after'])
+                diff=[i for i in range(len(b)) if b[i]!=a[i]]
+                print('menu',cp,'differs at',len(diff),'bytes, tiles',sorted({i//16 for i in diff})[:20])
             assert p.returncode==0 and chunks['before']==chunks['after']
         print('PASS menu restores exact background CHR at all three checkpoints')
     elif case=='route':
-        handler=ROUTE.replace('pad={right=true,b=(t%12)<2}','pad={right=true,b=(t%12)<2}\n      emu.write(0xB0,0x9C,emu.memType.nesDebug)')
-        p=run('route',start()+['{"route",8000}','{"snap","boss"}'],handler,200)
-        assert p.returncode==0 and 'ROUTE_BOSS_READY' in p.stdout
-        rows=[list(map(int,l[6:].split(','))) for l in p.stdout.splitlines() if l.startswith('ROUTE ')]
-        assert not any(r[4]==7 for r in rows),'Route died despite health fixture'
-        assert set(range(10)) <= {r[1]&15 for r in rows}
-        print('PASS continuous opening-to-boss controller route with health protection')
+        # The stage is MM3's Doc Robot stages (tools/doc_mm3_stage.py): MM3 routes (upper paths,
+        # swimming, ladders) the walk-right bot can't play. Route coverage: every join and Gemini's
+        # climb in Mesen (verify_doc_joins.py) and static reachability (test_doc_reach.py).
+        for tool in ('verify_doc_joins.py','test_doc_reach.py'):
+            q=subprocess.run([sys.executable,'-I',str(ROOT/'tools'/tool)],cwd=ROOT,capture_output=True,text=True)
+            print(q.stdout.strip())
+            assert q.returncode==0,tool
+        print('PASS route coverage: joins, climb and reachability')
     elif case=='presentation':
         steps=start(-1)
         steps.insert(7,'{"snap","select"}')
@@ -133,7 +143,7 @@ def main():
     elif case=='heal':
         # Fixture: once the bar is full, Doc Robot's HP is set to 4. Scheduler state $60B4,
         # tank flag $60BD, anim $0558+23 ($74 = drinking), HP $0450+23 / $BF.
-        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",120,{}}','{"write",1127,4}','{"write",191,4}','{"until",24756,3,300,"tank"}','{"hold",40,{}}','{"snap","tank"}','{"read","drinking",24756,24765,1391}','{"hold",120,{}}','{"read","full",1127,191,24765,24756}','{"write",1127,4}','{"write",191,4}','{"hold",30,{}}','{"read","spent",24765,24756}']
+        steps=start(2)+['{"hold",300,{right=true}}','{"until",191,31,1200,"boss bar"}','{"hold",120,{}}','{"write",1127,4}','{"write",191,4}','{"until",24756,3,300,"tank"}','{"until",24765,1,300,"drinking"}','{"hold",4,{}}','{"snap","tank"}','{"read","drinking",24756,24765,1391}','{"hold",120,{}}','{"read","full",1127,191,24765,24756}','{"write",1127,4}','{"write",191,4}','{"hold",30,{}}','{"read","spent",24765,24756}']
         p=run('etank',steps)
         assert p.returncode==0 and 'TIMEOUT' not in p.stdout,p.stdout[-400:]
         assert 'READ drinking 3,1,116' in p.stdout,re.findall(r'READ drinking .*',p.stdout)
