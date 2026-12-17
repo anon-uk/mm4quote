@@ -77,10 +77,10 @@ for name,v in CHAIN:
         assert list(row)==[scr,room],(name,k,row.hex())
 print("PASS checkpoint rows: MM3's own two checkpoints per stage")
 
-# the chain: choosing Doc Robot starts Doc Needle's stage; checkpoints, the Select test shortcut
+# one stage (user, 2026-12-17): choosing Doc Robot starts Doc Shadow's stage itself; checkpoints, the Select test shortcut
 # and the chain's own arrival at stage 7 are kept; the checkpoint's room comes from the table
 cp=lambda n,k: STAGES[n]['checkpoints'][k][1]
-for stage,checkpoint,buttons,chain,want in ((7,0,0,0,(0,0,0)),(7,0,32,0,(7,2,cp('shadow',1))),(7,1,0,0,(7,1,cp('shadow',0))),
+for stage,checkpoint,buttons,chain,want in ((7,0,0,0,(7,0,0)),(7,0,32,0,(7,2,cp('shadow',1))),(7,1,0,0,(7,1,cp('shadow',0))),
         (7,0,0,1,(7,0,0)),(0,1,0,0,(0,1,cp('needle',0))),(4,2,0,0,(4,2,cp('gemini',1))),(5,1,0,0,(5,1,cp('spark',0)))):
     c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons;c.sram[0xDB]=chain
     c.ram[0x2B]=0x99
@@ -89,7 +89,7 @@ for stage,checkpoint,buttons,chain,want in ((7,0,0,0,(0,0,0)),(7,0,32,0,(7,2,cp(
     assert (c.ram[0x22],c.ram[0x1F],c.ram[0x2B])==want,(stage,checkpoint,buttons,chain,(c.ram[0x22],c.ram[0x1F],c.ram[0x2B]))
 c=CPU(banks=(0x50,0x21));c.ram[0x22]=1;c.ram[0x1F]=1;c.ram[0x2B]=0x99;c.stubs[0xC457]=lambda cpu:None
 c.call(SYM['Plains_Start']);assert c.ram[0x2B]==0x99
-print('PASS Doc Robot starts at Doc Needle; checkpoints, Select shortcut, chain arrival; native stages untouched')
+print('PASS Doc Robot starts at Doc Shadow (one stage); checkpoints, Select shortcut, chain arrival; native stages untouched')
 for (name,v),nxt in zip(CHAIN,(4,5,7,None)):
     for room,fc,state,fire in ((v['arena'],0,0,True),(v['arena'],1,0,False),(v['arena'],0,3,False),(v['arena']-1,0,0,False)):
         c=CPU(banks=(0x50,v['bank']));c.ram[0x22]=v['slot'];c.ram[0x2B]=0x20|room;c.ram[0xFC]=fc;c.ram[0x30]=state;c.sram[0xDB]=0

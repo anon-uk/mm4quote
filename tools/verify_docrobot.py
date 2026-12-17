@@ -64,13 +64,13 @@ def main():
     STAGES=json.load(open(ROOT/'hack/gen/docrobot_stages.json'))
     SH=STAGES['shadow']['checkpoints']
     if case=='hallway':
-        # Choosing Doc Robot starts the chain at Doc Needle's stage (stage 0, its opening);
+        # Choosing Doc Robot starts Doc Shadow's stage (stage 7) alone (user, 2026-12-17);
         # Select held through loading is the boss-test shortcut: stage 7 (Doc Shadow's) at
         # checkpoint 2, MM3's boss corridor.
         p=run('default-opening',start(-1)+['{"snap","opening"}','{"read","opening",34,43,48,31,840}'])
         v=list(map(int,re.search(r'READ opening ([\d,]+)',p.stdout).group(1).split(',')))
-        assert p.returncode==0 and v[0]==0 and v[1]&15==0 and v[2]==0 and v[3]==0 and v[4]==0,(v,p.stdout[-400:])
-        print("PASS choosing Doc Robot spawns in Doc Needle's opening (stage 0, room 0, screen 0)")
+        assert p.returncode==0 and v[0]==7 and v[2]==0 and v[3]==0 and v[4]==0,(v,p.stdout[-400:])
+        print("PASS choosing Doc Robot spawns in Doc Shadow's opening (stage 7, one stage)")
         p=run('select-hallway',start(-2)+['{"snap","hallway"}','{"read","hallway",34,43,48,176,31,840}'])
         v=list(map(int,re.search(r'READ hallway ([\d,]+)',p.stdout).group(1).split(',')))
         assert p.returncode==0 and v[0]==7 and v[1]&15==SH[1][1] and v[2]==0 and v[4]==2 and v[5]==SH[1][0],(v,p.stdout[-400:])
@@ -80,9 +80,9 @@ def main():
             p=run('checkpoint'+str(cp),start(cp)+['{"snap","landing"}','{"read","landing",34,43,48,176,840}'])
             assert p.returncode==0 and 'TIMEOUT' not in p.stdout
             v=list(map(int,re.search(r'READ landing ([\d,]+)',p.stdout).group(1).split(',')))
-            want=[(0,0,0),(7,)+tuple(SH[0][::-1]),(7,)+tuple(SH[1][::-1])][cp]
+            want=[(7,0,0),(7,)+tuple(SH[0][::-1]),(7,)+tuple(SH[1][::-1])][cp]
             assert (v[0],v[1]&15,v[4])==want and v[2]==0 and v[3]==156,(cp,v)
-        print("PASS a new start lands in Doc Needle's stage; stage 7's checkpoints 1 and 2 land alive")
+        print("PASS a new start lands in Doc Shadow's stage (one stage); stage 7's checkpoints 1 and 2 land alive")
     elif case=='menu':
         for cp in range(3):
             s=start(cp)+['{"chr","before",0,4095}','{"hold",6,{start=true}}','{"hold",90,{}}','{"snap","menu"}','{"hold",6,{start=true}}','{"hold",90,{}}','{"chr","after",0,4095}','{"snap","restored"}']

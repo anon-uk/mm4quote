@@ -144,23 +144,18 @@ Plains_Horizontal:
 .done:
   RTS
 Plains_Start:
-  ; Doc Robot (stage 7) is a chain of MM3's four Doc Robot stages (hack/docrobot_stages.asm):
-  ; choosing him starts Doc Needle's stage (0). Stage 7 itself (Doc Shadow's) starts when the
-  ; chain arrives ($60DB), at a checkpoint, or, for tests, with Select held (the boss corridor).
+  ; Doc Robot (stage 7) is MM3's Doc Shadow stage alone (user, 2026-12-17: one stage only).
+  ; Select held at the start jumps to checkpoint 2 (the boss corridor), for tests.
   LDA $22
   CMP #7
   BNE .rooms
   LDA $1F
-  ORA $60DB
   BNE .rooms
   LDA $16
   AND #$20
-  BEQ .chainStart
+  BEQ .rooms
   LDA #2
   STA $1F
-  BNE .rooms
-.chainStart:
-  STA $22                       ; (A = 0)
 .rooms:
   ; stages whose room layout is the hack's own: the checkpoint's room from its table row
   LDX $22
