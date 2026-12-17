@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
        any(len(a)==7 and a[1]==1 and a[6]==0x26 for a in rows) and
        any(len(a)==7 and a[1]==2 and a[6]==0x24 for a in rows))
  check('wide slash contact box ends with the attack',
-       all(a[5]==(0xC2 if a[1]==2 else 0xC1) for a in rows if len(a)==7 and a[1] in (1,2,3)))
+       all(a[5]==(0xC2 if a[1]==2 else 0xCD) for a in rows if len(a)==7 and a[1] in (1,2,3)))   # $CD: tall shootable body
  check('stays an ordinary living enemy',all(len(a)==7 and a[0]==0x7A for a in rows))
  z.save_grid('build/shovel-enemies/boneclang-encounter.png',cols=5)
 print('all passed' if not fails else str(fails)+' FAILED');raise SystemExit(bool(fails))

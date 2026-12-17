@@ -517,7 +517,7 @@ org $B100
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  db $B8,$98,$98,$B8,$30,$98,$D0,$98,$88,$88,$30,$88,$98,$98,$58,$88
+  db $B8,$98,$98,$B8,$30,$98,$D0,$98,$88,$88,$30,$89,$98,$98,$5A,$88
   db $88,$98,$88,$A8,$88,$98,$D8,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF

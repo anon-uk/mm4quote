@@ -83,3 +83,24 @@ in both facings and both relevant sets. It checks palette selection, green Blorb
 row, row pressure and Boneclang's foot baseline. The source ZIP is required for
 that additional check and remains outside Git. `verify_boneclang_encounter.py`
 checks actual wind-up/swing animations and collision-box recovery in Mesen.
+
+## Source-behaviour rewrite (2026-12-17, Claude)
+
+Source: the Shovel Knight wiki's Treasure Trove entries for Beeto, Blorb, Divedrake and
+Boneclang (page source read through the Fandom API; HTML pages return 403 here).
+Gameplay footage could not be fetched (YouTube asks for sign-in), so timings remain tuning.
+
+| Actor | Source | Now |
+|---|---|---|
+| Beeto | 1 HP; walks off ledges; a hit flips it upside down into the air, harmless, juggleable | HP 16 is a hit sentinel: any damage launches it upside down (`$0408=$41`, anim $27 = V-flipped walk frames), further hits juggle it, landing pops it through MM4's native death ($3A:8382, so EXP/drops are unchanged). A single hit of 16+ still kills natively. |
+| Blorb | 2 HP; creeps slowly towards the foe, sometimes jumps | 2 HP; creeps 0.25 px/frame towards Quote, hops (2-3 px/frame up) every 50-113 frames. |
+| Divedrake | 2 HP; most fly back and forth, up and down or across; some follow and dive | 2 HP; variant in spawn X&3: 0 back and forth (0.75 px/frame, 80 px legs, bob), 1 up/down (±24 px), 2 follows Quote and dives. Screens 3/17 across, 12 up/down, 14 follower. |
+| Boneclang | 2 HP; 1 contact / 2 swipe; walks backwards to dodge; darts in and out | 2 HP; steps back 24 px after every swing, when shot, and at random on entering 56 px; tells and swings inside 20 px. |
+
+Fixes found on the way: Boneclang's walking box (index 1, half-height 9) let Quote's
+standing shots pass under it; it now uses index $0D (28x28) outside the swing. Its slash
+only reaches about 20 px, so the trigger moved from 22 to 20 px. The upside-down frames
+are generated from the committed metadata (`hack/gen/shovel_enemies_extra.asm`), so no
+source ZIP is needed. Contact damage stays type-wide (2, shared with Grasstown).
+Checks: `verify_shovel_stage_enemies.py` (all five fixtures plus flip/pop and dodge-on-hit),
+`verify_boneclang_encounter.py`, `verify_plains_scenery.py`, `verify_plains_route.py` (both modes).
