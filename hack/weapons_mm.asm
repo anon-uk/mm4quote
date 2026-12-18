@@ -54,6 +54,24 @@ org $8761
   db MBat_Init>>8
 
 bank $3C                        ; Player_FireWeapon by $A0: slots 4, 9 and 13; 11 (Mario)
+bank $39
+org $8D72                       ; weapon get: the weapon's name (WGet_Weapon, bank $78)
+  LDA #$03
+  JSR Wpn_T78
+  JMP $8D7F
+org $8E5D                       ; weapon get: RUSH JET / RUSH MARINE (WGet_Rush)
+  LDA #$04
+  JSR Wpn_T78
+  JMP $8E69
+bank $3C
+org $8126                       ; 10 unused bytes between MM4's tables and code
+Menu_NamesTramp:
+  LDA #$02                      ; -> Menu_Names (bank $78)
+  JSR Wpn_T78
+  JMP $98D0                     ; code_3C98D0 (E-tank / lives counts)
+  warnpc $8130
+org $96B0                       ; pause menu, after every slot is drawn: was JSR code_3C98D0
+  JSR Menu_NamesTramp
 org $91F6                       ; through Wpn_MarioTramp: the buster's charge sound and
   db Wpn_MarioTramp             ; flash (Wpn_ChargeFx), then MM4's own Pharaoh Shot code
 org $9204
@@ -306,7 +324,19 @@ Wpn_Dispatch78:
   LDX #$00
   RTS
 +
+  CMP #$01
+  BNE +
   JMP MBat_Hit
++
+  CMP #$02
+  BNE +
+  JMP Menu_Names
++
+  CMP #$03
+  BNE +
+  JMP WGet_Weapon
++
+  JMP WGet_Rush
 Wpn_Fire78:
   LDA $A0
   CMP #$09
@@ -1274,6 +1304,132 @@ Dirt_VYL:
   db $80, $80, $00
 Dirt_VYH:
   db $02, $02, $04
+
+; ---------------------------------------------------------------------------
+; Pause menu names (user: "do the menu names"): MM4 draws its boss names from the menu
+; screen's own map; after it has drawn every slot (rendering off, $3C:96B0 -> $3C:8126 ->
+; Wpn_T78 2), the four new bosses' names replace TOAD / DRILL / PHARAOH / SKULL when
+; owned. Letters are the menu font's BG tiles; the font has no Y, so one is uploaded over
+; tile $1B (unused by the menu; tiles $00-$7F are reloaded when the menu closes).
+; ---------------------------------------------------------------------------
+Menu_Names:
+  LDX #$12                      ; Y: $01B0, 16 bytes
+-
+  LDA MenuY_Queue,x
+  STA $0780,x
+  DEX
+  BPL -
+  JSR code_3EC330
+  LDX #$03
+.name:
+  STX $0F
+  LDY MenuName_Slot,x
+  LDA $00B0,y
+  BPL .next                     ; not owned: MM4 has blanked the line
+  LDA #$04                      ; = $3C:9885's address: the slot's bar, one row up
+  STA $0780
+  LDA $2B
+  AND #$20
+  BEQ +
+  ASL $0780
++
+  LDA $9B4E,y
+  ORA $0780
+  STA $0780
+  LDA $9B3F,y
+  SEC
+  SBC #$20
+  STA $0781
+  LDA #$07
+  STA $0782
+  TXA
+  ASL
+  ASL
+  ASL
+  TAX
+  LDY #$00
+-
+  LDA MenuName_Text,x
+  STA $0783,y
+  INX
+  INY
+  CPY #$08
+  BNE -
+  LDA #$FF
+  STA $0783,y
+  JSR code_3EC330
+  LDX $0F
+.next:
+  DEX
+  BPL .name
+  RTS
+MenuName_Slot:
+  db $04, $09, $0B, $0D
+MenuName_Text:                  ; menu font: A $0D B $42 D $34 E $46 G $0B H $0C I $0A
+  db $39, $0A, $44, $46, $47, $1B, $00, $00   ; MISERY    K $7F M $39 N $37 O $70 P $36
+  db $44, $1C, $7F, $37, $0A, $0B, $0C, $45   ; S.KNIGHT  R $47 S $44 T $45 U $43 . $1C
+  db $39, $0D, $47, $0A, $70, $00, $00, $00   ; MARIO     blank $00, Y $1B (uploaded)
+  db $34, $1C, $47, $70, $42, $70, $45, $00   ; D.ROBOT
+MenuY_Queue:
+  db $01, $B0, $0F
+  db $00, $66, $66, $3C, $18, $18, $18, $00   ; Y, plane 0 (the font's colour 1)
+  db $00, $00, $00, $00, $00, $00, $00, $00
+  db $FF
+
+; ---------------------------------------------------------------------------
+; Weapon get (bank $39, after a boss): "YOU GOT" + the weapon's name, then RUSH JET /
+; RUSH MARINE after stages 2 / 1. MM4's name records 2-10 ($39:$93EF-$9470) now hold the
+; boss-intro names and portrait overlays (stage_select.asm), so the records of entries
+; 2/3/4/8/9/10 are here and MM4's typing routine (code_399281) is entered after its table
+; lookup with the pointer in $02/$03. Names (user: "do the weapon get screen").
+; ---------------------------------------------------------------------------
+WGet_Weapon:                    ; $39:8D72: was LDY $22 / LDX $93B1,y / LDA #$9C / STA $B0,x
+  LDY $22                       ; / INY / JSR code_399281
+  LDX $93B1,y
+  LDA #$9C
+  STA $B0,x
+  INY
+  JMP WGet_Print
+WGet_Rush:                      ; $39:8E5D: was LDY #9 / (stage 2: +0, else +1) / JSR ...
+  LDY #$09
+  LDA $22
+  CMP #$02
+  BEQ WGet_Print
+  INY
+WGet_Print:                     ; Y = MM4's text entry
+  LDX #$05
+-
+  TYA
+  CMP WGet_Entry,x
+  BEQ +
+  DEX
+  BPL -
+  JMP code_399281               ; an entry MM4 still has
++
+  STY $04
+  LDA WGet_Lo,x
+  STA $02
+  LDA WGet_Hi,x
+  STA $03
+  JMP $928D                     ; code_399281 after its table lookup
+WGet_Entry:
+  db 2, 3, 4, 8, 9, 10
+WGet_Lo:
+  db WGet_R2, WGet_R3, WGet_R4, WGet_R8, WGet_R9, WGet_R10
+WGet_Hi:
+  db WGet_R2>>8, WGet_R3>>8, WGet_R4>>8, WGet_R8>>8, WGet_R9>>8, WGet_R10>>8
+WGet_R2:                       ; BLACK WIND
+  db $21, $8F, $81, $8B, $80, $82, $8A, $9A, $96, $88, $8D, $83, $FF
+WGet_R3:                       ; SHOVEL DROP
+  db $21, $8F, $92, $87, $8E, $95, $84, $8B, $9A, $83, $91, $8E, $8F, $FF
+WGet_R4:                       ; FIRE FLOWER
+  db $21, $8F, $85, $88, $91, $84, $9A, $85, $8B, $8E, $96, $84, $91, $FF
+WGet_R8:                       ; DOC ROULETTE
+  db $21, $8F, $83, $8E, $82, $9A, $91, $8E, $94, $8B, $84, $93, $93, $84, $FF
+WGet_R9:                       ; RUSH JET
+  db $21, $8F, $91, $94, $92, $87, $9A, $89, $84, $93, $FF
+WGet_R10:                       ; RUSH MARINE
+  db $21, $8F, $91, $94, $92, $87, $9A, $8C, $80, $91, $88, $8D, $84, $FF
 
 Wpn78End:
   warnpc $B000                  ; $B000-$BFFF: Misery's weapon sprites
