@@ -14,14 +14,14 @@ from mesen import Run
 
 
 def enc(t):
-    return [0x9A if c == " " else 0x80 + ord(c) - 65 for c in t]
+    return [0x9A if c == " " else 0x9C if c == "." else 0x80 + ord(c) - 65 for c in t]
 
 
 CASES = {                      # stage name: (weapon slot, weapon name, Rush item or None)
     "toad": (4, "BLACK WIND", "RUSH MARINE"),
     "drill": (9, "SHOVEL DROP", "RUSH JET"),
     "pharaoh": (11, "FIRE FLOWER", None),
-    "skull": (13, "DOC ROULETTE", None),
+    "skull": (13, "D.SPIN", None),
 }
 B = 23                         # the boss's slot
 fails = []

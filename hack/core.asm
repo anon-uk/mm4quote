@@ -25,6 +25,7 @@ define DOC_CH   $6034           ; charging weapon (Doc Robot 13, Mario 11): fram
 define DOC_RNG  $6035           ; Doc Robot's random weapon picker
 define WCH_W    $6036           ; the weapon DOC_CH counts for
 define WCH_PAL  $6037           ; ($6037-$6039) Mega Man's colours before the charge flash
+define PD_LV    $603A           ; pile drive: charge level 0-2 of the current launch
 
 define SAVE_MARK $C5            ; $6000 once initialised ($C4 was Quote's save layout)
 define SAVE_OK   $6010          ; 1 = a saved game exists

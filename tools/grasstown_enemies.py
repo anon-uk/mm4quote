@@ -87,7 +87,10 @@ def build():
                         c=im.getpixel((x0+tx+x,y0+ty+y))
                         if c==(0,0,0):row.append(0);continue
                         # Preserve black outlines as opaque colour 1, then body/white.
-                        row.append(1 if max(c)<100 else 3 if min(c)>140 else 2)
+                        # Red eyes (Mannan, Kulala...) go dark too: in the body colour
+                        # the Mannan had no face and read as facing away (user, 2026-12-18).
+                        red=c[0]>150 and c[1]<90 and c[2]<90
+                        row.append(1 if max(c)<100 or red else 3 if min(c)>140 else 2)
                     px.append(row)
                 if not any(map(any,px)):continue
                 t=chr_tile(px)

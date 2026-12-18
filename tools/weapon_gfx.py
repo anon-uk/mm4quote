@@ -59,6 +59,10 @@ TILES = {
 }
 RINGS, RADIUS, FRAMES = 6, 20, 8    # MM4's Skull Barrier: 4 skulls 27 px out
 ANIM_SHIELD, ANIM_BAT, ANIM_BURST = 0x01, 0x02, 0x03
+# Each bat fired takes a ring off (user, 2026-12-18): shields of 5..1 rings, anims $0C-$10,
+# sprites $40 + 8*(5-n) + frame. Every cycle still turns one ring's spacing (360/n degrees),
+# so fewer rings spin faster: 7.5 degrees a frame with six, 45 with one.
+ANIM_RING = {n: 0x0C + 5 - n for n in range(5, 0, -1)}
 DEFS, OSETS, ANIMT, DATA = 0xB800, 0xBC00, 0xBE00, 0xB000
 
 
@@ -68,15 +72,20 @@ def tile(rows):
     return lo + hi
 
 
+def ring_sid(n, f):
+    return 1 + f if n == RINGS else 0x40 + 8 * (5 - n) + f
+
+
 def sprites():
     """sprite id -> [(tile, attr, dy, dx)] (top-left offsets from the object)."""
     out = {}
-    for f in range(FRAMES):        # the ring turns 60 degrees (one ring's spacing) per cycle
-        pcs = []
-        for k in range(RINGS):
-            a = 2 * math.pi * (k / RINGS + f / (RINGS * FRAMES))
-            pcs.append((0x90, ATTR, round(RADIUS * math.sin(a)) - 4, round(RADIUS * math.cos(a)) - 4))
-        out[1 + f] = pcs
+    for n in range(RINGS, 0, -1):
+        for f in range(FRAMES):    # the ring turns one ring's spacing per cycle
+            pcs = []
+            for k in range(n):
+                a = 2 * math.pi * (k / n + f / (n * FRAMES))
+                pcs.append((0x90, ATTR, round(RADIUS * math.sin(a)) - 4, round(RADIUS * math.cos(a)) - 4))
+            out[ring_sid(n, f)] = pcs
     out[0x10] = [(0x91, ATTR, -4, -4)]
     out[0x11] = [(0x92, ATTR, -4, -4)]
     out[0x12] = [(0x93, ATTR, -4, -4)]
@@ -132,7 +141,8 @@ def doc_sprites(rom):
     return sprites, anims
 
 
-ANIMS = {ANIM_SHIELD: (1, list(range(1, 1 + FRAMES))), ANIM_BAT: (4, [0x10, 0x11]), ANIM_BURST: (6, [0x12, 0x13])}
+ANIMS = {ANIM_SHIELD: (1, list(range(1, 1 + FRAMES))), ANIM_BAT: (4, [0x10, 0x11]), ANIM_BURST: (6, [0x12, 0x13]),
+         **{a: (1, [ring_sid(n, f) for f in range(FRAMES)]) for n, a in ANIM_RING.items()}}
 
 
 def emit():
@@ -156,7 +166,8 @@ def emit():
         put(DEFS, sid, [len(pcs) - 1, os_] + [v for t, p, dy, dx in pcs for v in (t, p)])
     for aid, (dur, frames) in {**ANIMS, **danim}.items():
         put(ANIMT, aid, [len(frames) - 1, dur] + frames)
-    assert DATA + len(data) <= DEFS
+    assert DATA + len(data) <= DEFS, hex(DATA + len(data))
+    print(f"weapon_gfx: sprite data ends ${DATA + len(data):04X} (limit ${DEFS:04X})")
     L += ["", "bank $78", f"org ${DATA:04X}"]
     for i in range(0, len(data), 16):
         L.append("  db " + ", ".join(f"${v:02X}" for v in data[i:i + 16]))
@@ -165,7 +176,8 @@ def emit():
         L += [f"org ${lo + idx:04X}", f"  db ${a & 255:02X}",
               f"org ${hi[lo] + idx:04X}", f"  db ${a >> 8:02X}"]
     L += ["", f"define MS_ANIM_SHIELD ${ANIM_SHIELD:02X}", f"define MS_ANIM_BAT ${ANIM_BAT:02X}",
-          f"define MS_ANIM_BURST ${ANIM_BURST:02X}"]
+          f"define MS_ANIM_BURST ${ANIM_BURST:02X}",
+          f"define MS_ANIM_RING5_PREV ${ANIM_RING[5] - 1:02X}", f"define MS_ANIM_RING1 ${ANIM_RING[1]:02X}"]
     L += [f"define DOC_ANIM_{k.upper()} ${a:02X}" for k, (d, a) in DOC_ANIMS.items()]
     open(OUT, "w").write("\n".join(L) + "\n")
 

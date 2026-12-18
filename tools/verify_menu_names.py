@@ -1,7 +1,8 @@
-"""Pause menu names of the four new bosses (hack/weapons_mm.asm Menu_Names), in Mesen 2:
-MISERY / S.KNIGHT / MARIO / D.ROBOT replace TOAD / DRILL / PHARAOH / SKULL when owned and
-stay blank when not; the menu font's missing Y is uploaded over BG tile $1B and that tile is
-back to the stage's after the menu closes.
+"""Pause menu names of the four new weapons (hack/weapons_mm.asm Menu_Names), in Mesen 2:
+BLACK WIND / SHOVEL DROP / FIRE FLOWER / D.SPIN (the weapon get screen's names; user,
+2026-12-18) replace TOAD / DRILL / PHARAOH / SKULL when owned and stay blank when not; the
+menu font's missing Y, C, F, V, W are uploaded over BG tiles $1B, $54, $55, $64, $65 (the
+last four are Dive's icon: a cut weapon, never owned) and are back after the menu closes.
 Icons (tools/menu_icons.py, hack/gen/menu_icons.asm): the 16 two-tile chunks are in pattern
 memory while the menu is open and the stage's tiles are back after it closes; the grey BG
 icon is on the map; each weapon, when selected, is drawn with its own four sprite tiles and
@@ -15,9 +16,11 @@ from mesen import Run
 
 FONT = {"A": 0x0D, "B": 0x42, "D": 0x34, "E": 0x46, "G": 0x0B, "H": 0x0C, "I": 0x0A, "K": 0x7F,
         "M": 0x39, "N": 0x37, "O": 0x70, "P": 0x36, "R": 0x47, "S": 0x44, "T": 0x45, "U": 0x43,
-        ".": 0x1C, "Y": 0x1B, " ": 0x00}
-NAMES = {4: ("MISERY", 10, 7), 9: ("S.KNIGHT", 12, 7), 11: ("MARIO", 14, 7), 13: ("D.ROBOT", 8, 21)}
+        ".": 0x1C, "Y": 0x1B, " ": 0x00, "L": 0x35, "C": 0x54, "F": 0x55, "V": 0x64, "W": 0x65}
+NAMES = {4: ("BLACK WIND", 10, 7), 9: ("SHOVEL DROP", 12, 7), 11: ("FIRE FLOWER", 14, 7), 13: ("D.SPIN", 8, 21)}
 Y_TILE = [0x00, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x18, 0x00] + [0] * 8
+GLYPHS = {0x540: [0x00, 0x3C, 0x66, 0x60, 0x60, 0x66, 0x3C, 0x00], 0x550: [0x00, 0x7E, 0x60, 0x78, 0x60, 0x60, 0x60, 0x00],
+          0x640: [0x00, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00], 0x650: [0x00, 0xC6, 0xC6, 0xD6, 0xD6, 0xFE, 0x6C, 0x00]}
 fails = []
 
 
@@ -28,7 +31,8 @@ def check(name, ok, detail):
 
 def text(nt, row, col):
     inv = {v: k for k, v in FONT.items()}
-    return "".join(inv.get(b, "?") for b in nt[row * 32 + col:row * 32 + col + 8]).rstrip()
+    w = 11 if col < 16 else 9                        # left names fit 11, right ones 9 (border)
+    return "".join(inv.get(b, "?") for b in nt[row * 32 + col:row * 32 + col + w]).rstrip()
 
 
 for owned, label in (([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "all"), ([4], "misery")):
@@ -36,8 +40,11 @@ for owned, label in (([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "all"), ([4],
     for s in range(1, 14):
         r.write(0xB0 + s, 0x9C if s in owned else 0)
     r.wait(10).chr("before", 0x1B0, 0x1BF)
+    for a in GLYPHS: r.chr(f"before{a:X}", a, a + 15)
     r.hold(6, "start").wait(60).snap(label).chr("nt", 0x400, 0x7BF, "nesNametableRam").chr("y", 0x1B0, 0x1BF)
+    for a in GLYPHS: r.chr(f"g{a:X}", a, a + 15)
     r.hold(6, "start").wait(90).chr("after", 0x1B0, 0x1BF)
+    for a in GLYPHS: r.chr(f"after{a:X}", a, a + 15)
     res = r.go(timeout=300)
     if res.timeout or res.code:
         check(label, False, f"Mesen run ended early ({res.timeout or res.code})"); continue
@@ -49,6 +56,10 @@ for owned, label in (([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "all"), ([4],
         check(f"{label}: slot {slot}", got == want, f"'{got}' (want '{want}')")
     check(f"{label}: Y uploaded", list(res.chr["y"]) == Y_TILE, bytes(res.chr["y"]).hex())
     check(f"{label}: tile $1B restored", res.chr["after"] == res.chr["before"], bytes(res.chr["after"]).hex())
+    bad = [f"${a // 16:02X}" for a, g in GLYPHS.items() if list(res.chr[f"g{a:X}"]) != g + [0] * 8]
+    check(f"{label}: C F V W uploaded", not bad, "tiles $54 $55 $64 $65" if not bad else "wrong: " + " ".join(bad))
+    bad = [f"${a // 16:02X}" for a in GLYPHS if res.chr[f"after{a:X}"] != res.chr[f"before{a:X}"]]
+    check(f"{label}: their tiles restored", not bad, "after closing" if not bad else "not: " + " ".join(bad))
 
 # --- icons ---
 chunks, cur = [], None

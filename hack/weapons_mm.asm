@@ -156,8 +156,8 @@ org $FFB3
 ; shot. Misery's weapon (slot 4) uses the buster's, so everything the buster can hurt it can;
 ; but her shield, like Doc Robot's Skull Barrier (slot 13, kind 5), uses Skull's: MM4's
 ; Skull path ($3A:8119, now "is the table Skull's?") destroys the enemy shots it touches
-; (bit 7 entries; user: "the misery shield also blocks bullets"). Shootable enemies still
-; take the shield's own damage (Wpn_DamageMod).
+; (bit 7 entries; user: "the misery shield also blocks bullets"), but only unshootable
+; ones ($3A:811F below); shootable enemies take the shield's own damage (Wpn_DamageMod).
 Wpn_DmgBank:
   LDY $10
   LDA $11
@@ -233,6 +233,18 @@ org $817D
   JSR Wpn_NoDeflect
   BEQ $81B2
   NOP
+org $811F                       ; MM4 deleted any enemy whose entry in Skull's table has bit 7
+  LDA $0408,x                   ; ($FF: every Grasstown enemy). Now (user, 2026-12-18: "deletes
+  AND #$40                      ; enemies as opposed to deal damage") a shootable enemy takes
+  BNE $8141                     ; a normal, piercing hit (Wpn_DamageMod sets the damage);
+  LDY $0300,x                   ; only unshootable bit-7 objects (enemy shots) are deleted
+  LDA $B700,y
+  BPL $813C                     ; (unshootable, harmful: blocks the shot, as before)
+  NOP
+  NOP
+  NOP
+  JSR Obj_Delete                ; $8131
+  warnpc $8135                  ; (exact fit)
 org $8136                       ; slot 13's shot touching a harmful unshootable object (was
   JSR Wpn_ShotHit               ; JSR Obj_DeleteY): Doc's Skull Barrier blocks it
 org $817A
@@ -476,15 +488,18 @@ Wpn_ChargeEnd:
 ; Misery's Black Wind (slot 4, MM4's Rain Flush): "the same circle shield but smaller
 ; that Misery does; it kills small enemies that touch it (as long as they are not
 ; shielded) and when you fire the shield it fires homing bats that explode on enemy
-; contact."
+; contact." Since 2026-12-18 (user) it damages whatever touches it instead.
 ; * B: the shield (MM4's Skull Barrier object, type $0F, anim $50) circles Mega Man.
-;   It stays when it hits: enemies the buster can hurt die if they have 6 HP or less;
-;   bigger ones and bosses take 1 (their hit flash protects them between hits).
-; * B again: the shield becomes three bats (type $0E) that home on the nearest
-;   enemy for 2.5 s; each does 3 to big enemies/bosses and kills small ones.
+;   It stays when it hits and does 2 a touch (bosses 1; enemy hit flash spaces hits);
+;   enemy shots (unshootable objects) it touches are destroyed.
+; * B again (user, 2026-12-18): one bat (type $0E) a press, launched forward, homing on
+;   the nearest enemy for 2.5 s, 3 damage; each takes a ring off the shield and the rest
+;   spin faster; the 6th press sends the last ring off as the last bat.
 ; * Energy: 2 for a shield (the bats are free).
 ; ===========================================================================
 define MS_BATLIFE 150
+define MS_SHIELD_DMG 2
+define MS_BAT_DMG 3
 MS_Fire:
   LDA $0301                     ; the shield (always slot 1) hidden for a screen transition
   CMP #$0F                      ; (plains.asm Shield_TransStart): back on, onto Mega Man
@@ -528,9 +543,37 @@ MS_Fire:
   JSR Weapon_SpendAmmo
   LDA #$19
   JMP Sound_Play
-.bats:
+.bats:                          ; shield up: one bat a press (user, 2026-12-18: six bats,
+  LDA $0559                     ; each takes a ring off; the rest spin faster)
+  CMP #{MS_ANIM_RING1}
+  BEQ .last                     ; the last ring: the shield itself flies off as the 6th
+  LDY #$02
+  LDA $0302
+  BEQ +
+  INY
+  LDA $0303
+  BNE .rts                      ; both bat slots busy
++
+  JSR MS_Bat
+  LDA $0559
+  CMP #{MS_ANIM_SHIELD}
+  BNE +
+  LDA #{MS_ANIM_RING5_PREV}
++
+  CLC
+  ADC #$01
   LDY #$01
-.bat:
+  JSR code_3FF490               ; one ring fewer (resets the anim's frame counter)
+  JMP .snd
+.last:
+  LDY #$01
+  JSR MS_Bat
+.snd:
+  LDA #$21
+  JMP Sound_Play
+.rts:
+  RTS
+MS_Bat:                         ; Y = slot 1-3: a bat from Mega Man
   LDX #$00
   LDA #{MS_ANIM_BAT}
   JSR code_3FF452
@@ -538,12 +581,6 @@ MS_Fire:
   STA $0300,y
   LDA #$00
   STA $05A0,y                   ; -> MBat_Init
-  INY
-  CPY #$04
-  BNE .bat
-  LDA #$21
-  JMP Sound_Play
-.rts:
   RTS
 
 ; type $0E: a homing bat. X = slot 1-3. Speeds are signed 8.8: $03A8/$03C0 X,
@@ -564,13 +601,19 @@ MBat_Init:
   BNE +
   JMP DocW_Init
 +
-  LDA MBat_VXL-1,x
+  LDA #$00                      ; forward at 2 px/frame (MM4: $0528 bit 6 = facing right)
   STA $03A8,x
-  LDA MBat_VXH-1,x
+  LDA $0528,x
+  AND #$40
+  BEQ +
+  LDA #$04                      ; (+4 - 2 = +2)
++
+  SEC
+  SBC #$02
   STA $03C0,x
   LDA #$00
   STA $03D8,x
-  LDA #$FE                      ; up at 2 px/frame
+  LDA #$FF                      ; and up at 1
   STA $03F0,x
   LDA #{MS_BATLIFE}
   STA $0480,x
@@ -757,10 +800,6 @@ MBat_Target:
 .none:
   SEC
   RTS
-MBat_VXL:
-  db $00, $00, $00
-MBat_VXH:
-  db $FE, $00, $02
 
 ; ===========================================================================
 ; Doc Robot's weapon (slot 13, MM4's Skull Barrier): "fire a random MM4 weapon every
@@ -1168,8 +1207,12 @@ MBat_Burst:
 ; Shovel Knight's Pile Drive (slot 9, MM4's Drill Bomb): "shoots Mega Man forward in
 ; the air a bit and once it stops and he lands it shakes the ground and spreads dirt
 ; which does splash damage."
-; * B on the ground (energy 2): a forward hop, 4 px/frame up, pushed 1.5 px/frame
-;   forward for 28 frames on top of his own walking (A released doesn't cut it).
+; * Hold B to charge (the buster's charge sound and flash, Wpn_ChargeFx), release to
+;   launch, on the ground or in the air (user, 2026-12-18: "the longer it's charged the
+;   higher and further"); energy 2. Levels by frames held (DOC_CH): under 50 / 50-99 /
+;   full: up 4 / 5 / 6 px/frame, pushed forward 1.5 / 2 / 2.5 px/frame for 28 / 36 / 44
+;   frames on top of his own walking (A released doesn't cut it). One launch until he
+;   lands; not while dirt is still flying. Invulnerable from launch to landing.
 ; * Landing: the ground shakes 16 frames and three clods of dirt fly out (left, right,
 ;   and high forward); they hurt with Drill Bomb's damage and vanish on landing.
 ; ===========================================================================
@@ -1178,6 +1221,10 @@ PD_Fire:
   BEQ .idle
   LDA $30
   BEQ .land
+  LDA $3C                       ; invulnerable until he lands (user, 2026-12-18): MM4's
+  BNE +                         ; invincibility timer, kept at 1 (it is decremented before
+  INC $3C                       ; this runs, and at 0 there is no blink; contact damage and
++                               ; spikes check it non-zero)
   LDA {PD_T}
   BEQ .rts
   DEC {PD_T}
@@ -1187,9 +1234,10 @@ PD_Fire:
   PHA
   LDA $03C0
   PHA
-  LDA #$80
+  LDY {PD_LV}
+  LDA PD_PushL,y
   STA $03A8
-  LDA #$01
+  LDA PD_PushH,y
   STA $03C0
   LDA {PD_DIR}
   STA $0420
@@ -1211,12 +1259,32 @@ PD_Fire:
   LDY $A0
   LDA $00B0,y
   AND #$7F
-  BEQ .rts
+  BNE +
+  JMP Wpn_ChargeEnd
++
   LDA $14
   AND #$40
-  BEQ .rts                      ; B newly pressed
-  LDA $30
-  BNE .rts                      ; from the ground only
+  BEQ .held
+  JMP Wpn_ChargeFx              ; B newly pressed: start charging
+.held:
+  LDA {DOC_CH}
+  BEQ .rts
+  LDA $16
+  AND #$40
+  BEQ .release
+  JMP Wpn_ChargeFx
+.release:
+  LDA {DOC_CH}
+  LDY #$00
+  CMP #$32
+  BCC +
+  INY
+  CMP #{DOC_FULL}
+  BCC +
+  INY
++
+  STY {PD_LV}
+  JSR Wpn_ChargeEnd
   LDA $0301                     ; not while dirt is still flying
   ORA $0302
   ORA $0303
@@ -1231,17 +1299,30 @@ PD_Fire:
   STA {PD_DIR}
 +
   LDA #$01
-  STA $30                       ; in the air
+  STA $30                       ; in the air (or still)
   STA $0498                     ; A released doesn't cut the hop
   STA {PD_STATE}
+  LDA $3C                       ; invulnerable from this frame on (see above)
+  BNE +
+  INC $3C
++
+  LDY {PD_LV}
   LDA #$00
   STA $03D8
-  LDA #$04
+  LDA PD_Up,y
   STA $03F0
-  LDA #28
+  LDA PD_Time,y
   STA {PD_T}
   LDA #$21                      ; MM4's buster sound
   JMP Sound_Play
+PD_Up:
+  db 4, 5, 6
+PD_Time:
+  db 28, 36, 44
+PD_PushL:
+  db $80, $00, $80
+PD_PushH:
+  db $01, $02, $02
 
 PD_Impact:
   LDA #16
@@ -1320,12 +1401,12 @@ Dirt_VYH:
 ; ---------------------------------------------------------------------------
 ; Pause menu names (user: "do the menu names"): MM4 draws its boss names from the menu
 ; screen's own map; after it has drawn every slot (rendering off, $3C:96B0 -> $3C:8126 ->
-; Wpn_T78 2), the four new bosses' names replace TOAD / DRILL / PHARAOH / SKULL when
+; Wpn_T78 2), the four new weapons' names replace TOAD / DRILL / PHARAOH / SKULL when
 ; owned. Letters are the menu font's BG tiles; the font has no Y, so one is uploaded over
 ; tile $1B (unused by the menu; tiles $00-$7F are reloaded when the menu closes).
 ; ---------------------------------------------------------------------------
 Menu_Names:
-  LDX #$12                      ; Y: $01B0, 16 bytes
+  LDX #89                       ; MenuY_Queue: Y, C, F, V, W (90 bytes)
 -
   LDA MenuY_Queue,x
   STA $0780,x
@@ -1353,12 +1434,10 @@ Menu_Names:
   SEC
   SBC #$20
   STA $0781
-  LDA #$07
-  STA $0782
-  TXA
-  ASL
-  ASL
-  ASL
+  LDY MenuName_Len,x
+  DEY
+  STY $0782
+  LDA MenuName_Off,x
   TAX
   LDY #$00
 -
@@ -1366,8 +1445,9 @@ Menu_Names:
   STA $0783,y
   INX
   INY
-  CPY #$08
-  BNE -
+  CPY $0782
+  BCC -
+  BEQ -
   LDA #$FF
   STA $0783,y
   JSR code_3EC330
@@ -1418,16 +1498,36 @@ Menu_Icons:
   RTS
 MenuName_Slot:
   db $04, $09, $0B, $0D
-MenuName_Text:                  ; menu font: A $0D B $42 D $34 E $46 G $0B H $0C I $0A
-  db $39, $0A, $44, $46, $47, $1B, $00, $00   ; MISERY    K $7F M $39 N $37 O $70 P $36
-  db $44, $1C, $7F, $37, $0A, $0B, $0C, $45   ; S.KNIGHT  R $47 S $44 T $45 U $43 . $1C
-  db $39, $0D, $47, $0A, $70, $00, $00, $00   ; MARIO     blank $00, Y $1B (uploaded)
-  db $34, $1C, $47, $70, $42, $70, $45, $00   ; D.ROBOT
+MenuName_Len:
+  db 10, 11, 11, 6
+MenuName_Off:
+  db 0, 10, 21, 32
+; The weapons' own names, as on the weapon get screen (user, 2026-12-18; Doc Robot's is
+; D.SPIN). Menu font: A $0D B $42 D $34 E $46 G $0B H $0C I $0A K $7F L $35 M $39 N $37
+; O $70 P $36 R $47 S $44 T $45 U $43 . $1C blank $00; uploaded with the menu (MenuY_Queue):
+; Y $1B, and C $54 F $55 V $64 W $65 over the icon tiles of Dive, a cut weapon never owned
+; (an unowned line, icon included, is blank). Left names fit 11 (cols 7-17), right 9.
+MenuName_Text:
+  db $42, $35, $0D, $54, $7F, $00, $65, $0A, $37, $34               ; BLACK WIND
+  db $44, $0C, $70, $64, $46, $35, $00, $34, $47, $70, $36          ; SHOVEL DROP
+  db $55, $0A, $47, $46, $00, $55, $35, $70, $65, $46, $47          ; FIRE FLOWER
+  db $34, $1C, $44, $36, $0A, $37                                   ; D.SPIN
 MenuY_Queue:
   db $01, $B0, $0F
   db $00, $66, $66, $3C, $18, $18, $18, $00   ; Y, plane 0 (the font's colour 1)
   db $00, $00, $00, $00, $00, $00, $00, $00
+  db $05, $40, $1F
+  db $00, $3C, $66, $60, $60, $66, $3C, $00   ; C
+  db $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $7E, $60, $78, $60, $60, $60, $00   ; F
+  db $00, $00, $00, $00, $00, $00, $00, $00
+  db $06, $40, $1F
+  db $00, $66, $66, $66, $66, $3C, $18, $00   ; V
+  db $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $C6, $C6, $D6, $D6, $FE, $6C, $00   ; W
+  db $00, $00, $00, $00, $00, $00, $00, $00
   db $FF
+MenuY_QueueEnd:                 ; (Menu_Names: LDX #89 = its length - 1)
 
 ; ---------------------------------------------------------------------------
 ; Weapon get (bank $39, after a boss): "YOU GOT" + the weapon's name, then RUSH JET /
@@ -1477,8 +1577,8 @@ WGet_R3:                       ; SHOVEL DROP
   db $21, $8F, $92, $87, $8E, $95, $84, $8B, $9A, $83, $91, $8E, $8F, $FF
 WGet_R4:                       ; FIRE FLOWER
   db $21, $8F, $85, $88, $91, $84, $9A, $85, $8B, $8E, $96, $84, $91, $FF
-WGet_R8:                       ; DOC ROULETTE
-  db $21, $8F, $83, $8E, $82, $9A, $91, $8E, $94, $8B, $84, $93, $93, $84, $FF
+WGet_R8:                       ; D.SPIN (user, 2026-12-18; was DOC ROULETTE)
+  db $21, $8F, $83, $9C, $92, $8F, $88, $8D, $FF
 WGet_R9:                       ; RUSH JET
   db $21, $8F, $91, $94, $92, $87, $9A, $89, $84, $93, $FF
 WGet_R10:                       ; RUSH MARINE
@@ -1487,6 +1587,11 @@ WGet_R10:                       ; RUSH MARINE
   incsrc ../hack/gen/menu_icons.asm
 Wpn78End:
   warnpc $B000                  ; $B000-$BFFF: Misery's weapon sprites
+
+bank $18                        ; the text font (tiles $80-$9B, loaded from $9800): tile $9C,
+org $99C0                       ; blank in MM4, becomes a period for D.SPIN
+  db $00, $00, $00, $00, $00, $00, $C0, $C0
+  db $00, $00, $00, $00, $00, $00, $00, $00
 
 ; ===========================================================================
 ; Damage changes (bank $46, core.asm entry 0). X = enemy, $10 = the shot, $12 = MM4's
@@ -1498,21 +1603,15 @@ Wpn_DamageMod:
   LDA $A0
   CMP #$04
   BNE .mario
-  CPX $0146                     ; Misery's shield / bats: small enemies die
-  BEQ .big
-  LDA $0450,x
-  CMP #$07
-  BCS .big
-  LDA #{QBOSS_MAX}
-  STA $12
-  BNE .guard
-.big:
-  LDY $10
-  LDA $0300,y
-  LDY #$01                      ; the shield
+  LDY $10                       ; Misery's shield 2, a bat 3, to everything they touch
+  LDA $0300,y                   ; (user, 2026-12-18: damage, no more instant kills)
+  LDY #{MS_BAT_DMG}
   CMP #$0E
+  BEQ +
+  LDY #{MS_SHIELD_DMG}
+  CPX $0146                     ; bosses: 1 from the shield, as before
   BNE +
-  LDY #$03                      ; a bat
+  LDY #$01
 +
   STY $12
   BNE .guard
