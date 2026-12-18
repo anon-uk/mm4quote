@@ -493,13 +493,23 @@ Wpn_ChargeEnd:
 ;   It stays when it hits and does 2 a touch (bosses 1; enemy hit flash spaces hits);
 ;   enemy shots (unshootable objects) it touches are destroyed.
 ; * B again (user, 2026-12-18): one bat (type $0E) a press, launched forward, homing on
-;   the nearest enemy for 2.5 s, 3 damage; each takes a ring off the shield and the rest
+;   the nearest enemy for 1.5 s, 3 damage; each takes a ring off the shield and the rest
 ;   spin faster; the 6th press sends the last ring off as the last bat.
+; * Fetch (user, 2026-12-18): a bat launched with a pickup (health, weapon energy, 1-up,
+;   E-tank) within MS_FETCH px of Mega Man flies to it and carries it back; a bat that
+;   misses or finds nothing turns back too. Back at Mega Man the shield gets a ring (a bat
+;   back while the shield is itself out as the 6th is owed: MS_PEND). Hitting an enemy
+;   spends the bat (and drops what it carried).
 ; * Energy: 2 for a shield (the bats are free).
 ; ===========================================================================
 define MS_BATLIFE 150
 define MS_SHIELD_DMG 2
 define MS_BAT_DMG 3
+define MS_PEND $603B             ; rings owed to a shield that is itself out as the 6th bat
+define MS_OUT 90                 ; frames a bat flies out before coming back (missed / no target)
+define MS_SEEK 150               ; frames a bat may take to reach a pickup
+define MS_BACK 240               ; frames a bat may take to come back (then it's lost)
+define MS_FETCH 112              ; a pickup this close to Mega Man (px, either side) is fetched
 MS_Fire:
   LDA $0301                     ; the shield (always slot 1) hidden for a screen transition
   CMP #$0F                      ; (plains.asm Shield_TransStart): back on, onto Mega Man
@@ -540,6 +550,8 @@ MS_Fire:
   STA $0301
   LDA #$06
   STA $0409                     ; hit shape: the barrier's
+  LDA #$00
+  STA {MS_PEND}
   JSR Weapon_SpendAmmo
   LDA #$19
   JMP Sound_Play
@@ -615,28 +627,449 @@ MBat_Init:
   STA $03D8,x
   LDA #$FF                      ; and up at 1
   STA $03F0,x
-  LDA #{MS_BATLIFE}
-  STA $0480,x
   LDA #$04
   STA $0408,x                   ; hit shape: small
   LDA #MBat_AI
   STA $0588,x
   LDA #MBat_AI>>8
   STA $05A0,x
+  LDA #$00                      ; mode 0: out, homing on enemies
+  STA $0498,x
+  LDA #{MS_OUT}
+  STA $0480,x
+  JSR MBat_Item                 ; a pickup near Mega Man: fetch it (user, 2026-12-18)
+  BCS MBat_AI
+  TYA
+  STA $04B0,x
+  LDA #$01
+  STA $0498,x
+  LDA #{MS_SEEK}
+  STA $0480,x
+; Modes ($0498): 0 out (homing on enemies), 1 to a pickup ($04B0 = its slot), 2 carrying
+; it back, 3 coming back empty. Back at Mega Man, the pickup is put on him (its own code
+; collects it) and the shield gets a ring back. A bat that hits an enemy is spent.
 MBat_AI:
+  LDA $0498,x
+  BNE .notout
   DEC $0480,x
   BNE +
-  JMP Obj_Delete
+  JMP MBat_Return               ; missed, or nothing to hit
 +
   JSR MBat_Steer
-  JMP MBat_Move
+  JSR MBat_Move
+  LDA $0300,x
+  CMP #$0E
+  BNE .rts0
+  LDA $0330,x                   ; at the screen's edge: turn back (MM4 removes objects
+  SEC                           ; that leave the screen)
+  SBC $FC
+  CMP #$14
+  BCC .turn
+  CMP #$EC
+  BCS .turn
+  LDA $0378,x
+  CMP #$14
+  BCC .turn
+  CMP #$DC
+  BCC .rts0
+.turn:
+  JMP MBat_Return
+.rts0:
+  RTS
+.notout:
+  CMP #$01
+  BNE .back
+  JSR MBat_ItemOk               ; Y = the pickup, still there
+  BCS .ret
+  DEC $0480,x
+  BNE +
+.ret:
+  JMP MBat_Return
++
+  JSR MBat_Seek
+  JSR MBat_Move
+  LDA $0300,x
+  CMP #$0E
+  BNE +                         ; gone off screen
+  LDY $04B0,x                   ; reached: carry it
+  LDA #$0A
+  JSR MBat_Near
+  BCS +
+  LDA $0588,y                   ; its own code parked on an RTS ($3B:BBC2) while carried:
+  STA $04C8,x                   ; not moved, not collected until handed over
+  LDA $05A0,y
+  STA $04E0,x
+  LDA #$C2
+  STA $0588,y
+  LDA #$BB
+  STA $05A0,y
+  LDA #$02
+  STA $0498,x
+  LDA #{MS_BACK}
+  STA $0480,x
++
+  RTS
+.back:
+  DEC $0480,x
+  BNE +
+  JMP MBat_Del                  ; lost on the way back
++
+  LDY #$00
+  JSR MBat_Seek
+  JSR MBat_Move
+  LDA $0300,x
+  CMP #$0E
+  BNE .rts                      ; gone off screen
+  LDA $0498,x
+  CMP #$02
+  BNE .home
+  JSR MBat_ItemOk
+  BCS .lost
+  LDA $0330,x                   ; the pickup hangs under the bat
+  STA $0330,y
+  LDA $0348,x
+  STA $0348,y
+  LDA $0378,x
+  CLC
+  ADC #$06
+  STA $0378,y
+  JMP .home
+.lost:
+  LDA #$03
+  STA $0498,x
+.home:
+  LDY #$00
+  LDA #$0C
+  JSR MBat_Near
+  BCS .rts
+  LDA $0498,x                   ; back at Mega Man
+  CMP #$02
+  BNE +
+  JSR MBat_ItemOk
+  BCS +
+  LDA $0330                     ; hand it over
+  STA $0330,y
+  LDA $0348
+  STA $0348,y
+  LDA $0378
+  STA $0378,y
+  JSR MBat_Drop
++
+  JSR MS_Ring
+  BCS .rts                      ; this bat became the shield
+  JMP MBat_Del
+.rts:
+  RTS
+MBat_Return:
+  LDA #$03
+  STA $0498,x
+  LDA #{MS_BACK}
+  STA $0480,x
+  RTS
+
+; Y = target: straight at it, speed d/16 px a frame each way, +-2.5 at most (no overshoot)
+MBat_Seek:
+  LDA $0330,y
+  SEC
+  SBC $0330,x
+  STA $00
+  LDA $0348,y
+  SBC $0348,x
+  STA $01
+  JSR MBat_Prop
+  STA $03C0,x
+  LDA $02
+  STA $03A8,x
+  LDA $0378,y
+  SEC
+  SBC $0378,x
+  STA $00
+  LDA #$00
+  SBC #$00
+  STA $01
+  JSR MBat_Prop
+  STA $03F0,x
+  LDA $02
+  STA $03D8,x
+  RTS
+MBat_Prop:                      ; $00/$01 = signed d: A:$02 = d * 16, within +-$0280
+  LDA $01
+  BMI .neg
+  BNE .maxp
+  LDA $00
+  CMP #40
+  BCS .maxp
+  BCC .mul
+.neg:
+  CMP #$FF
+  BNE .maxn
+  LDA $00
+  CMP #$D9
+  BCC .maxn
+.mul:
+  ASL $00
+  ROL $01
+  ASL $00
+  ROL $01
+  ASL $00
+  ROL $01
+  ASL $00
+  ROL $01
+  LDA $00
+  STA $02
+  LDA $01
+  RTS
+.maxp:
+  LDA #$80
+  STA $02
+  LDA #$02
+  RTS
+.maxn:
+  LDA #$80
+  STA $02
+  LDA #$FD
+  RTS
+
+; A = range, Y = slot: C clear if the bat X is within A px of it both ways (same screen)
+MBat_Near:
+  STA $00
+  LDA $0330,y
+  SEC
+  SBC $0330,x
+  STA $01
+  LDA $0348,y
+  SBC $0348,x
+  BEQ .px
+  CMP #$FF
+  BNE .far
+  LDA $01
+  EOR #$FF
+  ADC #$00
+  STA $01
+  JMP .x
+.px:
+  LDA $01
+.x:
+  CMP $00
+  BCS .far
+  LDA $0378,y
+  SEC
+  SBC $0378,x
+  BCS +
+  EOR #$FF
+  ADC #$01
++
+  CMP $00
+  RTS
+.far:
+  SEC
+  RTS
+
+; Y = this bat's pickup: C set if it is gone (collected, timed out or replaced)
+MBat_ItemOk:
+  LDY $04B0,x
+  LDA $0300,y
+  BEQ .no
+  JMP MBat_IsItem
+.no:
+  SEC
+  RTS
+; Y = a slot: C clear if it holds a pickup (MM4's item code, $3B:BBC3/$BC44/$BC4A/$BC7A,
+; anims $1A-$1F: health, weapon energy, 1-up, E-tank)
+MBat_IsItem:
+  LDA $0528,y
+  BPL .no
+  LDA $0558,y
+  CMP #$1A
+  BCC .no
+  CMP #$20
+  BCS .no
+  LDA $05A0,y
+  CMP #$BB
+  BEQ .ok
+  CMP #$BC
+  BNE .no
+.ok:
+  CLC
+  RTS
+.no:
+  SEC
+  RTS
+
+; Y = the pickup nearest Mega Man within MS_FETCH px that no other bat is after; C set if none
+MBat_Item:
+  LDA #{MS_FETCH}
+  STA $02                       ; best distance
+  LDA #$00
+  STA $03
+  LDY #$17
+.scan:
+  LDA $0300,y
+  BEQ .next
+  JSR MBat_IsItem
+  BCS .next
+  STX $04
+  LDX #$01                      ; taken by another bat?
+-
+  CPX $04
+  BEQ +
+  LDA $0300,x
+  CMP #$0E
+  BNE +
+  LDA $0498,x
+  BEQ +
+  CMP #$03
+  BEQ +
+  TYA
+  CMP $04B0,x
+  BEQ .taken
++
+  INX
+  CPX #$04
+  BNE -
+  LDX $04
+  LDA $0330,y                   ; |dx| to Mega Man
+  SEC
+  SBC $0330
+  STA $00
+  LDA $0348,y
+  SBC $0348
+  BEQ .pos
+  CMP #$FF
+  BNE .next
+  LDA $00
+  EOR #$FF
+  ADC #$00
+  JMP .cmp
+.taken:
+  LDX $04
+  JMP .next
+.pos:
+  LDA $00
+.cmp:
+  CMP $02
+  BCS .next
+  STA $02
+  STY $03
+.next:
+  DEY
+  CPY #$07
+  BNE .scan
+  LDY $03
+  BEQ +
+  CLC
+  RTS
++
+  SEC
+  RTS
+
+; A bat X is back: the shield gets a ring. C set: the bat's slot is now the shield.
+MS_Ring:
+  CPX #$01
+  BEQ .self
+  LDA $0301
+  CMP #$0F
+  BEQ .add
+  CMP #$0E
+  BNE .new
+  LDA {MS_PEND}                 ; the shield is out as the 6th bat: owed when it's back
+  CMP #$05
+  BCS +
+  INC {MS_PEND}
++
+  CLC
+  RTS
+.add:
+  LDA $0559
+  CMP #{MS_ANIM_SHIELD}
+  BEQ .done                     ; already six
+  SEC
+  SBC #$01                      ; one ring more
+  CMP #{MS_ANIM_RING5_PREV}
+  BNE +
+  LDA #{MS_ANIM_SHIELD}         ; (5 rings + 1 = the full shield)
++
+  LDY #$01
+  JSR code_3FF490
+.done:
+  CLC
+  RTS
+.new:
+  LDA #$00
+  STA {MS_PEND}
+.self:
+  JSR MS_Shield
+  CPX #$01
+  BEQ +
+  CLC
+  RTS
++
+  SEC
+  RTS
+; the shield in slot 1 with 1 + MS_PEND rings (MS_PEND cleared). Keeps X.
+MS_Shield:
+  STX $05
+  LDA $10
+  PHA
+  LDA {MS_PEND}
+  LDY #$00
+  STY {MS_PEND}
+  CMP #$05
+  BCC +
+  LDA #{MS_ANIM_SHIELD}         ; six
+  BNE .anim
++
+  STA $00
+  LDA #{MS_ANIM_RING1}
+  SEC
+  SBC $00
+.anim:
+  LDX #$00
+  LDY #$01
+  JSR code_3FF452
+  LDA #$0F
+  STA $0301
+  LDA #$06
+  STA $0409
+  PLA
+  STA $10
+  LDX $05
+  LDA #$21
+  JMP Sound_Play
+; bat X carrying a pickup lets go of it: the pickup's own code back
+MBat_Drop:
+  LDA $0498,x
+  CMP #$02
+  BNE +
+  JSR MBat_ItemOk
+  BCS +
+  LDA $04C8,x
+  STA $0588,y
+  LDA $04E0,x
+  STA $05A0,y
+  LDA #$03
+  STA $0498,x
++
+  RTS
+; a bat X ends: if it was the shield's own (slot 1), rings owed come back as the shield
+MBat_Del:
+  JSR MBat_Drop
+  JSR Obj_Delete
+  CPX #$01
+  BNE +
+  LDA {MS_PEND}
+  BEQ +
+  DEC {MS_PEND}
+  JSR MS_Shield
++
+  RTS
 
 ; X = a homing object (bat, Doc's Dive Missile): speeds toward the nearest enemy, +-2.5 max
 MBat_Steer:
   JSR MBat_Target                ; Y = nearest enemy, or none (C set)
-  BCC +
+  BCC MBat_SteerY
   RTS
-+
+MBat_SteerY:                    ; toward object Y
   ; steer: X speed toward the target
   LDA $0330,y
   SEC
@@ -725,10 +1158,15 @@ MBat_Move:
   CMP #$08                      ; off the top or bottom: gone
   BCC .gone
   CMP #$F0
-  BCC +
+  BCC .face
 .gone:
+  LDA $A0
+  CMP #$04
+  BEQ +
   JMP Obj_Delete
 +
+  JMP MBat_Del
+.face:
   LDA $0528,x                   ; face the way it flies
   AND #$BF
   LDY $03C0,x
@@ -1171,7 +1609,27 @@ MBat_Hit:
   LDA $0300,y
   CMP #$0F
   BEQ +
+  TYA                           ; a bat carrying a pickup lets go of it
+  PHA
+  TXA
+  PHA
+  TYA
+  TAX
+  JSR MBat_Drop
+  PLA
+  TAX
+  PLA
+  TAY
+  PHA
   JSR code_3FFCCF
+  PLA
+  CMP #$01                      ; the shield's own bat (the 6th) spent: rings owed by
+  BNE .burst                    ; bats that came back meanwhile form the shield again
+  LDA {MS_PEND}
+  BEQ .burst
+  DEC {MS_PEND}
+  JSR MS_Shield
+.burst:
   LDA #{MS_ANIM_BURST}
   JMP MBat_BurstAt
 +
@@ -1406,13 +1864,25 @@ Dirt_VYH:
 ; tile $1B (unused by the menu; tiles $00-$7F are reloaded when the menu closes).
 ; ---------------------------------------------------------------------------
 Menu_Names:
-  LDX #89                       ; MenuY_Queue: Y, C, F, V, W (90 bytes)
--
-  LDA MenuY_Queue,x
+  LDY #0                        ; MenuY_Queue: Y, C, F, V, W, one glyph a flush: the
+.glyph:                         ; PPU queue must stay below $07A0, where MM4 keeps the
+  LDX #0                        ; stage palette while the menu is open (a 90-byte queue
+-                               ; overwrote it: corrupt colours after closing the menu)
+  LDA MenuY_Queue,y
   STA $0780,x
-  DEX
-  BPL -
+  INY
+  INX
+  CPX #19
+  BNE -
+  LDA #$FF
+  STA $0780,x
+  TYA
+  PHA
   JSR code_3EC330
+  PLA
+  TAY
+  CPY #95
+  BNE .glyph
   JSR Menu_Icons
   LDX #$03
 .name:
@@ -1512,22 +1982,23 @@ MenuName_Text:
   db $44, $0C, $70, $64, $46, $35, $00, $34, $47, $70, $36          ; SHOVEL DROP
   db $55, $0A, $47, $46, $00, $55, $35, $70, $65, $46, $47          ; FIRE FLOWER
   db $34, $1C, $44, $36, $0A, $37                                   ; D.SPIN
-MenuY_Queue:
+MenuY_Queue:                    ; 5 records of 19 bytes: PPU address, count, 16 bytes
   db $01, $B0, $0F
   db $00, $66, $66, $3C, $18, $18, $18, $00   ; Y, plane 0 (the font's colour 1)
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $05, $40, $1F
+  db $05, $40, $0F
   db $00, $3C, $66, $60, $60, $66, $3C, $00   ; C
   db $00, $00, $00, $00, $00, $00, $00, $00
+  db $05, $50, $0F
   db $00, $7E, $60, $78, $60, $60, $60, $00   ; F
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $06, $40, $1F
+  db $06, $40, $0F
   db $00, $66, $66, $66, $66, $3C, $18, $00   ; V
   db $00, $00, $00, $00, $00, $00, $00, $00
+  db $06, $50, $0F
   db $00, $C6, $C6, $D6, $D6, $FE, $6C, $00   ; W
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $FF
-MenuY_QueueEnd:                 ; (Menu_Names: LDX #89 = its length - 1)
+MenuY_QueueEnd:                 ; (Menu_Names: CPY #95 = its length)
 
 ; ---------------------------------------------------------------------------
 ; Weapon get (bank $39, after a boss): "YOU GOT" + the weapon's name, then RUSH JET /

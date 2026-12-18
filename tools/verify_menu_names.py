@@ -108,5 +108,17 @@ else:
         hit = [k for k, o in enumerate(oams)
                if want <= {o[j + 1] for j in range(0, 256, 4) if o[j + 1] in want and o[j + 2] & 3 == pal and o[j] < 0xEF}]
         check(f"icons: slot {sl} selected sprite", bool(hit), f"tiles {sorted(want)} pal {pal} in OAM after moves {hit}")
+
+# The menu's PPU uploads must leave MM4's saved stage palette alone (user, 2026-12-18:
+# "opening the pause screen ... causes color corruption", "same in all other stages":
+# a 90-byte $0780 queue ran over $07A0, where the stage palette waits during the menu).
+for stage in ("toad", "drill", "pharaoh", "skull", "bright"):
+    r = Run().start_stage(stage).wait(40)
+    r.read("pal0", *range(0x600, 0x620)).hold(6, "start").wait(80).hold(6, "start").wait(120)
+    r.read("pal1", *range(0x600, 0x620)).snap(stage)
+    res = r.go(timeout=300)
+    a, b = res.reads.get("pal0"), res.reads.get("pal1")
+    check(f"palette restored after the menu: {stage}", not res.timeout and not res.code and a and a == b,
+          f"{a} -> {b}" if a != b else "32 bytes equal")
 print("screenshots: build/shots/verify_menu_names_{all,misery}.png, verify_menu_icons.png")
 sys.exit(1 if fails else 0)
