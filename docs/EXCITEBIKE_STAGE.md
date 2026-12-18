@@ -20,7 +20,7 @@ source before implementing.
 - Crash: the rider tumbles off, runs back to the bike and remounts.
 - Look: crowd stands and billboards behind a brown track, side view, scrolling right.
 
-## Recommended shape: on foot, with one riding section
+## Stage shape: on foot, with one riding section (chosen by the user)
 Mega Man stays on foot for most of the stage, as in the other guest stages, and
 Excitebike's hazards become stage pieces. One middle section puts him on the bike.
 
@@ -93,8 +93,8 @@ Plains. Boss music: same approach as the other guest bosses.
 - Everything must stay playable start to finish and be checked in Mesen.
 
 ## Decisions needed from the user
-1. Stage shape: on foot with a riding section (recommended), all on foot, or all
-   riding.
+1. ~~Stage shape~~ **Decided (user, 2026-12-18): on foot plus riding** (paddock,
+   grandstand climb, the race on the bike, boss corridor).
 2. Slot: Dive Man's stage (recommended).
 3. Boss damage window: only during overheat, or double damage then.
 4. Weapon: Turbo Bike (recommended) or a turbo dash.
