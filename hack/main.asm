@@ -35,6 +35,7 @@ incsrc ../hack/gen/plains_runtime_art.asm
 
 incsrc ../hack/plains_water.asm
 incsrc ../hack/plains_split.asm    ; Plains sky/ground pattern split (32 KB CHR-RAM)
+incsrc ../hack/grasstown_fx.asm    ; Grasstown background rain and moving water
 
 incsrc ../hack/docrobot.asm
 incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOSSES.md)

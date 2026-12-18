@@ -13,8 +13,8 @@ from misery2chr import chr_tile
 from plains2chr import NES
 
 IDS = {'critter':0x89,'bat':0x8D,'frog':0x8F,'mannan':0x8A,'jelly':0x8B,'hanging':0x8C,'kulala':0x8E}
-REGULAR_ROOMS={0,1,2,10}
-KULALA_ROOM=3
+REGULAR_ROOMS={0,1,2,3,10}
+KULALA_ROOMS={6,9}               # MM4's Escaroo mid-boss rooms (screens 18 and 21)
 def screen_room(sc):
     # Main-route native room mapping. Side rooms4/5 share layouts/links, so
     # summing low-nibble room lengths incorrectly shifts all later rooms.
@@ -29,37 +29,48 @@ def screen_room(sc):
 PALS = {2: (0x0F,0x11,0x30), 3: (0x0F,0x1B,0x30)}
 
 def placements():
+    """MM4's own Toad Man spawn spots and roles (user, 2026-12-18: "work on the Grasstown
+    enemies"), each robot replaced by the Cave Story Grasstown actor that plays its part:
+    flier generator $05 -> bat across the walkway, parachute $14 -> jelly / flying critter
+    (alternating) on the ground below it, ground robot $11 -> critter (Mannan at two),
+    ceiling robot $47 -> hanging bat under the ceiling, canal fish $4D -> jelly in the
+    water, mid-boss Escaroo ($1E/$1F/$20/$86) -> Kulala, the shaft's ground robot -> frog.
+    Health ($5B) and the boss trigger ($79) stay native (grasstown_reskin.py)."""
     from grasstown_reskin import vanilla, bank, vanilla_grid
     b=bank(vanilla(),0x21); out=[]
-    safe={0,8,9,16,17,19,26,27,28}  # checkpoint 1 lands at screen 19, x128
-    for sc in range(28):
-        if sc in safe: continue
-        _,c=vanilla_grid(b,sc)
-        wide=[]
-        for y in range(4,14):
-            for x in range(3,13):
-                if all(c[y,x+d]==1 and c[y-1,x+d] in (0,8,10,12) and
-                       c[y-2,x+d] in (0,8,10,12) for d in (-1,0,1)):
-                    wide.append((y,x))
-        if wide:
-            y,x=min(wide,key=lambda q:abs(q[1]-10)+abs(q[0]-10)*0.2)
-            frog=sc in (18,21)
-            out.append((sc,x*16+8,y*16-(16 if frog else 8),IDS['frog' if frog else 'critter']))
-        if sc in (2,5,10,12,14,19,22,24):
-            lanes=[(y,x) for y in range(4,10) for x in range(5,13)
-                   if all(c[y+dy,x+dx] in (0,8,10,12) for dy in (-1,0,1) for dx in (-1,0,1))]
-            if lanes:
-                y,x=min(lanes,key=lambda q:abs(q[1]-10)+abs(q[0]-6))
-                out.append((sc,x*16+8,y*16+8,IDS['bat']))
-    # Mannans occupy broad ground; jellyfish/hanging bats use open flight lanes.
-    out=[e for e in out if screen_room(e[0])!=KULALA_ROOM]
-    for i,e in enumerate(out):
-        sc,x,y,t=e
-        if sc in (3,11,25) and t==IDS['critter']:out[i]=(sc,x,y-8,IDS['mannan'])
-        if sc in (5,12) and t==IDS['bat']:out[i]=(sc,x,y,IDS['jelly'])
-        if sc in (2,14) and t==IDS['bat']:out[i]=(sc,x,y,IDS['hanging'])
-    # Native room3 is a one-screen vertical chamber, safely before checkpoint1.
-    out.append((15,152,80,IDS['kulala']))
+    rows=[tuple(b[a-0xA000+i] for a in (0xB100,0xB180,0xB200,0xB280)) for i in range(128)]
+    rows=[e for e in rows[:next(i for i,e in enumerate(rows) if e[0]==255)]]
+    def ground(sc,px,py):    # top row of the first solid cell at or below py
+        c=vanilla_grid(b,sc)[1];x=min(px//16,15)
+        for y in range(max(py//16,1),16):
+            if c[y,x]==1 and c[y-1,x]!=1:return y*16
+        return None
+    def ceiling(sc,px,py):   # bottom of the solid cells above py
+        c=vanilla_grid(b,sc)[1];x=min(px//16,15)
+        for y in range(min(py//16+1,15),0,-1):
+            if c[y-1,x]==1 and c[y,x]!=1:return y*16
+        return py
+    dropped={};mannan={(11,192),(13,112)}
+    for sc,x,y,t in rows:
+        if t==0x05:                       # flier generator at the screen's left edge
+            out.append((sc,200,48,IDS['bat']))
+        elif t==0x14:
+            k=dropped[sc]=dropped.get(sc,-1)+1
+            if (sc+k)%2:out.append((sc,x,48,IDS['jelly']))
+            else:
+                g=ground(sc,x,16)
+                out.append((sc,max(x,24),g-8,IDS['critter']))
+        elif t==0x11:
+            g=ground(sc,x,y-8)
+            if sc==20:out.append((sc,x,g-16,IDS['frog']))
+            elif (sc,x) in mannan:out.append((sc,x,g-16,IDS['mannan']))
+            else:out.append((sc,max(x,24),g-8,IDS['critter']))
+        elif t==0x47:
+            out.append((sc,x,ceiling(sc,x,y)+8,IDS['hanging']))
+        elif t==0x4D:
+            out.append((sc,x,y-16,IDS['jelly']))
+        elif t==0x86:                     # Escaroo's shell: Kulala floats above its spot
+            out.append((sc,x-40,96,IDS['kulala']))
     return out
 
 def build():

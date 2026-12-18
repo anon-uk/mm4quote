@@ -207,6 +207,10 @@ Plains_InitialGfx:
   LDX $22
   JSR $DA05
   LDA $22
+  CMP #1
+  BNE +
+  JMP Grass_LoadRain            ; Grasstown's rain copies (grasstown_fx.asm)
++
   CMP #2
   BNE .rts
   JMP Plains_LoadRoomCHR

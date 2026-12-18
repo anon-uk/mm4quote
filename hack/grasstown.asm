@@ -70,49 +70,8 @@ org $E074                       ; sprite bank by type
 bank $5C
 org $8800                       ; Quote_BankY dispatch, $8000 mapping
   JMP Weed_Rain
-Weed_Rain:
-  LDA $0130                     ; native HUD enabled only in gameplay
-  BPL .done
-  LDA $22
-  CMP #$01
-  BNE .done
-  LDA $F9
-  CMP #$08
-  BCS .done
-  LDY #$00
-.loop:
-  CPX #$00
-  BEQ .done
-  LDA {QFR}
-  ASL
-  ASL
-  CLC
-  ADC Weed_RainY,y
-  AND #$7F
-  CLC
-  ADC #$40                      ; y 64..191: leave HUD rows alone
-  STA $0200,x
-  LDA #$FF
-  STA $0201,x
-  LDA #$02                      ; stage palette 2, front of background
-  STA $0202,x
-  LDA Weed_RainX,y
-  SEC
-  SBC {QFR}
-  STA $0203,x
-  INX
-  INX
-  INX
-  INX
-  INY
-  CPY #12
-  BNE .loop
-.done:
+Weed_Rain:                      ; the rain is now in the background (grasstown_fx.asm)
   RTS
-Weed_RainX:
-  db 12,44,76,108,140,172,204,236,28,92,156,220
-Weed_RainY:
-  db 0,19,38,57,76,95,114,5,45,81,109,27
   warnpc $9000
 
 org $A000                       ; object AI, $A000 mapping

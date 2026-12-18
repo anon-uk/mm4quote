@@ -46,11 +46,49 @@ COLMAP = {
     (12, 45, 29): 0x0A, (21, 82, 33): 0x1A, (45, 115, 62): 0x1A, (90, 148, 45): 0x2A,  # greens
     (32, 57, 42): 0x0C, (57, 85, 73): 0x00, (82, 113, 103): 0x00,                 # stone
     (107, 141, 134): 0x10, (132, 169, 165): 0x10, (193, 214, 226): 0x31,
-    (49, 99, 173): 0x11, (0, 37, 152): 0x01,                                      # water
+    (49, 99, 173): 0x21, (0, 37, 152): 0x01,                                      # water
 }
 # background palettes (colour 0 = $0F): grass on the background, earth, stone,
 # background + water
-PALS = [(0x0C, 0x1A, 0x2A), (0x0A, 0x1A, 0x2A), (0x0C, 0x00, 0x10), (0x0C, 0x01, 0x11)]
+PALS = [(0x0C, 0x1A, 0x2A), (0x0A, 0x1A, 0x2A), (0x0C, 0x00, 0x10), (0x0C, 0x01, 0x21)]
+# Moving water (user, 2026-12-18: "moving water is not visible"). MM4's stage-1 current code
+# ($3C:9314) reads the cell under Mega Man: $80 pushes right, $A0 left, $C0 is a waterfall
+# that pushes down. Vanilla drew them as animated water; here they are drawn with Grasstown's
+# water colours (palette 3) as three 16x16 textures with an 8-pixel period, animated in four
+# 2-pixel steps (hack/grasstown_fx.asm): fall (tiles L, R), flow right (top, bottom), flow
+# left (top, bottom). They take the last six pattern IDs, outside the rain-swapped first 128.
+WATER_KINDS = {0xC: "fall", 0x8: "right", 0xA: "left"}
+WATER_IDS = 250                         # $FA-$FF: fall L/R, right T/B, left T/B
+RAIN_BANK = 0x7A                        # four 2 KB copies of patterns 0-127 with rain
+def water_idx(kind, k):
+    """16x16 palette-3 indices (1 = $0C, 2 = $01, 3 = $21) of a water texture, step k"""
+    o = np.zeros((16, 16), np.uint8)
+    for y in range(16):
+        for x in range(16):
+            v = 2
+            if kind == "fall":
+                yy = (y - 2 * k) % 8
+                for cx, off, n, c in ((2, 0, 3, 3), (5, 4, 2, 3), (9, 2, 3, 3), (12, 6, 2, 3),
+                                      (7, 1, 2, 1), (14, 5, 3, 1), (0, 3, 2, 1)):
+                    if x == cx and (yy - off) % 8 < n: v = c
+            else:
+                xx = (x - 2 * k) % 8 if kind == "right" else (x + 2 * k) % 8
+                offs = (0, 3, 6) if kind == "right" else (5, 1, 4)
+                if y == 0: v = 1 if (xx + offs[0]) % 8 in (6, 7) else 3
+                elif y == 1: v = 2
+                else:
+                    for row, off, n, c in ((4, offs[1], 3, 3), (8, offs[2], 2, 3), (12, offs[0], 3, 3),
+                                           (6, offs[2], 2, 1), (10, offs[0], 3, 1), (14, offs[1], 2, 1)):
+                        if y == row and (xx - off) % 8 < n: v = c
+            o[y, x] = v
+    return o
+def water_rgb(kind, k):
+    C = [P.NES[BACK]] + [P.NES[c] for c in PALS[3]]
+    return np.array([[C[v] for v in row] for row in water_idx(kind, k)], np.int32)
+def water_tiles(k):
+    """the six animated 8x8 patterns (bytes of indices) at step k, in ID order"""
+    f, r, l = water_idx("fall", k), water_idx("right", k), water_idx("left", k)
+    return [f[:8, :8], f[:8, 8:], r[:8, :8], r[8:, :8], l[:8, :8], l[8:, :8]]
 
 def vanilla():
     return open(VANILLA, "rb").read()[16:]
@@ -197,13 +235,15 @@ def compose():
                     q = spike
                 elif ct == 0x6:
                     q = prt[WATER_TILE]
+                elif ct in WATER_KINDS:
+                    q = water_rgb(WATER_KINDS[ct], 0)
                 else:
                     earth_nb = lambda y, x: mat.get((cl(y), cl(x))) == "earth" or col[cl(y), cl(x)] in (0x3, 0x5)
                     s8 = sig(lambda y, x: solid(y, x) and earth_nb(y, x), Y, X)
                     t = pick(air, s8, X & 1, Y & 1, 0) if any(s8) else 0
                     q = prt[t]
                 sl = (slice(r * 16, r * 16 + 16), slice(c * 16, c * 16 + 16))
-                if ct in (0x5, 0x6):
+                if ct in (0x5, 0x6) or ct in WATER_KINDS:
                     img[sl] = q
                 else:
                     tr = (q == 0).all(2)[..., None]
@@ -252,6 +292,7 @@ def finish():
                 if s["col"][r, c] == 0x5:
                     q = s["img"][r * 16:r * 16 + 16, c * 16:c * 16 + 16]
                     door |= {q[y:y + 8, x:x + 8].tobytes() for y in (0, 8) for x in (0, 8)}
+    door |= {t.tobytes() for t in water_tiles(0)}
     B.reduce_tiles(scr, "toad", 255, door)
     return scr, pals
 
@@ -292,7 +333,52 @@ def tables(screens, tile0=bytes(64)):
         which[si] = lid[lay]
     assert nxt < 0xFF and len(pats) <= 256 and len(blocks) <= 256 and len(lays) <= 32, \
         (nxt, len(pats), len(blocks), len(lays))
-    return pats, [m or (0, 0, 0, 0, 0) for m in mts], blocks, lays, which
+    mts = [m or (0, 0, 0, 0, 0) for m in mts]
+    # pattern IDs: the animated water last ($FA-$FF, R1: never rain-swapped), then patterns
+    # drawn only in palette 3 with backdrop colours first (they get rain, IDs < $80)
+    pal_of = {}
+    for m in mts:
+        for t in m[:4]: pal_of.setdefault(t, set()).add(m[4] & 3)
+    water = [t.tobytes() for t in water_tiles(0)]
+    rainy = lambda i: i and pal_of.get(i) == {3} and pats[i] not in water and \
+        any(v in (1, 2) for v in pats[i])
+    order = [0] + [i for i in range(1, len(pats)) if rainy(i)] + \
+            [i for i in range(1, len(pats)) if not rainy(i) and pats[i] not in water]
+    assert len(order) <= WATER_IDS, len(order)
+    new = {old: n for n, old in enumerate(order)}
+    for w, q in enumerate(water):
+        new[pats.index(q)] = WATER_IDS + w
+    npats = [bytes(64)] * 256
+    for o, n in new.items(): npats[n] = pats[o]
+    npats = npats[:max(new.values()) + 1]
+    mts = [tuple(new[t] for t in m[:4]) + (m[4],) if any(m) else m for m in mts]
+    global RAINY
+    RAINY = sum(1 for i in range(1, len(pats)) if rainy(i))
+    return npats, mts, blocks, lays, which
+
+def rain_phases(pats):
+    """four 2 KB copies of patterns 0-127, each with diagonal rain streaks (colour 3, $21)
+    drawn over the backdrop colours of the palette-3-only patterns; step k moves them 2 px
+    down and 2 px left (MM4's outdoor wind pushes left). An 8-pixel period, with a random
+    start per pattern, so the four steps loop."""
+    import random
+    rnd = random.Random(1210)
+    offs = [(rnd.randrange(8), rnd.randrange(8)) for _ in range(128)]
+    out = []
+    for k in range(4):
+        ph = []
+        for i in range(128):
+            q = np.frombuffer(pats[i], np.uint8).reshape(8, 8).copy() if i < len(pats) else np.zeros((8, 8), np.uint8)
+            if 0 < i <= RAINY:
+                ox, oy = offs[i]
+                for y in range(8):
+                    for x in range(8):
+                        d = (x + y + ox) % 8                 # one "/" line per tile...
+                        if d == 0 and (y - oy - 2 * k) % 8 < 3 and q[y, x] in (1, 2):
+                            q[y, x] = 3                      # ...3 px of it lit, falling
+            ph.append(q.tobytes())
+        out.append(B.chr_bytes(ph))
+    return out
 
 def emit(screens, pals, asm_path):
     rom = vanilla()
@@ -310,7 +396,7 @@ def emit(screens, pals, asm_path):
     L.append("org $B500"); B.db(L, [which[i] for i in range(len(screens))])
     # Source-based enemies on broad landings/open flight lanes. Native robots,
     # subboss parts and palette events are removed; health pickups remain.
-    from grasstown_enemies import placements,REGULAR_ROOMS,KULALA_ROOM
+    from grasstown_enemies import placements,REGULAR_ROOMS,KULALA_ROOMS
     ens = placements()
     for i in range(128):
         e = tuple(rd(a + i) for a in (0xB100, 0xB180, 0xB200, 0xB280))
@@ -322,7 +408,7 @@ def emit(screens, pals, asm_path):
     for k in range(4):
         B.db(L, pad([e[k] for e in ens]))
     L.append("org $B300"); B.db(L, [sum(1 for e in ens if e[0] < sc) for sc in range(0x30)])
-    L.append("org $B560"); B.db(L, [0x2E if rd(0xB560+i)==0x2E else 0x5B if i==KULALA_ROOM else 0x5C if i in REGULAR_ROOMS else 0x5F for i in range(16)])
+    L.append("org $B560"); B.db(L, [0x2E if rd(0xB560+i)==0x2E else 0x5B if i in KULALA_ROOMS else 0x5C if i in REGULAR_ROOMS else 0x5F for i in range(16)])
     # every room's palette set is the same Grasstown set; no palette animation ($B5A0 bytes 0:
     # vanilla's 80 00 81 00 animated the rain and waterfalls)
     pb = []
@@ -345,6 +431,13 @@ def emit(screens, pals, asm_path):
     B.db(L,[BACK,*ENEMY_PALS[2],BACK,*ENEMY_PALS[3]])
     L += ["", f"bank ${CHR_BANK:02X}", "org $8000"]
     B.db(L, list(B.chr_bytes(pats) + bytes(16 * (256 - len(pats)))))
+    print(f"Grasstown: {RAINY} rain patterns (IDs 1-{RAINY}), water $FA-$FF")
+    assert RAINY < 128
+    L += ["", f"bank ${RAIN_BANK:02X}", "org $8000"]
+    for ph in rain_phases(pats): B.db(L, list(ph))
+    # hack/grasstown_fx.asm: the six water patterns at steps 0-3 (96 bytes each)
+    L += ["", "bank $50", "org $8C40", "Grass_WaterChr:"]
+    for k in range(4): B.db(L, list(B.chr_bytes([t.tobytes() for t in water_tiles(k)])))
     open(asm_path, "w").write("\n".join(L) + "\n")
 
 def render(s, pals):

@@ -7,7 +7,7 @@ import sys,json,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from mesen import Run
-from grasstown_enemies import IDS,placements,screen_room
+from grasstown_enemies import IDS,placements,screen_room,KULALA_ROOMS
 R=Path('build/mm4quote.nes').read_bytes();fail=0;S=8
 
 def check(n,v,d=''):
@@ -32,9 +32,9 @@ def actor(name,tmp):
  return q
 
 records=placements();check('all seven Cave Story species in stage',set(IDS.values())==set(e[3] for e in records))
-check('exactly one midstage Kulala',sum(e[3]==IDS['kulala'] for e in records)==1)
+check('Kulala in both of MM4\'s Escaroo rooms (screens 18, 21)',sorted(e[0] for e in records if e[3]==IDS['kulala'])==[18,21])
 check('checkpoint/gate approaches clear',all(e[0] not in (0,8,9,16,17,19,26,27,28) for e in records))
-check('Kulala chamber has no incompatible actors',all(e[3]==IDS['kulala'] for e in records if screen_room(e[0])==3))
+check('Kulala rooms have no incompatible actors',all(e[3]==IDS['kulala'] for e in records if screen_room(e[0]) in KULALA_ROOMS))
 with tempfile.TemporaryDirectory(prefix='grasstown-roster-') as tmp:
  for name in (sys.argv[1:] or ('mannan','jelly','hanging','kulala')):
   q=actor(name,tmp)

@@ -1,8 +1,22 @@
 diff --git a/src/mapper.cpp b/src/mapper.cpp
-index e586cae..879e390 100644
+index e586cae..de41b90 100644
 --- a/src/mapper.cpp
 +++ b/src/mapper.cpp
-@@ -536,12 +536,12 @@ void MMC3::write_cpu(uint16_t address, uint8_t value) {
+@@ -146,9 +146,11 @@ std::unique_ptr<Mapper> Mapper::load_mapper(
+         metadata.memory_chr = std::make_unique<uint8_t[]>(memory_size);
+         stream.read(reinterpret_cast<char*>(metadata.memory_chr.get()), memory_size);
+     } else {
+-        metadata.size_chr = 8;
++        // mm4quote: 32 KB CHR-RAM (NES 2.0 header; Plains' sky set and Grasstown's rain
++        // copies use 1 KB units 8-15). 8 KB let banks 8+ write into PRG-RAM.
++        metadata.size_chr = 32;
+         metadata.read_only_chr = false;
+-        metadata.memory_chr = std::make_unique<uint8_t[]>(0x2000);
++        metadata.memory_chr = std::make_unique<uint8_t[]>(0x8000);
+     }
+ 
+     stream.close();
+@@ -536,12 +538,12 @@ void MMC3::write_cpu(uint16_t address, uint8_t value) {
  
              if (_mode_prg) {
                  map_bank_prg(0x20, 0x08, _banks_prg - 0x10);

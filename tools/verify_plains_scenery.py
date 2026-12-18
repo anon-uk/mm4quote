@@ -197,6 +197,18 @@ def live(rom):
     check('arena retains the outdoor background', z.chr.get('bg') == bg[9])
     z.save_grid(str(OUT / 'arena.png'), cols=1)
 
+    # horizontal scroll (user, 2026-12-18: "scrolling doesn't work properly"): with the
+    # split's IRQ index (90) MM4's NMI scrolls by $69/$6A, which Plains_SplitTick copies
+    # from the camera $FC/$FD (the NMI's $66 trails it by a frame); before, $66 stayed 0
+    q = Run().start_stage('drill', checkpoint=0).wait(12)
+    for k in range(6):
+        q.write(0xB0, 0x9C).hold(15, 'right').read(f'scroll{k}', 0xFC, 0xFD, 0x66, 0x69, 0x6A)
+    z = q.go()
+    rows = [z.reads.get(f'scroll{k}', []) for k in range(6)]
+    check('outdoor horizontal scroll follows the camera',
+          all(len(v) == 5 and (v[0] - v[2]) & 255 <= 2 and v[3:] == v[:2] for v in rows) and
+          len({v[0] for v in rows if v}) > 3, rows)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

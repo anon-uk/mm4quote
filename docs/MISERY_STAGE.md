@@ -25,18 +25,41 @@ The older `misery_stage.py`/`gen/misery_stage.asm` conversion is no longer inclu
 Quote's invisibility had two causes: stage 1's player priority entry `$3E:$C86C`
 and its per-room priority cutoff table `$3E:$CFA1`. Both put sprites behind the
 new opaque rock backdrop. They now keep sprites in front. Water/current collision
-and movement code is untouched. Outdoor rain is rendered as twelve moving sprite
-streaks after the HUD; it stops underground. It replaces the original background
-rain rendering while retaining native outdoor wind. Native palette events/animations
-are removed so they cannot replace Grasstown's colours.
+and movement code is untouched. Native palette events/animations are removed so they
+cannot replace Grasstown's colours.
+
+Rain and water (2026-12-18, `hack/grasstown_fx.asm`; the twelve rain sprites are gone):
+- Rain is in the background, as in MM4. `tools/grasstown_reskin.py` numbers the
+  backdrop-only patterns (palette 3, IDs 1-79) first and writes four copies of patterns
+  $00-$7F with diagonal streaks (bank `$7A`). The stage load copies them into CHR-RAM
+  units 8-15. Outdoors (`$F9 < 8`), Split_Nmi maps R0 to the next copy every 2 frames:
+  the streaks fall and drift left with the wind. RAIN_LIVE (`$7FF4`) lasts 3 frames
+  (lag), and Screen_Off (`$3E:C369` -> RAM `Split_ScreenOff`) puts R0 back before any
+  menu or loader writes patterns. No rain underground.
+- Water: MM4's current cells (`$C0` waterfall, `$80`/`$A0` flows) are drawn with patterns
+  `$FA-$FF`, which step 2 px every 4 frames. Two patterns go per frame through MM4's
+  `$0780` queue, only when neither `$19` (queue) nor `$1A` (scroll column, `$3E:D04B`)
+  is set. Writing over a scroll column left stale columns: the green strips and broken
+  stones the user saw in a first build.
+- 64 bytes in one frame overran vblank while scrolling (blank frames in Mesen); 32 do not.
+- Palette 3 is `$0C,$01,$21` (light-blue streaks and water highlights).
 
 ## Enemies
 
 `tools/grasstown_enemies.py` converts `NpcWeed.pbm`; `hack/grasstown.asm` implements
-flying Critters (ActNpc028), flying bats (026), and frogs (104). Native robots and
-snail subboss parts are removed from the stage spawn list. Native health pickups
-and Misery's boss trigger remain. There are 24 new spawns on broad landings/open
-lanes, with clear arrival space at the opening, checkpoints and boss corridor.
+flying Critters (ActNpc028), flying bats (026), and frogs (104). Native health pickups
+and Misery's boss trigger remain.
+
+Placement (2026-12-18, user: "work on the Grasstown enemies"): the 34 spawns follow MM4's own Toad Man
+list, each robot replaced by the Grasstown actor in its role:
+- flier generator `$05` (screens 1-7) -> bat crossing the walkway;
+- parachute robot `$14` -> jelly or flying critter on the ground below it (alternating);
+- ground robot `$11` -> critter, with Mannans at two spots and a frog in the screen 20 shaft;
+- ceiling robot `$47` -> hanging bat;
+- canal fish `$4D` -> jelly in the water;
+- Escaroo mid-boss (screens 18 and 21) -> Kulala, whose rooms (6, 9) load the Kulala set.
+
+This replaces the earlier heuristic (24-28 spawns on wide landings).
 
 Critters wait, warn, jump, hover, then land. Bats circle, dive when Quote passes
 below, then rise back to their flight lane. Frogs idle and jump toward Quote on
@@ -49,7 +72,7 @@ terrain on a dive. These are NES adaptations, not bit-exact source execution.
 Types `$7A/$7B` reuse cut Dust projectiles. Empty map IDs `$89/$8D/$8F` select the
 three enemies. Code/weather is bank `$5C`, sprite tables `$5D`, tiles `$5E`.
 Sprite set `$5F` loads palettes 2/3 and tiles `$A0-$FF`; the arena reloads Misery's
-own set `$2E`. No new persistent RAM is allocated. Rain occupies tile `$FF`.
+own set `$2E`. Tile `$FF` of the sprite sets (the old sprite rain) is now unused. RAM: `$7FF3/$7FF4` (rain), `$6050/$6051` (water).
 
 Adding a later bank exposed an xkas gap-fill issue: the unused tail of Misery's sprite
 animation table became zero instead of the previous expansion fill `$FF`. That could
