@@ -1974,3 +1974,4 @@ Not started:
 ## 2026-12-18 (Claude): Excitebike stage design draft
 - User: "help me draft out how the excite bike stage would work". New docs/EXCITEBIKE_STAGE.md: stage shape (on foot + riding section recommended), boss (overheat damage window), Turbo Bike weapon, Dive Man's stage slot, risks, open decisions. Draft only; Excitebike facts from general knowledge, to be checked against the disassembly. No code changes.
 - User decision: Excitebike stage shape "On foot plus riding" (recorded in docs/EXCITEBIKE_STAGE.md).
+- User decision: "Use recommendations": Excitebike in Dive Man's stage (6), boss takes double damage while overheated, weapon Turbo Bike. Design complete; implementation not started.

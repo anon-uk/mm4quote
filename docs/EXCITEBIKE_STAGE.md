@@ -1,6 +1,6 @@
-# Excitebike stage: design draft (2026-12-18, not implemented)
+# Excitebike stage: design (2026-12-18, decided; not implemented)
 
-Status: draft for the user's review. Nothing here is built. Excitebike facts below are
+Status: design decided by the user (see Decisions). Nothing here is built. Excitebike facts below are
 from general knowledge of the game, not yet checked against its disassembly
 (cyneprepou4uk/NES-Games-Disassembly, `Excitebike/`; the earlier read-only checkout
 under `build/references/` is not in the current workspace). Check each against the
@@ -49,13 +49,13 @@ Arena: one screen of track with a small ramp at each end.
   dirt that travels along the ground.
 - **Turbo**: a faster charge that raises his own temperature gauge (shown above
   him). Three turbos in a row overheat the bike: he stops, the engine smokes, he
-  climbs off and kicks it. That pause is the big damage window (taking double
-  damage, or only vulnerable then: to decide).
+  climbs off and kicks it. That pause is the big damage window: he takes
+  double damage while overheated, normal damage otherwise.
 - **Crash**: a hit during a jump makes him crash and tumble, then run back to the
   bike, as in the original.
 - Low health: faster charges, ramp jumps chain into each other.
 
-## Weapon reward (proposal)
+## Weapon reward: Turbo Bike
 **Turbo Bike**: Mega Man summons a small bike that races along the ground in front of
 him, jumping off slopes and hitting what it meets. Weapon energy works like the
 temperature gauge: each shot heats it, it cools over time, and firing at full heat
@@ -92,9 +92,14 @@ Plains. Boss music: same approach as the other guest bosses.
   too).
 - Everything must stay playable start to finish and be checked in Mesen.
 
-## Decisions needed from the user
+## Decisions (all made)
 1. ~~Stage shape~~ **Decided (user, 2026-12-18): on foot plus riding** (paddock,
    grandstand climb, the race on the bike, boss corridor).
-2. Slot: Dive Man's stage (recommended).
-3. Boss damage window: only during overheat, or double damage then.
-4. Weapon: Turbo Bike (recommended) or a turbo dash.
+2. **Decided (user, 2026-12-18): Dive Man's stage (6).**
+3. **Decided (user, 2026-12-18): double damage while his bike is overheated**; normal
+   damage the rest of the time.
+4. **Decided (user, 2026-12-18): Turbo Bike** (heat gauge as its weapon energy).
+
+All design decisions are made. Next: check the Excitebike facts against the
+disassembly, then plan the slot restoration together with Billy Lee and Trevor
+Belmont before building.
