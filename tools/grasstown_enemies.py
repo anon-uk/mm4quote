@@ -112,15 +112,21 @@ def build():
     for i in range(3):sprite(20+i,(96+i*24,64,120+i*24,96),3)
     sprite(23,(192,96,208,120),3)
     for i in range(5):sprite(24+i,(272,i*24,320,i*24+24),2)
+    # Mannan shot ani 1 (ActNpc103). Its ani 2 and the Mannan's ani 3 (statue, eyes shut)
+    # don't fit the regular set's 95 patterns: the AI shows ani 1 / ani 2 for them.
+    sprite(30,(208,96,224,120),3)
     for aid,sids,dur in ((0x10,[14,15],40),(0x11,[7,8,9],2),
                         (0x12,[16],255),(0x13,[16,17,18],6),(0x14,[19],255),
                         (0x15,[20],255),(0x16,[21],24),(0x17,[20],255),
                         (0x18,[23],4),(0x19,[28],255),(0x1A,[24],255),
                         (0x1B,[24,25,26],6),(0x1C,[27],255)):
         anims[aid]=(dur,sids)
+    # One still anim per sprite ($40 + sprite id): hack/grasstown_roster.asm sets the
+    # Cave Story ani_no frame by frame (grasstown_roster.asm CS_Draw).
+    for sid in sprites:anims[0x40+sid]=(255,[sid])
     rain=chr_tile([[3 if x==6-y//2 and y<6 else 0 for x in range(8)] for y in range(8)])
     common=list(range(1,11))+list(range(14,20))
-    groups={'frog':common+[11,12,13], 'regular':common+[20,21,23], 'kulala':list(range(24,29))}
+    groups={'frog':common+[11,12,13], 'regular':common+[20,21,23,30], 'kulala':list(range(24,29))}
     sets={};packed={}
     for group,sids in groups.items():
         local=[];ids={}

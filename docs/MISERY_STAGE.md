@@ -46,8 +46,8 @@ Rain and water (2026-12-18, `hack/grasstown_fx.asm`; the twelve rain sprites are
 
 ## Enemies
 
-`tools/grasstown_enemies.py` converts `NpcWeed.pbm`; `hack/grasstown.asm` implements
-flying Critters (ActNpc028), flying bats (026), and frogs (104). Native health pickups
+`tools/grasstown_enemies.py` converts `NpcWeed.pbm`; `hack/grasstown_roster.asm` ports
+the Cave Story AI (ActNpc026/028/031/035/094/095/103/104). Native health pickups
 and Misery's boss trigger remain.
 
 Placement (2026-12-18, user: "work on the Grasstown enemies"): the 34 spawns follow MM4's own Toad Man
@@ -61,13 +61,10 @@ list, each robot replaced by the Grasstown actor in its role:
 
 This replaces the earlier heuristic (24-28 spawns on wide landings).
 
-Critters wait, warn, jump, hover, then land. Bats circle, dive when Quote passes
-below, then rise back to their flight lane. Frogs idle and jump toward Quote on
-RNG/shock triggers. Timing/speeds/gravity are adapted from 50Hz to 60Hz. Source HP
-is 5/4/10; native contact damage is 2 (Critter's source late-dive increase to 3 is
-not retained). MM4 supplies terrain collision, hurt immunity, weapon hits, death
-and drops. Fixed wave tables replace bat spring arithmetic; they do not pass through
-terrain on a dive. These are NES adaptations, not bit-exact source execution.
+All eight Grasstown actors (Critter, bat, hanging bat, Jelly, Kulala, Mannan, the
+Mannan's shot, frog) now run a port of their CSE2 functions (2026-12-18, user: "exact
+to cave story"): see docs/GRASSTOWN_ROSTER.md for the conversion rules and the few
+deviations. MM4 supplies terrain collision, weapon hits, death and drops.
 
 Types `$7A/$7B` reuse cut Dust projectiles. Empty map IDs `$89/$8D/$8F` select the
 three enemies. Code/weather is bank `$5C`, sprite tables `$5D`, tiles `$5E`.

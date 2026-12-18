@@ -2,6 +2,34 @@
 ; Native terrain/collision, hurt/death/drop machinery; no native MM4 stage enemies.
 incsrc ../hack/gen/grasstown_enemies.asm
 
+; Cave Story species (grasstown_roster.asm CS_Init) and their per-slot state in battery
+; RAM $7D00-$7E97 (24 slots per array; unused before: MM3's Doc stages use $7900-$7CFF).
+define SP_CRITTER 0
+define SP_BAT     1
+define SP_HANG    2
+define SP_JELLY   3
+define SP_KULALA  4
+define SP_MANNAN  5
+define SP_SHOT    6
+define SP_FROG    7
+define CS_XL  $7D00             ; xm: signed 8.8 NES px/frame (CS xm * 5/12)
+define CS_XH  $7D18
+define CS_YL  $7D30             ; ym: + = down, as in Cave Story
+define CS_YH  $7D48
+define CS_TX  $7D60             ; tgt_x (x, page)
+define CS_TXP $7D78
+define CS_TY  $7D90             ; tgt_y
+define CS_C1  $7DA8             ; count1
+define CS_AW  $7DC0             ; ani_wait
+define CS_AN  $7DD8             ; ani_no
+define CS_DIR $7DF0             ; direct: 0 left, 2 right
+define CS_SHK $7E08             ; shock (NES frames left)
+define CS_HP  $7E20             ; HP last frame (a drop = a hit = shock)
+define CS_FLG $7E38             ; collision flags of the last move: 1 left wall, 2 ceiling, 4 right wall, 8 floor
+define CS_C2  $7E50             ; count2
+define CS_SP  $7E68             ; species
+define CS_RNG $7E80             ; (2 bytes) random state
+
 bank $3E
 org $C86C                       ; stage-1 player priority, used by native player states
   db $00                        ; was $20 (behind BG for vanilla's rain tiles)
@@ -75,6 +103,11 @@ Weed_Rain:                      ; the rain is now in the background (grasstown_f
   warnpc $9000
 
 org $A000                       ; object AI, $A000 mapping
+; Grasstown's Cave Story enemies (user, 2026-12-18: "exact to cave story"): the AI is in
+; grasstown_roster.asm (CS_*), ported from CSE2's ActNpc026/028/031/035/094/095/103/104.
+; Type $7A: initial anim $20 Mannan, $21 Jelly, $22 Kulala, 7 frog, else Flying Critter.
+; Type $7B: $30 hanging bat, $32 Mannan shot, else bat. Stage 2 (Plains) reuses the
+; types with its own code (shovel_stage_enemies.asm).
 Weed_Init:
   LDA $22
   CMP #2
@@ -82,214 +115,21 @@ Weed_Init:
   JMP Plains_GroundInit
 +
   LDA $0558,x
+  LDY #{SP_MANNAN}
   CMP #$20
-  BNE +
-  JMP Weed_MannanInit
-+
+  BEQ .go
+  LDY #{SP_JELLY}
   CMP #$21
-  BNE +
-  JMP Weed_JellyInit
-+
+  BEQ .go
+  LDY #{SP_KULALA}
   CMP #$22
-  BNE +
-  JMP Weed_KulalaInit
-+
-  LDA #Weed_Tick
-  STA $0588,x
-  LDA #Weed_Tick>>8
-  STA $05A0,x
-  LDA $0558,x
+  BEQ .go
+  LDY #{SP_FROG}
   CMP #7
-  LDA #$00
-  ADC #$00                      ; initial anim 7 -> frog, otherwise flying Critter
-  STA $0510,x
-  LDA #$00
-  STA $0480,x
-  STA $03A8,x
-  STA $03C0,x
-  LDA #16
-  STA $0468,x
-  RTS
-
-Weed_Tick:
-  JSR $F4DC                     ; face Quote using native world coordinates
-  JSR $F4F6
-  LDA $0480,x
-  BEQ .wait
-  CMP #1
-  BEQ .crouch
-  JMP .air
-.wait:
-  LDA $0510,x
-  BEQ +
-  LDA #7
-  BNE .idleanim
-+
-  LDA #1
-.idleanim:
-  CMP $0558,x
-  BEQ +
-  JSR $F446
-+
-  JSR Weed_Ground
-  LDA $0468,x
-  BEQ +
-  DEC $0468,x
-  RTS
-+
-  JSR $F6D7                     ; do not aggro through a different floor
-  CMP #80
-  BCC +
-  RTS
-+
-  JSR $F6E6                     ; native unsigned horizontal distance
-  LDY $0510,x
-  BEQ .critterrange
-  CMP #160                      ; frog's source awareness range
-  BCC .frogroll
-  RTS
-.frogroll:
-  LDA $05B8,x
-  BNE .wake
-  LDA $E4                       ; native RNG, roughly CS Random(0,50) at 60Hz
-  AND #$3F
-  CMP #2
-  BEQ .wake
-  RTS
-.critterrange:
-  CMP #96
-  BCC .wake
-  LDA $05B8,x                   ; react to a weapon hit too (CS shock)
-  BNE .wake
-  RTS
-.wake:
-  INC $0480,x
-  LDA #10                       ; CS 8-frame warning at 50Hz -> 10 at 60Hz
-  STA $0468,x
-  LDA $0510,x
-  BEQ +
-  LDA #8
-  JMP $F446
-+
-  LDA #2
-  JMP $F446
-.crouch:
-  JSR Weed_Ground
-  DEC $0468,x
-  BEQ +
-  RTS
-+
-  INC $0480,x
-  LDA #$D5                      ; CS xm=$100 -> 0.4167 px/NES update
-  STA $03A8,x
-  LDA #$00
-  STA $03C0,x
-  STA $03D8,x
-  LDA #$02                      ; flying Critter: 2px upward impulse (CS $4CC)
-  LDY $0510,x
-  BEQ +
-  LDA #$AB                      ; frog: 1.667 px horizontally, 2.5 upward
-  STA $03A8,x
-  LDA #$01
-  STA $03C0,x
-  LDA #$80
-  STA $03D8,x
-  LDA #$02
-+
-  STA $03F0,x
-  LDA $0510,x
-  BEQ +
-  LDA #9
-  JMP $F446
-+
-  LDA #3
-  JMP $F446
-.air:
-  LDA $0510,x
-  BNE .fall
-  LDA $0480,x
-  CMP #3
-  BEQ .hover
-  CMP #4
-  BEQ .fall
-  LDA $03F0,x
-  BPL .fall
-  INC $0480,x
-  LDA #120                      ; CS hover for 100 updates, scaled to 60Hz
-  STA $0468,x
-  LDA $0378,x
-  STA $04C8,x
-  LDA #4
-  JSR $F446
-.hover:
-  DEC $0468,x
-  BEQ .drop
-  LDA $0378,x
-  CMP $04C8,x
-  BCC .down
-  LDA $03D8,x
-  CLC
-  ADC #$0B
-  STA $03D8,x
-  LDA $03F0,x
-  ADC #$00
-  STA $03F0,x
-  JMP .flymove
-.down:
-  LDA $03D8,x
-  SEC
-  SBC #$0B
-  STA $03D8,x
-  LDA $03F0,x
-  SBC #$00
-  STA $03F0,x
-.flymove:
-  JSR $F2B8                     ; integrate hover Y without gravity
-  LDY #$22
-  JSR $F3ED                     ; horizontal terrain collision
-  RTS
-.drop:
-  LDA #4
-  STA $0480,x
-  LDA #3
-  JSR $F446
-.fall:
-  JSR Weed_Ground
-  BCC .return
-  LDA $03F0,x
-  BPL .return                   ; ceiling collision is not a landing
-  LDA #$00
-  STA $0480,x
-  STA $03A8,x
-  STA $03C0,x
-  LDA #40
-  STA $0468,x
-.return:
-  RTS
-
-Weed_Ground:
-  LDA $99
-  PHA
-  LDA #$16                      ; CS $40 gravity, 50Hz -> 60Hz
-  LDY $0510,x
-  BEQ +
-  LDA #$2C                      ; frog gravity is twice Critter's
-+
-  STA $99
-  LDY #$0E
-  LDA $0510,x
-  BEQ +
-  LDY #$0A                      ; frog floor/ceiling at +/-16px
-+
-  JSR $F0F8
-  PHP
-  LDY #$22
-  JSR $F3ED
-  PLP
-  PLA
-  STA $99
-  RTS
-
+  BEQ .go
+  LDY #{SP_CRITTER}
+.go:
+  JMP CS_Init
 Weed_BatInit:
   LDA $22
   CMP #2
@@ -297,114 +137,15 @@ Weed_BatInit:
   JMP Plains_DiveInit
 +
   LDA $0558,x
+  LDY #{SP_HANG}
   CMP #$30
-  BNE +
-  JMP Weed_HangInit
-+
+  BEQ .go
+  LDY #{SP_SHOT}
   CMP #$32
-  BNE +
-  JMP Weed_MannanShotInit
-+
-  LDA #Weed_BatTick
-  STA $0588,x
-  LDA #Weed_BatTick>>8
-  STA $05A0,x
-  LDA $0330,x
-  STA $0498,x
-  LDA $0348,x
-  STA $04B0,x
-  LDA $0378,x
-  STA $04C8,x
-  LDA #$00
-  STA $0480,x
-  STA $0510,x
-  STA $03D8,x
-  STA $03F0,x
-  STA $03A8,x                   ; slot reuse must not inherit an old object's X speed
-  STA $03C0,x
-  LDA #120
-  STA $0468,x
-  RTS
-Weed_BatTick:
-  JSR $F4DC
-  JSR $F4F6
-  LDA $0480,x
-  BEQ .hover
-  CMP #2
-  BEQ .returnhome
-  JMP .dive
-.hover:
-  INC $04E0,x
-  LDA $04E0,x
-  LSR
-  LSR
-  AND #$1F
-  TAY
-  LDA Weed_BatWave,y
-  CLC
-  ADC $04C8,x
-  STA $0378,x
-  TYA
-  CLC
-  ADC #8
-  AND #$1F
-  TAY
-  LDA Weed_BatWave,y
-  STA $00
-  CLC
-  ADC $0498,x
-  STA $0330,x
-  LDA $04B0,x
-  LDY $00
-  BPL +
-  ADC #$FF
-  JMP .page
-+
-  ADC #$00
-.page:
-  STA $0348,x
-  LDA $0468,x
-  BEQ +
-  DEC $0468,x
-  RTS
-+
-  JSR $F6E6
-  CMP #8
-  BCS .rts
-  LDA $0378
-  SEC
-  SBC $0378,x
-  BCC .rts
-  CMP #96
-  BCS .rts
-  INC $0480,x
-  LDA #$00
-  STA $03D8,x
-  STA $03F0,x
-  LDA #6
-  JMP $F446
-.dive:
-  JSR Weed_Ground
-  BCC .rts
-  LDA #2
-  STA $0480,x
-  LDA #144
-  STA $0468,x
-  LDA #5
-  JMP $F446
-.returnhome:
-  LDA $0378,x
-  CMP $04C8,x
-  BCC .home
-  BEQ .home
-  DEC $0378,x                   ; recover gradually, never snap up from a landing
-  RTS
-.home:
-  LDA #0
-  STA $0480,x
-  STA $04E0,x
-.rts:
-  RTS
+  BEQ .go
+  LDY #{SP_BAT}
+.go:
+  JMP CS_Init
 Weed_BatWave:
   db 0,2,4,6,8,10,11,12,12,12,11,10,8,6,4,2
   db 0,$FE,$FC,$FA,$F8,$F6,$F5,$F4,$F4,$F4,$F5,$F6,$F8,$FA,$FC,$FE

@@ -38,12 +38,13 @@ check('Kulala rooms have no incompatible actors',all(e[3]==IDS['kulala'] for e i
 with tempfile.TemporaryDirectory(prefix='grasstown-roster-') as tmp:
  for name in (sys.argv[1:] or ('mannan','jelly','hanging','kulala')):
   q=actor(name,tmp)
-  if name=='hanging':q.write(0x330,32)
+  if name=='hanging':q.write(0x330,184)
   q.wait(2).chr('tiles',0x1A00,0x1FFF)
   for i in range(480):
    q.write(0xB0,0x9C)
-   if name=='hanging' and i==40:q.write(0x330,128)
-   # Aim fixture: hold Quote in this chamber's open left air lane. Damage,
+   # Under the bat (CS: |dx|<8, 0..96 below) it wakes, then drops once |dx|>20.
+   if name=='hanging' and i==60:q.write(0x330,128)
+   # Aim fixture: hold Mega Man in this chamber's open left air lane. Damage,
    # projectiles, hit immunity and Kulala movement remain real.
    if name=='kulala' and i>=12:q.write(0x330,128).write(0x378,64).write(0x30,0)
    # These two enemies react to damage, not player proximity.
@@ -56,16 +57,16 @@ with tempfile.TemporaryDirectory(prefix='grasstown-roster-') as tmp:
   check(name+' emulator and ordinary enemy lifecycle',z.code==0 and not z.timeout and len(good)>(100 if name=='mannan' else 400) and all(len(a)==33 and a[8]==0x71 and 0x77 not in a[9:] for a in rows),len(good))
   states={a[1] for a in good};anims={a[6] for a in good}
   if name=='mannan':
-   check('Mannan real shots trigger retaliating animation',0x16 in anims and any(a[5]<12 for a in good),sorted(anims))
+   check('Mannan real shots trigger retaliating animation',0x55 in anims and any(a[5]<100 for a in good),sorted(anims))
    check('Mannan actually spawns its projectile',any(a[9:].count(0x7B)>0 for a in rows))
    shots=[z.reads.get('projectile'+str(i),[]) for i in range(480)];shots=[a for a in shots if len(a)==4 and a[0]==0x7B]
    check('Mannan projectile travels horizontally',bool(shots) and len({(a[1],a[2]) for a in shots})>12)
   elif name=='kulala':
-   check('Kulala actual shot wakes dormant enemy',0 in states and {1,2,3,4}<=states and any(a[5]<31 for a in good),sorted(states))
-   check('Kulala hurt shell blocks shots then recovers',any(a[1]==4 and not a[7]&64 for a in good) and any(a[1]==1 and a[7]&64 for a in good))
-   check('Kulala contracts, pulses and rises',bool(good) and max(a[4] for a in good)-min(a[4] for a in good)>12 and {0x19,0x1A,0x1B,0x1C}<=anims,(sorted(anims),min((a[4] for a in good),default=-1),max((a[4] for a in good),default=-1)))
-  elif name=='jelly':check('Jelly pulse and drift states move vertically',{0,1,2}<=states and max(a[4] for a in good)-min(a[4] for a in good)>12,(sorted(states),min((a[4] for a in good),default=-1),max((a[4] for a in good),default=-1)))
-  else:check('Hanging bat wakes and chases',{0,1}<=states and max(a[4] for a in good)-min(a[4] for a in good)>24,sorted(states))
+   check('Kulala actual shot wakes dormant enemy (CS acts 0,10,11,12)',0 in states and {10,11,12}<=states and any(a[5]<50 for a in good),sorted(states))
+   check('Kulala hurt shell (act 20) blocks shots then recovers',any(a[1]==20 and not a[7]&64 for a in good) and any(a[1]==10 and a[7]&64 for a in good))
+   check('Kulala contracts, pulses and rises',bool(good) and max(a[4] for a in good)-min(a[4] for a in good)>12 and {0x58,0x59,0x5A,0x5B}<=anims,(sorted(anims),min((a[4] for a in good),default=-1),max((a[4] for a in good),default=-1)))
+  elif name=='jelly':check('Jelly pulse and drift states (CS acts 10,11,12) move vertically',{10,11,12}<=states and max(a[4] for a in good)-min(a[4] for a in good)>12,(sorted(states),min((a[4] for a in good),default=-1),max((a[4] for a in good),default=-1)))
+  else:check('Hanging bat wakes, drops and chases (CS acts 3,4,5)',{3,4,5}<=states and max(a[4] for a in good)-min(a[4] for a in good)>24,sorted(states))
   b=0x63 if name=='kulala' else 0x62;expected=R[16+b*8192:16+b*8192+1536]
   check(name+' exact source-derived CHR loaded',z.chr.get('tiles')==expected)
   Path('build/shovel-enemies/'+name+'-grass-trace.json').write_text(json.dumps(rows));z.save_grid('build/shovel-enemies/'+name+'-grass.png',cols=5)
