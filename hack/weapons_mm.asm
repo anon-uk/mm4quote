@@ -37,6 +37,10 @@ org $BBE4
   db $79
 org $BBE6
   db $80
+org $BC0C                       ; weapon set $3D (slot 13's tile page): bank $79 $8100
+  db $79
+org $BC0E
+  db $81
 bank $3F                        ; sprite bank by type ($3EDFFA + type): $0E bat, $0F shield
 org $E008
   db $78, $78
@@ -49,7 +53,11 @@ org $8691
 org $8761
   db MBat_Init>>8
 
-bank $3C                        ; Player_FireWeapon by $A0: slots 4 and 9
+bank $3C                        ; Player_FireWeapon by $A0: slots 4, 9 and 13
+org $91F8
+  db Wpn_FireTramp
+org $9206
+  db Wpn_FireTramp>>8
 org $91EF
   db Wpn_FireTramp
 org $91FD
@@ -65,6 +73,10 @@ org $FAC7                       ; slot 9's in slots 1-3 (dirt)
   db $03
 org $FD92                       ; Weapon_SpendAmmo: slot 4 costs 2 a shield
   db $02
+org $FACB                       ; slot 13 (Doc Robot)'s shots in slots 1-3
+  db $03
+org $FD9B                       ; slot 13: 1 a weapon
+  db $01
 org $FD97                       ; Weapon_SpendAmmo: slot 9 costs 2 a pile drive
   db $02
 
@@ -76,11 +88,57 @@ org $FFB3
 Wpn_DmgBank:
   LDA $11
   CMP #$04
-  BNE +
-  LDA #$00
-+
+  BEQ .buster
+  CMP #$0D                      ; Doc Robot's: the buster's (Wpn_DamageMod then uses the
+  BNE .bank                     ; table of the MM4 weapon each shot copies), but the Skull
+  LDY $10                       ; Barrier keeps Skull's, whose bit-7 entries (enemy shots)
+  LDA $0510,y                   ; MM4 destroys at $3A:8131
+  CMP #$05
+  BNE .buster
+  LDA #$0D
+.bank:
   ORA #$20
   RTS
+.buster:
+  LDA #$20
+  RTS
+; Enemy_HitByWeapon ($3A:82B9, was LDA $A0 / CMP #$08 / BEQ $82E2): Z set = the shot
+; passes through and hurts only when the enemy's 8-frame hit flash ($05B8) is over, as
+; Ring Boomerang (8) does: also Misery's shield (slot 4, type $0F) and Doc Robot's Skull
+; Barrier (slot 13, kind 5). A = $A0 otherwise.
+Wpn_Pierce:
+  LDA $A0
+  CMP #$04
+  BEQ .misery
+  CMP #$0D
+  BNE .ring
+  LDA $0510,y                   ; Doc Robot's Skull Barrier (kind 5): Z set; the others:
+  EOR #$05                      ; A = kind ^ 5, never 8 or 9: the normal (deleting) path
+  RTS
+.misery:
+  LDA $0300,y
+  EOR #$0F                      ; shield: Z set; a bat: A = 1, the normal (deleting) path
+  RTS
+.ring:
+  CMP #$08
+  RTS
+; ($3A:817A clink, $3A:830C hit; was JSR Obj_DeleteY, Y = the shot): slot 4's shots are
+; and slot 13's are handled in bank $78 (MBat_Hit / DocW_Hit)
+Wpn_ShotHit:
+  LDA $A0
+  CMP #$04
+  BEQ +
+  CMP #$0D
+  BEQ +
+  JMP code_3FFCCF
++
+  LDA #$01                      ; -> MBat_Hit (core.asm Wpn_T78)
+  JMP Wpn_T78
+Wpn_FixedEnd:
+  warnpc $FFFA
+
+bank $3E                        ; after core.asm's fixed code
+org Core_FixedEnd
 ; ($3A:817D, was LDA $A0 / CMP #$0D / BEQ): Z set = this weapon is never deflected
 Wpn_NoDeflect:
   LDA $A0
@@ -89,38 +147,8 @@ Wpn_NoDeflect:
   CMP #$04
 +
   RTS
-; Enemy_HitByWeapon ($3A:82B9, was LDA $A0 / CMP #$08 / BEQ $82E2): Z set = the shot
-; passes through and hurts only when the enemy's 8-frame hit flash ($05B8) is over, as
-; Ring Boomerang (8) does: also Misery's shield (slot 4, type $0F). A = $A0 otherwise.
-Wpn_Pierce:
-  LDA $A0
-  CMP #$04
-  BNE .ring
-  LDA $0300,y
-  EOR #$0F                      ; shield: Z set; a bat: A = 1, the normal (deleting) path
-  RTS
-.ring:
-  CMP #$08
-  RTS
-; ($3A:817A clink, $3A:830C hit; was JSR Obj_DeleteY, Y = the shot): slot 4's shots are
-; handled in bank $78 (the shield stays, a bat bursts)
-Wpn_ShotHit:
-  LDA $A0
-  CMP #$04
-  BEQ +
-  JMP code_3FFCCF
-+
-  LDA $F6
-  PHA
-  LDA #$78
-  STA $F6
-  JSR $FF37
-  JSR MBat_Hit
-  PLA
-  STA $F6
-  JMP $FF37
-Wpn_FixedEnd:
-  warnpc $FFFA
+Wpn_Fixed3EEnd:
+  warnpc $DF5F
 
 bank $3A
 org $80A0                       ; Obj_UpdateAll: was CMP #$04 (Rain Flush's screen-wide rain,
@@ -132,6 +160,8 @@ org $817D
   JSR Wpn_NoDeflect
   BEQ $81B2
   NOP
+org $8136                       ; slot 13's shot touching a harmful unshootable object (was
+  JSR Wpn_ShotHit               ; JSR Obj_DeleteY): Doc's Skull Barrier blocks it
 org $817A
   JSR Wpn_ShotHit
 org $82B9
@@ -225,6 +255,15 @@ Fb_AI:
 ; Player_FireWeapon for slots 4, 9, 13 (core.asm Wpn_FireTramp). Called every frame
 ; while Mega Man stands, walks or is in the air with the weapon equipped.
 ; ===========================================================================
+; core.asm Wpn_T78, $0F = 0: Player_FireWeapon (X = 0 after); 1: Wpn_ShotHit (MBat_Hit)
+Wpn_Dispatch78:
+  LDA $0F
+  BNE +
+  JSR Wpn_Fire78
+  LDX #$00
+  RTS
++
+  JMP MBat_Hit
 Wpn_Fire78:
   LDA $A0
   CMP #$09
@@ -234,6 +273,10 @@ Wpn_Fire78:
   CMP #$04
   BNE +
   JMP MS_Fire
++
+  CMP #$0D
+  BNE +
+  JMP DocW_Fire
 +
   RTS
 
@@ -306,6 +349,11 @@ MBat_Init:
   STA $05A0,x
   RTS
 +
+  LDA $A0
+  CMP #$0D
+  BNE +
+  JMP DocW_Init
++
   LDA MBat_VXL-1,x
   STA $03A8,x
   LDA MBat_VXH-1,x
@@ -327,9 +375,14 @@ MBat_AI:
   BNE +
   JMP Obj_Delete
 +
+  JSR MBat_Steer
+  JMP MBat_Move
+
+; X = a homing object (bat, Doc's Dive Missile): speeds toward the nearest enemy, +-2.5 max
+MBat_Steer:
   JSR MBat_Target                ; Y = nearest enemy, or none (C set)
   BCC +
-  JMP .move
+  RTS
 +
   ; steer: X speed toward the target
   LDA $0330,y
@@ -385,10 +438,15 @@ MBat_AI:
   LDA $03F0,x
   JSR MBat_Clamp
   STA $03F0,x
-  BCC .move
+  BCC +
   LDA #$80
   STA $03D8,x
-.move:
++
+  RTS
+
+; X += signed vx ($03A8/$03C0), Y += signed vy ($03D8/$03F0, + = down), through walls;
+; gone off the top or bottom; faces the way it flies
+MBat_Move:
   LDA $0318,x                   ; X += vx (sub-pixel $0318)
   CLC
   ADC $03A8,x
@@ -494,19 +552,395 @@ MBat_VXL:
 MBat_VXH:
   db $FE, $00, $02
 
+; ===========================================================================
+; Doc Robot's weapon (slot 13, MM4's Skull Barrier): "fire a random MM4 weapon every
+; time; at normal shot it only fires one thing, charge it up and it fires two."
+; * B: one of six MM4 weapons at random (Pharaoh Shot, Ring Boomerang, Dive Missile,
+;   Drill Bomb, Dust Crusher, Skull Barrier; Rain Flush and Flash Stopper act on the
+;   whole screen and are left out), with MM4's own tiles and damage tables.
+; * Hold B 48 frames and release: two different ones at once.
+; * Energy: 1 a weapon. Objects: type $0E (like the bats), kind in $0510.
+; Kinds: 0 Pharaoh, 1 Ring, 2 Dive, 3 Drill, 4 Dust, 5 Skull, 6 Dust piece.
+; ===========================================================================
+define DOC_FULL 48
+define DOC_SKULL_HITS 10        ; (user: the barrier survives 10 consecutive hits)
+DocW_Fire:
+  LDY $A0
+  LDA $00B0,y
+  AND #$7F
+  BNE +
+  STA {DOC_CH}
+  RTS
++
+  LDA $14
+  AND #$40
+  BEQ .held
+  LDA #$01                      ; new press: one, and start charging
+  STA {DOC_CH}
+  LDA #$00
+  STA $0F
+  JSR DocW_Rand
+  JMP DocW_Shoot
+.held:
+  LDA {DOC_CH}
+  BEQ .rts
+  LDA $16
+  AND #$40
+  BEQ .release
+  LDA {DOC_CH}
+  CMP #{DOC_FULL}
+  BCS .rts
+  INC {DOC_CH}
+.rts:
+  RTS
+.release:
+  LDA {DOC_CH}
+  LDY #$00
+  STY {DOC_CH}
+  CMP #{DOC_FULL}
+  BCC .rts
+  JSR DocW_Rand                  ; charged: two different ones, 8 px apart
+  PHA
+  LDA #$FC
+  STA $0F
+  PLA
+  PHA
+  JSR DocW_Shoot
+  JSR DocW_Rand5
+  STA $00
+  PLA
+  SEC                           ; (first + 1 + 0..4) mod 6
+  ADC $00
+  CMP #$06
+  BCC +
+  SBC #$06
++
+  JSR DocW_OneSkull
+  LDY #$04
+  STY $0F
+  JMP DocW_Shoot
+
+; A = 0-5 at random (no Skull Barrier while one is out)
+DocW_Rand:
+  JSR DocW_Rnd
+-
+  CMP #$06
+  BCC +
+  SBC #$06
+  JMP -
++
+DocW_OneSkull:                  ; A = kind: Skull Barrier becomes Pharaoh Shot while one is out
+  CMP #$05
+  BNE .rts
+  LDY #$03
+-
+  LDA $0300,y
+  CMP #$0E
+  BNE +
+  LDA $0510,y
+  CMP #$05
+  BNE +
+  LDA #$00                      ; Pharaoh Shot instead
+  RTS
++
+  DEY
+  BNE -
+  LDA #$05
+.rts:
+  RTS
+DocW_Rand5:
+  JSR DocW_Rnd
+-
+  CMP #$05
+  BCC +
+  SBC #$05
+  JMP -
++
+  RTS
+DocW_Rnd:
+  LDA {DOC_RNG}
+  ASL
+  ASL
+  CLC
+  ADC {DOC_RNG}
+  CLC
+  ADC #$1B
+  ADC $92                       ; MM4's frame counter
+  STA {DOC_RNG}
+  RTS
+
+; A = kind, $0F = y offset: one MM4 weapon from Mega Man (needs energy and a free slot 1-3)
+DocW_Shoot:
+  STA $0E
+  LDY $A0
+  LDA $00B0,y
+  AND #$7F
+  BEQ .rts
+  LDY #$03
+-
+  LDA $0300,y
+  BEQ +
+  DEY
+  BNE -
+.rts:
+  RTS
++
+  LDA #$02
+  STA $0420,y
+  LDA $0528
+  AND #$40
+  BEQ +
+  LDA #$01
+  STA $0420,y
++
+  LDA $0420,y
+  AND #$01
+  STA $10
+  LDX $0E
+  LDA DocW_Anim,x
+  LDX #$00
+  JSR code_3FF49C
+  LDA #$0E
+  STA $0300,y
+  LDA $0E
+  STA $0510,y
+  LDA $0378,y
+  CLC
+  ADC $0F
+  STA $0378,y
+  LDA #$00
+  STA $05A0,y                   ; -> DocW_Init
+  LDA #$10                      ; shooting pose (as MM4's own weapons)
+  STA $32
+  LDA $33
+  BNE +
+  LDA #$01
+  STA $33
+  INC $0558
++
+  JSR Weapon_SpendAmmo
+  LDX $0E
+  LDA DocW_Sound,x
+  JSR Sound_Play
+  LDX #$00
+  RTS
+
+; X = a new Doc shot (kind in $0510, $0420 bit 0 = right)
+DocW_Init:
+  LDY $0510,x
+  LDA DocW_Shape,y
+  STA $0408,x
+  LDA DocW_Life,y
+  STA $0480,x
+  LDA #$00
+  STA $03A8,x
+  STA $03D8,x
+  STA $04B0,x
+  STA $04E0,x
+  STA $0468,x
+  STA $04F8,x                   ; Skull Barrier: hits taken
+  LDA DocW_VX,y
+  STA $03C0,x
+  LDA DocW_VY,y
+  STA $03F0,x
+  LDA DocW_AX,y
+  STA $0498,x
+  BPL +
+  DEC $04B0,x                   ; sign-extended
++
+  LDA DocW_AY,y
+  STA $04C8,x
+  BPL +
+  DEC $04E0,x
++
+  CPY #$06
+  BNE .dir
+  LDA DocW_PieceVX-1,x           ; Dust Crusher's pieces: left / up / right by slot,
+  STA $03C0,x                   ; unseen and harmless for 6 frames (they start on the enemy)
+  LDA #$06
+  STA $0468,x
+  LDA $0528,x
+  AND #$7F
+  STA $0528,x
+  JMP .go
+.dir:
+  LDA $0420,x
+  AND #$01
+  BNE .go
+  LDA #$00                      ; facing left: negate the x speed and acceleration
+  SEC
+  SBC $03A8,x
+  STA $03A8,x
+  LDA #$00
+  SBC $03C0,x
+  STA $03C0,x
+  LDA #$00
+  SEC
+  SBC $0498,x
+  STA $0498,x
+  LDA #$00
+  SBC $04B0,x
+  STA $04B0,x
+.go:
+  LDA #DocW_AI
+  STA $0588,x
+  LDA #DocW_AI>>8
+  STA $05A0,x
+DocW_AI:
+  DEC $0480,x
+  BNE +
+  JMP Obj_Delete
++
+  LDY $0510,x
+  CPY #$05
+  BNE +
+  LDA $0330                     ; Skull Barrier: around Mega Man
+  STA $0330,x
+  LDA $0348
+  STA $0348,x
+  LDA $0378
+  STA $0378,x
+  RTS
++
+  LDA $0468,x                   ; a piece's harmless start
+  BEQ +
+  DEC $0468,x
+  BNE +
+  LDA $0528,x
+  ORA #$80
+  STA $0528,x
++
+  CPY #$02
+  BNE +
+  JSR MBat_Steer                ; Dive Missile homes in
++
+  LDA $03A8,x                   ; speeds += accelerations
+  CLC
+  ADC $0498,x
+  STA $03A8,x
+  LDA $03C0,x
+  ADC $04B0,x
+  STA $03C0,x
+  LDA $03D8,x
+  CLC
+  ADC $04C8,x
+  STA $03D8,x
+  LDA $03F0,x
+  ADC $04E0,x
+  STA $03F0,x
+  LDA $0510,x                   ; Drill Bomb: up to 4 px/frame
+  CMP #$03
+  BNE .move
+  LDA $03C0,x
+  BPL +
+  EOR #$FF
++
+  CMP #$04
+  BCC .move
+  LDA #$00
+  STA $0498,x
+  STA $04B0,x
+.move:
+  JMP MBat_Move
+
+; Wpn_ShotHit: Y = a Doc shot that touched enemy X
+DocW_Hit:
+  LDA $0510,y
+  CMP #$05
+  BNE .other
+  LDA $0300,x                   ; Skull Barrier: an object MM4 just destroyed ($3A:8131,
+  BNE .rts                      ; Skull's table bit 7: enemy shots) counts as a hit; other
+  LDA $04F8,y                   ; enemies wear it down in Wpn_DamageMod; the 10th breaks it
+  CLC
+  ADC #$01
+  STA $04F8,y
+  CMP #{DOC_SKULL_HITS}
+  BCC .rts
+  JMP code_3FFCCF
+.other:
+  PHA
+  JSR code_3FFCCF
+  PLA
+  CMP #$04
+  BEQ .dust
+  CMP #$03
+  BNE .rts
+  LDA #{DOC_ANIM_BOOM}          ; Drill Bomb bursts
+  JMP MBat_BurstAt
+.dust:
+  LDA $10                       ; Dust Crusher: three pieces from the enemy
+  PHA
+  LDY #$03
+-
+  LDA $0300,y
+  BNE +
+  STY $01
+  LDA #{DOC_ANIM_PIECE}
+  JSR code_3FF452
+  LDY $01
+  LDA #$0E
+  STA $0300,y
+  LDA #$06
+  STA $0510,y
+  LDA #$00
+  STA $05A0,y
++
+  DEY
+  BNE -
+  PLA
+  STA $10
+  LDA #{DOC_ANIM_BOOM}
+  JMP MBat_BurstAt
+.rts:
+  RTS
+
+;                kind:  Phar  Ring  Dive  Drill Dust  Skull Piece
+DocW_Anim:
+  db {DOC_ANIM_PHARAOH}, {DOC_ANIM_RING}, {DOC_ANIM_DIVE}, {DOC_ANIM_DRILL}, {DOC_ANIM_DUST}, {DOC_ANIM_SKULL}, {DOC_ANIM_PIECE}
+DocW_Sound:
+  db $21, $19, $21, $1A, $21, $21, $21
+DocW_Shape:
+  db $00, $02, $04, $02, $02, $06, $00
+DocW_Life:
+  db 64, 96, 120, 90, 80, 240, 40
+DocW_VX:                         ; whole px/frame forward
+  db $04, $05, $02, $01, $03, $00, $00
+DocW_VY:                         ; whole px/frame, + = down
+  db $00, $00, $00, $00, $00, $00, $FD
+DocW_AX:                         ; 1/256 px/frame/frame forward (Ring comes back)
+  db $00, $E8, $00, $10, $00, $00, $00
+DocW_AY:
+  db $00, $00, $00, $00, $00, $00, $28
+DocW_PieceVX:
+  db $FE, $00, $02
+
 ; Wpn_ShotHit: Y = a slot 4 shot that touched enemy X. The shield stays; a bat is gone,
 ; with a burst (slot 4, outside the hit-tested slots 1-3) on the enemy.
 MBat_Hit:
+  LDA $A0
+  CMP #$0D
+  BNE +
+  JMP DocW_Hit
++
   LDA $0300,y
   CMP #$0F
-  BEQ .rts
+  BEQ +
   JSR code_3FFCCF
-  LDA $0304
+  LDA #{MS_ANIM_BURST}
+  JMP MBat_BurstAt
++
+  RTS
+
+; A = anim: a burst at enemy X's position in slot 4 (if free; slot 4 is outside the
+; hit-tested slots 1-3). Keeps X and $10.
+MBat_BurstAt:
+  LDY $0304
   BNE .rts
+  STA $00
   LDA $10
   PHA
+  LDA $00
   LDY #$04
-  LDA #{MS_ANIM_BURST}
   JSR code_3FF452
   LDA #$0E
   STA $0304
@@ -708,6 +1142,8 @@ Wpn_DamageMod:
   STY $12
   BNE .guard
 .mario:
+  CMP #$0D
+  BEQ .doc
   CMP #$0B
   BNE .guard
   LDY $10                       ; Mario's fireballs: x charge level
@@ -725,4 +1161,46 @@ Wpn_DamageMod:
   STA $12
 .guard:
   JMP Doc_HealGuard
+.doc:                           ; Doc Robot's shots: the copied MM4 weapon's own damage
+  LDY $10                       ; (bank $20 + its index), else the buster's
+  LDA $0510,y
+  TAY
+  LDA DocW_WBank,y
+  STA $00
+  LDA $F6
+  PHA
+  LDA $00
+  STA $F6
+  JSR $FF37
+  LDY $0300,x
+  LDA $B700,y
+  AND #$7F
+  STA $00
+  PLA
+  STA $F6
+  JSR $FF37
+  LDA $00
+  BEQ +
+  STA $12
++
+  LDY $10                       ; Skull Barrier: a real hit (the enemy's hit flash is over,
+  LDA $0510,y                   ; Wpn_Pierce) counts; the 10th breaks it
+  CMP #$05
+  BNE .guard
+  LDA $05B8,x
+  BNE .guard
+  LDA $0408,x                   ; a shootable enemy (an unshootable one only clinks)
+  AND #$40
+  BEQ .guard
+  LDA $04F8,y
+  CLC
+  ADC #$01
+  STA $04F8,y
+  CMP #{DOC_SKULL_HITS}
+  BCC .guard
+  LDA #$01                      ; gone on its next frame (DocW_AI; deleting a shot here
+  STA $0480,y                   ; upsets the rest of MM4's hit handling)
+  JMP .guard
+DocW_WBank:                      ; kind -> $20 + MM4 weapon index
+  db $2B, $28, $27, $29, $2A, $2D, $2A
 Wpn46End:

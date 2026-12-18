@@ -21,6 +21,8 @@ define PD_STATE $6030           ; pile drive: 0 idle, 1 launched (battery RAM, f
 define PD_T     $6031           ; frames of forward push left
 define PD_DIR   $6032           ; 1 right, 2 left
 define SHAKE    $6033           ; frames of ground shake left (Core_Hooks)
+define DOC_CH   $6034           ; Doc Robot's weapon: frames B held since the shot (0 = not charging)
+define DOC_RNG  $6035           ; its random weapon picker
 
 define SAVE_MARK $C5            ; $6000 once initialised ($C4 was Quote's save layout)
 define SAVE_OK   $6010          ; 1 = a saved game exists
@@ -91,16 +93,18 @@ Core_MenuClose:
 
 ; Player_FireWeapon for the new weapons (bank $3C table, weapons_mm.asm): their code is in
 ; bank $78, mapped at $A000 for the call. X = 0 (player) on return.
-Wpn_FireTramp:
+Wpn_FireTramp:                  ; Player_FireWeapon (weapons_mm.asm), X = 0 after
+  LDA #$00
+Wpn_T78:                        ; A -> $0F: Wpn_Dispatch78's routine, bank $78 at $A000
+  STA $0F
   LDA $F6
   PHA
   LDA #$78
   STA $F6
   JSR Bank_Apply
-  JSR Wpn_Fire78
+  JSR Wpn_Dispatch78
   PLA
   STA $F6
-  LDX #$00
   JMP Bank_Apply
 Core_FixedEnd:
   warnpc $DF5F

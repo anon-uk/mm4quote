@@ -105,11 +105,14 @@ class Result:
 
 
 class Run:
-    def __init__(self, rom="build/mm4quote.nes", fresh_save=False):
+    def __init__(self, rom="build/mm4quote.nes", fresh_save=False, zero_ram=False):
         """fresh_save: delete Mesen's battery save for this ROM first, so it boots cold
         like cynes (a save skips the first-boot SRAM setup, which shifts boot timing and
-        so MM4's random enemy behaviour)."""
-        self.rom, self.steps = os.path.abspath(rom), []
+        so MM4's random enemy behaviour).
+        zero_ram: power on with RAM all zeros for this run, like cynes (Mesen's default
+        power-on RAM is random, which can shift MM4's frame counter by a frame from run
+        to run)."""
+        self.rom, self.steps, self.zero_ram = os.path.abspath(rom), [], zero_ram
         if fresh_save:
             sav = os.path.join(os.path.dirname(MESEN), "Saves",
                                os.path.splitext(os.path.basename(self.rom))[0] + ".sav")
@@ -200,6 +203,13 @@ class Run:
             time.sleep(1)
         with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as f:
             f.write(LUA_HEAD.replace("STEPS", "{" + ",\n".join(self.steps) + "}", 1))
+        cfg = os.path.join(os.path.dirname(MESEN), "settings.json")
+        saved = open(cfg).read() if self.zero_ram and os.path.exists(cfg) else None
+        if saved is not None:
+            import json
+            c = json.loads(saved)
+            c.setdefault("Nes", {})["RamPowerOnState"] = "AllZeros"
+            open(cfg, "w").write(json.dumps(c))
         try:
             # Mesen2.1.1 has its own100-second default deadline, independent
             # of subprocess.run. Let long audits use the caller's budget, with
@@ -210,6 +220,8 @@ class Run:
         finally:
             os.unlink(f.name)
             if xvfb: xvfb.terminate()
+            if saved is not None:
+                open(cfg, "w").write(saved)
         return Result(p.stdout, p.returncode, p.stderr)
 
 

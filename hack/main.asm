@@ -12,7 +12,7 @@ incsrc ../hack/gen/music.asm      ; Eyes of Flame (boss theme)
 ; Stock Mega Man (user, 2026-12-18): Quote's modules are gone; this keeps the shared
 ; far calls, HUD hooks, reset, battery save and damage guards.
 incsrc ../hack/core.asm
-incsrc ../hack/gen/misery_weapon_gfx.asm ; Misery's weapon art (tools/misery_weapon_gfx.py)
+incsrc ../hack/gen/weapon_gfx.asm ; boss weapon art (tools/weapon_gfx.py)
 incsrc ../hack/weapons_mm.asm   ; the four boss weapons
 
 incsrc ../hack/gen/shovel_gfx.asm
