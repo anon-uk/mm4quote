@@ -1937,3 +1937,11 @@ Not started:
 - verify_plains_scenery: new Mesen check "outdoor horizontal scroll follows the camera" ($66 within 2 px of $FC, $69/$6A = $FC/$FD while walking). Control: FAIL on a36fe ($66 stays 0), PASS now.
 - verify_plains_route --clear fails the same way on a36fe and on this build: a Quote-era script (Polar Star, Booster waypoints) that stops on screen 1 with Mega Man. Not a regression.
 - Final suite on 2d63ea94: check.sh identical; CPU tests pass except the known boss_health padding; Mesen PASS: verify_weapon_charge, verify_misery_weapon, verify_docrobot_weapon, verify_shield_transitions, verify_weapon_get, verify_bossmusic, test_game, test_mesen (cynes now 32 KB CHR-RAM), verify_grasstown, verify_grasstown_roster, verify_plains_scenery, verify_menu_names, verify_debug_rom.
+
+## 2026-12-18 (Claude): handoff to Google Antigravity
+- User: "leave whatever actions left for google antigravity to do, so long as there is instructions for what to do". New docs/HANDOFF_ANTIGRAVITY.md lists:
+  - setup and rules;
+  - the bank $50 layout;
+  - the open tasks with steps and pass conditions: ask the user about sprite corruption; Mesen walk to the Kulalas; Mega Man route scripts; pre-existing failing tests; small known issues; roster (only on request);
+  - the pre-ROM test suite.
+- Linked from CLAUDE.md and the top of HANDOFF_GPT.md. No code changes.

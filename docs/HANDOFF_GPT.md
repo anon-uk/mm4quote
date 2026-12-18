@@ -1,5 +1,7 @@
 # Shared handoff for Claude and Codex
 
+**Latest (2026-12-18):** the open task list is [HANDOFF_ANTIGRAVITY.md](HANDOFF_ANTIGRAVITY.md).
+
 **Current Mega Man task:** read [the native AI handoff](DOCROBOT_NATIVE_AI_HANDOFF.md)
 first. It records the latest user requirement and the verified playable
 baseline. The older work sections below provide historical context.
