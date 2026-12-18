@@ -36,6 +36,8 @@ emu.addEventCallback(function()
       left = left - 1
       if left > 0 then return end
       left, pad, i = -1, {}, i + 1
+    elseif s[1] == "pad" then   -- buttons held through the following "until" steps
+      pad = s[2]; i = i + 1
     elseif s[1] == "until" then
       if left < 0 then left = s[4] end
       if rd(s[2]) == s[3] then left, i = -1, i + 1
@@ -103,8 +105,19 @@ class Result:
 
 
 class Run:
-    def __init__(self, rom="build/mm4quote.nes"):
-        self.rom, self.steps = os.path.abspath(rom), []
+    def __init__(self, rom="build/mm4quote.nes", fresh_save=False, zero_ram=False):
+        """fresh_save: delete Mesen's battery save for this ROM first, so it boots cold
+        like cynes (a save skips the first-boot SRAM setup, which shifts boot timing and
+        so MM4's random enemy behaviour).
+        zero_ram: power on with RAM all zeros for this run, like cynes (Mesen's default
+        power-on RAM is random, which can shift MM4's frame counter by a frame from run
+        to run)."""
+        self.rom, self.steps, self.zero_ram = os.path.abspath(rom), [], zero_ram
+        if fresh_save:
+            sav = os.path.join(os.path.dirname(MESEN), "Saves",
+                               os.path.splitext(os.path.basename(self.rom))[0] + ".sav")
+            if os.path.exists(sav):
+                os.remove(sav)
         self.boss_max = open(self.rom, "rb").read()[16 + 0x3D * 8192 + 0x1207]
 
     def hold(self, frames, *buttons):
@@ -113,6 +126,10 @@ class Run:
         return self
 
     def wait(self, frames): return self.hold(frames)
+    def press(self, *buttons):
+        """hold these buttons through the following until() steps (the next hold/wait releases them)"""
+        self.steps.append('{"pad",{' + ",".join(f"{BUTTON[b]}=true" for b in buttons) + '}}')
+        return self
     def tap(self, *buttons, after=30): return self.hold(6, *buttons).wait(after)
 
     def until(self, addr, value, limit=1200, what="condition"):
@@ -155,10 +172,17 @@ class Run:
     def boss_pin(self, name):
         """Fixture for weapon/boss-bar tests of a flying boss: hold Misery (Toad's slot,
         hack/misery.asm) hovering, shootable, at floor height, so floor-level shots
-        measure weapon damage rather than her AI. Other bosses: nothing."""
+        measure weapon damage rather than her AI; Fire Mario (Pharaoh's slot) standing.
+        Other bosses: nothing."""
         if name == "toad":
             # 64 px in front of Quote (the Polar Star has Cave Story's short range), at shot height
             self.write(0x480 + 23, 1).write(0x468 + 23, 200).write(0x378 + 23, 184).write(0x330 + 23, 104).write(0x408 + 23, 0xC1)
+        elif name == "pharaoh":
+            # Fire Mario (hack/mario.asm): held in his landing pause (state 4), standing on the
+            # low floor in front of the hump's first step (x 58; rolling shots stop at the step)
+            # with Quote held at x 24 against the wall, so his shots have room to reach him;
+            # no jump speed (he jumps over floor-level shots)
+            self.write(0x480 + 23, 4).write(0x468 + 23, 200).write(0x378 + 23, 176).write(0x330 + 23, 58).write(0x498 + 23, 0).write(0x330, 24)
         return self
 
     def goto_boss(self, name):
@@ -179,6 +203,13 @@ class Run:
             time.sleep(1)
         with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as f:
             f.write(LUA_HEAD.replace("STEPS", "{" + ",\n".join(self.steps) + "}", 1))
+        cfg = os.path.join(os.path.dirname(MESEN), "settings.json")
+        saved = open(cfg).read() if self.zero_ram and os.path.exists(cfg) else None
+        if saved is not None:
+            import json
+            c = json.loads(saved)
+            c.setdefault("Nes", {})["RamPowerOnState"] = "AllZeros"
+            open(cfg, "w").write(json.dumps(c))
         try:
             # Mesen2.1.1 has its own100-second default deadline, independent
             # of subprocess.run. Let long audits use the caller's budget, with
@@ -189,6 +220,8 @@ class Run:
         finally:
             os.unlink(f.name)
             if xvfb: xvfb.terminate()
+            if saved is not None:
+                open(cfg, "w").write(saved)
         return Result(p.stdout, p.returncode, p.stderr)
 
 

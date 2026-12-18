@@ -11,7 +11,7 @@ from PIL import Image
 MAP = "assets/plains/shovel-knight-plains-pc-map.webp"
 KIT = "assets/plains/plainsOfPassage.png"
 VOID = (28, 96, 126)
-NES = ast.literal_eval(re.search(r"^NES = (\[.*?\])\n", open(os.path.join(os.path.dirname(__file__), "menu2chr.py")).read(), re.S | re.M).group(1))
+from nes_palette import NES
 BACK = 0x21
 PALS = [(0x30, 0x31, 0x1C),     # 0 sky: clouds, the sky gradient
         (0x0C, 0x1C, 0x0F),     # 1 far forest, cave rock

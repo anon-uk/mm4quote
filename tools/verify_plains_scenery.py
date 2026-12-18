@@ -40,12 +40,19 @@ def decode(rom, screen, cave):
     pal[::4] = pal[0]
     colours = np.array(P.NES, np.uint8)[pal].reshape(4, 4, 3)
     base=4096*(room%2)
-    tiles = []
-    for i in range(256):
-        raw = patterns[base + i * 16:base + i * 16 + 16]
-        tiles.append(np.array([[((raw[y] >> (7 - x)) & 1) |
-                                (((raw[y + 8] >> (7 - x)) & 1) << 1)
-                               for x in range(8)] for y in range(8)]))
+    def unpack(patterns):
+        tiles = []
+        for i in range(256):
+            raw = patterns[base + i * 16:base + i * 16 + 16]
+            tiles.append(np.array([[((raw[y] >> (7 - x)) & 1) |
+                                    (((raw[y + 8] >> (7 - x)) & 1) << 1)
+                                   for x in range(8)] for y in range(8)]))
+        return tiles
+    tiles = unpack(patterns)
+    # sky/ground split (hack/plains_split.asm): metatile rows above the room's split row
+    # use the sky set (bank $73 + room / 2), read here from the ROM's Plains_SplitRow
+    split = bank(0x50)[0x0C20 + room]
+    sky = unpack(bank(0x73 + room // 2)) if split else tiles
     image = np.zeros((256, 256, 3), np.uint8)
     control = bytearray()
     layout = data[0x1500 + screen]
@@ -58,7 +65,7 @@ def decode(rom, screen, cave):
             for q in range(4):
                 tid = data[q * 256 + mt]
                 y, x = r * 16 + q // 2 * 8, c * 16 + q % 2 * 8
-                image[y:y + 8, x:x + 8] = colours[attr & 3][tiles[tid]]
+                image[y:y + 8, x:x + 8] = colours[attr & 3][(sky if r < split else tiles)[tid]]
     return image, bytes(control)
 
 
@@ -189,6 +196,18 @@ def live(rom):
           z.reads.get('boss', [0, 0])[1] & 31 == 31, z.reads.get('boss'))
     check('arena retains the outdoor background', z.chr.get('bg') == bg[9])
     z.save_grid(str(OUT / 'arena.png'), cols=1)
+
+    # horizontal scroll (user, 2026-12-18: "scrolling doesn't work properly"): with the
+    # split's IRQ index (90) MM4's NMI scrolls by $69/$6A, which Plains_SplitTick copies
+    # from the camera $FC/$FD (the NMI's $66 trails it by a frame); before, $66 stayed 0
+    q = Run().start_stage('drill', checkpoint=0).wait(12)
+    for k in range(6):
+        q.write(0xB0, 0x9C).hold(15, 'right').read(f'scroll{k}', 0xFC, 0xFD, 0x66, 0x69, 0x6A)
+    z = q.go()
+    rows = [z.reads.get(f'scroll{k}', []) for k in range(6)]
+    check('outdoor horizontal scroll follows the camera',
+          all(len(v) == 5 and (v[0] - v[2]) & 255 <= 2 and v[3:] == v[:2] for v in rows) and
+          len({v[0] for v in rows if v}) > 3, rows)
 
 
 if __name__ == '__main__':

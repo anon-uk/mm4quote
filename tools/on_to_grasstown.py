@@ -95,7 +95,7 @@ def build():
     target=start+item[1];encoded.extend((target>>8,target&255));skip=True
    else:encoded.append(item)
   blob.extend(encoded)
- assert len(blob)<=4096,f'Grasstown song exceeds reserved $F000-$FFFF: {len(blob)} bytes'
+ assert len(blob)<=0xD90,f'Grasstown song exceeds $F000-$FD8F (Strike the Earth triangle follows at $FD90): {len(blob)} bytes'
  return org,bytes(blob),starts
 
 

@@ -3,7 +3,7 @@
 ; The common entrance sets real object HP; each native intro fills $BF to 31.
 bank $3F
 org $FDC5
-  LDA #$17                      ; new far-dispatch entry 23: Quote_BossBegin
+  LDA #$05                      ; far-dispatch entry 5: Quote_BossBegin (core.asm)
   JSR Quote_FarCall
   NOP
   NOP

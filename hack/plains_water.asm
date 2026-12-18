@@ -6,9 +6,21 @@ org $8800
   JMP Plains_WaterTick
 Plains_WaterTick:
   LDA $22
+  CMP #1                        ; Grasstown (stage 1): rain and water (grasstown_fx.asm)
+  BNE +
+  JMP Grass_Tick
++
+  LDA $22
+  CMP #3                        ; Mario's desert (stage 3): SMB3's animated ? blocks and
+  BNE +                         ; quicksand (tools/mario_desert_reskin.py, Desert_Anim)
+  JMP Desert_Anim
++
+  JSR DocChain_Tick             ; Doc Robot's stage chain (hack/docrobot_stages.asm)
+  LDA $22
   CMP #2
   BNE .early
   JSR Plains_RestoreHorizontalPalette
+  JSR Plains_SplitTick           ; sky/ground pattern split (plains_split.asm)
   LDA $0130
   BPL .early
   LDA $2B
@@ -125,4 +137,4 @@ Plains_RestoreHorizontalPalette:
 .done:
   RTS
 Plains_WaterCodeEnd:
-  warnpc $8C00
+  warnpc $8901                  ; grasstown_fx.asm starts at $8900

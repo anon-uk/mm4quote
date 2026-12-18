@@ -36,7 +36,7 @@ Pitch: squares play MIDI = 12 × octave + p + 23, the triangle an octave lower, 
 
 Source: `tools/strike_the_earth.py` (transcription + encoder) from the user's Shovel Knight NSF, track 4 (not committed; `SHOVEL_NSF=<nsf> python3 -I tools/strike_the_earth.py` regenerates `hack/gen/music_ste.asm`, otherwise the committed file is kept). Listen: `python3 -I tools/apu_render.py 03 100 build/audio/strike_the_earth.wav build/mm4quote.nes` (the ROM argument matters: the default is vanilla) (MM4's driver on the 6502 interpreter, rough mixer).
 
-- The NSF's 2A03 parts map one-to-one: pulse 1 lead, pulse 2 harmony, triangle bass, noise drums; its VRC6 voices (pads, saw bass/chords, slides) are left out. Grid: a 16th = 5 frames (180 BPM) = 6 driver ticks, tempo `$01.33`. 8-bar intro once, then the 64-bar loop (measured: the NSF repeats after 5120 frames).
+- The NSF's 2A03 parts map one-to-one: pulse 1 lead, pulse 2 harmony, triangle bass, noise drums. VRC6 folded in (user, 2026-11-08): pulse 2 rests 46% of the song while the VRC6 voices (countermelody/chord lines, MIDI medians 64-69) play; in each rest pulse 2 takes the VRC6 voice with the most notes that don't double the lead (one voice per rest), at volume 9, duty 2 (510 of 1152 sixteenths). Storage grew past the 4 KB `$E000-$EFFF` window: the triangle channel (548 bytes) lives at `$FD90` (bank `$59`, after On to Grasstown, which `tools/on_to_grasstown.py` now caps at `$FD8F`). Grid: a 16th = 5 frames (180 BPM) = 6 driver ticks, tempo `$01.33`. 8-bar intro once, then the 64-bar loop (measured: the NSF repeats after 5120 frames).
 - Pulses and triangle are read per frame: a note's pitch is one the channel settles on (in tune for 3+ frames); the NSF's slides and vibrato between those do not make notes (user, 2026-10-30: the per-step reading warbled from 22 s, the lead's bend 79->83->81 and its vibrato). Echo/decay extends a note; a volume jump re-strikes; never-settling triangle sweeps (the NSF's triangle kicks) are dropped. Noise is read per 16th. Two pulse volumes (15/9), NSF duty kept, instrument `$11` (no vibrato, gentle decay; `$10` warbled, user 2026-10-30). Instrument survey: steady pitch `$00 $01 $02 $05 $07 $08 $09 $0D $11 $12 $16 $17 $19 $1B-$1F`; built-in vibrato/pitch swing in the rest.
 - Repeated bar groups use the driver's `$0E` loop (n more times): 13.7 KB raw -> 3,988 bytes.
 - Storage: expansion bank `$53`. The driver reads song bytes through code_1E803A, which maps bank `$1D` for addresses `$C000+`; `hack/music_ste.asm` adds `$E000-$FFFF` -> bank `$53`, the routine sitting in track `$03`'s old, now unused song data. No RAM is used, so the boss theme's battery-RAM copy is untouched.
@@ -59,3 +59,31 @@ harmony/countermelody, 328 bass note midpoints), tempo, loop repeat and noise. A
 optional baseline comparison confirms Strike the Earth still produces identical
 driver output. `tools/verify_misery_stage.py` checks the live stage track at all three
 checkpoints and the switch back to the shared Eyes of Flame boss theme.
+
+
+# MM11 boss theme (the eight Robot Master fights)
+
+- User, 2026-11-07: the supplied "MM 11 - Boss Theme [8 bit]" NSF (WeaseL) is the boss theme
+  of every Robot Master fight, Doc Robot included. It replaces Doc Robot's Flower Man theme
+  (tools/flower_man.py and its data removed); the fortress bosses keep Eyes of Flame.
+- tools/mm11_boss.py (source: MM11_BOSS_NSF, default build/mm11/MM11_Boss_Theme.nsf,
+  untracked) -> hack/gen/music_mm11_boss.asm: 2A03 only, so pulse 1 / pulse 2 / triangle /
+  noise map one to one. Sixteenth = 5.5 source frames (onset fit), 85-sixteenth intro then a
+  588-sixteenth loop (~54 s), in bank $43 ($E000 window, Flower Man's former bank).
+- Refined (user, 2026-11-07: "refine it further"), each choice scored by rendering through
+  MM4's driver against the source frame by frame (pitch agreement, volume error):
+  half-sixteenth timing (3 driver ticks) for pulses and triangle, so fast runs and the
+  triangle's kick sweep (taken from each half-step's first frame) survive; instrument $1A,
+  gate $F0 on both pulses (best of $00-$1F; the first version's $11 was among the worst);
+  pulse volumes rounded to 15/12/9/6 and the lead's own duty per note; drums at 9/6/3/1.
+  Only changed style commands are written (music.DIFF_STYLES) to fit 8 KB: 7,489 bytes.
+  Lead 0.79 -> 0.88 pitch agreement, volume error 3.8 -> 1.8; bass 0.60 -> 0.74; drum onsets
+  0.64 -> 0.74. Over 73 s the driver's tempo step (5.505 vs 5.5 frames) drifts ~4 frames;
+  lead agreement stays 0.85-0.99 per 10 s window, 0.92 after the loop restarts.
+  Not reproduced: vibrato, slides, one-frame grace notes.
+- hack/music_ste.asm Running_Init: on stages 0-7 ($22 < 8) track $11's header is swapped
+  for the MM11 header and $60B3 = 2 routes its $E000+ reads to bank $43 (Boss_Check).
+- Checks: tools/verify_bossmusic.py (Mesen: Mario's and Doc Robot's fights play it; the Eyes
+  of Flame battery copy stays intact); tools/test_music.py renders Eyes of Flame on a fortress
+  stage (apu_render.run_driver stage=8). Listen: build/audio/mm11_boss_theme.wav
+  (`python3 -I tools/apu_render.py 11 75 build/audio/mm11_boss_theme.wav build/mm4quote.nes`).

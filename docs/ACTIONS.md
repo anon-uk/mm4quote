@@ -1518,6 +1518,254 @@ Not started:
 - Packaged exactly the tested bytes as build/releases/mm4quote-stage-polish-2026-10-31.nes; prior releases remain untouched. Updated shared Claude handoff and stage documentation. Remote main remains3ee8b17; preparing normal fast-forward source/test/generated-data/docs publication. No ROM, ZIP or uploaded sheet is staged.
 - Publication succeeded: origin/main fast-forwarded3ee8b17 ->2932b88 with the tested polish and handoff. Following documentation-only commit records publication; packaged ROM SHA1 remains85be1093d76ecd5402782fe7e781359ddc84f393.
 
+## Mega Man medley / Running Sky WIP (2026-11-03)
+
+- User requested an interconnected medley of all eight MM4 boss stages with native
+  enemies, Mega Man replacing Samus, supplied Running Sky theme, and all eight
+  Robot Master weapons in his fight. Created scene/source generators, bank/CHR
+  hooks, checkpoint data, native-pose packing and preliminary boss/projectile AI.
+  Implementation remains incomplete; see DOCROBOT_WIP.md for precise scope.
+- Downloaded the NSF to ignored attachments; generated a2534byte four-channel
+  adaptation and a130second MM4-driver WAV/MP3 preview. Corrected header bank1F
+  and selector low byteA8; CPU confirms song-bank flag/driver-bank restoration.
+  Extra N163 harmony voices are omitted. Source NSF/audio/ROM are not committed.
+  Requested Dropbox upload could not run: no tools available; plugin request failed.
+- Mesen stage startup FAILED (skull teleport timeout). A probe showed execution
+  returning into the unmapped bank50 after the scene loader changedF5. Source
+  now uses the fixed Quote_BankY trampoline; its runtime correction remains pending.
+  Scene banks also retain Quote's shared bank27 helper tail through a post-pass.
+- CPU save/music/weapons/Shovel PASS; existing spritebank/rewards assertions FAIL
+  on changed bank/contact entries. Vanilla checksum, Python syntax and whitespace
+  checks PASS. Additional required Mesen regressions are being recorded separately.
+- User requested pushing this work. Preparing an isolated WIP branch rather than
+  replacing playable main with a prototype whose new-stage startup is unverified.
+  Fetched remote main75b67ad; its newer Plains cleanup/route work is not overwritten.
+  Unrelated regenerated Grasstown/Plains art changes were discarded after saving
+  local patch copies under/tmp. No environment publication or binary upload.
+- WIP checkpoint committed as0f10f4e and pushed successfully to
+  origin/wip/megaman-medley-running-sky. Remote main75b67ad is unchanged.
+  Mesen Misery regression PASS on the pre-trampoline-correction build; the broader
+  regression batch was stopped after the checkpoint push and is not claimed complete.
+  Latest source trampoline correction still needs reassembly/runtime verification.
+
+
+## Local macOS playable-preview work (2026-11-03)
+
+- User selected wip/megaman-medley-running-sky at594bd9d. Git authentication is
+  unavailable locally; retrieved the required source and reference files through
+  the connected GitHub plugin. This directory is a partial source snapshot, not
+  a Git checkout. No commits, pushes, main-branch merge or environment publication.
+- User deferred Running Sky work and requested a functional stage/boss preview.
+  Existing music data is unchanged. Original NSF and supplied WAV remain outside
+  the source tree.
+- Fixed Mega_LoadFar mapping: Quote_BankY lives in bank27's helper tail, not a
+  fixed bank; initial graphics still had bank30 mapped. It now explicitly maps
+  and restores that helper bank. Fixed 16KB native source-pair addressing and
+  normalized graphics transfer lengths (initial pages versus overlay tiles).
+  CPU checks compare all ten scenes with original descriptors, accounting for
+  the existing Quote/common-HUD pages; caller CPU banks restore correctly.
+- Disabled native Skull enemy/boss overlays in the corridor/arena so they cannot
+  overwrite Mega Man's dedicated CHR. Preserved native armour versus face palette
+  attributes; user reported the blue face and the corrected skin palette was
+  directly observed in Mesen.
+- Room pans carry Quote about64px before normal collision resumes. Expanded the
+  joining landing areas and added source-tile stairs before high Toad/Dive entry
+  platforms, and matched Skull's exit to the192px corridor floor. Original
+  interior layouts and native enemy records remain. Pharaoh's isolated sand
+  retains its art but supports Quote: native sinking needs logical stage3.
+- Fixed rendering of the first incoming column before2B advances, using the
+  requested screen. The small fixed helper occupies unused sprite-bank entries
+  D0-D2/E0-FF; DE/DF intro entries and live E0FA code remain intact. Ordinary AI
+  dispatch ends atCF. Added CPU loader/seam/skin regressions and a portable Mesen
+  verification script with explicit fixture documentation.
+- Pre-final loader-preservation build: SHA1 a346100c99853c1f0eabc3b46665a178f5982a89.
+  Mesen continuous opening-to-boss run reaches full31HP Mega Man at route frame5249
+  with no position, room or enemy-state writes. Player HP is protected each frame,
+  so this establishes route functionality, not natural-difficulty survival.
+  Earlier unprotected automated attempts died; no survival pass is claimed.
+  Menu open/close restores exact background CHR. CPU save/weapons/Shovel and new
+  medley checks pass. Vanilla SHA1 remains2ae9a049dafc8c7577584b4b9256f7ef8932b29c.
+- Boss testing uses Lv3 Polar Star and explicit health protection, real firing,
+  collisions and damage: boss reaches zero HP, uses native death/reward sequence,
+  sets Skull progress in the live/save masks, and grants Arms Barrier. A final
+  repeat on the packaged ROM is pending below. Fight is still a prototype; all
+  eight Robot Master attacks/art and Mega Man select/intro presentation are not
+  finished. Full game/fortress and all-weapon boss clears are not established.
+- Final review additionally preserves X across Mega_LoadScene, honoring the
+  existing Quote_BankY object-index contract. CPU tests use a different nonzero
+  index for each scene. Final preview SHA1 is
+  9ceb302bd8d06ad0ce36e43060ef609208c6bc4a. Final Mesen route/reward/state reload
+  checks are recorded after they complete.
+- Final exact-ROM Mesen verification PASS: continuous route reaches the boss at
+  frame5249; real Polar Star clear updates live/save progress toF1 and grants the
+  barrier; all three checkpoints and all three menu restores pass. Existing Toad
+  and Drill startup smoke checks also pass. Exported separate stage/boss Mesen
+  states and reloaded both against the delivered ROM with28HP and invulnerability
+  counter0. Boss state has Lv3 Polar Star; stage state has starting levels.
+  Distributed preview has normal damage and no automated health protection.
+  Final SHA1 9ceb302bd8d06ad0ce36e43060ef609208c6bc4a. Local ZIP includes source
+  patch and validation notes; no Git commit or push.
+
+### 2026-11-03 - user-requested GitHub checkpoint
+- Publish the six preview source/generator/test/documentation changes on
+  wip/megaman-medley-running-sky, preserving all other remote tree entries.
+  ROMs, save states, rendered audio and local investigation scripts are excluded.
+- Re-ran tools/test_megaman.py: all fifteen checks pass. Prior exact-ROM Mesen
+  evidence and health-protected fixture limitations are recorded above.
+- User reports glitches in transitions, scenery/enemy graphics, and movement/
+  collisions. Investigation has found suspect HUD/weapon tile restoration and
+  confirmed the boss still uses simplified movement and attacks. These issues
+  and a vanilla-style boss rewrite remain unresolved in this checkpoint.
+- Music remains deferred. This checkpoint does not claim finished stage polish
+  or faithful base-game boss behavior.
+
+### 2026-11-04 - movement polish and half-health paired weapons
+- Boss now integrates native fractional walk ($01.4C), jump ($05.00), gravity
+  ($00.40), and slide speed/duration ($02.80 / 26 frames). Jump continues across
+  attack transitions, lands naturally, and does not stop at zero apex velocity.
+  Pose changes preserve native animation timers. Running fire, shorter pauses,
+  muzzle offsets, and Ring return direction corrected; invisible immunity removed.
+- At 15/31 HP and below, volleys launch two different boss weapon actors in
+  the same tick. Opposite roster entries pair deterministically; buster is replaced
+  with a boss weapon in phase two. Original attack index and stack preserved.
+- Scene reload invalidates the weapon tile stream cache and restarts it cleanly.
+  Seam tiles sample each source entry's actual floor/sky rather than arbitrary
+  metatiles with equivalent collision. Interior maps and spawn lists preserved.
+- Assembled CPU regression: nineteen checks pass, including exact fractional
+  movement/jump trajectory, animation timer preservation, and phase threshold.
+  Existing weapon regression suite passes. Mesen continuous route reaches boss
+  at frame5250 and all three menu background restores pass before the phase-only
+  code addition. Final-ROM boss clear uses real shots, grants reward and saves F1.
+  Both route and fight use explicit health protection; natural survival not proven.
+- Final-ROM Mesen phase fixture at15 HP shows simultaneously live types2 and6
+  (Rain/Dust), plus a lingering earlier buster. Fixture sets HP/attack/timer after
+  entering normally; does not establish natural phase difficulty or all pairs.
+- ROM SHA1 ce33244513dc43eb757cbe78dc5d4a90f13f9e9e. Remaining: weapon art/effects are still adaptations,
+  slide uses existing boss hurtbox, select/intro presentation and stage-specific
+  physics/visual polish are incomplete. No claim of full vanilla fidelity or
+  elimination of every reported glitch. Music remains deferred.
+
+### 2026-11-04 - align medley section joins
+- All eight excerpts now share a 192px joining floor with 64px flat clearance
+  on both sides of each pan. Interior approach steps bridge to the retained
+  native terrain, capped at32px changes. Source surface/fill tiles are distinct;
+  sky is selected from common open tiles in the upper rows of each excerpt.
+- Reserve only live excerpt block definitions when allocating rebuilt edge
+  blocks, and reserve reused block indices to prevent later allocation aliasing.
+  Middle256px of each excerpt retains native metatile identities.
+- Twenty CPU regressions pass. Mesen continuous controller route reaches boss
+  at frame5151, covering all ten rooms; health is protected, so this does not
+  establish natural difficulty. Toad/Dive entry screenshots visually inspected.
+- ROM changes are confined to eight stage data banks73..7A. Boss engine,
+  half-health paired attacks, graphics descriptors, corridor and arena unchanged.
+  ROM SHA1 7adb5863efbe5103718cf23329442918a4ecedcb. Fresh native Mesen states included in aligned preview.
+
+### 2026-11-04 - revised NSF music preview
+- Regenerated Running Sky directly from the supplied untracked NSF (SHA256
+  2bcb380290aa903b041a62e6c48814738907d8f607f7c7b8cd258b6b92af2848).
+  Both source pulse lines retained, dedicated N163 voice0 supplies bass, native
+  noise retains drums. Additional expansion chord voices remain omitted.
+- Correct isolated one-frame pulse pitch scoops to the immediately settled
+  pitch. Use source six-frame note grid, retain 12/4 loud/echo levels and source
+  duty changes, and retain repeated attacks. Loop1584..6384 source frames.
+  Arrangement3004bytes in existing bank52; no mapper or expansion-audio change.
+- Fresh direct NSF regeneration exactly matches cached-analysis build used
+  for render. Only header bank1F and music data bank52 differ from aligned ROM.
+  test_running_sky.py passes against executed driver opening melody59, harmony62,
+  bass33 and echo dynamics. General test_music.py could not run in partial source
+  snapshot: missing eyes_of_flame module (and its external Organya input).
+- MM4 driver executes130seconds /62340 APU writes; synthesized with apu_render,
+  then DC filtered at35Hz and peak limited. PCM mono44100Hz,130.000seconds;
+  FFmpeg decodes without errors. This is synthesized driver output, not Mesen
+  audio capture; no listening or subjective fidelity claim.
+
+### 2026-11-04 - reduce reported background hiss
+- Traced noise controls: fixed loud transcription boosts source quiet hats and
+  echoes, and MM4 noise instruments retain a nonzero sustained tail. Merely
+  shortening the gate does not silence the register output.
+- Scale noise hits to source dynamics at55%, use three-tick hits with explicit
+  volume-zero rests between hits, and initialize the percussion instrument once.
+  Arrangement3945bytes; no changes to encoded melody/countermelody/bass prefix
+  (2872bytes), source tempo or loop.
+- Executed driver first30seconds: mean noise level2.481/15 and51.28% zero-volume
+  frames; previous version mostly9/15 with5.11% zero frames. Focused regression
+  confirms quieter percussion with real silent gaps and original opening notes.
+- New130second preview synthesized from actual MM4 driver output with the same
+  DC filter/limiter as before. No listening claim; user should judge the result.
+
+### 2026-11-04 - further Running Sky balance/render polish
+- Restore source-dependent pulse accents and echo levels instead of a single
+  fixed foreground volume. Both pulse lines retain their original pitches,
+  rhythm, duty changes and alternating roles; bass gate increases E0 toF0.
+- Preserve short noise hits and explicit zero-volume gaps from the hiss fix.
+  Assembled opening regression passes. Full130second driver trace:63153 APU
+  writes, mean noise2.464/15 and4024/7800 silent noise frames.
+- Arrangement5280bytes fits existing bank52. No mapper/expansion changes.
+- Preview synthesized at88200Hz and downsampled to44100Hz with anti-alias
+  filtering, DC removal, limiter and short final fade. This improves the offline
+  render path only; ROM music changes are pulse dynamics and bass gate.
+  No claim of listening verification or Mesen audio capture.
+
+### 2026-11-04 - next boss-test ROM and source push
+- User requested polished music in the next ROM, source push, further boss work
+  and hallway spawning. Stage7 checkpoint0 now defaults to hallway checkpoint2
+  unless Select is held during loading. Existing checkpoints and other stages
+  retain their behavior. Full-stage Select entry and natural hallway default
+  observed in Mesen; default test makes no checkpoint RAM write.
+- Replace unused boss poses and placeholder buster art with native MM4 normal
+  ($18) and charged ($20) buster animations, repacked into the existing boss CHR.
+  Native buster fractional speed $04.33 uses fixed X integration helpers.
+  Rain locks its target once and waits18 frames overhead before falling.
+- Twenty-three assembled medley/boss regressions, focused music and existing
+  weapon suites pass. Final Mesen boss uses real firing/collisions to defeat,
+  save F1 progress and grant barrier. Health protected only in automated fight;
+  normal damage remains in ROM. Phase fixture confirms two live weapon types,
+  all checkpoints land alive, and Select still reaches opening room0.
+- All preceding aligned-stage, half-health dual weapons and music polish are
+  included. Music data5280bytes, no expansion mapper. ROM SHA1 296af4c93b2c8cfa29fe768f71c9d254f3df67bb.
+  ROM/audio/states delivered as local preview artifacts, not Git source blobs.
+- Remaining: other weapon graphics/effects are adaptations, slide still uses
+  boss hurtbox, select/intro presentation unfinished. No full-game or natural
+  difficulty pass claimed. GitHub checkpoint is WIP, not a finished release.
+
+### 2026-11-04 - mixed boss patterns, one E-tank, presentation and SFX
+- Replace constant facing/movement pursuit with an80..143px firing band, retreat
+  when crowded,24-frame stationary wind-up and30-frame recovery. Weapon phases
+  use distinct movement rules: Bright committed hop/volley; Toad B-edge reactive
+  hop/rain; Drill interrupted ground rushes; Pharaoh hopping shots; Ring high
+  hop then short run; Dust stationary fire; Dive three aim-once charges; Skull
+  delayed counter-advance. These are adaptations, not copied native state machines
+  (Drill burrowing, Dust suction and Skull barrier semantics are not reproduced).
+- At4HP or below, one E-tank is consumed. First lethal weapon hit is capped to
+  leave1HP, allowing the heal state to run. Boss finishes any jump, visibly holds
+  an E-tank, refills to31HP over60 frames and resumes. Damage is blocked during
+  drinking only; consumed flag prevents another heal. Phase-two paired weapons
+  latch permanently on reaching half health, including after the refill.
+- Actual native body frames retained for idle/run/fire/jump/slide; drinking pose
+  adds a code-native E-tank icon. Metadata moves into bank51 A800-B7FF;68 tiles
+  and2726 metadata bytes fit existing allocation. Palette/pose regressions pass.
+- Native sound IDs: buster21, charged3D, landing23, energy refill29; Pharaoh1B,
+  Ring19, Dust1A, Skull17, other native basic launches21. Rain launch remains
+  silent as in the original player routine. Native jump takeoff is silent; no
+  invented jump sound. Zero sound IDs are not sent as song commands.
+- Replace stage7 portrait/overlay, intro sprite/type/CHR, names and ending credit
+  with native Mega Man art, MEGA MAN text and CAPCOM credit. Other portrait data
+  retained. Full entrance name and select portrait visually inspected in Mesen.
+  Generator is idempotent and is integrated after stage generators in build.sh.
+- Thirty assembled CPU checks pass, plus existing weapon and focused music
+  checks. Mesen heal fixture shows animation14, full31HP and no second refill.
+  Final continuous real-shot fight observes one E-tank then normal defeat/save/
+  barrier reward (F1 masks); player health protected only in test automation.
+  Paired weapons fixture and fresh hallway/full-stage/boss states pass.
+- ROM SHA1 56dcd6161579ca7b238f38c981741d459d4737c3. Natural difficulty and full-game completion unverified.
+  Audio queue traces verify triggers; no claim of listening verification.
+
+### 2026-11-05 - native boss AI handoff
+- User requested original MM4 patterns for all eight bosses. Checked the local
+  source against the last pushed preview and recorded native object entries,
+  bank differences, animation dependencies and parity checks in
+  DOCROBOT_NATIVE_AI_HANDOFF.md. This checkpoint adds handoff documentation.
+  The previous playable ROM remains the reference for the custom fight.
 
 ## Resumed Plains route audit (2026-11-02)
 
@@ -1544,3 +1792,181 @@ Not started:
 - User confirmed the cloud workspace ROM path is inaccessible. Earlier file links are not successful delivery. No ROM was transferred through Dropbox or Google Drive; Dropbox was suggested, and Google Drive was marked installed but had no available upload tools when checked.
 - User explicitly authorized publishing the ROM through GitHub Releases. The private repo metadata confirms admin/push access. Release listing/viewing through gh is blocked with GitHub GraphQL Forbidden; after the user's network-change retry, the active enforced policy still omitted api.github.com and uploads.github.com. No release creation or asset upload has occurred. Source implementation bfca2f8 and publication record b9e1dfc remain pushed.
 - At the user's request, updated the shared handoff and CLAUDE.md with delivery status, exact tested artifact/hash/target/tag, network/authentication distinction, actionable resume commands and remaining gameplay scope. Added durable prepared release notes at docs/releases/plains-enemy-cleanup-2026-11-02.md so the next checkout does not depend on untracked work/ files. Rechecked the existing artifact SHA1; no ROM/gameplay change or new emulator test was needed.
+
+### 2026-11-05 - Claude: ROM delivery, main merged into the Mega Man branch, review fixes
+- GitHub Releases: REST access works, but release creation is refused for Claude Code sessions (HTTP 403 "not permitted for this session type"; policy, not network). Rebuilt main: SHA1 3e04271c24f45cbaedba9dffd3b765e053f153da (matches the tested artifact) and sent the ROM and its .sha1 to the user directly in chat.
+- Merged main (75b67ad) into wip/megaman-medley-running-sky (9196775). Only ACTIONS/HANDOFF conflicted (both sides kept). Bank order checked: plains_runtime_art fills $51/$52 with $FF before hack/megaman.asm writes its data there; $73-$7D are unused by main.
+- Fixes: tools/verify_megaman.py now runs on Linux (Xvfb, system libstdc++ preload, HOME as tools/mesen.py). tools/cpu6502.py no longer fails at import before the first build (running_sky.py broke ./build.sh on a fresh checkout). test_spritebank/test_rewards accept Mega Man's $71/$CF/$DD entries and the code in the D0-D2/E0-FF entries, and check that no map id spawns those types.
+- Review: no undefined labels or cross-scope locals in megaman/plains/stage-select asm; $BF writes match native damage code; the AND #$FE PPUCTRL write matches native $3EDA05.
+- Merged build: check.sh identical; CPU megaman/spritebank/rewards/save/music/weapons/shovel pass. Mesen verify_megaman: hallway, startup, menu, sfx, presentation, heal, phase PASS; route FAIL (reaches room 9 at frame 6480 of 6500, door state, no death); boss FAIL (fight budget ends with Mega Man at 23 HP after the E-tank; no clear). Both look like bot time budgets; the pre-merge comparison and test_mesen were still running at this commit. Pre-merge rebuild here gives SHA1 003f476f..., not the documented 56dcd616..., probably committed generated data instead of the user's sources.
+- Native AI design and the two open user decisions: docs/DOCROBOT_NATIVE_AI_PLAN.md.
+- Follow-up (Claude, 2026-11-05): the pre-merge branch build fails route/boss identically (route at frame 6480, room 9, door state; fight not won at 6500 frames), so the merge did not cause them. verify_megaman budgets raised (route 8000 frames, fight 14000). Mesen on the merged build: route PASS (boss ready at frame 6674, health fixture); boss PASS (clear mask $F1, save written, barrier flag; E-tank once; defeated near frame 13200, health fixture). test_mesen.py all passed (every stage lands, cynes/Mesen 85-frame match). All verify_megaman cases now pass on the merged build. Natural difficulty is still unverified.
+
+### 2026-11-05 - Claude: Mega Man -> Doc Robot (user)
+- User: replace Mega Man with Mega Man 3's Doc Robot; he copies the MM3 and MM4 Robot Masters (all 16, pattern + weapon); paired weapons after half health kept (option a); arena-specific patterns adapted to Skull's arena; rename everything that said Mega Man. Later: keep his stock red (yellow accents asked, then withdrawn); use MM3's own stage-select portrait; "a lot of HP"; boss theme = the user's Flower_Man.nsf (untracked upload).
+- Reference: refreshing-lemonade/megaman3-disassembly (build/references, ignored), assembled with our xkas by tools/mm3_rom.sh into ignored build/mm3/mm3.nes (SHA1 53197445...). Format reader tools/mm3spr.py: boss frames in sprite bank $15, sprite CHR $1800 = 1 KB bank $20, $1C00 = $21/$22, body palette $0F $0F $27 $15, face $0F $0F $30 $37 (found by rendering every page candidate; the stage-loader tables, not guessed).
+- Art: tools/docrobot2chr.py -> hack/gen/docrobot_gfx.asm (bank $51, 87 tiles): idle/walk/jump/shoot/rush/E-tank from MM3 anims $01/$05/$03/$02, entrance anim $4B = six frames of 8 (MM4's entrance anims are 6x8 and the intro waits for the last frame; a 2-frame anim hung the teleport-in). Shots still use MM4 buster art until the native weapons land.
+- Portrait: tools/docrobot_presentation.py takes MM3's Doc Robot stage-select face (nametable $C8-$FB, BG CHR bank $74, palette $0F $37 $17 $15, captured in Mesen with $60 = 9), drawn as 15 sprites (one-pixel tile (3,2) dropped: the $9418-$9456 overlay list holds 15). Name DOC ROBOT on select, intro and credits. Mesen screenshots checked.
+- HP: Doc_HealGuard (bank $46) halves every hit, carrying the odd half point ($60B5, cleared in Doc_Init): twice a normal boss's HP before his E-tank refill. Hitbox $01 -> $10 (24x24 half-extents) for his 32x40 body (DOC_FLAGS $D0).
+- Renames: hack/docrobot.asm (Doc_ labels), tools/docrobot_{stage,presentation,post}.py, test_docrobot.py, verify_docrobot.py, docs/DOCROBOT_*.md, build/docrobot.
+- Checks: build + check.sh identical; CPU docrobot (31 PASS, incl. new armour/carry and MM3 palette-split checks), spritebank, rewards, save, music, weapons, shovel pass. Mesen: verify_docrobot hallway/startup/menu/presentation/heal/phase/boss PASS (boss fight budget now 30000 frames: the armoured fight is longer; health fixture); verify_damage skull PASS (expects half damage on Skull's slot); verify_bossbar skull PASS.
+- Open: Flower Man arrangement (tools/flower_man.py; source is 2A03+MMC5+N163+DPCM at 64 Hz, the loop finder has not found the repeat yet), the 16 native Robot Master patterns.
+- Flower Man boss theme (Claude, 2026-11-05): tools/flower_man.py arranges the user's Flower_Man.nsf (untracked; 2A03 + MMC5 + N163 + DPCM, 64 Hz) for MM4's four channels: 2A03 pulses (lead/counter-line), triangle bass, noise drums; MMC5 pads, N163 bass double and DPCM samples omitted. Step = 5.95 source frames (fitted to onsets), 257-step intro then a 1291-step loop (the 7680-frame repeat found at frame level). 6022 bytes in bank $43 at $E000 (8 KB budget: two pulse volume levels, one duty per pulse, drums on decaying instrument $01). hack/music_ste.asm: Running_Init swaps track $11's header for Flower Man's in stage 7 only ($60B3 = 2); Flower_Check routes only $E000+ reads ($C000-$DFFF stays bank $1D: a first version routed $C000+ and the first sound effect stopped the song). Mesen: Doc Robot's room flag 2 with all four channel pointers advancing through firing; Misery's room flag 0 on the shared theme. Not listened to.
+- Test ROM sent to the user in chat (Claude, 2026-11-05): build of 62b6cca, SHA1 f797b820b271bb9ca061aae20341602af0815a35. Mesen on these bytes: verify_docrobot hallway/startup/menu/route/sfx/presentation/heal/phase/boss PASS, verify_bossmusic PASS, verify_misery PASS. verify_shovel was stopped partway (its movement checks had passed) and test_mesen was not run: the user asked to skip them. Doc Robot's attacks are still the earlier MM4-weapon adaptations; the 16 native Robot Master patterns are not implemented.
+
+### 2026-11-06 - Claude: Doc Robot runs MM4's own eight Robot Master patterns
+- User: floor position off, bullet patterns/sprites don't match, AI missing; entrance glitchy; then send the ROM.
+- Floor: MM3 frames end 16 px below the object, MM4's 12 -> FLOOR_DY = -4 (tools/docrobot2chr.py). Mesen screenshot: feet on the floor.
+- Native patterns (docs/DOCROBOT_NATIVE_AI_PLAN.md): tools/trace_bosses.py recorded the eight vanilla bosses in Mesen (pointers, anims, fields, projectiles, CHR). Corrections to the earlier handoff: Drill Man is type $7E (code $38:$B045) and Dive Man $7C; all eight bosses and their projectiles live in bank $38 $A800-$BFFF. tools/docrobot_post.py copies that range (as assembled) into empty bank $5F and remaps the 10 spawn immediates of types reused elsewhere ($76/$7A/$7B/$7D/$7F/$8C -> $17/$47/$55/$6F/$79/$8F; table entries copied from the originals' vanilla values, tools/docrobot_native.py). Type $71's AI bank is $5F; its scheduler ($5F:$A000, hack/docrobot.asm) runs each boss's own code with its own state pointer from an entry state (hub, or Drill's burrow) until it has passed its hub 3 times or 1024 frames, then lands, waits up to 2 s for that pattern's projectiles, streams the next boss's sprite tiles ($85-$8F and $F0-$FF, from vanilla CHR, bank $7D $9000) through MM4's PPU queue, and starts the next. Order Bright, Toad, Drill, Pharaoh, Ring, Dust, Dive, Skull. Doc Robot's sprite bank $51 copies every MM4 boss animation header ($00-$6F) with Doc Robot poses (airborne/moving/standing/attacking from the traces), including the frame bytes past each count (Skull Man's jump uses them; without them he was deleted). Doc Robot's own anims moved to $70-$74; body tiles limited to 80 ($A0-$EF). Old approximate AI and shot type $CF retired. Scheduler RAM $60B4-$60C0 (battery RAM, unused before).
+- Entrance: arena entrance actor $B8's anim $4B (bank $61, tools/boss_arena_intro.py) now comes from Doc Robot's own entrance animation (it was MM4's Skull Man frames drawn with Doc Robot's tiles: the stripes). Mesen frame sequence checked.
+- Checks: check.sh identical; CPU docrobot (rewritten for the new design: exact copy/patches, type entries, scheduler tables, native anim headers, armour/E-tank guard), spritebank, rewards, save, music, weapons, shovel pass. Mesen: verify_docrobot hallway/startup/presentation/heal/boss PASS (heal now checks scheduler state; sfx/phase cases removed with the old weapons); verify_damage skull PASS; verify_boss_arena_intro PASS; new tools/verify_docrobot_patterns.py: all eight patterns run and spawn their own projectiles (Toad's Rain Flush is no object) and stay in the arena; its visibility check still fails for toad/pharaoh/ring/dust/skull (some samples without his sprites, mostly MM4's hit flash; not fully explained).
+- Not yet: paired weapons after half HP (user chose "a"), arena adaptations (Toad rain, Dive water), the eight MM3 Robot Masters.
+- Follow-up (Claude, 2026-11-06, user: Drill should vanish underground, Skull barrier never visible, attacks random):
+  - Drill: while his burrow has him at y >= 190, Doc Robot draws anim $75 (one transparent tile); the native anim id is put back before Drill's code runs each frame (only $0558 changes). Mesen: 55 underground samples, none with Doc Robot drawn; screenshots show the sink and the rise under Quote.
+  - Order: random (Doc_Random: MM4's own $E6 += $E4, as Skull Man's code; never the same pattern twice; the first pick too). Mesen unlocked fight order: bright, dive, pharaoh, toad, ring, dive, ring, skull, toad, pharaoh, ring, drill.
+  - Skull barrier: Mesen with the pattern held shows the four orbiting skulls (type $81, tiles $FD-$FF, palette 3) as in vanilla. In the fixed order Skull Man came eighth (after ~2500+ frames), the likely reason it was never seen; random order fixes that. Not otherwise changed.
+  - Checks: build; CPU docrobot/spritebank pass; Mesen verify_docrobot hallway/heal/boss PASS, verify_boss_arena_intro PASS, verify_docrobot_patterns: every pattern runs and spawns its projectiles (1500-frame runs); its visibility check still reports a few unexplained samples (toad 8, drill 8 above ground, pharaoh 47, ring 3, dust 3, skull 6).
+- Paired weapons (Claude, 2026-11-06, user's option a): below half HP (latched, kept after the E-tank) each time the pattern's own code fires a projectile (Toad Man: a hop $42 or his Rain Flush $43/$6E starting; he fires nothing and in Skull's arena only hops), Doc_Pair calls a partner boss's own spawn block (entered after its INC $0540,x; a free slot is checked first because Drill's and Dive's blocks branch into their boss code without one). Partners chosen so tiles never collide; each pattern's streamed tile set now has its partner's tiles in its unused slots (tools/docrobot_native.py). Mesen (tools/verify_docrobot_patterns.py pair, HP held at 15): all eight patterns fire their partner's projectile and their own; screenshots of Dust+Pharaoh and Drill+Skull show both projectiles drawn. verify_docrobot hallway/heal/boss PASS; CPU suites pass; check.sh identical. Visibility check: same unexplained samples as before.
+
+- 2026-11-06 (Claude): added tools/mm3_boss_probe.py (Mesen recordings of MM3's Robot Master fights for Doc Robot's paired MM3 weapons; output in ignored build/mm3/bosses/). Needle/Magnet/Gemini/Top/Snake recorded; Hard's walk timed out; Spark/Shadow not yet reviewed. Weapon implementation not started; paused at the user's request.
+
+- 2026-11-06 (Claude): Doc Robot's paired weapon is now a Mega Man 3 Robot Master weapon (user: "add the mega man 3 boss weapons, using those as the pair weapon"), replacing the MM4 partner spawners. New type $CF (hack/docrobot_mm3.asm, bank $5F; contact 4, sprite bank $51, init MM3_Init): Needle (Drill), Magnet Missile (Dive), Gemini Laser (Ring), Top (Pharaoh), Search Snake (Toad), Spark Shock (Dust), Shadow Blade (Bright), Hard Knuckle (Skull). Art from MM3's bank $15 frames + the CHR/palettes recorded in each MM3 boss room (tools/mm3_boss_probe.py --chr, PPU memory; the first recording read CHR-RAM and was empty), tools/docrobot_mm3weapons.py -> hack/gen/docrobot_mm3_weapons.json; anims $76-$80 in bank $51; tiles streamed with each pattern in its unused slots. Scheduler tables moved $A700 -> $A780 (code grew). Probe fix: Hard Man's stage needs 800 frames before the checkpoint write. CPU tests test_docrobot/test_spritebank/test_rewards updated and passing; verify_docrobot_patterns pair checks the $CF kind per pattern. Details: docs/DOCROBOT_NATIVE_AI_PLAN.md.
+- 2026-11-06 (Claude): fix: MM3_Fire jumped through $00/$01 after MM4's face-Quote routine $F4F6, which writes $00 -> jump to a garbage address (Mesen: Bright pattern hung with a $CF object on anim $99). The set-up pointer is now loaded after the facing call. verify_docrobot_patterns pair also checks the weapon's animations and that the fight is still running at the end.
+- 2026-11-06 (Claude): Mesen verify_docrobot_patterns pair: all 8 patterns fire their MM3 weapon (correct kind, own animations only), the fight keeps running. The Doc-visibility check now skips MM4's hit blink ($05B8); outside it Doc is drawn. Observed run-to-run variance in Mesen with identical ROM/inputs (power-on state): one run Dust Man never chose his shot ($13), re-run passed; one run Bright had 3 frames undrawn outside the blink, re-run 0. Close-up crops of all 8 weapons in flight checked by eye against the user's sprite sheets.
+- 2026-11-07 (Claude): User: the MM11 boss theme NSF is the boss theme of all Robot Master fights, Doc Robot included. tools/mm11_boss.py (adapted from flower_man.py; 2A03-only source) -> hack/gen/music_mm11_boss.asm, bank $43; Running_Init swaps track $11 on stages 0-7 (fortress bosses keep Eyes of Flame). Flower Man tool/data removed. Mesen verify_bossmusic: Mario and Doc Robot fights play it, Eyes of Flame copy intact. test_music renders Eyes of Flame on stage 8. WAVs (in-game render + source) sent to the user for listening. Next: Doc Robot paired phase mixing MM3 movement (user choice "Mix in MM3 movement").
+- 2026-11-07 (Claude): User chose "mix in MM3 movement" for the paired attacks. Below half HP each MM4 turn is followed by an MM3 move turn of the paired Robot Master (state 4, Doc_MM3Turn; scripts in hack/docrobot_mm3.asm M3_Script; volleys per the recorded MM3 fights). MM3 half moved to bank $50 $9200-$9FFF (free after Plains water frames), reached via Doc_Far in bank $5F mapping it at $8000 ($60CE-$60D0 far-call state; $60C7-$60CD move state). Fixes found in Mesen: a native turn timing out in Drill's burrow left Doc under the floor (now lifted to y 180); OAM overflow on MM4's forward draw pass hid Doc during Spark's 8-way burst / Shadow's blades: MM3 weapons with 12+ sprites alive now skip forward-pass frames via $0528 bit 2 (bit 7 is set by MM4's draw itself, so the first attempt did nothing). verify_docrobot_patterns pair checks state 4 runs/ends, volley spawns, Doc's rise/travel; visibility reports (frame, state, anim).
+- 2026-11-07 (Claude): MM11 boss theme refined (user: "refine it further"): tools/mm11_boss.py parameterised and scored against the source through MM4's driver (scratch search harness: candidates injected into a ROM copy, rendered with apu_render). Half-step timing, triangle kick sweep, instrument $1A/gate $F0, 4 volume levels + per-note duty, 4 drum levels; music.DIFF_STYLES (opt-in) writes only changed style commands, 7,489 bytes. Details/scores in docs/MUSIC.md. WAV sent.
+- 2026-11-07 (Claude): Fight hang found in Mesen (PC $A404 in bank $38, slot 22): Doc_KillProjectiles cleared only $0300, so the next object spawned in that slot skipped its type's init and ran the killed object's AI pointer in its own bank (an MM3 weapon's $5F stub run in bank $38). Now clears $05A0/$05B8/$0450 as Obj_Delete. Latent before the MM3 weapons (native pointers are identical in banks $38/$5F).
+- 2026-11-07 (Claude): verify_docrobot boss bot fight extended to 60000 frames (MM3 move turns make the scripted bot miss more; 30000 ran out with Doc alive, no freeze). Passes: defeat, stage clear, save, reward. verify_damage skull, verify_bossmusic, CPU tests, check.sh pass. ROM sent to the user (SHA1 f795349157e25e107feb23c79a880c04c445a513).
+- 2026-11-07 (Claude): User: Mario's stage (Pharaoh's stage 3) uses SMB3's desert tiles. Cloned captainsouthbird/smb3 into ignored build/references/smb3 (data read only; building its NESASM from source was refused by the session's permission policy, so tiling rules were chosen by hand from SMB3's named blocks, smb3.asm TILE9_*). tools/mario_desert_reskin.py preview: Pharaoh's 33 screens, collision kept; cell classes: bit 4 = firm, $01 sand surface + $C1 body = quicksand, $33 spikes, $02 pyramid back wall, $53 door. Mapping: sky $80; sand-brick nine-patch $55-$5D; firm stone in the open desert big blocks $98-$87 / thin $9B/$88; quicksand from SMB3's Hills tileset $49/$4A (World 2 quicksand levels; animated in SMB3); spikes $7E/$7D; pyramid back wall black; palms/cactus decoration; lone cells $7F; MM4 boss door. 29 blocks, 34 8x8 tiles. Preview sent for approval; not built into the ROM yet.
+- 2026-11-07 (Claude): User approved the SMB3 desert look and asked for ? blocks, bricks, and a background for the pyramid interior. Built into the ROM: tools/mario_desert_reskin.py emit -> hack/gen/mario_desert.asm (stage bank $23 metatiles/blocks/screens/palettes, palette cycling off; 48 tiles at $54:$9000; graphics entries $28:$B94B stage set, $BACF/$BAD3 interior set, $BB8E pause restore). Corrected cell meaning: MM4's cell byte = collision | palette, so $01/$02 are air (the outdoor $01 row is MM4's dune lip: drawn as sky, SMB3 quicksand top starts at the $C1 top so its surface meets Quote's feet). Interior back wall SMB3 dark bricks $8D; floating 1-cell platforms bricks $67 with ? $60; lone cells ?; door + frame ($12) MM4 art. Removed MM4 palette-event controllers (map ids $D9/$DA/$DD at 0,0) that set vanilla night/pyramid colours (Mesen showed green pyramid walls from checkpoint 1); $B300 written for 33 screens only ($B321+ is other data). Mesen: start, walk, both checkpoints, pause menu inside the pyramid, boss room render correctly (the $BBCF short set is not needed). Enemies still MM4's (pending SMB3 cast).
+- 2026-11-07 (Claude): Desert animation: SMB3 cycles the background's upper CHR half through pages $60/$62/$64/$66 every 8 frames (PRG030 PT2_Anim); the 10 used tiles that differ (? block sparkle, quicksand) get their four frames; Desert_Anim (bank $50 $9C00, data $9D00-$9F7F; called from Plains_WaterTick when $22 = 3; $60B0 tick, stage-exclusive with Plains) uploads 4 tiles per frame on the first frames of each 8 through MM4's NMI queue. MM3 code limit moved to $9C00 (ends $9956). Mesen: PPU tile patterns cycle through all four phases.
+- 2026-11-07 (Claude): User: "the stage corrupts a lot when the player moves or scrolls". Cause (Mesen, confirmed by disabling the animation): MM4's NMI writes the one queue $0780 with +1 increments when $19 is set and again with +32 when $1A (scroll columns) is set; Desert_Anim queued tiles while MM4 had a column pending, so both were written both ways (striped tiles, smeared columns). Desert_Anim now skips while $19 or $1A is set (the animation pauses during scroll frames). Also: MM4's door and frame recoloured into SMB3 desert palette 2 with black ink where MM4 showed its black background, spikes in the pyramid get black gaps (the sky colour showed through), and tile 0 is solid black (MM4 clears an opened boss door to tile 0; grasstown_reskin.tables gained a tile0 argument, Grasstown output unchanged). Mesen walks from the start and both checkpoints: no corruption.
+- 2026-11-07 (Claude): User: the boss is Fire Mario. hack/mario.asm (AI bank $5B $A400, type $84 Pharaoh's slot, fireballs as type $84 with their own AI pointer), tools/mario2chr.py (SMB3 frames/palette/fireball -> tiles $55:$8400, sprite bank $55). SMB3 physics constants (PRG008) through MM4's movers with Pharaoh's probe sets; SMB3 player fireball physics; phase 2 below 16 HP. Arena: the boss room is room 9 (not 10) whose overlay set $2C (Pharaoh's arena only) now loads Mario's tiles/palettes. Fixes found in Mesen: spawner's Pharaoh anim $39 undefined in the new bank -> object deleted (Pharaoh's ids $39-$3C now Mario's anims); anim id 0 is never drawn and freezes the hurt-blink timer (Mario stayed invulnerable) -> ids $39-$40; feet 16 px below the object. Stage-select intro: type $DC (unspawned), sprite bank $55, intro set $1B loads his tiles, stage 3 intro palettes. mesen.boss_pin('pharaoh') holds him on the low floor (Quote at x 24) for damage tests. Mesen: verify_damage pharaoh all pass (3 hits each), defeat sets beaten bit $08 and runs MM4's clear, entrance and intro show Mario. CPU tests and check.sh pass.
+- 2026-11-07 (Claude): Mario fixes (user): fireballs take Mario's facing; power-down to Small Mario with one bar refill and a 900-frame timer back to Fire Mario (Mario_Form/Shrink/Refill/Grow, Mario_Guard in bank $46 at Doc_HealGuardEnd). "Use Mario 3 gravity": the constants already were SMB3's, but the fight lagged 30% in Mesen (MM4's terrain movers + Desert_Anim), so the arc ran at ~70% speed; Mario now collides against Mario_ArenaFloor himself (lag 5%). First version let him walk into the wall columns (floor 0 - 16 underflowed, fell to y 240); walls now block. Mesen: shrink -> refill -> small -> grow cycle, x 22-216 / y <= 176 over 1500 frames, landings at the table heights, verify_damage pharaoh, verify_bossmusic, test_spritebank pass. mario.asm moved after docrobot.asm in main.asm (uses Doc_HealGuardEnd). SFX not done yet.
+- 2026-11-07 (Claude): Mario's SMB3 sound effects (user: "mario lacks his sound effects"). tools/mario_sfx.py transliterates SMB3 PRG028 PlayerSnd_Jump/Fire/Bump/Pipe and SndLev1_PUp (notes per PRG031 Sound_Sq1_NoteOn) and models the pulse channel (envelope, sweep + muting, length). First attempt as native MM4 sound-effect records (note + detune per frame) failed: the driver writes an SFX channel only on frames that read no record (cpu6502 probe), so a record lasts 2+ frames. Final: ids $47-$4B start a rest placeholder SFX of the sound's length on SMB3's pulse (music held off, MM4 priority/end), and a hook after the driver frame ($1E:$8000 -> Mario_SfxFrame) writes that frame's SMB3 register writes while the placeholder is current ($D1:$D0 = its end byte, $60D1-$60D5 state). Play hook $1E:$8106. Code/data in Dust Man's cut stage song (track $07, $1F:$A78A, 341 bytes data); track $07's pointer now names Dive's song ($05): test_mesen's Dust fixture hung playing the code as a song. Triggers in hack/mario.asm: jump (Mario_Jump), fire (fireball spawned), bump (fireball into a step side or the arena's side walls, which now pop them), pipe (shrink start), power (grow). Priorities 7 / 7 / 7 / $15 / $15: at 9 the power-down was turned down by the boss-hit sound $29 ($15) still playing, and Quote's hurt sound $24 (9) cut the power-up (Mesen). tools/test_mario_sfx.py (interpreter: output matches the SMB3 model every frame, silent after, native SFX still play, a higher one stops the stream) and tools/verify_mario_sfx.py (Mesen, 2400 frames: all five play, pipe/power/bump complete, boss theme throughout) pass; test_music, CPU tests, check.sh pass. WAVs: build/audio/mario_sfx/.
+- 2026-11-07 (Claude): Regression found by test_mesen and fixed: the Dust stage fixture (stage 5 plays track $07 per $3E:$C85B, i.e. the reused space is Dust Man's song, not Dive's) played the SFX code as a song and never landed. Track $07's pointer now names track $05's song (Dive's, cut); test_mario_sfx checks no track header points into $A78A-$AB06. Final checks on SHA1 below: test_mesen all pass (Dust lands), verify_mario_sfx, verify_bossmusic, verify_damage pharaoh, CPU tests (movement/polarstar/exp/spritebank/save/music/weapons/rewards/mario_sfx), check.sh. Mesen: Mario defeated in Small form (next empty bar, no second refill; clear sets beaten bit, $A9 $71 -> $79) and in the Fire-again form (defeat type $77). Not re-run: verify_docrobot*, Plains/Grasstown route scripts.
+- 2026-11-07 (Claude): User: "have the player spawn in the right place for doc robot's stage". Since 2026-11-04 (boss-test ROM) a new stage-7 start defaulted to checkpoint 2, the boss hallway (screen 16), unless Select was held. Plains_Start (hack/plains.asm) now starts at the medley's opening room 0 (screen 0); holding Select through loading is the hallway shortcut. Reached checkpoints 1/2 unchanged. test_docrobot (CPU: room/checkpoint per case) and Mesen verify_docrobot hallway (default -> opening, screen 0, landed; Select -> hallway) and startup (all three checkpoints land) pass. verify_docrobot start(0) no longer holds Select (it now would select the hallway); start(-2) is the Select shortcut.
+- 2026-11-07 (Claude): User: "doc robot's stage still doesn't look right". Mesen route snapshots vs vanilla stage openings: excerpt interiors match native MM4 art, but (1) every join rebuilt 128 px per side with one repeated sky metatile over a flat filler floor (black/striped bands, cut machinery), and (2) at each join MM4's door-style pan scrolled the outgoing excerpt across the screen in the incoming excerpt's CHR (garbage), because the palette blackout ended at once (restore waited only for $FC = 0, already 0 at the pan's start) and Toad's palette cycles repainted palette 0. Fixes: tools/docrobot_stage.py keeps every native seam cell whose collision already fits the shared-floor shape and fills changed open cells with the nearest native open tile of the same row; Doc_Horizontal stores the pan's target screen + 1 in $60B2 and parks running palette cycles ($06F0-$06F3 -> $60D6-$60D9, Medley_ParkCycles in plains_water.asm); Plains_RestoreHorizontalPalette (stage 7) keeps the background black until $F9 reaches the target, then restores the palette and cycles. Mesen frame reads: palette black and cycles parked through the whole Bright->Toad pan, restored on arrival. Checks: test_docrobot (25 PASS), verify_docrobot hallway/startup/menu/route/presentation, test_mesen, check.sh pass. Not judged by the user yet; remaining visual differences: each excerpt's entry/exit steps are flattened to the shared 192 px floor by design. SHA1 6ecac22d37e177c546dc80176e3a764b43b8ba64.
+- 2026-11-08 (Claude): Doc Robot's stage rebuilt (user: "rework the whole thing, it should look seamless"; then "all the doc robot stages in one, seamlessly connecting", shutter joins, Needle -> Gemini -> Spark -> Shadow, "connection points need to make sense"). tools/doc_mm3_stage.py + tools/mm3stage.py replace tools/docrobot_stage.py (removed); details in docs/DOCROBOT_STAGE.md. Found and fixed along the way (Mesen): room flag $10 locks the camera (multi-screen door-entered rooms never scrolled) -> joins are $20 rooms; one frame of the old screen in new tiles at each black pan -> palette written to the PPU while rendering is off; MM3 mid-stage Doc Robot shutters are solid cells -> opened; merged MM3 rooms broke Gemini's vertical exit (camera not on the room's last screen) -> vertical exits stay one-screen rooms; slide-only passages and a 4-cell block made passable for Quote. Checks: test_docrobot (22 PASS), test_doc_reach (all doors reachable), verify_doc_joins (5 joins + Gemini climb), verify_docrobot hallway/startup/menu/presentation/heal (heal now waits for the drinking flag; the fixed 40-frame sample shifted with stage timing; refill/once behaviour unchanged)/boss (defeat, clear, save, reward), test_mesen, verify_bossmusic, verify_damage skull, verify_misery cycle, verify_shovel, CPU suites, check.sh pass. verify_curly fails its Dive case ("dive: walking up to her ... item") on this build AND on the build before this work (6ecac22d): pre-existing, not investigated yet. No stage enemies yet.
+- 2026-11-08 (Claude): Doc Robot's stage is now MM3's four Doc Robot stages, complete (user: "can you not just straight up pull the stages from mega man 3?"; chose whole stages in the cut slots, chained; mid-bosses to be MM3's Doc Robots, not done yet). tools/doc_mm3_stages.py (replaces tools/doc_mm3_stage.py, removed with its outputs) writes Doc Needle into stage 0 (Bright's cut slot), Gemini into 4 (Ring's), Spark into 5 (Dust's), Shadow into 7 (Doc Robot's own; its arena keeps the fight/clear/rewards): MM3 data in MM4's stage format, MM3's BG CHR verbatim, MM3's checkpoints, Running Sky; MM3 shutters -> MM4 doors (5 per stage); arena room set $28 loads Doc Robot's tiles/palettes. hack/docrobot_stages.asm: choosing Doc Robot starts stage 0; entering a chain arena -> next stage via MM4's restart (state $11); $60DB = chain reached stage 7 (cleared by the stage select). The medley engine (Doc_DataBank/RenderBank/LoadFar/Horizontal, bank $7D scenes, banks $73-$7C, palette-cycle parking, docrobot_post's helper-tail copy) is removed; Plains_Start takes the checkpoint room from the table for stages 0/2/4/5/7. Adaptations for Quote (no slide; Booster 2.0 = this hack's Rush): slide passages get a second row; MM3's Rush Coil ladders are left (jump + boost reaches them, Mesen); Needle's Rush Jet sky (MM3 objects there: Yambow/Parasyu only, per MM3's enemy table) gets MM3's own floating girder repeated with 5-cell gaps; Shadow's trap-platform pit gets static platforms at MM3's object spawn points; Gemini's shootable egg blocks ($70, MM3 redraws them on hit for stages 2/9) start cleared; Doc Shadow's invisible row above the spawn (MM3 places Mega Man below it) is passable. MM3 object names come from the disassembly's sprite_main_ptr table via bank 0's enemy_main_ID_g. tools/mesen.py gained Run.press() (buttons held through until()). test_weapons' JSR $0000 scan skips bank $27's stage data (Shadow's room table $20 00 00 matched). Details/coverage: docs/DOCROBOT_STAGE.md.
+- 2026-11-08 (Claude): note: a git-stash rebuild left build/ on the old ROM; the first background Mesen suite ran on it and was discarded. Rebuilt (SHA1 6c125e28d87c557b798ce4423355bb26fed65b7c): check.sh, test_docrobot, test_doc_reach, verify_docrobot hallway, verify_doc_joins chain+booster pass (all 20 shutters passed earlier on the same bytes). Sent to the user at their request before the full suite (test_mesen, Doc Robot boss/heal/menu, damage, weapon tests) was re-run.
+- 2026-11-08 (Claude): Shovel Knight stage polish, step 1 (user: "still looks really rough"; chose polish over a rebuild, VRC6 parts folded into the music, fix the four enemies). Outdoor backdrop is now a seamless 128-px sprite-free window of the real Plains of Passage map at native resolution (full-size pines, teal pines, clouds; tools/plains_art_preview.py WIN_*), repeated per screen, grass line on row 12; replaces the 2x-upscaled cloud band and small scaled trees. Palettes: scenery sets searched for least colour error against the map (user: as close to the original as possible) with tree pixels weighted 12x so mixed cells keep whole branches (user: "missing chunks"); one terrain palette $29/$07/$27 (lime, dark brown, ochre = SK's earth). Grass caps lose their black outline row and black blade/sprout outlines (user: "get rid of those black pixels"). Boss doors on the terrain palette. Packer no longer protects the old cloud band; rooms 8/9 (corridor/arena) share one pattern set and Plains_Horizontal skips the blackout when the set is already loaded ($60DC, Plains_ChrGroup), so that door pan shows both screens. Mesen verify_plains_scenery all pass (intermediate build); test_plains_art pass; test_plains_stage/check_plains_art fail identically on the build before this change (legacy decoder: "screen 13: invalid layout 255"), not caused by it. Open: tile merging still changes up to ~5k px in room 7 (some square foliage artefacts), music, enemies.
+- 2026-11-08 (Claude): Strike the Earth: VRC6 voices folded into pulse 2's rests (tools/strike_the_earth.py fold_vrc6; docs/MUSIC.md). Triangle moved to $FD90 in bank $59 (on_to_grasstown capped at $FD8F). test_music, test_grasstown_music, verify_bossmusic pass; Mesen: Plains channel pointers in $E000+/$FDxx, advancing. Rendered build/audio/strike_the_earth_vrc6fold.wav (not listened to by Claude).
+- 2026-12-17 (Claude): Plains enemies rewritten to the wiki's described behaviour (docs/SHOVEL_STAGE_ENEMIES.md, last section): Beeto flip/juggle/pop, Blorb creep+hop, Divedrake patrol/vertical/follower variants, Boneclang back-steps and source HP 2. Fixed Boneclang being unhittable by standing shots (hitbox index 1 -> $0D) and its slash trigger (22 -> 20 px, reach measured in Mesen). Plains_Rand no longer writes $95. Mesen: verify_shovel_stage_enemies, verify_boneclang_encounter, verify_plains_scenery, verify_plains_route --clear and unprotected all pass on SHA1 6000070797750e69c1654cb6d9ac41497602dddd. ROM sent to the user. Next: user asked to replace Quote with stock Mega Man as the player (decision recorded; not started).
+- 2026-12-17 (user decisions, recorded by Claude). Order: (1) Plains tiles + enemy placement, (2) Doc Robot stage trimmed to ONE MM3 stage, (3) Misery/Grasstown stage: enemy placement, rain/wind rendering, visible moving water, (4) remove Quote entirely; stock Mega Man is the player again; keep battery saves; new weapon menu and weapon-get screen. Weapons by boss: Shovel Knight = pile-drive (launches Mega Man forward in the air a bit; on landing shakes the ground and spreads dirt that does splash damage); Misery = small orbiting shield like Misery's that kills small unshielded enemies it touches, and firing it launches homing bats that explode on enemy contact; Mario = Quote's current fireball, charge = stronger fireballs and more energy used; Doc Robot = a random MM4 weapon per shot, charged = two random weapons at once. Skull/Samus slot (planned Mega Man boss): decide later.
+
+## 2026-12-17 Claude — Doc Robot stage trimmed to one stage
+- User: "Doc robot's stage is too long, trim it down" → chose "One stage only".
+- `Plains_Start` (hack/plains.asm) no longer redirects stage 7 to the chain's first stage (0): choosing Doc Robot plays MM3's Doc Shadow stage alone, then the boss. Select held at start still jumps to checkpoint 2 (test shortcut). Chain hand-off code (DocChain_Tick) is now unreachable; stages 0/4/5 data remain in the ROM (cleanup candidate).
+- Mesen: `verify_docrobot.py hallway|startup|menu|boss` all PASS (boss: real damage, death, stage clear, save, reward). `test_docrobot.py`, `test_doc_reach.py` PASS.
+
+## 2026-12-17/18 Claude — Plains clouds/terrain/placement (user: "fix shovel knight's stage tiles and enemy placement")
+- Clouds: kit parallax cloud layer, 256 px, seamless cut; per-room sky/ground pattern split with 32 KB CHR-RAM + MMC3 IRQ (hack/plains_split.asm; docs/PLAINS_SCENERY.md). Reset hook moved to $FE7F (Quote_Reset49 in bank $49); sound path keeps $F2 current.
+- Grass caps keep the source's jagged blade fringe (dark green -> terrain brown, no black).
+- Enemies by habitat (docs/SHOVEL_STAGE_ENEMIES.md); screen 8 left clear after a pit death in the route test.
+- Mesen PASS: plains scenery, route protected/--clear/--survival, shovel enemies, boneclang, menu, test_mesen, docrobot startup; test_game (cynes) PASS; CPU tests PASS.
+- verify_rewards.py: 8 FAILs, identical on the pre-change build (expects Pharaoh Man's clear; Mario holds that slot): pre-existing, not addressed.
+- Open: cave tiles' noise (task: art, not packing), Grasstown items, Mega Man replacement.
+
+## 2026-12-18 Claude — Plains caves less noisy
+- plains_art_preview.py: cave rock black inside, 10-px cobble rim on exposed edges (source cave look). Mesen PASS: verify_plains_scenery, verify_plains_route (protected, --survival, --clear), shovel enemies, boneclang. ROM e0f2f909 sent.
+
+## 2026-12-18 Claude — Quote removed, stock Mega Man is the player (step 1 of the replacement)
+- User: "Replace MegaMan first"; extras: "Remove all"; partners: "Stock Rush and Eddie".
+- Removed modules: movement, polarstar, exp, hud, save, weapons, menu, missile, bubbler, blade, spur, booster, curly, rewards and gen/quote_gfx, menu_gfx, curly_gfx (+ their generators/tests). Everything they patched is MM4's own code again: Mega Man's sprite, physics, buster, charge shot, MM4's menu and weapon get, MM4 HP/energy bars, Rush Coil/Jet/Marine, Eddie.
+- New hack/core.asm keeps the shared parts: Quote_FarCall + table (bank $27 $B7C0), Quote_BankY, MM4's HUD bars moved to bank $27 with the stage hooks (Plains $50 tick, Shovel stream $4E, frame counter, Grasstown rain $5C), boss bar scaled 31 HP -> 28 units (Core_Scale31), reset hook (Quote_Reset49 + boss theme copy now at reset), sound-path patch, Core_DamageHook at $3A:814E (Doc Robot armour/E-tank guard and Small Mario now apply to MM4's per-weapon damage), Core_MenuClose at $3C:97AA (Plains restores its room's tiles after MM4's menu), battery save of MM4 state (lives, E-tanks, $A9, $AA, $B0-$BF) at stage pick and CONTINUE on the title. Save marker $C4 -> $C5: old Quote saves are discarded on first boot.
+- Weapons are MM4's per-weapon damage tables again (no more "every weapon reads the buster's table"). New boss weapons not done yet.
+- Checks: test_save (rewritten), test_music (copy now at reset), test_boss_health (scale) pass; test_game (cynes) pass with Mega Man's walk; Mesen test_mesen all stages + cynes/Mesen cross-check pass; verify_bossmusic pass. test_boss_health "Misery native intro padding" fails identically at HEAD before this change (byte at $57:9F40); test_plains_stage (NES 2.0 unsupported) and test_running_sky (missing build/running-sky json) fail identically before it.
+
+## 2026-12-18 Claude — boss weapons, step 2 (WIP, cynes only)
+- New `hack/weapons_mm.asm` (bank $78 AI, fixed $3F:$FFB3 helpers, $46 damage mod).
+- Mario (slot 11): bouncing fireballs; charge level 1/2/3 = damage x1/x2/x3 (x3 and pierce from MM4's own anim $49 rule), energy 1/2/3.
+- Shovel (slot 9): pile drive hop, landing shake, three dirt clods (Drill explosion splash on hit). Stale PD_STATE fixed by clearing in Plains_Start.
+- Misery (slot 4): shield (Skull Barrier object) kills buster-hurtable enemies with ≤6 HP, 1 dmg otherwise, never deflected, stays on hit; second B turns it into 3 homing bats (type $0E, 3 dmg). Art is a placeholder (Rain Flush tiles / anim $50); user asked why it isn't a ring of small circles: art pass pending.
+- Doc Robot (slot 13): not started; native weapon pages conflict (one 16-tile page per weapon), design open.
+- Only exploratory cynes probes so far; no Mesen verification yet. verify_damage.py removed (Quote-only).
+
+## 2026-12-18 Claude — Misery's weapon art and hit fixes (Mesen-verified)
+- User asked why the shield isn't a ring of small circles: it was a placeholder (Skull Barrier anim, Rain Flush tiles).
+- New `tools/misery_weapon_gfx.py` (run by build.sh) -> `hack/gen/misery_weapon_gfx.asm`: hand-drawn 8x8 tiles after CS's Misery rings/bats (ring, bat x2, burst x2) in bank $79 (weapon set $34 now loads it), sprites/anims in bank $78 $B000-$BFFF; types $0E/$0F use sprite bank $78. Shield = six rings 20 px out, turning; sprite palette 1 (black/white) for every weapon colour.
+- Bugs found and fixed: MM4 sends slot 4 down Rain Flush's screen-wide rain path ($3A:809F) and skips collision -> branch disabled; the shield shredded big enemies at 1 HP/frame -> it now uses Ring Boomerang's pass-through rule ($3A:82B9, damage only after the 8-frame hit flash); bats did 1 not 3 (flag-order bug); bats now burst (slot 4, outside the hit-tested slots) on contact; the shield also survives the "clink" path ($3A:817A).
+- `tools/verify_misery_weapon.py` (Mesen, planned in cynes, replayed with identical inputs/fixture writes): 8/8 PASS on repeated runs. Fixtures: weapon given, enemies moved onto the ring / a bat moved onto an enemy, test enemy HP set to 10.
+- `tools/mesen.py`: new opt-in `Run(fresh_save=True)` deletes Mesen's battery save first. Found while debugging: a leftover save skips the first-boot SRAM setup, which shifts boot timing and MM4's random enemy behaviour, so cynes and Mesen disagreed. Other scripts are unchanged.
+- Regression: CPU tests pass except the known "Misery native intro padding" failure (it already failed before Quote was removed); test_game (cynes) all passed; test_mesen (all stages in Mesen + cynes/Mesen cross-check) all passed.
+
+## 2026-12-18 Claude — Doc Robot's weapon (slot 13, Mesen-verified) + debug ROM
+- Design (user): a random MM4 weapon each shot; charged (48 frames held), two different ones at once. Six kinds copied from MM4: Pharaoh Shot, Ring Boomerang, Dive Missile (steers), Drill Bomb (bursts), Dust Crusher (splits into 3 pieces), Skull Barrier; 1 energy each. Each does its own MM4 weapon's damage (Wpn_DamageMod reads that weapon's $B700 table). Code `DocW_*` in hack/weapons_mm.asm (bank $78); art: `tools/weapon_gfx.py` (renamed from misery_weapon_gfx.py) copies the MM4 tiles into bank $79 $8100 (weapon set $3D).
+- Skull Barrier, user: "the barrier will not be removed after one hit, it'll be able to survive a consecutive 10 hits". One hit = an enemy hit that does damage (Ring Boomerang's pass-through rule, one per 8-frame hit flash) or an enemy shot destroyed (Skull's table bit 7, MM4's own $3A:8131 rule: Wpn_DmgBank keeps Skull's table for the barrier). The 10th breaks it; unshootable enemies only clink and don't count; it lasts 240 frames otherwise. Two bugs found on the way: the barrier deleted shell-closed enemies as if they were shots, and counted every clink frame.
+- `tools/verify_docrobot_weapon.py` (Mesen, planned in cynes): 12/12 PASS, 4 runs in a row. Fixtures: all weapons full; frame counter sync (Mesen's `until`: its boot can run a frame apart from cynes with random power-on RAM, which changes the random pick); Mega Man's height pinned (he stands in Pharaoh's quicksand) and his HP kept full during the barrier hold; the barrier's count starts at 6 (the test enemy shuts its shell after 4-5 hits), so Mesen shows hits 7-10 and the break, not hits 1-6. Not covered in Mesen: an enemy shot destroyed by the barrier.
+- `tools/mesen.py`: opt-in `Run(zero_ram=True)` (power-on RAM all zeros for that run; not used by any script yet).
+- Debug ROM (user: send one with every ROM): `tools/debug_rom.py` -> build/mm4quote_debug.nes, byte patch in bank $49 (choosing a title option sets $B1-$BD = $9C). `tools/verify_debug_rom.py` (Mesen).
+
+## 2026-12-18 (Claude): charge effects, shield through transitions, shield blocks shots
+- User: "when charging a weapon, do the charge sound effect and the charge visual as with the Mega Buster". Mario (slot 11) and Doc Robot (13) now play the buster's charge: sound $22 at 50 frames, $27 every 8 frames from 100, Mega Man's palette flashing from MM4's own tables ($3C:926D/927D/928D), colours restored on release (Wpn_ChargeFx / Wpn_ChargeEnd, bank $78; count DOC_CH $6034, weapon WCH_W $6036, saved colours WCH_PAL $6037-$6039). Mario's fire goes through Wpn_MarioTramp ($3E:C0E7, freed by replacing the 9 NOPs after JSR $7F20 at $C0E1 with JMP $C0ED) then MM4's Pharaoh Shot at $3C:9045. Doc's charged double shot now needs the buster's full charge (DOC_FULL = $5C frames). `tools/verify_weapon_charge.py` (Mesen) 12/12.
+- User: "the misery shield should carry through screen transition". code_3EC438 rewritten (Obj_ClearAll / Obj_ClearKeepShield, same size); the door ($3E:CB6B) and vertical ($3E:CDE6) transitions keep type $0F in slots 1-3. That was not enough: MM4's sprite drawer culls objects off screen during the scroll/pan ($3E:DBC7 Y page, $DB8D X; found with a Mesen write trace on $0301). plains.asm Shield_TransStart (both transition hooks, bank $50) hides the shield ($0529 bit 2 on, cull bit 4 off); MS_Fire puts it back on Mega Man in the first frame of play. The shield is always slot 1, and the check touches only slot 1: a 3-slot loop there (~70 cycles a frame) made Pharaoh's stage lag a frame in Mesen and broke verify_misery_weapon's replay. `tools/verify_shield_transitions.py` (Mesen): vertical (Misery's stage cp 1, room 39->72) and door (Pharaoh cp 2, room 40->57, shield still there for Mario's fight) 12/12. The shield is invisible during the ~2 s scroll.
+- User: "the misery shield also blocks bullets too". Wpn_DmgBank gives the shield (type $0F) Skull's damage table (bank $2D; the bats keep the buster's), and MM4's Skull Barrier path ($3A:8119) and Wpn_Pierce now test "table is Skull's" ($F6 = $2D) instead of the weapon number: enemy shots (bit 7 entries) touching the shield are destroyed, the shield stays (MBat_Hit), shootable enemies still take Wpn_DamageMod's shield damage. Doc Robot's non-barrier shots no longer take the Skull path (as the MM4 weapons they copy). verify_misery_weapon gained a second run: a Pharaoh-stage shot (type $34) placed on the ring is destroyed with no damage; on the previous ROM it passes through and Mega Man takes 2 (control run).
+- Found: weapon-get text records 2-8 in bank $39 ($93EF-$9456) were reused for boss-intro names/overlays, so MM4's weapon-get screen would print garbage for the new weapons; to be fixed with the weapon-get screen work. verify_mario_sfx fails on the previous commit too (pre-existing, not investigated yet).
+
+## 2026-12-18 (Claude): menu names and weapon get screen
+- Pause menu (user: "do the menu names"): MM4 draws its boss names from the menu screen's own map. After every slot is drawn ($3C:96B0, was JSR code_3C98D0 -> Menu_NamesTramp at $3C:8126-$812D, 10 unused bytes between MM4's tables and code -> Wpn_T78 2 -> Menu_Names, bank $78), owned slots 4/9/11/13 read MISERY / S.KNIGHT / MARIO / D.ROBOT (not owned: MM4 has blanked the line). The menu font has no Y (C/M/J/W/V on the right column are MM4's fixed sprites; OAM from 11 is redrawn each frame), so a Y in the font's style is uploaded over BG tile $1B, unused by the menu; tiles $00-$7F come back from the stage's set when the menu closes (checked). `tools/verify_menu_names.py` (Mesen) 12/12: all owned, only Misery owned (others blank), Y uploaded, tile $1B restored.
+- Weapon get (user: "do the weapon get screen"): MM4's text records 2-10 in bank $39 (weapon names, RUSH JET/MARINE) were overwritten by boss-intro names and portrait overlays, so the screen printed nothing or garbage (previous commit: "YOU GOT" with no name, cynes). $39:8D72 and $39:8E5D now call Wpn_T78 3/4 (WGet_Weapon / WGet_Rush, bank $78): entries 2/3/4/8/9/10 come from records in bank $78 (MM4's typing routine entered at $39:928D with the pointer in $02/$03), others from MM4's table. Names (Claude's choice, user can change): BLACK WIND (Misery), SHOVEL DROP (Shovel Knight), FIRE FLOWER (Mario), DOC ROULETTE (Doc Robot); RUSH MARINE / RUSH JET after Misery / Shovel Knight as MM4. `tools/verify_weapon_get.py` (Mesen) 6/6: each boss held with 1 HP and shot, the nametable line read every 10 frames.
+- xkas: `ASL A` assembles as `ASL $0A` (zero page), not the accumulator; write `ASL` alone.
+- Seen, pre-existing (previous commit too), not fixed: a one-frame flash of garbled tiles when Rush appears on the weapon get screen; some BG tiles ($16-$26) of Pharaoh's stage differ after closing the menu (vanilla restores them all; no visible effect seen in the screenshot).
+
+## 2026-12-18 (Claude): cut weapons removed, menu icons for the four new weapons
+- User: "Remove the other weapons, keep the current names but give the appropriate icons". Read as: the cut bosses' weapons (Dive 7, Ring 8, Dust $0A, Bright $0C) go; menu names (MISERY / S.KNIGHT / MARIO / D.ROBOT) and weapon-get names stay; the four new weapons get their own menu icons. Doc Robot's weapon still fires MM4 weapons at random (its own code, not those slots).
+- Removal: the stage select (Shovel_SelectPre, bank $39) now ends through Sel_ClearCut ($39:9467, free bytes after Guest_IntroTypes) which zeroes $B7/$B8/$BA/$BC, whatever a password, save or the debug ROM set. In normal play they were never granted (their bosses are only marked beaten); the debug ROM had them. `tools/debug_rom.py` unchanged in code (doc note); `tools/verify_debug_rom.py` now expects those four slots empty: PASS for both ROMs.
+- Icons: new `tools/menu_icons.py` (run by build.sh) -> `hack/gen/menu_icons.asm` (bank $78, 16 chunks of PPU address + two tiles) and preview build/shots/menu_icons.png. Hand-drawn 16x16: Misery = ring of six orbs (the shield), Shovel Knight = shovel, Mario = fire flower, Doc Robot = roulette wheel. Each has a grey BG version (BG palette 0, over MM4's own icon tiles: $2A/$4C/$4A/$52 blocks) and a coloured selected sprite. Menu_Icons (Menu_Names, rendering off) writes them straight to $2006/$2007. Sprites: Misery $04/$05/$14/$15 palette 3, Shovel $06/$07/$16/$17 palette 1, Mario $08/$09/$18/$19 palette 0 (Ring's old tiles), Doc $0A/$0B/$1A/$1B palette 2 (Dust's); the $3C:9C70 sprite blocks for cursors 2/4/9 patched to match.
+- `tools/verify_menu_names.py` (Mesen) extended, 22/22: the 16 chunks are in pattern memory while the menu is open and the stage's tiles are back after it closes; the four BG icons on the map; each weapon's sprite tiles/palette in OAM when selected (cursor moved with the D-pad). Screenshot grid build/shots/verify_menu_icons.png.
+- tools/mesen.py: snap labels must not contain spaces (the result parser's regex drops those shots).
+- Regression: check.sh identical to MM4 (U); CPU tests pass except the known "Misery native intro padding"; Mesen: verify_weapon_charge, verify_docrobot_weapon, verify_shield_transitions, verify_weapon_get, verify_bossmusic, verify_menu_names, verify_debug_rom, test_game, test_mesen pass.
+- verify_misery_weapon's cynes/Mesen cross-check failed on this build (HEAD passes): the bat-hit readings were a frame apart because a second homing bat reaches the test enemy in cynes one frame after the first and in Mesen not (the run opens the pause menu, which now spends longer with rendering off). Both are valid play; functional checks passed in Mesen. Test fixed: $92 sync after the menu closes, and bats 2-3 are removed once three bats are seen, so the hit/burst reading measures one bat. 2/2 runs pass (42 + 3 readings agree).
+
+## 2026-12-18 (Claude): Grasstown rain, water and enemies; Plains horizontal scroll
+- User: "Now work on the Grasstown enemies, rain and water, also scrolling doesn't work properly on shovel knight's stage".
+- Plains scroll: SPLIT_IDX is 90 (>= 9). For IRQ indexes 3, 6, 7 and 9 up, MM4's NMI scrolls by $69/$6A ($3E:C03C), not the camera $FC/$FD. Plains never set them, so the screen never scrolled sideways ($66 stayed 0 in Mesen while $FC moved). Plains_SplitTick now copies $FC/$FD to $69/$6A. Mesen: $66 tracks $FC, trees and backdrop scroll, and the room 8->9 door pan reaches Shovel Knight.
+- Grasstown rain: background, by CHR bank cycling (hack/grasstown_fx.asm, bank $50 $88E0; copies in bank $7A, made by tools/grasstown_reskin.py rain_phases). Split_Nmi (plains_split.asm) maps RAIN_BANK while RAIN_LIVE > 0. New Split_ScreenOff (RAM code; $3E:C369 JMPs there) maps R0 back to 0 on Grasstown when the screen goes off, so the pause menu writes the stage set and not a rain copy (verify_grasstown pauses at all 4 phases: intact). The sprite rain (Weed_Rain) is now a bare RTS.
+- Grasstown water: current cells drawn with animated patterns $FA-$FF (4 steps, Grass_WaterChr bank $50 $8C40). First build sent 64 bytes in one frame: blank frames in Mesen while scrolling. Now 32 bytes a frame. Second bug, seen by the user in e0.png: the upload also ran when MM4 had a scroll column in $0780 ($1A, $3E:D04B), which left stale columns (green strips, half stones). Now it checks $19|$1A.
+- Enemies: placements() follows MM4's 48 Toad spawns (roles to species in docs/MISERY_STAGE.md). 34 spawns. Kulala now in both Escaroo rooms (18, 21; room sets 6/9 = $5B). Room 3 is regular.
+- Tests: verify_grasstown updated (background rain cycling, rain copies intact, water steps per pattern pair, pause at 4 rain phases; boss song pointers now accept the MM11-converted Eyes of Flame at $Exxx-$Fxxx, which made the "native boss access" check fail before this change too). verify_grasstown_roster: two Kulalas in the Escaroo rooms.
+- Not verified: a controller walk to the screen 18/21 Kulalas (spawn data checked statically; Kulala AI by the roster fixture). verify_grasstown_route is still Quote-era (Booster/Blade) and was not run.
+- cynes defect found (Mesen was right): upstream cynes gives CHR-RAM carts 8 KB and keeps PRG-RAM right after it in one buffer, so MMC3 CHR banks 8+ wrote into PRG-RAM. The rain copies (units 12-15) overwrote $7F00-$7FFF there (RAM code, RAIN_LIVE): Grasstown never became playable in cynes. Plains' sky set (units 8-11) has been writing into cynes' PRG-RAM all along. tools/patches/cynes-mmc3-1mb.patch now gives CHR-RAM carts 32 KB, `tools/emu.py --check-emulator` tests it (CHR units 8-15 must leave PRG-RAM alone), and setup.sh reinstalls when the check fails. Mesen traced: only Grass_Tick, Split_Nmi and the resets write $7FF3/$7FF4.
+- Overlap bug, found by verify_plains_scenery: the stage-1 check added at the top of Plains_WaterTick pushed the end of the Plains code (Plains_WaterCodeEnd) to $88E5, over Grass_Tick's `org $88E0`. xkas does not report overlapping orgs, so Plains ran into Grass_Tick and wrote Grasstown water into its tiles $FA-$FF. Grass_Tick moved to $8900, and plains_water.asm now ends with `warnpc $8901`.
+- Pre-existing failures, same on the committed build (a36fe): verify_plains (4 checks: room-count fall, waterfall entry, cave CHR, middle checkpoint), verify_plains_climbs (assertion at line 34: patch site moved), verify_grasstown_enemies "bat: source attack states" (the bat never dives in its fixture), test_boss_health "Misery native intro padding". Not investigated in this change.
+- verify_plains_scenery: new Mesen check "outdoor horizontal scroll follows the camera" ($66 within 2 px of $FC, $69/$6A = $FC/$FD while walking). Control: FAIL on a36fe ($66 stays 0), PASS now.
+- verify_plains_route --clear fails the same way on a36fe and on this build: a Quote-era script (Polar Star, Booster waypoints) that stops on screen 1 with Mega Man. Not a regression.
+- Final suite on 2d63ea94: check.sh identical; CPU tests pass except the known boss_health padding; Mesen PASS: verify_weapon_charge, verify_misery_weapon, verify_docrobot_weapon, verify_shield_transitions, verify_weapon_get, verify_bossmusic, test_game, test_mesen (cynes now 32 KB CHR-RAM), verify_grasstown, verify_grasstown_roster, verify_plains_scenery, verify_menu_names, verify_debug_rom.
+
+## 2026-12-18 (Claude): handoff to Google Antigravity
+- User: "leave whatever actions left for google antigravity to do, so long as there is instructions for what to do". New docs/HANDOFF_ANTIGRAVITY.md lists:
+  - setup and rules;
+  - the bank $50 layout;
+  - the open tasks with steps and pass conditions: ask the user about sprite corruption; Mesen walk to the Kulalas; Mega Man route scripts; pre-existing failing tests; small known issues; roster (only on request);
+  - the pre-ROM test suite.
+- Linked from CLAUDE.md and the top of HANDOFF_GPT.md. No code changes.
+
+## 2026-12-18 (Claude): Misery shield damage, six bats, charged Pile Drive, weapon names, Mannan face
+- User: "the misery shield seems to have a bug where it deletes enemies as opposed to deal damage to whatever touches it". Two causes: (1) MM4's Skull Barrier path ($3A:812C) calls Obj_Delete on any enemy whose entry in Skull's damage table (bank $2D) has bit 7: $FF for 30 types, including Grasstown's $7A/$7B; (2) Wpn_DamageMod gave QBOSS_MAX to enemies with 6 HP or less. Fix: $3A:811F-$8133 rewritten in place (21 bytes, exact fit): a shootable enemy now takes a normal piercing hit; only unshootable bit-7 objects (enemy shots) are deleted, so the shield still blocks bullets. Wpn_DamageMod: shield 2 a hit (bosses 1, as before), bat 3; no instant kills. This also changes Doc Robot's Skull Barrier on those types: a shootable one now takes the copied weapon's table damage ($FF & $7F) instead of vanishing.
+- Fixed banks are full ($3E 2 bytes, $3F 1 byte left); the in-place rewrite needed none.
+- User: "when black wind is up, you can fire 6 bats separately before the shield disappears" + "For every bat fired, a ring from the shield disappears and spins faster until it's gone". MS_Fire: with the shield up, each B press sends one bat (slot 2 or 3, ignored if both are busy) forward (+-2 px/frame by facing, 1 up) and sets the shield to one ring fewer; the 6th press turns the shield (slot 1) into the last bat. tools/weapon_gfx.py: anims $0C-$10 = 5..1 rings (sprites $40-$67); each cycle still turns one ring's spacing, so fewer rings turn faster (7.5 deg/frame with 6, 45 with 1). Bank $78 sprite data ends $B650 (limit $B800).
+- User: "Have it so the shovel drop can be charged and used while in the air, the longer it's charged the higher and further the player goes" + "when using the pile drive, mega man is invulnerable until landing". PD_Fire: hold B to charge (Wpn_ChargeFx: the buster's sound/flash), release to launch, ground or air; levels by DOC_CH (<50, 50-91, full): up 4/5/6 px/frame, forward push 1.5/2/2.5 px/frame for 28/36/44 frames. New PD_LV $603A. Invulnerable: $3C (MM4's invincibility timer) held at 1 from the launch frame to landing; it is decremented before the weapon code runs, so there is no blink; contact damage and spike death check it.
+- User: "change the weapon names to reflect what they are actually called (as in the same thing from the weapon-get screen)" + "Just name doc roulette D. Spin". Menu: BLACK WIND / SHOVEL DROP / FIRE FLOWER / D.SPIN (lengths per name; left names fit 11 columns, right 9). The menu font lacks C, F, V, W: uploaded with Y over $54/$55/$64/$65 (Dive's icon, a cut weapon never owned; unowned lines are blank including icons; tiles below $80 are reloaded on close). Weapon get: D.SPIN, with a period drawn into the text font's blank tile $9C (bank $18 $99C0).
+- User: "mandrakes face the wrong way". The Mannan's facing flag was right (faces Mega Man; MM4 draws unflipped art facing left, and the art is CS's rcLeft), but its red eyes were converted to the body colour, leaving a faceless shape whose white edge read as its front. tools/grasstown_enemies.py: saturated red goes to the dark colour 1. Mesen screenshot: face visible, looking at Mega Man.
+- Tests: verify_misery_weapon updated (small enemy hurt, not deleted; big enemy 2 a hit spaced by its hit flash; six presses, anims $0C-$10 then the shield becomes a bat; the "big" readings are left out of the cynes/Mesen cross-check: hits land a frame apart, Mesen decides). New tools/verify_pile_drive.py (Mesen; tap/half/full rise 34/52/75 px and distance 42/72/110 px, air launch, $3C >= 1 in flight with no blink, dirt on landing, enemy moved onto him mid-flight does no damage, control: the same enemy hurts him standing). verify_menu_names: new names, C F V W uploaded and restored. verify_weapon_get: D.SPIN. All pass in Mesen.
+
+## 2026-12-18 (Claude): Grasstown enemies ported from Cave Story
+- User: "for misery's stage please fix the enemies AI and behavior to be exact to cave story". hack/grasstown_roster.asm (bank $5C $A900-$B62A, limit $B800) is now a port of CSE2's ActNpc028 Flying Critter, 026 bat, 031 hanging bat, 095 Jelly, 094 Kulala, 035 Mannan, 103 Mannan's shot, 104 frog: same acts, tests and transitions. Old Weed_Tick/Weed_Ground/Weed_BatTick and the old roster code are removed; hack/grasstown.asm's Weed_Init/Weed_BatInit pick the species and JMP CS_Init (Plains branches kept; Weed_CodeEnd $A066, Plains_EnemyCodeEnd $A440 < $A800).
+- Scaling for 60 Hz: speeds x5/12, accelerations x25/72, timers x6/5; random chances per frame kept (1/145, 1/61). Life from npc.tbl (Mannan 100, Kulala 50, frog 10, Critter 5, others 4). Shock = 19 frames after an HP drop.
+- tools/grasstown_enemies.py: sprite 30 (Mannan shot frame 2) added; every sprite also gets a single-frame anim $40+id, which CS_Draw selects from ani_no. Two frames dropped for the 95-pattern limit (Mannan blink = ani 2, shot frame 3 = frame 1).
+- Bug found in cynes, fixed: MM4's wall probe $22 (y -9..+9) is taller than the floor/ceiling probes ($0E/$0A top -8), so a Kulala touching the ceiling was pushed 16 px a frame through the room. CS_MoveSolid now uses wall probe $20 (y +-5) with $0E and $1C (y +-7) with $0A.
+- Tests: verify_grasstown_enemies (bat now starts above Mega Man and must dive, act 3; the old "bat never dives" failure is gone; the weapon-death fixture holds the Critter's position instead of its old timer), verify_grasstown_roster (CS act numbers; Mannan anim $55 on retaliation; Kulala acts 0/10/11/12/20 and shell; hanging bat acts 3/4/5). Both pass in Mesen.
+- Full suite on this build: check.sh identical; CPU tests pass except the known test_boss_health "Misery native intro padding"; Mesen PASS: test_game, test_mesen, verify_grasstown, verify_grasstown_enemies, verify_grasstown_roster, verify_misery_weapon, verify_pile_drive, verify_menu_names, verify_weapon_get, verify_weapon_charge, verify_docrobot_weapon, verify_shield_transitions, verify_bossmusic, verify_debug_rom. Fail, same on a9d5b2c (built in a worktree): verify_misery 8 (clear script, Toad-slot rewards "missiles 15", "weapon 4/5/6/7/10/11: the bat is destroyed": Quote-era weapon numbering). verify_grasstown_route fails at "Blade selected through the actual menu" (Quote-era Booster/Blade script, never run with Mega Man). Not verified: a controller playthrough of Grasstown with the new AI.
+
+## 2026-12-18 (Claude): pause-menu palette corruption fixed; Black Wind bats fetch pickups
+- User: "opening the pause screen in misery's stage causes color corruption" + "same in all other stages". Cause (my change in a9d5b2c): Menu_Names copied a 90-byte PPU queue (glyphs Y C F V W) into $0780-$07D9. MM4 keeps the stage palette at $07A0 while the menu is open and restores $0600 from it on close, so every stage came back with font bytes as colours (Mesen: $0600 after close = "06 40 1F 00 66 66 66 66 3C 18..."). Now one glyph a flush (19 bytes + $FF, $0780-$0793) through code_3EC330, five times. verify_menu_names: new check "palette restored after the menu" on toad/drill/pharaoh/skull/bright (FAIL reproduced before the fix by a Mesen script, PASS after).
+- User: "can the black wind bats have the ability to pick up health/weapon/e tanks and other pickups and bring them back to mega man so long as mega man is close enough, if the bat comes back to mega man like it doesn't find a target or it misses it's target or picks up a item and brings it back, mega man gains back a ring?" hack/weapons_mm.asm: bat modes in $0498 (0 out homing on enemies 90 frames, 1 to a pickup, 2 carrying, 3 back). Pickup = MM4 item code (tick $3B:BBxx/BCxx, anims $1A-$1F: health, weapon, 1-up, E-tank), nearest within 112 px of Mega Man, one bat each. While carried its tick is parked on $3B:BBC2 (RTS) and restored when handed over (put on Mega Man: its own code collects it) or when the bat is lost/hit. Back at Mega Man: MS_Ring adds a ring (5 -> full shield; a returning 6th bat becomes a 1-ring shield; a bat back while the 6th is out increments MS_PEND $603B, added when the 6th comes back or, if it is spent, forms the shield). Fetch/return steering is direct (speed = distance/16, max 2.5 px) because the homing steer overshot and carried the pickup off screen (cynes). Outbound bats turn back 20 px from the screen edge (MM4 culled the 6th bat off screen, cynes). Hitting an enemy still spends the bat (3 damage, burst), on the way back too.
+- New tools/verify_bat_fetch.py (Mesen, 13 checks, all pass): fetch (modes 1, 2; pickup under the bat; collected, HP +2; ring 5 -> 6), no target (mode 3, ring back), 6th bat back as a 1-ring shield, ring owed while the 6th is out (shield back with 2). Not tested: a carrying bat hit by an enemy; 1-up/E-tank/weapon pickups (same code path, anims $1C-$1F).
+- verify_misery_weapon failed 2 checks once on the palette-only build (cynes/Mesen differ on 'bat' readings: Mesen's bat never reached the planned enemy); it passes on the previous commit and on the final build. Not explained.
+- Final suite on this build: check.sh identical; CPU tests pass except the known test_boss_health "Misery native intro padding"; Mesen PASS: test_game, test_mesen, verify_grasstown, verify_bat_fetch, verify_misery_weapon, verify_pile_drive, verify_menu_names, verify_weapon_get, verify_weapon_charge, verify_docrobot_weapon, verify_shield_transitions, verify_bossmusic, verify_grasstown_enemies, verify_debug_rom.
+- User decision (2026-12-18): "Keep it as is": a bat on its way back still hits enemies and is spent (dropping what it carries). No code change.

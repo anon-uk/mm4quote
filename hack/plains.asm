@@ -112,11 +112,33 @@ org $8000
   CMP #5
   BEQ Plains_Horizontal
   JMP Plains_LoadRoomCHR
+; Misery's shield (type $0F, always weapon slot 1) carries through vertical transitions
+; (user, 2026-12-18): during the scroll it is neither drawn nor culled ($0528 bit 2 on,
+; bit 4 off; MM4's drawer $3E:DBC7 deletes an object whose Y page leaves the screen),
+; door pans too ($3E:DBC7/$DB8D); it snaps back onto Mega Man in the first frame of play
+; after (weapons_mm.asm MS_Fire).
+Shield_TransStart:
+  LDA $0301
+  CMP #$0F
+  BNE +
+  LDA $0529
+  AND #$EF
+  ORA #$04
+  STA $0529
++
+  RTS
 Plains_Horizontal:
+  JSR Shield_TransStart
   JSR {Room_Pal}
   LDA $22
   CMP #2
   BNE .done
+  LDA $2B                       ; the new room's patterns already loaded (rooms 8/9 share
+  AND #15                       ; one set): an ordinary pan, no blackout
+  TAX
+  LDA Plains_ChrGroup,x
+  CMP $60DC
+  BEQ .done
   LDX #15
   LDA #$0F
 -
@@ -138,33 +160,64 @@ Plains_Horizontal:
 .done:
   RTS
 Plains_Start:
+  LDA #0                        ; every stage (re)start: weapon effects off (weapons_mm.asm)
+  STA {PD_STATE}
+  STA {SHAKE}
+  STA {DOC_CH}
+  STA {DOC_RNG}
+  ; Doc Robot (stage 7) is MM3's Doc Shadow stage alone (user, 2026-12-17: one stage only).
+  ; Select held at the start jumps to checkpoint 2 (the boss corridor), for tests.
   LDA $22
-  CMP #2
-  BNE .native
+  CMP #7
+  BNE .rooms
+  LDA $1F
+  BNE .rooms
+  LDA $16
+  AND #$20
+  BEQ .rooms
+  LDA #2
+  STA $1F
+.rooms:
+  ; stages whose room layout is the hack's own: the checkpoint's room from its table row
+  LDX $22
+  CPX #8
+  BCS .native
+  LDA Plains_OwnRooms,x
+  BEQ .native
   LDA $1F
   BEQ .set
+  TXA
+  ASL
+  ADC $1F
   ASL
   ASL
-  CLC
-  ADC #16
   TAY
-  LDA $C8A8,y
+  LDA $C8A8,y                   ; $C8A7 + stage * 8 + checkpoint * 4 + 1
 .set:
   STA $2B
   LDA #0
   STA $60B2
 .native:
   JMP {Stage_Init2}
+Plains_ChrGroup:                ; Plains room -> pattern set (tools/plains_runtime_art.py SHARED)
+  db 0,1,2,3,4,5,6,7,8,8,10,11,12,13,14,15
+Plains_OwnRooms:                ; Plains (2), the Doc Robot chain (0, 4, 5, 7)
+  db 1,0,1,0,1,1,0,1
 Plains_InitialGfx:
   LDX $22
   JSR $DA05
   LDA $22
+  CMP #1
+  BNE +
+  JMP Grass_LoadRain            ; Grasstown's rain copies (grasstown_fx.asm)
++
   CMP #2
   BNE .rts
   JMP Plains_LoadRoomCHR
 .rts:
   RTS
 Plains_Trans:
+  JSR Shield_TransStart
   JSR {Room_Pal}
   LDA $22
   CMP #2
@@ -191,6 +244,16 @@ Plains_LoadRoomCHR:
   LDA $22
   CMP #2
   BNE .done
+  JSR Plains_SkyLoad            ; the sky set (plains_split.asm); R0/R1 = 0/2 after
+  TXA
+  PHA
+  LDA $2B
+  AND #15
+  TAX
+  LDA Plains_ChrGroup,x
+  STA $60DC                     ; the pattern set now loaded
+  PLA
+  TAX
   TXA
   PHA
   LDA $F6
@@ -233,7 +296,7 @@ Plains_LoadRoomCHR:
   PLA
   TAX
 .done:
-  RTS
+  JMP Plains_SplitUnlock
 
 ; the transition is over: the new room's palette back
 Plains_End:
@@ -260,11 +323,3 @@ Plains_End:
   RTS
   warnpc $9000
 
-; Restore the complete current room after the menu's borrowed patterns.
-; Rendering is still off; leave all sprite patterns alone.
-bank $47
-org Quote_MenuCodeEnd
-Plains_MenuRestore:
-  LDA #4
-  JMP Plains_Far
-  warnpc $9000

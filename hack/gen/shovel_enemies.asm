@@ -509,32 +509,32 @@ bank $22
 org $B560
   db $5D,$5D,$5D,$5E,$5E,$5D,$5D,$5D,$5D,$2B,$5D,$5D,$5D,$5D,$5D,$5D
 org $B100
-  db $01,$03,$03,$04,$05,$05,$06,$07,$08,$09,$0B,$0C,$0C,$0D,$0E,$0E
-  db $0F,$10,$11,$11,$12,$13,$16,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  db $01,$01,$03,$03,$04,$04,$05,$05,$06,$07,$07,$09,$09,$0B,$0C,$0C
+  db $0C,$0D,$0D,$0E,$0E,$0F,$0F,$10,$10,$11,$11,$12,$12,$13,$13,$16
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  db $B8,$98,$98,$B8,$30,$98,$D0,$98,$88,$88,$30,$88,$98,$98,$58,$88
-  db $88,$98,$88,$A8,$88,$98,$D8,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  db $48,$B8,$48,$98,$48,$B8,$30,$98,$D0,$48,$98,$38,$88,$30,$48,$88
+  db $98,$59,$98,$5A,$88,$38,$88,$88,$98,$88,$AA,$38,$88,$59,$98,$D8
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  db $78,$58,$78,$B8,$28,$C8,$B8,$B8,$B8,$70,$48,$58,$78,$98,$68,$98
-  db $B8,$78,$98,$58,$98,$B8,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  db $B8,$78,$98,$78,$78,$B8,$28,$C8,$B8,$80,$B8,$78,$70,$48,$B8,$58
+  db $78,$68,$98,$68,$98,$B8,$B8,$58,$78,$98,$58,$B8,$98,$68,$B8,$00
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  db $8A,$8C,$8A,$8A,$5A,$8B,$7C,$8B,$8B,$8E,$56,$8C,$8A,$8A,$8C,$8A
-  db $8B,$8A,$8A,$8C,$8B,$8A,$79,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  db $8A,$8A,$8A,$8A,$8A,$8A,$5A,$8B,$7C,$8E,$8B,$8B,$8E,$56,$8A,$8C
+  db $8A,$8C,$8A,$8C,$8A,$8A,$8A,$8C,$8A,$8A,$8C,$8A,$8A,$8C,$8A,$79
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
@@ -542,6 +542,6 @@ org $B100
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
 org $B300
-  db $00,$00,$01,$01,$03,$04,$06,$07,$08,$09,$0A,$0A,$0B,$0D,$0E,$10
-  db $11,$12,$14,$15,$16,$16,$16,$17,$17,$17,$17,$17,$17,$17,$17,$17
-  db $17,$17,$17,$17,$17,$17,$17,$17,$17,$17,$17,$17,$17,$17,$17,$17
+  db $00,$00,$02,$02,$04,$06,$08,$09,$0B,$0B,$0D,$0D,$0E,$11,$13,$15
+  db $17,$19,$1B,$1D,$1F,$1F,$1F,$20,$20,$20,$20,$20,$20,$20,$20,$20
+  db $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20

@@ -134,7 +134,25 @@ def check_emulator():
         os.unlink(f.name)
     if got != 0x45:
         sys.exit(f"cynes maps bank $45 as ${got:02X}: run tools/setup.sh to install the patched build")
-    print("cynes OK: 1 MB MMC3 banking")
+    # 32 KB CHR-RAM: upstream gives CHR-RAM carts 8 KB, and CHR banks 8-15 then write into
+    # PRG-RAM (Plains' sky set and Grasstown's rain copies use units 8-15)
+    with tempfile.NamedTemporaryFile(suffix=".nes", delete=False) as f:
+        f.write(bytes([0x4E, 0x45, 0x53, 0x1A, 64, 0, 0x42, 0]) + bytes(8) + prg)
+    try:
+        nes = NES(f.name)
+        nes.step()
+        nes[0xA001] = 0x80
+        for a in range(0x6000, 0x8000, 0x100): nes[a] = 0x55
+        for unit in range(8, 16, 2):
+            nes[0x8000], nes[0x8001] = 0x00, unit
+            nes[0x2006], nes[0x2006] = 0x00, 0x00
+            for _ in range(0x800): nes[0x2007] = 0xAA
+        bad = [a for a in range(0x6000, 0x8000, 0x100) if nes[a] != 0x55]
+    finally:
+        os.unlink(f.name)
+    if bad:
+        sys.exit(f"cynes CHR banks 8+ write PRG-RAM (${bad[0]:04X}): run tools/setup.sh to install the patched build")
+    print("cynes OK: 1 MB MMC3 banking, 32 KB CHR-RAM")
 
 
 if __name__ == "__main__":

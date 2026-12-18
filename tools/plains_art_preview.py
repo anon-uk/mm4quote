@@ -20,7 +20,10 @@ args=parser.parse_args()
 OUT=args.out
 OUT.mkdir(parents=True,exist_ok=True)
 PALS = {
- 'out': [(0x30,0x3C,0x21),(0x0A,0x1C,0x21),(0x07,0x17,0x27),(0x1A,0x07,0x27)],
+ # outdoor (2026-11-08 polish; user: as close to the original as possible): the three scenery
+ # palettes with the least colour error over the map window (searched), and one terrain palette
+ # (Shovel Knight's grass is lime and its earth exactly black/dark brown/ochre)
+ 'out': [(0x30,0x3C,0x21),(0x30,0x1A,0x21),(0x1C,0x1A,0x21),(0x29,0x07,0x27)],
  'cave': [(0x2C,0x1C,0x0C),(0x30,0x17,0x0C),(0x30,0x17,0x07),(0x1A,0x07,0x17)]}
 NES = np.array(P.NES,np.int32)
 kit=P.load_kit(); bank=D.vanilla(); els=S.elements()
@@ -51,18 +54,58 @@ def source_cell(k,pal):
  return q,rgba[:,:,3]>0
 
 
-def scene(room,tower):
- blocked={c for sc in range(*[D.ROOMS[room][0],D.ROOMS[room][1]+1])
-          for r,c in zip(*np.where(D.classify(*D.vanilla_grid(bank,sc),True)=='H'))}
- # Keep green pines out of ladder sight lines. Gold ladder bars then share the
- # exact sky/cloud or teal/sky palette of the pixels visible between the bars.
- S.BIG_X = (112,) if 2 in blocked and 13 in blocked else ((64,160) if 13 in blocked else ((112,208) if 2 in blocked else (64,192)))
- S.TEAL_X=(96,)
- rgb=np.array(S.render(*S.compose(els,tower)))
- rgb[:96]=cloud
- rgb[96:112]=NES[0x21]
- return rgb
-
+# Outdoor backdrop (2026-11-08 polish, user: the stage "looks really rough"): a 128-pixel,
+# seamless, sprite-free window of the real Plains of Passage map at native resolution (full-size
+# pines, teal pines, clouds), repeated across each screen, its grass line on MM4's floor row 12.
+# Each 16x16 cell takes the scenery palette (sky / green pines / teal pines) that fits it best.
+MAPRGB=np.array(Image.open('assets/plains/shovel-knight-plains-pc-map.webp').convert('RGB')).astype(np.int32)
+WIN_X,WIN_Y,WIN_H=16+145,640,174         # from the first sky row; grass line at screen y 192
+WIN=MAPRGB[WIN_Y:WIN_Y+WIN_H,WIN_X:WIN_X+128]
+SKY_RGB=[(255,255,255),(56,192,252),(164,232,252),(252,248,252)]
+CLOUD_X,CLOUD_H,SEAM_W=65,108,40
+def _cloud_band():
+ """kit rows 0..CLOUD_H from CLOUD_X, 256 px; its right edge joined to what precedes CLOUD_X
+ in the kit along a minimum-error vertical cut, so the band wraps without a seam"""
+ K=np.array(Image.open(S.KIT).convert('RGB')).astype(np.int32)[:CLOUD_H]
+ band=K[:,CLOUD_X:CLOUD_X+256].copy();W=SEAM_W
+ A=K[:,CLOUD_X+256-W:CLOUD_X+256];Bk=K[:,CLOUD_X-W:CLOUD_X]
+ c=((A-Bk)**2).sum(2).astype(float)
+ for y in range(1,CLOUD_H):
+  prev=c[y-1].copy()
+  c[y]+=np.minimum(np.minimum(prev,np.r_[prev[1:],np.inf]),np.r_[np.inf,prev[:-1]])
+ x=int(np.argmin(c[-1]));path=[x]
+ for y in range(CLOUD_H-2,-1,-1):
+  lo=max(0,x-1);x=lo+int(np.argmin(c[y,lo:x+2]));path.append(x)
+ for y,x in enumerate(path[::-1]):band[y,256-W+x:]=Bk[y,x:]
+ return band
+CLOUD_BAND=_cloud_band()
+def _bg():
+ pals=PALS['out'];idx=np.zeros((256,256),np.uint8);cp=np.zeros((16,16),np.uint8)
+ rgb=np.zeros((256,256,3),np.int32)
+ rgb[:]=(56,192,252)
+ # (2026-12-17, user: "the clouds do not match") the sky is the kit's own parallax cloud layer
+ # (big cumulus, 256 px wide, its wrap seam a minimum-error cut), the 128-px map window's pines
+ # and hills in front of it. Needs the per-room sky/ground pattern split (plains_runtime_art.py).
+ rgb[:CLOUD_H]=CLOUD_BAND
+ win=np.concatenate([WIN,WIN],1)
+ sky=np.zeros(win.shape[:2],bool)
+ for c in SKY_RGB:sky|=(win==c).all(2)
+ sub=rgb[18:18+WIN_H];sub[~sky]=win[~sky]
+ rgb[18+WIN_H:]=0
+ for r in range(16):
+  for c in range(16):
+   cell=rgb[r*16:r*16+16,c*16:c*16+16]
+   # tree pixels (foliage/dark) weigh 12x sky/cloud ones, so a cell mixing a pine with clouds keeps
+   # the whole branch (user, 2026-11-08: "missing chunks") and gives up cloud shading instead
+   wt=np.where((cell[:,:,1]>cell[:,:,2])|((cell[:,:,0]<60)&(cell[:,:,2]<160)),12,1)
+   best=None
+   for p in range(3):
+    cols=NES[[0x0F,*pals[p]]];d=((cell[:,:,None,:]-cols[None,None])**2).sum(3)
+    e=(d.min(2)*wt).sum()
+    if best is None or e<best[0]:best=(e,p,d.argmin(2))
+   cp[r,c]=best[1];idx[r*16:r*16+16,c*16:c*16+16]=best[2]
+ return idx,cp
+BG_IDX,BG_PAL=_bg()
 
 def dirt(k,pal):
  q,_=source_cell(k,pal)
@@ -74,7 +117,7 @@ for sc in range(23):
  room=D.screen_room(sc);tset=D.SETS[room];pals=PALS[tset]
  mt,co=D.vanilla_grid(bank,sc);g=D.classify(mt,co,tset=='out')
  bg=np.zeros((256,256,3),np.uint8)
- if tset=='out':bg[:240]=scene(room,sc%2==0);bg[240:]=bg[224:240]
+ if tset=='out':pass
  else:
   a,pa=S.cave();bg=np.array(S.render(a,pa,B.PALS['cave']))
  img=np.zeros((256,256),np.uint8);pal=np.zeros((16,16),np.uint8)
@@ -83,10 +126,11 @@ for sc in range(23):
   for c in range(16):
    sl=(slice(r*16,r*16+16),slice(c*16,c*16+16));ch=g[r,c];rgb=bg[sl]
    if ch=='.':
-    p=0 if tset=='cave' or r<7 else 1;q=quant(rgb,pals[p])
+    if tset=='out':p=int(BG_PAL[r,c]);q=BG_IDX[sl].copy()
+    else:p=0;q=quant(rgb,pals[p])
    elif ch in '#B':
     top=r>0 and not solid(r-1,c)
-    p=3 if top else 2
+    p=3 if top or tset=='out' else 2
     patch=(((12,15),(13,15),(12,15),(9,15)),
            ((9,15),(10,15),(16,14),(13,15)),
            ((13,15),(12,15),(10,15),(9,15)),
@@ -104,29 +148,52 @@ for sc in range(23):
      # Retain the complete source grass cap. Fine blade shadows and taller
      # clumps add detail without replacing the actual turf with scattered weeds.
      q[green]=1
+     # (2026-12-17, user: terrain blocks don't match) the source cap's dark-green underside
+     # stays a separate shade (the terrain palette's brown), so the blade fringe stays jagged
+     # over the soil instead of one flat lime bar
+     dark=green&(raw[:,:,1]<150)
+     q[dark]=2
      # Source black pixels bordering roots are shadows, not a solid brown strip.
      neighbor=np.zeros((16,16),bool)
      for dy,dx in ((-1,0),(1,0),(0,-1),(0,1)):
       neighbor|=np.roll(np.roll(green,dy,axis=0),dx,axis=1)
      shadows=np.all(raw==0,axis=2)&neighbor
-     q[shadows]=0
+     # (2026-11-08, user: "get rid of those black pixels": no black blade outlines or sprouts in
+     # the grass, and no black outline row on top of it)
+     q[shadows&(np.arange(16)[:,None]<8)]=2
      # Fine blade separation comes from the original plant's opaque outlines.
      leaf=kit[[(1,15),(2,15),(3,15)][c%3]]
      fine=np.all(leaf[6:12,:,:3]==0,axis=2)&(leaf[6:12,:,3]>0)
      fine[:2]=False
-     surface=q[:6]
-     surface[(surface==1)&fine]=0
-     soil_pixels=~(green|shadows)
-     original=NES[[0x0F,*pals[2]]][dirt(ground_key,pals[2])]
+     q[0][q[0]==0]=1
+     soil_pixels=~(green|shadows);soil_pixels[0]=False
+     original=NES[[0x0F,*pals[3 if tset=='out' else 2]]][dirt(ground_key,pals[3 if tset=='out' else 2])]
      actual=NES[[0x0F,*pals[p]]][q]
      assert np.array_equal(actual[soil_pixels],original[soil_pixels]),(sc,r,c,'soil transition')
-    else:
+    elif tset=='out':
      if not solid(r,c-1):q=dirt((7,14),pals[p])
      if not solid(r,c+1):q=dirt((8,14),pals[p])
      if not solid(r+1,c):q=dirt((6,14),pals[p])
+    if tset=='cave':
+     # (2026-12-18, user: "cave tiles look noisy") as in the source caves, rock is black inside
+     # with a cobble rim only where it meets open air: pixels more than RIM px from every exposed
+     # side or corner go black (the grass cap and spikes are untouched)
+     RIM=10;yy,xx=np.mgrid[0:16,0:16];d=np.full((16,16),99)
+     if not solid(r-1,c):d=np.minimum(d,yy)
+     if not solid(r+1,c):d=np.minimum(d,15-yy)
+     if not solid(r,c-1):d=np.minimum(d,xx)
+     if not solid(r,c+1):d=np.minimum(d,15-xx)
+     for dy,dx in ((-1,-1),(-1,1),(1,-1),(1,1)):
+      if not solid(r+dy,c+dx):
+       d=np.minimum(d,np.maximum(yy if dy<0 else 15-yy,xx if dx<0 else 15-xx))
+     keep_px=d<RIM
+     if top:keep_px|=q==1           # the grass
+     q=np.where(keep_px,q,0).astype(np.uint8)
    elif ch=='H':
-    p=2 if tset=='cave' else (0 if r<7 else 1)
-    q=quant(rgb,pals[p]);bars,opaque=source_cell((5,14),pals[p])
+    p=2 if tset=='cave' else int(BG_PAL[r,c])
+    if tset=='out':q=BG_IDX[sl].copy();rgb=NES[[0x0F,*pals[p]]][q]
+    else:q=quant(rgb,pals[p])
+    bars,opaque=source_cell((5,14),pals[p])
     if tset=='out':
      # Cool metal highlights share the exact cloud/forest palette; the gaps
      # retain all selected cloud shades and the complete backdrop.
@@ -144,9 +211,9 @@ for sc in range(23):
    elif ch in 'DEF':
     # Preserve every native MM4 gate pixel. Only replace the native colours:
     # black, highlight, midtone, shade -> black, tan, medium brown, dark brown.
-    p=2
     native=B.door_art()[{'F':0xFD,'E':0xFE,'D':0xFF}[ch]][1]
-    q=np.choose(native,[0,3,2,1]).astype(np.uint8)
+    if tset=='out':p=3;q=np.choose(native,[0,3,2,0]).astype(np.uint8)   # ochre/brown/black
+    else:p=2;q=np.choose(native,[0,3,2,1]).astype(np.uint8)
    else:raise ValueError(ch)
    img[sl]=q;pal[r,c]=p
  screens.append(dict(img=img,pal=pal,coll=g,set=tset))
@@ -162,8 +229,7 @@ for sc,scr in enumerate(screens):
    above=(slice((r-1)*16,r*16),slice(c*16,(c+1)*16))
    previous=NES[[0x0F,*pals[int(scr['pal'][r-1,c])]]][scr['img'][above]]
    if scr['set']=='out':
-    if r-1<7:continue
-    p=1
+    continue                      # (the map's own grass line already has the tufts)
    else:
     if np.any(previous):continue
     p=3
@@ -212,7 +278,6 @@ for rooms in ((0,1,2,5,6),(7,8,9)):
  B.PALS=old
 
 # Standalone selected-cloud and native-gate comparison for art review.
-assert np.array_equal(np.array(render(screens[0]))[:96],cloud)
 Image.fromarray(cloud).resize((768,288),Image.Resampling.NEAREST).save(OUT/'clouds.png')
 orig_palette=[int(v) for v in bank[0x1590:0x15A0]]
 comparison=Image.new('RGB',(384,552),'#171a20');cd=ImageDraw.Draw(comparison)

@@ -15,9 +15,8 @@ def check(name, ok, detail=""):
 org, blob, starts = E.build()
 c = CPU(banks=(0x39, 0x3D)); c.ram[0xF5], c.ram[0xF6] = 0x39, 0x3D
 c.stubs[SYM["Sound_Play"]] = lambda c: None
-c.ram[0x200] = 0xA7
-c.a = 4; c.call(SYM["Quote_FarCall"])
-check("title copies the song into battery RAM at $6100", bytes(c.sram[0x100:0x100 + len(blob)]) == blob, len(blob))
+c.call(SYM["Quote_Reset"])                      # RESET hook (hack/core.asm)
+check("reset copies the song into battery RAM at $6100", bytes(c.sram[0x100:0x100 + len(blob)]) == blob, len(blob))
 # the copy is the driver's song data for every boss fight: no battery-RAM variable may live there
 # (2026-10-29: game state at $6100-$6115 and the menu's tile buffer at $6200 had overwritten it,
 # its tempo included, so the boss theme played wrong)
@@ -34,7 +33,7 @@ rom = open("build/mm4quote.nes", "rb").read()[16:]
 h = 0x1F * 0x2000 + (E.HEADER - 0xA000)
 check("track $11 header points at the copy", rom[h:h + 9] == bytes([0] + [b for a in starts for b in (a >> 8, a & 0xFF)]))
 
-pf = run_driver(E.TRACK, 80 * 60, "build/mm4quote.nes", bytes(c.sram))
+pf = run_driver(E.TRACK, 80 * 60, "build/mm4quote.nes", bytes(c.sram), stage=8)   # a fortress stage: Robot Masters have the MM11 theme
 def played(ch, div, f0=0):
     seq, last = [], None
     for f, (per, vol) in enumerate(notes(pf, ch)):

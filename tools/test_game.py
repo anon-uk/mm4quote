@@ -1,5 +1,5 @@
 # End-to-end checks on the emulator (tools/emu.py): boot both ROMs into a stage and
-# drive Quote with the pad. Screenshots go to build/shots/test_game*.png.
+# drive Mega Man with the pad. Screenshots go to build/shots/test_game*.png.
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from emu import Game, STAGES
@@ -21,14 +21,14 @@ for s in STAGES:
         ok = Game().start_stage(s).hp() == 28
     except RuntimeError:
         ok = False
-    check(f"{s} stage: Quote beams in and lands", ok)
+    check(f"{s} stage: Mega Man beams in and lands", ok)
 
 g = Game().start_stage("bright")      # flat floor, no enemies at the start
 g.snap("landed")
-check("Quote lands with full HP", g.hp() == 28, f"HP {g.hp()}")
+check("Mega Man lands with full HP", g.hp() == 28, f"HP {g.hp()}")
 
 g.hold(3, "b")
-check("B fires a Polar Star shot", g.shots_alive() >= 1, f"{g.shots_alive()} shots")
+check("B fires a buster shot", g.shots_alive() >= 1, f"{g.shots_alive()} shots")
 g.snap("fire")
 g.wait(30)
 
@@ -36,7 +36,7 @@ steps, x = [], g.x()
 for _ in range(30):
     g.hold(1, "right")
     steps.append(g.x() - x); x = g.x()
-check("walking accelerates (momentum)", steps[0] < steps[-1] and steps[-1] > 0, f"px/frame {steps[0]} -> {steps[-1]}")
+check("Mega Man walks at MM4's speed (about 1.375 px/frame)", 30 <= sum(steps) <= 44, f"{sum(steps)} px in 30 frames")
 g.snap("walk")
 
 y0 = g.y()

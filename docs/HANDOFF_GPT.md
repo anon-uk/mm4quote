@@ -1,11 +1,14 @@
 # Shared handoff for Claude and Codex
 
-**Current status: read “Pending ROM delivery — GitHub Releases (2026-11-02)”
-below first.** The cleanup is tested and pushed, but the user has not received
-an accessible ROM download. The “Active user-authorized work” section still
-records the approved gameplay scope and seven-boss roster. Earlier checkpoints
-are historical; current sections supersede preview-only, scanline-failure and
-Samus plans. Rules still apply.
+**Latest (2026-12-18):** the open task list is [HANDOFF_ANTIGRAVITY.md](HANDOFF_ANTIGRAVITY.md).
+
+**Current Mega Man task:** read [the native AI handoff](DOCROBOT_NATIVE_AI_HANDOFF.md)
+first. It records the latest user requirement and the verified playable
+baseline. The older work sections below provide historical context.
+The Plains cleanup ROM (SHA1 `3e04271c…`, see “Pending ROM delivery” below) was
+delivered to the user directly in chat by Claude on 2026-11-05; GitHub Releases
+refuse creation from Claude Code sessions (HTTP 403 by session policy). Rules
+still apply.
 
 Read this whole file, then `CLAUDE.md`, `docs/ACTIONS.md` (last 60 entries) and
 `docs/BOSSES.md` before touching anything. Log every action and its outcome in

@@ -2,8 +2,12 @@
 # built ROM, with MMC3 PRG banking ($8000/$A000 switchable, $C000/$E000 fixed),
 # battery PRG-RAM at $6000-$7FFF and a log of APU register writes.
 import os
-ROM = open(os.environ.get("ROM", "build/mm4quote.nes"), "rb").read()[16:]
-VANILLA = open("build/vanilla.nes", "rb").read()[16:]
+def _load(path):
+    # generators import this before the first build exists (tools/running_sky.py via
+    # nsf.py in build.sh): an absent ROM only matters to callers that run it
+    return open(path, "rb").read()[16:] if os.path.exists(path) else b""
+ROM = _load(os.environ.get("ROM", "build/mm4quote.nes"))
+VANILLA = _load("build/vanilla.nes")
 
 C, Z, I, D, B_, U, V, N = 1, 2, 4, 8, 16, 32, 64, 128
 

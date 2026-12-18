@@ -4,11 +4,12 @@
 ; $C000-$DFFF from bank $1D mapped at $A000. Here $E000-$FFFF reads bank {STE_BANK}
 ; the same way. The code sits in track $03's old song data, unused now.
 incsrc ../hack/gen/music_ste.asm
+incsrc ../hack/gen/music_mm11_boss.asm ; the Robot Masters' boss theme (MM11), $E000-$FFFF in bank {BOSS_BANK}
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF, separate from STE’s $E000-$EFFF
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
-  JMP Ste_Read
+  JMP Boss_Check
 
 org $9786                       ; track $03's old channel data ($9786-$9B97)
 Ste_Read:
@@ -34,6 +35,13 @@ Ste_Read:
   PLA
   RTS
 .ext:
+  PHA
+  LDA $60B3
+  BEQ +
+  PLA
+  JMP Running_Read
++
+  PLA
   CMP #$F0
   BCS .grass
   SEC                           ; $E000-$FFFF in bank {STE_BANK}
@@ -70,6 +78,104 @@ Ste_Read:
   LDA #$1F
   STA $8001
   LDA #$50
+  CLC
+  ADC $C2
+  STA $C2
+  PLA
+  RTS
+  warnpc $9B98
+
+; Song initialization selects the expansion bank by header identity, independent
+; of stage number. Boss/theme/game-over/SFX therefore cannot inherit the bank.
+bank $1E
+org $816F
+  JSR Running_Init
+  NOP
+org $9A00
+Running_Init:
+  LDX #0
+  LDA $C2
+  CMP #{RUNNING_HEADER_HI}
+  BNE .boss
+  LDA $C1
+  CMP #{RUNNING_HEADER_LO}
+  BNE .boss
+  INX                           ; 1: Running Sky
+  BNE .store
+.boss:
+  ; The eight Robot Master fights (stages 0-7, Doc Robot included; user, 2026-11-07) have
+  ; the MM11 boss theme (tools/mm11_boss.py): the shared boss theme's header (track $11) is
+  ; swapped for it, and 2 routes its reads. The fortress bosses keep Eyes of Flame.
+  LDA $22
+  CMP #8
+  BCS .store
+  LDA $C2
+  CMP #{BOSS_HEADER_HI}
+  BNE .store
+  LDA $C1
+  CMP #{BOSS_HEADER_LO}
+  BNE .store
+  LDA #{MM11_HEADER_LO}
+  STA $C1
+  LDA #{MM11_HEADER_HI}
+  STA $C2
+  LDX #2
+.store:
+  STX $60B3
+  LDX #1
+  STX $C9
+  LDA #0
+  RTS
+  warnpc $9A40
+org $9A40
+Running_Read:
+  SEC
+  SBC #$40
+  STA $C2
+  LDA #7
+  STA $8000
+  LDA #$52
+  STA $8001
+  LDA ($C1),y
+  PHA
+  LDA #7
+  STA $8000
+  LDA #$1F
+  STA $8001
+  LDA $C2
+  CLC
+  ADC #$40
+  STA $C2
+  PLA
+  RTS
+; Song bytes at $E000+ while the MM11 boss theme plays ($60B3 = 2) come from bank {BOSS_BANK}, through
+; the $A000 window as Ste_Read does; $C000-$DFFF stays MM4's bank $1D (sound effects).
+Boss_Check:
+  CMP #$E0
+  BCC .native
+  PHA
+  LDA $60B3
+  CMP #2
+  BEQ .boss
+  PLA
+.native:
+  JMP Ste_Read
+.boss:
+  PLA
+  SEC
+  SBC #$40
+  STA $C2
+  LDA #$07
+  STA $8000
+  LDA #{BOSS_BANK}
+  STA $8001
+  LDA ($C1),y
+  PHA
+  LDA #$07
+  STA $8000
+  LDA #$1F
+  STA $8001
+  LDA #$40
   CLC
   ADC $C2
   STA $C2

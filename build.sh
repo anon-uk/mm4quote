@@ -13,25 +13,34 @@ if [ -n "$VANILLA" ]; then
   SRC="assemble.asm"
 else
   OUT=build/mm4quote.nes
-  python3 -I tools/quote2chr.py >/dev/null   # regenerates hack/gen/quote_gfx.asm
   python3 -I tools/eyes_of_flame.py >/dev/null   # regenerates hack/gen/music.asm
   python3 -I tools/on_to_grasstown.py >/dev/null
   python3 -I tools/strike_the_earth.py >/dev/null   # SHOVEL_NSF optional; committed data otherwise
-  python3 -I tools/menu2chr.py build/menu_preview.png >/dev/null   # regenerates hack/gen/menu_gfx.asm
-  python3 -I tools/curly2chr.py >/dev/null   # regenerates hack/gen/curly_gfx.asm
   python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
   python3 -I tools/stage_select.py >/dev/null   # SHOVEL_PORTRAIT/SMB3_DIR/METROID_SRC optional; committed data otherwise
   python3 -I tools/shovel_intro.py >/dev/null   # SHOVEL_POSE optional; committed data otherwise
   python3 -I tools/misery_intro.py >/dev/null
   python3 -I tools/misery2chr.py >/dev/null   # Misery sprites (CSE2, in the repo)
+  python3 -I tools/weapon_gfx.py   # boss weapons: Misery rings/bats (hand-drawn), Doc (MM4 tiles)
+  python3 -I tools/menu_icons.py >/dev/null   # pause-menu icons of the four new weapons
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
   python3 -I tools/grasstown_enemies.py
   python3 -I tools/grasstown_reskin.py emit
+  python3 -I tools/mario_desert_reskin.py emit   # SMB3_DIR (build/references/smb3) optional; committed data otherwise
   python3 -I tools/shovel_stage_enemies.py
   python3 -I tools/plains_art_preview.py > /dev/null
   python3 -I tools/plains_waterfalls.py > /dev/null
   python3 -I tools/plains_runtime_art.py
-  python3 -I tools/boss_arena_intro.py
+  python3 -I tools/doc_mm3_stages.py   # Doc Robot's stage chain: MM3's four Doc Robot stages (needs build/mm3/mm3.nes; else committed)
+  python3 -I tools/docrobot_mm3weapons.py   # paired MM3 weapon art (needs build/mm3 recordings; else committed)
+  python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
+  python3 -I tools/mario2chr.py   # Fire Mario (SMB3_DIR optional; committed data otherwise)
+  python3 -I tools/mario_sfx.py   # Fire Mario's SMB3 sound effects (SMB3_DIR optional; committed data otherwise)
+  python3 -I tools/boss_arena_intro.py   # after docrobot2chr: Doc Robot's arena entrance ($4B)
+  python3 -I tools/docrobot_presentation.py
+  python3 -I tools/docrobot_native.py   # native pattern tables + tiles (needs build/vanilla.nes)
+  python3 -I tools/running_sky.py
+  python3 -I tools/mm11_boss.py       # MM11_BOSS_NSF optional; committed data otherwise
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header
@@ -39,6 +48,7 @@ cp "$DIS/mm4.nes" "$OUT"
 (cd "$DIS" && "../$XKAS" -o "../$OUT" -e "../${OUT%.nes}.sym" $SRC)
 
 [ -z "$VANILLA" ] && python3 -I tools/plains_post.py "$OUT"
+[ -z "$VANILLA" ] && python3 -I tools/docrobot_post.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
 echo "built $OUT"
 shasum -a 1 "$OUT"
@@ -47,3 +57,4 @@ if [ -n "$1" ] && command -v flips >/dev/null 2>&1; then
   flips --create --bps "$1" "$OUT" build/mm4quote.bps
   echo "patch: build/mm4quote.bps"
 fi
+
