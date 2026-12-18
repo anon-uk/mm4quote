@@ -1886,3 +1886,11 @@ Not started:
 - Misery (slot 4): shield (Skull Barrier object) kills buster-hurtable enemies with ≤6 HP, 1 dmg otherwise, never deflected, stays on hit; second B turns it into 3 homing bats (type $0E, 3 dmg). Art is a placeholder (Rain Flush tiles / anim $50); user asked why it isn't a ring of small circles: art pass pending.
 - Doc Robot (slot 13): not started; native weapon pages conflict (one 16-tile page per weapon), design open.
 - Only exploratory cynes probes so far; no Mesen verification yet. verify_damage.py removed (Quote-only).
+
+## 2026-12-18 Claude — Misery's weapon art and hit fixes (Mesen-verified)
+- User asked why the shield isn't a ring of small circles: it was a placeholder (Skull Barrier anim, Rain Flush tiles).
+- New `tools/misery_weapon_gfx.py` (run by build.sh) -> `hack/gen/misery_weapon_gfx.asm`: hand-drawn 8x8 tiles after CS's Misery rings/bats (ring, bat x2, burst x2) in bank $79 (weapon set $34 now loads it), sprites/anims in bank $78 $B000-$BFFF; types $0E/$0F use sprite bank $78. Shield = six rings 20 px out, turning; sprite palette 1 (black/white) for every weapon colour.
+- Bugs found and fixed: MM4 sends slot 4 down Rain Flush's screen-wide rain path ($3A:809F) and skips collision -> branch disabled; the shield shredded big enemies at 1 HP/frame -> it now uses Ring Boomerang's pass-through rule ($3A:82B9, damage only after the 8-frame hit flash); bats did 1 not 3 (flag-order bug); bats now burst (slot 4, outside the hit-tested slots) on contact; the shield also survives the "clink" path ($3A:817A).
+- `tools/verify_misery_weapon.py` (Mesen, planned in cynes, replayed with identical inputs/fixture writes): 8/8 PASS on repeated runs. Fixtures: weapon given, enemies moved onto the ring / a bat moved onto an enemy, test enemy HP set to 10.
+- `tools/mesen.py`: new opt-in `Run(fresh_save=True)` deletes Mesen's battery save first. Found while debugging: a leftover save skips the first-boot SRAM setup, which shifts boot timing and MM4's random enemy behaviour, so cynes and Mesen disagreed. Other scripts are unchanged.
+- Regression: CPU tests pass except the known "Misery native intro padding" failure (it already failed before Quote was removed); test_game (cynes) all passed; test_mesen (all stages in Mesen + cynes/Mesen cross-check) all passed.

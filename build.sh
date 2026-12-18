@@ -21,6 +21,7 @@ else
   python3 -I tools/shovel_intro.py >/dev/null   # SHOVEL_POSE optional; committed data otherwise
   python3 -I tools/misery_intro.py >/dev/null
   python3 -I tools/misery2chr.py >/dev/null   # Misery sprites (CSE2, in the repo)
+  python3 -I tools/misery_weapon_gfx.py   # Misery weapon rings/bats (hand-drawn)
   python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
   python3 -I tools/grasstown_enemies.py
   python3 -I tools/grasstown_reskin.py emit

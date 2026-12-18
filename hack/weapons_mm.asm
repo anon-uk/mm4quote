@@ -32,6 +32,16 @@ org $868C
 org $875C
   db Dirt_Init>>8
 
+bank $28                        ; weapon set $34 (slot 4's tile page): bank $79 $8000
+org $BBE4
+  db $79
+org $BBE6
+  db $80
+bank $3F                        ; sprite bank by type ($3EDFFA + type): $0E bat, $0F shield
+org $E008
+  db $78, $78
+
+bank $3A
 org $85C1                       ; type $0E: Misery's homing bats
   db $78
 org $8691
@@ -79,28 +89,53 @@ Wpn_NoDeflect:
   CMP #$04
 +
   RTS
-; Enemy_HitByWeapon ($3A:830C, was JSR Obj_DeleteY): Misery's shield stays
+; Enemy_HitByWeapon ($3A:82B9, was LDA $A0 / CMP #$08 / BEQ $82E2): Z set = the shot
+; passes through and hurts only when the enemy's 8-frame hit flash ($05B8) is over, as
+; Ring Boomerang (8) does: also Misery's shield (slot 4, type $0F). A = $A0 otherwise.
+Wpn_Pierce:
+  LDA $A0
+  CMP #$04
+  BNE .ring
+  LDA $0300,y
+  EOR #$0F                      ; shield: Z set; a bat: A = 1, the normal (deleting) path
+  RTS
+.ring:
+  CMP #$08
+  RTS
+; ($3A:817A clink, $3A:830C hit; was JSR Obj_DeleteY, Y = the shot): slot 4's shots are
+; handled in bank $78 (the shield stays, a bat bursts)
 Wpn_ShotHit:
   LDA $A0
   CMP #$04
-  BNE .del
-  LDA $0300,y
-  CMP #$0F
-  BEQ .keep
-.del:
+  BEQ +
   JMP code_3FFCCF
-.keep:
-  RTS
++
+  LDA $F6
+  PHA
+  LDA #$78
+  STA $F6
+  JSR $FF37
+  JSR MBat_Hit
+  PLA
+  STA $F6
+  JMP $FF37
 Wpn_FixedEnd:
   warnpc $FFFA
 
 bank $3A
+org $80A0                       ; Obj_UpdateAll: was CMP #$04 (Rain Flush's screen-wide rain,
+  db $FF                        ; which skips shot collision); slot 4 collides like any shot
 org $8110
   JSR Wpn_DmgBank
   NOP
 org $817D
   JSR Wpn_NoDeflect
   BEQ $81B2
+  NOP
+org $817A
+  JSR Wpn_ShotHit
+org $82B9
+  JSR Wpn_Pierce
   NOP
 org $830C
   JSR Wpn_ShotHit
@@ -231,7 +266,7 @@ MS_Fire:
   BNE .rts                      ; bats still out
   LDX #$00
   LDY #$01
-  LDA #$50                      ; Skull Barrier's circling anim
+  LDA #{MS_ANIM_SHIELD}         ; six small rings circling
   JSR code_3FF452
   LDA #$0F
   STA $0301
@@ -244,7 +279,7 @@ MS_Fire:
   LDY #$01
 .bat:
   LDX #$00
-  LDA #$50                      ; (bat art: weapon page, later)
+  LDA #{MS_ANIM_BAT}
   JSR code_3FF452
   LDA #$0E
   STA $0300,y
@@ -261,6 +296,16 @@ MS_Fire:
 ; type $0E: a homing bat. X = slot 1-3. Speeds are signed 8.8: $03A8/$03C0 X,
 ; $03D8/$03F0 Y (+ = down), applied straight to the position (bats fly through walls).
 MBat_Init:
+  CPX #$04
+  BNE +
+  LDA #12                       ; slot 4: a bat's burst (MBat_Hit)
+  STA $0480,x
+  LDA #MBat_Burst
+  STA $0588,x
+  LDA #MBat_Burst>>8
+  STA $05A0,x
+  RTS
++
   LDA MBat_VXL-1,x
   STA $03A8,x
   LDA MBat_VXH-1,x
@@ -449,6 +494,35 @@ MBat_VXL:
 MBat_VXH:
   db $FE, $00, $02
 
+; Wpn_ShotHit: Y = a slot 4 shot that touched enemy X. The shield stays; a bat is gone,
+; with a burst (slot 4, outside the hit-tested slots 1-3) on the enemy.
+MBat_Hit:
+  LDA $0300,y
+  CMP #$0F
+  BEQ .rts
+  JSR code_3FFCCF
+  LDA $0304
+  BNE .rts
+  LDA $10
+  PHA
+  LDY #$04
+  LDA #{MS_ANIM_BURST}
+  JSR code_3FF452
+  LDA #$0E
+  STA $0304
+  LDA #$00
+  STA $05A0+4                   ; -> MBat_Init, which makes slot 4 a burst
+  PLA
+  STA $10
+.rts:
+  RTS
+MBat_Burst:
+  DEC $0480,x
+  BNE +
+  JMP Obj_Delete
++
+  RTS
+
 ; ===========================================================================
 ; Shovel Knight's Pile Drive (slot 9, MM4's Drill Bomb): "shoots Mega Man forward in
 ; the air a bit and once it stops and he lands it shakes the ground and spreads dirt
@@ -603,7 +677,7 @@ Dirt_VYH:
   db $02, $02, $04
 
 Wpn78End:
-  warnpc $C000
+  warnpc $B000                  ; $B000-$BFFF: Misery's weapon sprites
 
 ; ===========================================================================
 ; Damage changes (bank $46, core.asm entry 0). X = enemy, $10 = the shot, $12 = MM4's
@@ -626,13 +700,12 @@ Wpn_DamageMod:
 .big:
   LDY $10
   LDA $0300,y
+  LDY #$01                      ; the shield
   CMP #$0E
-  LDA #$01                      ; the shield
-  BCC +
   BNE +
-  LDA #$03                      ; a bat
+  LDY #$03                      ; a bat
 +
-  STA $12
+  STY $12
   BNE .guard
 .mario:
   CMP #$0B

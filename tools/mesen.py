@@ -105,8 +105,16 @@ class Result:
 
 
 class Run:
-    def __init__(self, rom="build/mm4quote.nes"):
+    def __init__(self, rom="build/mm4quote.nes", fresh_save=False):
+        """fresh_save: delete Mesen's battery save for this ROM first, so it boots cold
+        like cynes (a save skips the first-boot SRAM setup, which shifts boot timing and
+        so MM4's random enemy behaviour)."""
         self.rom, self.steps = os.path.abspath(rom), []
+        if fresh_save:
+            sav = os.path.join(os.path.dirname(MESEN), "Saves",
+                               os.path.splitext(os.path.basename(self.rom))[0] + ".sav")
+            if os.path.exists(sav):
+                os.remove(sav)
         self.boss_max = open(self.rom, "rb").read()[16 + 0x3D * 8192 + 0x1207]
 
     def hold(self, frames, *buttons):
