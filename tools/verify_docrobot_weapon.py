@@ -119,7 +119,7 @@ n = 0                                               # charged: hold 50 frames, r
 while shots():
     hold(1); n += 1
 read("e_charge", 0xBD)
-hold(50, "b"); hold(2)
+hold(100, "b"); hold(2)                    # (past the buster's full charge, $5C frames)
 read("charged", 0x301, 0x302, 0x303, 0x511, 0x512, 0x513, 0xBD, 0x481, 0x482, 0x483)
 ops.append(("snap", "charged"))
 hold(60)

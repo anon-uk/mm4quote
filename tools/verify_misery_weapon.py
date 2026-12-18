@@ -1,5 +1,6 @@
 """Misery's weapon (slot 4, hack/weapons_mm.asm) in Mesen 2: the ring shield, kills on
-contact, the slow wear on a big enemy, the homing bats and their bursts.
+contact, the slow wear on a big enemy, the homing bats and their bursts; a second run:
+the shield destroys an enemy shot (type $34) it touches and stays (user, 2026-12-18).
 
 The run is planned in cynes (tools/emu.py; enemy slots and positions are found there),
 then replayed in Mesen with the same inputs and RAM writes (the two emulators run this
@@ -81,18 +82,49 @@ for i in range(14):
     hold(1)
 read("burst_end", 0x304)
 
-r = Run(fresh_save=True)
-r.start_stage("pharaoh")
-for op in ops:
-    if op[0] == "hold": r.hold(op[1], *op[2])
-    elif op[0] == "write": r.write(op[1], op[2])
-    elif op[0] == "read": r.read(op[1], *op[2])
-    else: r.snap(op[1])
-res = r.go()
-if res.timeout or res.code:
-    sys.exit(f"FAIL: Mesen run ended early ({res.timeout or res.code})")
-res.save_grid("build/shots/verify_misery_weapon.png", cols=4)
-m = res.reads
+ops1, cyn1 = ops, cyn                               # second run: an enemy shot
+ops, cyn = [], {}
+g = Game().start_stage("pharaoh")
+T92 = (g.ram[0x92] + 4) & 0xFF                      # sync on MM4's frame counter (enemy
+ops.append(("until", 0x92, T92))                    # timing): Mesen's boot can run a frame
+while g.ram[0x92] != T92:                           # apart from cynes's (power-on RAM)
+    g.hold(1)
+write(0xB4, 0x9C)
+hold(6, "start"); hold(40); hold(6, "down"); hold(8); hold(6, "start"); hold(60)
+hold(2, "b"); hold(4)
+n = 0
+while not [s for s in range(5, 24) if g.ram[0x300 + s] == 0x34]:
+    write(0xB0, 0x9C); write(0xB4, 0x9C); hold(1, "right"); n += 1
+    assert n < 900 and g.ram[0x301] == 0x0F, "no enemy shot found"
+K = [s for s in range(5, 24) if g.ram[0x300 + s] == 0x34][0]
+for _ in range(8):                                  # (Mesen may run a lag frame behind)
+    write(0xB0, 0x9C); hold(1)
+read("shot_before", 0x300 + K, 0x408 + K, 0x301, 0xB0)
+onto(K, 0, -20); hold(2)
+read("shot_after", 0x300 + K, 0x301, 0xB0)
+ops.append(("snap", "shot"))
+hold(30)
+read("shot_later", 0x301, 0xB0)
+
+
+def replay(ops, snaps):
+    r = Run(fresh_save=True)
+    r.start_stage("pharaoh")
+    for op in ops:
+        if op[0] == "hold": r.hold(op[1], *op[2])
+        elif op[0] == "write": r.write(op[1], op[2])
+        elif op[0] == "read": r.read(op[1], *op[2])
+        elif op[0] == "until": r.until(op[1], op[2], 20, "frame counter sync")
+        else: r.snap(op[1])
+    res = r.go()
+    if res.timeout or res.code:
+        sys.exit(f"FAIL: Mesen run ended early ({res.timeout or res.code})")
+    res.save_grid(snaps, cols=4)
+    return res.reads
+
+
+m2, cyn2 = replay(ops, "build/shots/verify_misery_weapon_shot.png"), cyn
+m, cyn = replay(ops1, "build/shots/verify_misery_weapon.png"), cyn1
 fails = []
 
 
@@ -118,5 +150,12 @@ hit = next((i for i, v in enumerate(bat) if v[0] < 10), None)
 check("bat hit: 3 damage, burst", hit is not None and bat[hit][0] == 7 and bat[hit][1] == 0 and bat[hit][2] == 0x0E,
       f"first hit frame {hit}: {bat[hit] if hit is not None else bat[-1]}")
 check("burst ends", m["burst_end"] == [0], f"slot 4 type {m['burst_end']}")
-print("screenshots: build/shots/verify_misery_weapon.png")
+diff = [k for k in cyn2 if cyn2[k] != m2.get(k)]
+for k in diff[:4]: print("  ", k, "cynes", cyn2[k], "mesen", m2.get(k))
+check("enemy shot: cynes/Mesen agree", not diff, f"{len(cyn2)} readings" + (f", differ: {diff}" if diff else ""))
+b, a, l = m2["shot_before"], m2["shot_after"], m2["shot_later"]
+check("shield destroys an enemy shot", b[0] == 0x34 and b[2] == 0x0F and a[0] != 0x34 and a[1] == 0x0F,
+      f"slot {K}: type ${b[0]:02X} (flags ${b[1]:02X}) -> ${a[0]:02X}; shield ${a[1]:02X}")
+check("no damage, shield stays", a[2] == b[3] and l == [0x0F, b[3]], f"HP {b[3]} -> {a[2]} -> {l[1]}, shield ${l[0]:02X}")
+print("screenshots: build/shots/verify_misery_weapon.png, build/shots/verify_misery_weapon_shot.png")
 sys.exit(1 if fails else 0)

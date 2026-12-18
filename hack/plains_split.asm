@@ -17,15 +17,7 @@ define SPLIT_IDX  90            ; $F0 value meaning "split on"
 bank $3E
 org $C0E1                       ; NMI: LDX $5D / LDA $C318,x / STA $9C / LDA $C324,x / STA $9D
   JSR $7F20                     ; Split_Nmi (save RAM copy of the code below)
-  NOP
-  NOP
-  NOP
-  NOP
-  NOP
-  NOP
-  NOP
-  NOP
-  NOP
+  JMP $C0ED                     ; (was 9 NOPs; $C0E7-$C0EC: weapons_mm.asm Wpn_MarioTramp)
 
 bank $49
 org $881E                       ; Quote49_Table entry 10

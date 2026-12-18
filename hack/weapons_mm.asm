@@ -53,7 +53,11 @@ org $8691
 org $8761
   db MBat_Init>>8
 
-bank $3C                        ; Player_FireWeapon by $A0: slots 4, 9 and 13
+bank $3C                        ; Player_FireWeapon by $A0: slots 4, 9 and 13; 11 (Mario)
+org $91F6                       ; through Wpn_MarioTramp: the buster's charge sound and
+  db Wpn_MarioTramp             ; flash (Wpn_ChargeFx), then MM4's own Pharaoh Shot code
+org $9204
+  db Wpn_MarioTramp>>8
 org $91F8
   db Wpn_FireTramp
 org $9206
@@ -66,6 +70,41 @@ org $91F4
   db Wpn_FireTramp
 org $9202
   db Wpn_FireTramp>>8
+bank $3E
+; MM4's "delete every object" (code_3EC438, 25 bytes), rewritten in place with a second
+; entry. Misery's shield (type $0F in weapon slots 1-3) now carries through screen
+; transitions (user: "so you don't have to summon a brand new one every time"): the door
+; ($CB6B) and vertical ($CDE6) transitions use Obj_ClearKeepShield; everything else
+; (stage start, death, cut scenes) still deletes every object at $C438.
+org $C438
+Obj_ClearAll:                   ; = code_3EC438
+  LDY #$FF                      ; (no object type to keep)
+  db $2C                        ; BIT abs: skips the LDY below
+Obj_ClearKeepShield:            ; $C43B
+  LDY #$0F
+  LDX #$17
+Obj_ClearLoop:
+  CPX #$04
+  BCS Obj_ClearDel
+  TYA
+  CMP $0300,x
+  BEQ Obj_ClearNext
+Obj_ClearDel:
+  JSR Obj_Delete
+Obj_ClearNext:
+  DEX
+  BNE Obj_ClearLoop
+  RTS
+  warnpc $C451
+org $CB6B                       ; door transition (was JSR code_3EC438)
+  JSR Obj_ClearKeepShield
+org $CDE6                       ; vertical transition
+  JSR Obj_ClearKeepShield
+org $C0E7                       ; free since plains_split.asm's NMI patch jumps over it
+Wpn_MarioTramp:
+  JSR Wpn_FireTramp             ; bank $78: MarioW_Fx
+  JMP $9045                     ; MM4's Pharaoh Shot (bank $3C), the $A000 bank back
+  warnpc $C0EE                  ; (exact fit: ends at $C0ED, where the NMI goes on)
 bank $3F
 org $FAC2                       ; Weapon_HitTest: slot 4's in slots 1-3 (shield, bats)
   db $03
@@ -83,44 +122,45 @@ org $FD97                       ; Weapon_SpendAmmo: slot 9 costs 2 a pile drive
 ; --- fixed bank $3F, free since Quote ($FFB3-$FFF9) ---
 bank $3F
 org $FFB3
-; Obj_UpdateAll ($3A:8110, was LDA $11 / ORA #$20): A = the damage table's bank. Misery's
-; weapon (slot 4) uses the buster's, so everything the buster can hurt it can.
+; Obj_UpdateAll ($3A:8110, was LDA $11 / ORA #$20): A = the damage table's bank, $10 = the
+; shot. Misery's weapon (slot 4) uses the buster's, so everything the buster can hurt it can;
+; but her shield, like Doc Robot's Skull Barrier (slot 13, kind 5), uses Skull's: MM4's
+; Skull path ($3A:8119, now "is the table Skull's?") destroys the enemy shots it touches
+; (bit 7 entries; user: "the misery shield also blocks bullets"). Shootable enemies still
+; take the shield's own damage (Wpn_DamageMod).
 Wpn_DmgBank:
+  LDY $10
   LDA $11
   CMP #$04
-  BEQ .buster
+  BEQ .misery
   CMP #$0D                      ; Doc Robot's: the buster's (Wpn_DamageMod then uses the
   BNE .bank                     ; table of the MM4 weapon each shot copies), but the Skull
-  LDY $10                       ; Barrier keeps Skull's, whose bit-7 entries (enemy shots)
-  LDA $0510,y                   ; MM4 destroys at $3A:8131
+  LDA $0510,y                   ; Barrier keeps Skull's
   CMP #$05
   BNE .buster
+.skull:
   LDA #$0D
 .bank:
   ORA #$20
   RTS
+.misery:
+  LDA $0300,y
+  CMP #$0F
+  BEQ .skull
 .buster:
   LDA #$20
   RTS
 ; Enemy_HitByWeapon ($3A:82B9, was LDA $A0 / CMP #$08 / BEQ $82E2): Z set = the shot
 ; passes through and hurts only when the enemy's 8-frame hit flash ($05B8) is over, as
-; Ring Boomerang (8) does: also Misery's shield (slot 4, type $0F) and Doc Robot's Skull
-; Barrier (slot 13, kind 5). A = $A0 otherwise.
+; Ring Boomerang (8) does: also the shots on Skull's table (Misery's shield, Doc Robot's
+; Skull Barrier). A = $A0 otherwise.
 Wpn_Pierce:
+  LDA $F6
+  CMP #$2D
+  BEQ +
   LDA $A0
-  CMP #$04
-  BEQ .misery
-  CMP #$0D
-  BNE .ring
-  LDA $0510,y                   ; Doc Robot's Skull Barrier (kind 5): Z set; the others:
-  EOR #$05                      ; A = kind ^ 5, never 8 or 9: the normal (deleting) path
-  RTS
-.misery:
-  LDA $0300,y
-  EOR #$0F                      ; shield: Z set; a bat: A = 1, the normal (deleting) path
-  RTS
-.ring:
   CMP #$08
++
   RTS
 ; ($3A:817A clink, $3A:830C hit; was JSR Obj_DeleteY, Y = the shot): slot 4's shots are
 ; and slot 13's are handled in bank $78 (MBat_Hit / DocW_Hit)
@@ -156,6 +196,9 @@ org $80A0                       ; Obj_UpdateAll: was CMP #$04 (Rain Flush's scre
 org $8110
   JSR Wpn_DmgBank
   NOP
+org $8119                       ; was LDA $A0 / CMP #$0D: MM4's Skull Barrier path for the
+  LDA $F6                       ; shots on Skull's table (Wpn_DmgBank)
+  CMP #$2D
 org $817D
   JSR Wpn_NoDeflect
   BEQ $81B2
@@ -278,6 +321,113 @@ Wpn_Fire78:
   BNE +
   JMP DocW_Fire
 +
+  CMP #$0B
+  BNE +
+  JMP MarioW_Fx
++
+  RTS
+
+; ---------------------------------------------------------------------------
+; The buster's charge sound and flash for the charging weapons (user: "when charging a
+; weapon, do the charge sound effect and the charge visual as with the Mega Buster").
+; MM4's own tick ($3C:8073, Player_ChargeTick) runs for the buster only ($A0 = 0); this is
+; the same, with its own count (DOC_CH, not $35): $22 at 50 frames, $27 from 100 (the
+; count then loops 92-99), Mega Man's colours from $3C:926D/927D/928D (bank $3C is at
+; $8000). Wpn_ChargeFx: B pressed or held; Wpn_ChargeEnd: released (colours back).
+; ---------------------------------------------------------------------------
+MarioW_Fx:                      ; slot 11, every frame before MM4's Pharaoh Shot code
+  LDY $A0
+  LDA $00B0,y
+  AND #$7F
+  BEQ .end
+  LDA $16
+  AND #$40
+  BNE Wpn_ChargeFx
+.end:
+  JMP Wpn_ChargeEnd
+Wpn_ChargeFx:
+  LDA {DOC_CH}
+  BEQ .start
+  LDA {WCH_W}
+  CMP $A0
+  BEQ .tick
+  LDA #$00                      ; another weapon's count (weapon changed): start over
+  STA {DOC_CH}
+.start:
+  LDA $14
+  AND #$40
+  BEQ .rts
+  LDA $A0
+  STA {WCH_W}
+  LDX #$02
+-
+  LDA $0611,x
+  STA {WCH_PAL},x
+  DEX
+  BPL -
+  LDA #$01
+  STA {DOC_CH}
+.rts:
+  RTS
+.tick:
+  LDA $30                       ; (MM4 pauses it in states 4 and up)
+  CMP #$04
+  BCS .rts
+  INC {DOC_CH}
+  LDA {DOC_CH}
+  CMP #$32
+  BNE +
+  LDA #$22
+  JSR Sound_Play
++
+  LDA {DOC_CH}
+  CMP #$64
+  BCC +
+  LDA #$5C
+  STA {DOC_CH}
+  LDA #$27
+  JSR Sound_Play
++
+  LDA {DOC_CH}
+  LSR
+  LSR
+  LSR
+  AND #$FC
+  BEQ .rts
+  STA $00
+  LDA {DOC_CH}
+  LSR
+  AND #$03
+  ORA $00
+  TAY
+  LDA $926D,y
+  STA $0611
+  STA $0631
+  LDA $927D,y
+  STA $0612
+  STA $0632
+  LDA $928D,y
+  STA $0613
+  STA $0633
+  INC $18
+  RTS
+Wpn_ChargeEnd:
+  LDA {DOC_CH}
+  BEQ .rts
+  LDA #$00
+  STA {DOC_CH}
+  LDA {WCH_W}
+  CMP $A0
+  BNE .rts
+  LDX #$02
+-
+  LDA {WCH_PAL},x
+  STA $0611,x
+  STA $0631,x
+  DEX
+  BPL -
+  INC $18
+.rts:
   RTS
 
 ; ===========================================================================
@@ -294,6 +444,24 @@ Wpn_Fire78:
 ; ===========================================================================
 define MS_BATLIFE 150
 MS_Fire:
+  LDA $0301                     ; the shield (always slot 1) hidden for a screen transition
+  CMP #$0F                      ; (plains.asm Shield_TransStart): back on, onto Mega Man
+  BNE +                         ; (kept cheap: this stage runs near the frame's CPU budget)
+  LDA $0529
+  AND #$04
+  BEQ +
+  EOR $0529
+  ORA #$10
+  STA $0529
+  LDA $0378
+  STA $0379
+  LDA $0390
+  STA $0391
+  LDA $0330
+  STA $0331
+  LDA $0348
+  STA $0349
++
   LDY $A0
   LDA $00B0,y
   AND #$7F
@@ -558,45 +726,42 @@ MBat_VXH:
 ; * B: one of six MM4 weapons at random (Pharaoh Shot, Ring Boomerang, Dive Missile,
 ;   Drill Bomb, Dust Crusher, Skull Barrier; Rain Flush and Flash Stopper act on the
 ;   whole screen and are left out), with MM4's own tiles and damage tables.
-; * Hold B 48 frames and release: two different ones at once.
+; * Hold B to the buster's full charge (92 frames; its sound and flash) and release:
+;   two different ones at once.
 ; * Energy: 1 a weapon. Objects: type $0E (like the bats), kind in $0510.
 ; Kinds: 0 Pharaoh, 1 Ring, 2 Dive, 3 Drill, 4 Dust, 5 Skull, 6 Dust piece.
 ; ===========================================================================
-define DOC_FULL 48
+define DOC_FULL $5C              ; the buster's full charge (its big shot from $5C)
 define DOC_SKULL_HITS 10        ; (user: the barrier survives 10 consecutive hits)
 DocW_Fire:
   LDY $A0
   LDA $00B0,y
   AND #$7F
   BNE +
-  STA {DOC_CH}
-  RTS
+  JMP Wpn_ChargeEnd
 +
   LDA $14
   AND #$40
   BEQ .held
-  LDA #$01                      ; new press: one, and start charging
-  STA {DOC_CH}
-  LDA #$00
+  LDA #$00                      ; new press: one, and start charging
   STA $0F
   JSR DocW_Rand
-  JMP DocW_Shoot
+  JSR DocW_Shoot
+  JMP Wpn_ChargeFx
 .held:
   LDA {DOC_CH}
   BEQ .rts
   LDA $16
   AND #$40
   BEQ .release
-  LDA {DOC_CH}
-  CMP #{DOC_FULL}
-  BCS .rts
-  INC {DOC_CH}
+  JMP Wpn_ChargeFx
 .rts:
   RTS
 .release:
   LDA {DOC_CH}
-  LDY #$00
-  STY {DOC_CH}
+  PHA
+  JSR Wpn_ChargeEnd
+  PLA
   CMP #{DOC_FULL}
   BCC .rts
   JSR DocW_Rand                  ; charged: two different ones, 8 px apart

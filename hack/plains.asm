@@ -112,7 +112,23 @@ org $8000
   CMP #5
   BEQ Plains_Horizontal
   JMP Plains_LoadRoomCHR
+; Misery's shield (type $0F, always weapon slot 1) carries through vertical transitions
+; (user, 2026-12-18): during the scroll it is neither drawn nor culled ($0528 bit 2 on,
+; bit 4 off; MM4's drawer $3E:DBC7 deletes an object whose Y page leaves the screen),
+; door pans too ($3E:DBC7/$DB8D); it snaps back onto Mega Man in the first frame of play
+; after (weapons_mm.asm MS_Fire).
+Shield_TransStart:
+  LDA $0301
+  CMP #$0F
+  BNE +
+  LDA $0529
+  AND #$EF
+  ORA #$04
+  STA $0529
++
+  RTS
 Plains_Horizontal:
+  JSR Shield_TransStart
   JSR {Room_Pal}
   LDA $22
   CMP #2
@@ -197,6 +213,7 @@ Plains_InitialGfx:
 .rts:
   RTS
 Plains_Trans:
+  JSR Shield_TransStart
   JSR {Room_Pal}
   LDA $22
   CMP #2
