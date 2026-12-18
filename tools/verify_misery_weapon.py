@@ -6,7 +6,8 @@ The run is planned in cynes (tools/emu.py; enemy slots and positions are found t
 then replayed in Mesen with the same inputs and RAM writes (the two emulators run this
 ROM frame for frame alike, tools/test_mesen.py), and Mesen's readings decide pass/fail.
 Fixtures (RAM writes, not play): the weapon is given full; enemies are moved onto the
-shield or a bat is moved onto an enemy; a test enemy's HP is set to 10.
+shield or a bat is moved onto an enemy; a test enemy's HP is set to 10; once three bats
+are seen, bats 2 and 3 are removed so the hit/burst reading measures one bat.
     python3 -I tools/verify_misery_weapon.py
 """
 import sys, os
@@ -47,8 +48,18 @@ def onto(dst, src, dy=0):
         write(f + dst, (g.ram[f + src] + a) & 255)
 
 
+def sync92():
+    """wait for the same MM4 frame counter in both emulators: closing the pause menu (which
+    uploads the icons with rendering off) can leave Mesen a frame apart from cynes"""
+    t = (g.ram[0x92] + 4) & 0xFF
+    ops.append(("until", 0x92, t))
+    while g.ram[0x92] != t:
+        g.hold(1)
+
+
 write(0xB4, 0x9C)                                   # fixture: Misery's weapon, full
 hold(6, "start"); hold(40); hold(6, "down"); hold(8); hold(6, "start"); hold(60)
+sync92()
 read("weapon", 0xA0)
 hold(2, "b"); hold(4)
 read("shield", 0x301, 0x559, 0xB4)
@@ -71,7 +82,8 @@ write(0x450 + B2, 10)
 hold(2, "b"); hold(1)
 read("bats", 0x301, 0x302, 0x303)
 ops.append(("snap", "bats"))
-for i in range(12):
+write(0x302, 0); write(0x303, 0)                    # fixture: one bat measured (whether a
+for i in range(12):                                 # second one homes in a frame later is timing)
     if g.ram[0x301] == 0x0E:
         onto(1, B2)
     hold(1)

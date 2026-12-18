@@ -4,7 +4,8 @@ sent alongside each ROM. Writes build/mm4quote_debug.nes (never committed).
 Byte patch, bank $49 (core.asm's Core_Title49, run when a title option is chosen: new
 game, password or CONTINUE): its JSR Sound_Play becomes JSR Dbg_AllWeapons, at $9F80 in
 the free end of the bank, which sets $B1-$BD (weapon and Rush/Eddie energy, bit 7 = owned)
-to $9C and then plays the sound as before. A continued game saves them too.
+to $9C and then plays the sound as before. A continued game saves them too. The stage
+select then clears the cut bosses' slots (7, 8, $0A, $0C: hack/stage_select.asm).
     python3 -I tools/debug_rom.py [in.nes] [out.nes]
 """
 import sys

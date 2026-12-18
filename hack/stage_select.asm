@@ -38,7 +38,7 @@ Shovel_SelectPre:
   LDA $A9
   ORA #{CUT_BOSSES}
   STA $A9
-  JMP $8495                     ; code_398495
+  JMP Sel_ClearCut              ; -> code_398495
 ; boss intro: the boss object (slot 0, MM4 type $81) is type $DF for stage 2, drawn from
 ; sprite bank $53 with Shovel Knight's pose (tools/shovel_intro.py)
 Shovel_IntroType:
@@ -50,6 +50,15 @@ Shovel_IntroType:
 org $9457                       ; unused weapon-name bytes, before Misery's name
 Guest_IntroTypes:
   db $81,$DE,$DF,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81
+; the cut bosses' weapons (Dive 7, Ring 8, Dust $0A, Bright $0C) are never owned (user,
+; 2026-12-18: "Remove the other weapons"), whatever a password, save or debug ROM set
+Sel_ClearCut:
+  LDA #0
+  STA $B7
+  STA $B8
+  STA $BA
+  STA $BC
+  JMP $8495                     ; code_398495
   warnpc $947D
 org $9009                       ; intro: LDA #$81 / STA $0300
   JSR Shovel_IntroType

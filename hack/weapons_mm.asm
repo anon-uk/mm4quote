@@ -72,6 +72,18 @@ Menu_NamesTramp:
   warnpc $8130
 org $96B0                       ; pause menu, after every slot is drawn: was JSR code_3C98D0
   JSR Menu_NamesTramp
+org $9CA2                       ; selected-icon sprites ($9C70 + 16 per icon, y/tile/attr/x):
+  db $03                        ; Misery (cursor 2): sprite palette 3
+org $9CA6
+  db $03
+org $9CAA
+  db $03
+org $9CAE
+  db $03
+org $9CC0                       ; Mario (cursor 4): tiles $08/$09/$18/$19 (Ring's), palette 0
+  db 111, $08, $00, 32, 111, $09, $00, 40, 119, $18, $00, 32, 119, $19, $00, 40
+org $9D00                       ; Doc Robot (cursor 9): tiles $0A/$0B/$1A/$1B (Dust's), palette 2
+  db 63, $0A, $02, 144, 63, $0B, $02, 152, 71, $1A, $02, 144, 71, $1B, $02, 152
 org $91F6                       ; through Wpn_MarioTramp: the buster's charge sound and
   db Wpn_MarioTramp             ; flash (Wpn_ChargeFx), then MM4's own Pharaoh Shot code
 org $9204
@@ -1320,6 +1332,7 @@ Menu_Names:
   DEX
   BPL -
   JSR code_3EC330
+  JSR Menu_Icons
   LDX #$03
 .name:
   STX $0F
@@ -1362,6 +1375,46 @@ Menu_Names:
 .next:
   DEX
   BPL .name
+  RTS
+; The four weapons' icons (tools/menu_icons.py): grey BG tiles and the selected sprite,
+; written straight to the PPU (rendering is off). The sprite tiles are the cut weapons'
+; old ones; tiles are reloaded when the menu closes.
+Menu_Icons:
+  LDA $00
+  PHA
+  LDA $01
+  PHA
+  LDA #MenuIcon_Data
+  STA $00
+  LDA #MenuIcon_Data>>8
+  STA $01
+  LDX #$10
+.chunk:
+  LDY #$00
+  LDA ($00),y
+  STA $2006
+  INY
+  LDA ($00),y
+  STA $2006
+-
+  INY
+  LDA ($00),y
+  STA $2007
+  CPY #$21
+  BNE -
+  LDA $00
+  CLC
+  ADC #$22
+  STA $00
+  BCC +
+  INC $01
++
+  DEX
+  BNE .chunk
+  PLA
+  STA $01
+  PLA
+  STA $00
   RTS
 MenuName_Slot:
   db $04, $09, $0B, $0D
@@ -1431,6 +1484,7 @@ WGet_R9:                       ; RUSH JET
 WGet_R10:                       ; RUSH MARINE
   db $21, $8F, $91, $94, $92, $87, $9A, $8C, $80, $91, $88, $8D, $84, $FF
 
+  incsrc ../hack/gen/menu_icons.asm
 Wpn78End:
   warnpc $B000                  ; $B000-$BFFF: Misery's weapon sprites
 
