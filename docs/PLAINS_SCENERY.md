@@ -96,3 +96,9 @@ User: "the clouds do not match" (and "terrain/dirt blocks"). Changes:
 - Checks (Mesen): verify_plains_scenery (static decode now reads the sky set), route protected / --clear /
   --survival, shovel enemies, boneclang, menu, test_mesen, test_game all pass. cynes renders the split
   too (test_game passes) but Mesen is authoritative.
+
+## Cave rock (2026-12-18, Claude)
+User: "cave tiles look noisy". Cave rock was dense cobble in every solid cell. Now, as in the source
+caves, rock is black inside with a 10-px cobble rim along every exposed side/corner (the kit's sparse
+edge tiles are no longer used in caves; grass caps and spikes unchanged). Rooms 3/4: 173/191 patterns.
+Mesen: scenery, route protected/--survival/--clear, shovel enemies, boneclang PASS.

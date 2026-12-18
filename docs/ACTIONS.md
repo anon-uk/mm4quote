@@ -1868,3 +1868,6 @@ Not started:
 - Mesen PASS: plains scenery, route protected/--clear/--survival, shovel enemies, boneclang, menu, test_mesen, docrobot startup; test_game (cynes) PASS; CPU tests PASS.
 - verify_rewards.py: 8 FAILs, identical on the pre-change build (expects Pharaoh Man's clear; Mario holds that slot): pre-existing, not addressed.
 - Open: cave tiles' noise (task: art, not packing), Grasstown items, Mega Man replacement.
+
+## 2026-12-18 Claude — Plains caves less noisy
+- plains_art_preview.py: cave rock black inside, 10-px cobble rim on exposed edges (source cave look). Mesen PASS: verify_plains_scenery, verify_plains_route (protected, --survival, --clear), shovel enemies, boneclang. ROM e0f2f909 sent.

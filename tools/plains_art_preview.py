@@ -170,10 +170,25 @@ for sc in range(23):
      original=NES[[0x0F,*pals[3 if tset=='out' else 2]]][dirt(ground_key,pals[3 if tset=='out' else 2])]
      actual=NES[[0x0F,*pals[p]]][q]
      assert np.array_equal(actual[soil_pixels],original[soil_pixels]),(sc,r,c,'soil transition')
-    else:
+    elif tset=='out':
      if not solid(r,c-1):q=dirt((7,14),pals[p])
      if not solid(r,c+1):q=dirt((8,14),pals[p])
      if not solid(r+1,c):q=dirt((6,14),pals[p])
+    if tset=='cave':
+     # (2026-12-18, user: "cave tiles look noisy") as in the source caves, rock is black inside
+     # with a cobble rim only where it meets open air: pixels more than RIM px from every exposed
+     # side or corner go black (the grass cap and spikes are untouched)
+     RIM=10;yy,xx=np.mgrid[0:16,0:16];d=np.full((16,16),99)
+     if not solid(r-1,c):d=np.minimum(d,yy)
+     if not solid(r+1,c):d=np.minimum(d,15-yy)
+     if not solid(r,c-1):d=np.minimum(d,xx)
+     if not solid(r,c+1):d=np.minimum(d,15-xx)
+     for dy,dx in ((-1,-1),(-1,1),(1,-1),(1,1)):
+      if not solid(r+dy,c+dx):
+       d=np.minimum(d,np.maximum(yy if dy<0 else 15-yy,xx if dx<0 else 15-xx))
+     keep_px=d<RIM
+     if top:keep_px|=q==1           # the grass
+     q=np.where(keep_px,q,0).astype(np.uint8)
    elif ch=='H':
     p=2 if tset=='cave' else int(BG_PAL[r,c])
     if tset=='out':q=BG_IDX[sl].copy();rgb=NES[[0x0F,*pals[p]]][q]
