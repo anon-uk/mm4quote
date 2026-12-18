@@ -1970,3 +1970,6 @@ Not started:
 - verify_misery_weapon failed 2 checks once on the palette-only build (cynes/Mesen differ on 'bat' readings: Mesen's bat never reached the planned enemy); it passes on the previous commit and on the final build. Not explained.
 - Final suite on this build: check.sh identical; CPU tests pass except the known test_boss_health "Misery native intro padding"; Mesen PASS: test_game, test_mesen, verify_grasstown, verify_bat_fetch, verify_misery_weapon, verify_pile_drive, verify_menu_names, verify_weapon_get, verify_weapon_charge, verify_docrobot_weapon, verify_shield_transitions, verify_bossmusic, verify_grasstown_enemies, verify_debug_rom.
 - User decision (2026-12-18): "Keep it as is": a bat on its way back still hits enemies and is spent (dropping what it carries). No code change.
+
+## 2026-12-18 (Claude): Excitebike stage design draft
+- User: "help me draft out how the excite bike stage would work". New docs/EXCITEBIKE_STAGE.md: stage shape (on foot + riding section recommended), boss (overheat damage window), Turbo Bike weapon, Dive Man's stage slot, risks, open decisions. Draft only; Excitebike facts from general knowledge, to be checked against the disassembly. No code changes.
