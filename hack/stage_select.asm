@@ -63,6 +63,9 @@ org Reward_BridgesEnd
 Shovel_SelectTramp:
   LDA #$09
   JMP Quote_Bank49
+Quote_ResetTramp:               ; RESET (exp.asm) -> Quote_Reset49 (plains_split.asm)
+  LDA #10
+  JMP Quote_Bank49
   warnpc $C000
 
 bank $49

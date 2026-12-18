@@ -10,7 +10,7 @@ def check(name, ok, detail=""):
     fails += 0 if ok else 1
 B = 0x2000
 hdr = open("build/mm4quote.nes", "rb").read()[:16]
-check("iNES header: battery-backed PRG-RAM", hdr[6] & 0x02 and hdr[6] >> 4 == 4, hex(hdr[6]))
+check("NES 2.0 header: MMC3, battery-backed 8 KB PRG-RAM, 32 KB CHR-RAM", hdr[6] & 0x02 and hdr[6] >> 4 == 4 and hdr[7] & 0x0C == 0x08 and hdr[10] == 0x70 and hdr[11] == 0x09, hdr[6:12].hex())
 
 def cpu(banks=(0x39, 0x3D)):
     c = CPU(banks=banks)
@@ -34,7 +34,9 @@ check("first boot: save RAM enabled ($A001=$80), level/EXP cleared, no save",
 c.sram[5], c.sram[6] = 2, 4
 c.call(SYM["Quote_Reset"])
 check("later boots keep level and EXP", (c.sram[5], c.sram[6]) == (2, 4))
-check("RESET calls the hook", ROM[0x3F * B + 0x1E02: 0x3F * B + 0x1E05] == bytes([0x20, SYM["Quote_Reset"] & 0xFF, SYM["Quote_Reset"] >> 8]))
+check("RESET calls the hook after MM4's RAM clear and bank setup ($FE7F), MM4's own $FE02 back",
+      ROM[0x3F * B + 0x1E7F: 0x3F * B + 0x1E82] == bytes([0x20, SYM["Quote_ResetHook"] & 0xFF, SYM["Quote_ResetHook"] >> 8])
+      and ROM[0x3F * B + 0x1E02: 0x3F * B + 0x1E07] == bytes([0xA9, 0x08, 0x8D, 0x00, 0x20]))
 
 # --- save at stage select ---
 c = cpu()

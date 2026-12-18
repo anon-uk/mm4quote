@@ -61,12 +61,36 @@ def source_cell(k,pal):
 MAPRGB=np.array(Image.open('assets/plains/shovel-knight-plains-pc-map.webp').convert('RGB')).astype(np.int32)
 WIN_X,WIN_Y,WIN_H=16+145,640,174         # from the first sky row; grass line at screen y 192
 WIN=MAPRGB[WIN_Y:WIN_Y+WIN_H,WIN_X:WIN_X+128]
+SKY_RGB=[(255,255,255),(56,192,252),(164,232,252),(252,248,252)]
+CLOUD_X,CLOUD_H,SEAM_W=65,108,40
+def _cloud_band():
+ """kit rows 0..CLOUD_H from CLOUD_X, 256 px; its right edge joined to what precedes CLOUD_X
+ in the kit along a minimum-error vertical cut, so the band wraps without a seam"""
+ K=np.array(Image.open(S.KIT).convert('RGB')).astype(np.int32)[:CLOUD_H]
+ band=K[:,CLOUD_X:CLOUD_X+256].copy();W=SEAM_W
+ A=K[:,CLOUD_X+256-W:CLOUD_X+256];Bk=K[:,CLOUD_X-W:CLOUD_X]
+ c=((A-Bk)**2).sum(2).astype(float)
+ for y in range(1,CLOUD_H):
+  prev=c[y-1].copy()
+  c[y]+=np.minimum(np.minimum(prev,np.r_[prev[1:],np.inf]),np.r_[np.inf,prev[:-1]])
+ x=int(np.argmin(c[-1]));path=[x]
+ for y in range(CLOUD_H-2,-1,-1):
+  lo=max(0,x-1);x=lo+int(np.argmin(c[y,lo:x+2]));path.append(x)
+ for y,x in enumerate(path[::-1]):band[y,256-W+x:]=Bk[y,x:]
+ return band
+CLOUD_BAND=_cloud_band()
 def _bg():
  pals=PALS['out'];idx=np.zeros((256,256),np.uint8);cp=np.zeros((16,16),np.uint8)
  rgb=np.zeros((256,256,3),np.int32)
- rgb[:]=NES[0x21]
- rgb[18:18+WIN_H]=np.concatenate([WIN,WIN],1)
- rgb[0:18]=np.concatenate([WIN[:1],WIN[:1]],1)
+ rgb[:]=(56,192,252)
+ # (2026-12-17, user: "the clouds do not match") the sky is the kit's own parallax cloud layer
+ # (big cumulus, 256 px wide, its wrap seam a minimum-error cut), the 128-px map window's pines
+ # and hills in front of it. Needs the per-room sky/ground pattern split (plains_runtime_art.py).
+ rgb[:CLOUD_H]=CLOUD_BAND
+ win=np.concatenate([WIN,WIN],1)
+ sky=np.zeros(win.shape[:2],bool)
+ for c in SKY_RGB:sky|=(win==c).all(2)
+ sub=rgb[18:18+WIN_H];sub[~sky]=win[~sky]
  rgb[18+WIN_H:]=0
  for r in range(16):
   for c in range(16):
@@ -124,6 +148,11 @@ for sc in range(23):
      # Retain the complete source grass cap. Fine blade shadows and taller
      # clumps add detail without replacing the actual turf with scattered weeds.
      q[green]=1
+     # (2026-12-17, user: terrain blocks don't match) the source cap's dark-green underside
+     # stays a separate shade (the terrain palette's brown), so the blade fringe stays jagged
+     # over the soil instead of one flat lime bar
+     dark=green&(raw[:,:,1]<150)
+     q[dark]=2
      # Source black pixels bordering roots are shadows, not a solid brown strip.
      neighbor=np.zeros((16,16),bool)
      for dy,dx in ((-1,0),(1,0),(0,-1),(0,1)):
@@ -131,7 +160,7 @@ for sc in range(23):
      shadows=np.all(raw==0,axis=2)&neighbor
      # (2026-11-08, user: "get rid of those black pixels": no black blade outlines or sprouts in
      # the grass, and no black outline row on top of it)
-     q[shadows&(np.arange(16)[:,None]<8)]=1
+     q[shadows&(np.arange(16)[:,None]<8)]=2
      # Fine blade separation comes from the original plant's opaque outlines.
      leaf=kit[[(1,15),(2,15),(3,15)][c%3]]
      fine=np.all(leaf[6:12,:,:3]==0,axis=2)&(leaf[6:12,:,3]>0)

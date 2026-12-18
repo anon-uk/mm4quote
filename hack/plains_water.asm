@@ -15,6 +15,7 @@ Plains_WaterTick:
   CMP #2
   BNE .early
   JSR Plains_RestoreHorizontalPalette
+  JSR Plains_SplitTick           ; sky/ground pattern split (plains_split.asm)
   LDA $0130
   BPL .early
   LDA $2B

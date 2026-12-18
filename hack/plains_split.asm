@@ -1,0 +1,236 @@
+; Plains sky/ground pattern split (2026-12-17; user: "the clouds do not match").
+; Outdoor Plains rooms show the kit's 256-px cloud layer behind 128-px pines: more than the
+; 256 background patterns MM4 has. tools/plains_runtime_art.py packs each outdoor room into
+; a sky set (metatile rows above Plains_SplitRow; CHR banks $73-$77) and a ground set (rows
+; below; banks $6E-$72); the split row's patterns are the same IDs in both.
+; CHR-RAM is 32 KB (NES 2.0 header, tools/expand.py): ground in 1 KB banks 0-3 (MM4's own
+; R0/R1 = 0/2), sky in banks 8-11. Each frame the NMI maps the sky set; an MMC3 IRQ inside
+; the split row maps the ground set. Index 90 of $F0 = "split on" (Split_Nmi).
+; MMC3 bank-select writes: the handlers put $8000 back from $F2; Bank_Apply writes $F2 before
+; $8000, and the sound path now keeps $F2 current (exp.asm Split_Sound6), so no interrupt
+; lands between a select and its data write with $F2 stale.
+define SPLIT_CUR  $7FF0         ; R0 bank mapped now ($FF = unknown)
+define SPLIT_LIVE $7FF1         ; frames the split stays on without Plains_SplitTick
+define SPLIT_LOCK $7FF2         ; nonzero: Plains_LoadRoomCHR owns R0/R1
+define SPLIT_IDX  90            ; $F0 value meaning "split on"
+
+bank $3E
+org $C0E1                       ; NMI: LDX $5D / LDA $C318,x / STA $9C / LDA $C324,x / STA $9D
+  JSR $7F20                     ; Split_Nmi (save RAM copy of the code below)
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+
+bank $49
+org $881E                       ; Quote49_Table entry 10
+  JMP Quote_Reset49
+org $9A00
+; --- copied to $7F00-$7FBF; runs from there ---
+; IRQ (index SPLIT_IDX): inside the split row, the ground set
+Split_Irq:                      ; $7F00
+  LDA #0
+  STA $8000
+  STA $8001                     ; R0 = bank 0
+  STA {SPLIT_CUR}
+  LDA #1
+  STA $8000
+  LDA #2
+  STA $8001                     ; R1 = bank 2
+  LDA $F2
+  STA $8000
+  JMP $C30E                     ; MM4: IRQ off, registers back, RTI
+  warnpc $9A20
+org $9A20
+; NMI, in place of MM4's handler lookup (X, A, Y free): the frame's IRQ handler and the
+; patterns its top half uses
+Split_Nmi:                      ; $7F20
+  LDX $5D
+  CPX #{SPLIT_IDX}
+  BNE .native
+  LDA {SPLIT_LIVE}
+  BEQ .lapsed
+  DEC {SPLIT_LIVE}
+  LDA #$00                      ; Split_Irq = $7F00
+  STA $9C
+  LDA #$7F
+  STA $9D
+  LDA #8
+  LDX #10
+  BNE .map
+.lapsed:
+  LDX #0                        ; MM4's handler 0: IRQ off
+.native:
+  LDA $C318,x
+  STA $9C
+  LDA $C324,x
+  STA $9D
+  LDA #0
+  LDX #2
+.map:
+  LDY {SPLIT_LOCK}
+  BNE .rts
+  CMP {SPLIT_CUR}
+  BEQ .rts
+  STA {SPLIT_CUR}
+  LDY #0
+  STY $8000
+  STA $8001
+  INY
+  STY $8000
+  STX $8001
+  LDA $F2
+  STA $8000
+.rts:
+  RTS
+Split_RamEnd:
+  warnpc $9AC0
+
+; RESET (exp.asm Quote_Reset): save RAM on, Quote's save cleared on first boot, split code in
+Quote_Reset49:
+  LDA #$80
+  STA $A001                     ; PRG-RAM enabled, writable
+  LDA $6000
+  CMP #$C4
+  BEQ .ok
+  LDA #$00
+  STA {QLV}
+  STA {QEXP}
+  STA $6010                     ; no saved game
+  LDA #$C4
+  STA $6000
+.ok:
+  LDX #0
+-
+  LDA Split_Irq,x
+  STA $7F00,x
+  INX
+  CPX #$C0
+  BNE -
+  LDA #$FF
+  STA {SPLIT_CUR}
+  LDA #0
+  STA {SPLIT_LIVE}
+  STA {SPLIT_LOCK}
+  RTS
+Quote_Reset49End:
+  warnpc $9C00
+
+bank $50
+org $9A00
+; Plains_WaterTick, stage 2: keep the split on in an outdoor room ($F0 free or ours)
+Plains_SplitTick:
+  LDA $2B
+  AND #15
+  TAX
+  LDA Plains_SplitRow,x
+  BEQ .off
+  LDY $F0
+  BEQ +
+  CPY #{SPLIT_IDX}
+  BNE .rts                      ; someone else's IRQ (menus, cutscenes): theirs
++
+  ASL
+  ASL
+  ASL
+  ASL
+  CLC
+  ADC #4                        ; the IRQ a few lines into the split row
+  STA $F1
+  LDA #{SPLIT_IDX}
+  STA $F0
+  LDA #3
+  STA {SPLIT_LIVE}
+  RTS
+.off:
+  LDA $F0
+  CMP #{SPLIT_IDX}
+  BNE .rts
+  LDA #0
+  STA $F0
+  STA {SPLIT_LIVE}
+.rts:
+  RTS
+
+; Plains_LoadRoomCHR (screen off): the room's sky set into CHR banks 8-11, then R0/R1 back
+; to 0/2 for its ground set. SPLIT_LOCK keeps the NMI off R0/R1 until Plains_SplitUnlock.
+Plains_SkyLoad:
+  TXA
+  PHA
+  LDA #1
+  STA {SPLIT_LOCK}
+  LDA $2B
+  AND #15
+  TAX
+  LDA Plains_SplitRow,x
+  BEQ .ground
+  LDA #8
+  LDY #10
+  JSR Plains_MapBG
+  LDA $F6
+  PHA
+  TXA
+  LSR
+  CLC
+  ADC #$73
+  STA $F6
+  JSR {Bank_Apply}
+  LDA $2002
+  LDA #0
+  STA $2006
+  STA $2006
+  STA $00
+  TXA
+  AND #1
+  ASL
+  ASL
+  ASL
+  ASL
+  CLC
+  ADC #$A0
+  STA $01
+  LDX #16
+  LDY #0
+-
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE -
+  INC $01
+  DEX
+  BNE -
+  PLA
+  STA $F6
+  JSR {Bank_Apply}
+.ground:
+  LDA #0
+  LDY #2
+  JSR Plains_MapBG
+  PLA
+  TAX
+  RTS
+Plains_SplitUnlock:
+  LDA #0
+  STA {SPLIT_LOCK}
+  RTS
+; R0 = A, R1 = Y
+Plains_MapBG:
+  STA {SPLIT_CUR}
+  PHA
+  LDA #0
+  STA $8000
+  PLA
+  STA $8001
+  LDA #1
+  STA $8000
+  STY $8001
+  LDA $F2
+  STA $8000
+  RTS
+Plains_SplitEnd:
+  warnpc $9C00

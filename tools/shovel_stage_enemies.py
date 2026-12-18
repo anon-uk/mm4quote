@@ -11,7 +11,15 @@ IDS={'beeto':0x8A,'blorb':0x8B,'divedrake':0x8C,'boneclang':0x8E}
 # Map IDs, not runtime object types. Only real C1 pickups and the B8 boss
 # entrance survive. 5C/6B/72 are hostile objects8E/A1/B0, not pickups.
 PRESERVED_MAP_IDS=frozenset((0x56,0x5A,0x7C,0x79))
-DRAKE_VARIANT={3:0,12:1,14:2,17:0}
+# (2026-12-17, user: placement should "match the real Plains") by habitat, as on the source
+# map: Beetos in twos on the open fields, Divedrakes over open sky from mid-stage on (variant
+# 0 across, 1 up/down, 2 follower), Blorbs and Boneclangs in the caves.
+PLAN={1:['beeto','beeto'],3:['beeto','beeto'],4:['beeto','beeto'],
+      5:['blorb','blorb'],6:['blorb'],7:['blorb','boneclang'],8:[],                     # the spike-pit gauntlet: a hit there is a fall
+      9:['boneclang','blorb'],
+      12:['beeto','beeto'],13:['beeto'],14:['beeto'],15:['beeto','beeto'],16:['beeto'],
+      17:['beeto'],18:['beeto','beeto'],19:['beeto']}
+DRAKE_VARIANT={12:0,13:1,14:2,16:0,17:2,19:1}
 
 def pack_frame(tiles,frame,patterns,cache,shift=(0,0)):
  """Reuse exact patterns across shifted grids without increasing row pressure."""
@@ -46,22 +54,20 @@ def placements():
   e=tuple(b[a+i] for a in (0x1100,0x1180,0x1200,0x1280))
   if e[0]==255:break
   if e[3] in PRESERVED_MAP_IDS:records.append(e)
- for sc in range(1,20):
-  if sc in (2,10,11):continue
+ for sc,names in PLAN.items():
   mt,co=D.vanilla_grid(b,sc);g=D.classify(mt,co,D.screen_room(sc) not in D.CAVE_ROOMS)
-  candidates=[]
-  for y in range(4,14):
-   for x in range(3,13):
-    if all(g[y,x+d] in '#B' and g[y-1,x+d]=='.' and g[y-2,x+d]=='.' for d in (-1,0,1)):
-     candidates.append((y,x))
-  if candidates:
-   y,x=min(candidates,key=lambda q:abs(q[1]-9)+abs(q[0]-10)*.2)
-   name='boneclang' if sc==9 else 'blorb' if sc in (5,6,7,8,15,18) else 'beeto'
+  candidates=[(y,x) for y in range(4,14) for x in range(3,13)
+              if all(g[y,x+d] in '#B' and g[y-1,x+d]=='.' and g[y-2,x+d]=='.' for d in (-1,0,1))]
+  taken=[]
+  for name in names:
+   free=[q for q in candidates if all(abs(q[1]-t[1])>=5 or abs(q[0]-t[0])>=3 for t in taken)]
+   if not free:break
+   y,x=min(free,key=lambda q:abs(q[1]-(9 if not taken else 4 if taken[0][1]>=8 else 13))+abs(q[0]-10)*.2)
+   taken.append((y,x))
    records.append((sc,x*16+8,y*16-(16 if name=='boneclang' else 8),IDS[name]))
-  if sc in (3,12,14,17):
+  if sc in DRAKE_VARIANT:
    air=[(y,x) for y in range(4,8) for x in range(5,12) if all(g[y+dy,x+dx]=='.' for dy in (-1,0,1) for dx in (-1,0,1))]
    if air:
-    # Divedrake variant in X&3 (see hack/shovel_stage_enemies.asm): 0 across, 1 up/down, 2 follower
     y,x=air[len(air)//2];records.append((sc,x*16+8+DRAKE_VARIANT[sc],y*16+8,IDS['divedrake']))
  return sorted(records)
 

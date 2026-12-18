@@ -104,3 +104,10 @@ are generated from the committed metadata (`hack/gen/shovel_enemies_extra.asm`),
 source ZIP is needed. Contact damage stays type-wide (2, shared with Grasstown).
 Checks: `verify_shovel_stage_enemies.py` (all five fixtures plus flip/pop and dodge-on-hit),
 `verify_boneclang_encounter.py`, `verify_plains_scenery.py`, `verify_plains_route.py` (both modes).
+
+## Placement by habitat (2026-12-17, Claude)
+User: placement should "match the real Plains". `PLAN` in `tools/shovel_stage_enemies.py`: Beetos in
+twos on the open fields (screens 1, 3, 4, 12, 15, 18; one elsewhere), Divedrakes over open sky from
+mid-stage (12, 13, 14, 16, 17, 19; variants across / up-down / follower), Blorbs and Boneclangs in the
+caves (5-7, 9). Screen 8 (spike-pit gauntlet) has none: a Blorb hit there knocked Quote into the pit.
+Start/checkpoint/gate screens (0, 2, 10, 11, 20-22) stay clear. Second spots need 5 tiles' distance.

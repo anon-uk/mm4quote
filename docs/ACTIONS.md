@@ -1860,3 +1860,11 @@ Not started:
 - User: "Doc robot's stage is too long, trim it down" → chose "One stage only".
 - `Plains_Start` (hack/plains.asm) no longer redirects stage 7 to the chain's first stage (0): choosing Doc Robot plays MM3's Doc Shadow stage alone, then the boss. Select held at start still jumps to checkpoint 2 (test shortcut). Chain hand-off code (DocChain_Tick) is now unreachable; stages 0/4/5 data remain in the ROM (cleanup candidate).
 - Mesen: `verify_docrobot.py hallway|startup|menu|boss` all PASS (boss: real damage, death, stage clear, save, reward). `test_docrobot.py`, `test_doc_reach.py` PASS.
+
+## 2026-12-17/18 Claude — Plains clouds/terrain/placement (user: "fix shovel knight's stage tiles and enemy placement")
+- Clouds: kit parallax cloud layer, 256 px, seamless cut; per-room sky/ground pattern split with 32 KB CHR-RAM + MMC3 IRQ (hack/plains_split.asm; docs/PLAINS_SCENERY.md). Reset hook moved to $FE7F (Quote_Reset49 in bank $49); sound path keeps $F2 current.
+- Grass caps keep the source's jagged blade fringe (dark green -> terrain brown, no black).
+- Enemies by habitat (docs/SHOVEL_STAGE_ENEMIES.md); screen 8 left clear after a pit death in the route test.
+- Mesen PASS: plains scenery, route protected/--clear/--survival, shovel enemies, boneclang, menu, test_mesen, docrobot startup; test_game (cynes) PASS; CPU tests PASS.
+- verify_rewards.py: 8 FAILs, identical on the pre-change build (expects Pharaoh Man's clear; Mario holds that slot): pre-existing, not addressed.
+- Open: cave tiles' noise (task: art, not packing), Grasstown items, Mega Man replacement.

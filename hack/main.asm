@@ -62,6 +62,7 @@ incsrc ../hack/gen/boss_arena_intro.asm
 incsrc ../hack/gen/plains_runtime_art.asm
 
 incsrc ../hack/plains_water.asm
+incsrc ../hack/plains_split.asm    ; Plains sky/ground pattern split (32 KB CHR-RAM)
 
 incsrc ../hack/docrobot.asm
 incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOSSES.md)

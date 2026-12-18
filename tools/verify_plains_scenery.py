@@ -40,12 +40,19 @@ def decode(rom, screen, cave):
     pal[::4] = pal[0]
     colours = np.array(P.NES, np.uint8)[pal].reshape(4, 4, 3)
     base=4096*(room%2)
-    tiles = []
-    for i in range(256):
-        raw = patterns[base + i * 16:base + i * 16 + 16]
-        tiles.append(np.array([[((raw[y] >> (7 - x)) & 1) |
-                                (((raw[y + 8] >> (7 - x)) & 1) << 1)
-                               for x in range(8)] for y in range(8)]))
+    def unpack(patterns):
+        tiles = []
+        for i in range(256):
+            raw = patterns[base + i * 16:base + i * 16 + 16]
+            tiles.append(np.array([[((raw[y] >> (7 - x)) & 1) |
+                                    (((raw[y + 8] >> (7 - x)) & 1) << 1)
+                                   for x in range(8)] for y in range(8)]))
+        return tiles
+    tiles = unpack(patterns)
+    # sky/ground split (hack/plains_split.asm): metatile rows above the room's split row
+    # use the sky set (bank $73 + room / 2), read here from the ROM's Plains_SplitRow
+    split = bank(0x50)[0x0C20 + room]
+    sky = unpack(bank(0x73 + room // 2)) if split else tiles
     image = np.zeros((256, 256, 3), np.uint8)
     control = bytearray()
     layout = data[0x1500 + screen]
@@ -58,7 +65,7 @@ def decode(rom, screen, cave):
             for q in range(4):
                 tid = data[q * 256 + mt]
                 y, x = r * 16 + q // 2 * 8, c * 16 + q % 2 * 8
-                image[y:y + 8, x:x + 8] = colours[attr & 3][tiles[tid]]
+                image[y:y + 8, x:x + 8] = colours[attr & 3][(sky if r < split else tiles)[tid]]
     return image, bytes(control)
 
 

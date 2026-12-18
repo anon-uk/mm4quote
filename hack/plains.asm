@@ -218,6 +218,7 @@ Plains_LoadRoomCHR:
   LDA $22
   CMP #2
   BNE .done
+  JSR Plains_SkyLoad            ; the sky set (plains_split.asm); R0/R1 = 0/2 after
   TXA
   PHA
   LDA $2B
@@ -269,7 +270,7 @@ Plains_LoadRoomCHR:
   PLA
   TAX
 .done:
-  RTS
+  JMP Plains_SplitUnlock
 
 ; the transition is over: the new room's palette back
 Plains_End:

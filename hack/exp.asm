@@ -102,31 +102,45 @@ Quote_HurtStub:
   LDA #$24                      ; MM4's hurt sound, as before
   JMP Sound_Play
 
-; RESET: turn on MMC3 save RAM and clear Quote's save on first boot
+; RESET, after MM4's RAM clear and bank setup ($3F:FE7F, MM4's JSR $C421 there):
+; Quote_Reset49 (bank $49, plains_split.asm) turns on MMC3 save RAM, clears Quote's
+; save on first boot and installs the Plains sky/ground split code at $7F00.
+Quote_ResetHook:
+  JSR $C421
 Quote_Reset:
-  LDA #$80
-  STA $A001                     ; PRG-RAM enabled, writable
-  LDA $6000
-  CMP #$C4
-  BEQ .ok
-  LDA #$00
-  STA {QLV}
-  STA {QEXP}
-  STA $6010                     ; no saved game
-  LDA #$C4
-  STA $6000
-.ok:
-  LDA #$08                      ; what MM4's RESET did here
-  STA $2000
+  LDA #24                       ; -> Quote_ResetTramp -> Quote_Reset49
+  JMP Quote_FarCall
+; MM4's sound path ($3F:FF60) maps bank $1E at $8000 with $F2 kept current, so an
+; interrupt that puts $8000 back from $F2 (plains_split.asm) can't land between the writes
+Split_Sound6:
+  LDA #$06
+  STA $F2
+  STA $8000
+  LDA #$1E
+  STA $8001
   RTS
 Quote_HUDFixedEnd:
   warnpc $DF5F
 
 bank $3F
-org $FE02                       ; RESET: LDA #$08 / STA $2000
-  JSR Quote_Reset
+org $FE02                       ; RESET: MM4's own LDA #$08 / STA $2000 again
+  LDA #$08
+  STA $2000
+org $FE7F
+  JSR Quote_ResetHook
+org $FF60                       ; sound path: banks $1E/$1F at $8000/$A000, $F2 current
+  JSR Split_Sound6
+  LDA #$07
+  STA $F2
+  STA $8000
+  LDA #$1F
+  STA $8001
   NOP
   NOP
+  NOP
+  NOP
+  NOP
+  warnpc $FF75                  ; (exact fit: ends at $FF73)
 
 ; --- hooks ---
 bank $3A
@@ -157,9 +171,9 @@ Quote_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Quote_FarLo:
-  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp, Shovel_SelectTramp, Quote_BossBegin
+  db Quote_HUD, Quote_CrystalInit, Quote_LoseExp, Quote_Save, Quote_Title, Quote_Damage, Quote_ShotHit, Quote_CSFire, Quote_QuickSwitch, Quote_MenuOpen, Quote_MenuFrame, Quote_MissileDeflect, Quote_AmmoPickup, Quote_MenuClose, Quote_BoostTramp, Reward_ContactTramp, Reward_AwardTramp, Reward_HealthTramp, Reward_FrameTramp, Reward_ExpTramp, Reward_TankTramp, Reward_TextTramp, Shovel_SelectTramp, Quote_BossBegin, Quote_ResetTramp
 Quote_FarHi:
-  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8
+  db Quote_HUD>>8, Quote_CrystalInit>>8, Quote_LoseExp>>8, Quote_Save>>8, Quote_Title>>8, Quote_Damage>>8, Quote_ShotHit>>8, Quote_CSFire>>8, Quote_QuickSwitch>>8, Quote_MenuOpen>>8, Quote_MenuFrame>>8, Quote_MissileDeflect>>8, Quote_AmmoPickup>>8, Quote_MenuClose>>8, Quote_BoostTramp>>8, Reward_ContactTramp>>8, Reward_AwardTramp>>8, Reward_HealthTramp>>8, Reward_FrameTramp>>8, Reward_ExpTramp>>8, Reward_TankTramp>>8, Reward_TextTramp>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8, Quote_ResetTramp>>8
 
  ; Common native boss entrance ($3F:FDC5), including fortress/refight bosses.
 Quote_BossBegin:
