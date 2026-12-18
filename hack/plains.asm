@@ -297,11 +297,3 @@ Plains_End:
   RTS
   warnpc $9000
 
-; Restore the complete current room after the menu's borrowed patterns.
-; Rendering is still off; leave all sprite patterns alone.
-bank $47
-org Quote_MenuCodeEnd
-Plains_MenuRestore:
-  LDA #4
-  JMP Plains_Far
-  warnpc $9000

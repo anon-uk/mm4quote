@@ -8,7 +8,11 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from PIL import Image
 from shovel_motion_preview import load_poses
 from shovel_preview import PALETTES
-from curly2chr import chr_bytes
+
+def chr_bytes(rows):
+    lo = bytes(sum(((v & 1) << (7 - x)) for x, v in enumerate(r)) for r in rows)
+    hi = bytes(sum((((v >> 1) & 1) << (7 - x)) for x, v in enumerate(r)) for r in rows)
+    return lo + hi
 OUT=Path('hack/gen/shovel_gfx.asm')
 NAMES=['Stand','Walk A','Walk B','Jump','Fall','Shovel drop','Drop ready','Raise',
        'Swing high','Swing','Swing low','Dash stance','Dash ready','Dash']

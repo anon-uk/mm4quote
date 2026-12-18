@@ -610,10 +610,10 @@ Doc_MM3Turn:
 Doc_CodeEnd:
   warnpc $A780
 
-; Every weapon passes through this bank46 damage calculation. Preserve X/Y;
+; Every weapon hit passes through here (core.asm Core_DamageHook, bank $46 entry 0). Preserve X;
 ; cap only the first lethal hit, so the AI gets a turn to consume its E-tank.
 bank $46
-org Quote_BladeEnd
+org Core46End
 Doc_HealGuard:
   LDA $22
   CMP #7

@@ -30,10 +30,10 @@ for bank,addr in ((0x35,0xA0C3),(0x35,0xA50A),(0x35,0xA86A),(0x35,0xAAE7),
 for addr in (0xA892,0xAC41,0xB2D7):
  o=0x35*8192+(addr&8191)
  check(f'native phase/refight reset ${addr:04X} loads 31',ROM[o:o+2]==bytes((0xA9,31)))
-o=0x46*8192+(sym['Quote_Scale24']&8191);scale=list(ROM[o:o+32])
+o=0x27*8192+(sym['Core_Scale31']&8191);scale=list(ROM[o:o+32])
 check('bar spans all five-bit values without wrapping or hiding live HP',
-      scale[0]==0 and all(1<=v<=24 for v in scale[1:]) and scale==sorted(scale))
-check('half health has half a bar, and 31 has a full bar',scale[15]==12 and scale[31]==24,scale)
+      scale[0]==0 and all(1<=v<=28 for v in scale[1:]) and scale==sorted(scale))
+check('half health has half a bar, and only 31 has a full bar',scale[15]<=14<=scale[16] and scale[31]==28 and scale[30]<28,scale)
 check('Misery native intro padding survives adding later banks',ROM[0x57*8192+0x1F0D:0x58*8192]==b'\xff'*243)
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(bool(fails))

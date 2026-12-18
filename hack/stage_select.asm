@@ -14,7 +14,7 @@ bank $3F
 org Plains_FixedEnd             ; 8 bytes left before code_3FE261's RTS
 Shovel_SelectStub:
   JSR $82FF                     ; code_3982FF (bank $39 is mapped)
-  LDA #$16                      ; -> Shovel_SelectTramp
+  LDA #$04                      ; -> Shovel_SelectTramp (core.asm)
   JMP Quote_FarCall
   warnpc $E262                  ; (exact fit: ends at $E260)
 
@@ -59,19 +59,16 @@ incsrc ../hack/gen/shovel_intro.asm
 incsrc ../hack/gen/misery_intro.asm
 
 bank $27
-org Reward_BridgesEnd
+org Core27End
 Shovel_SelectTramp:
   LDA #$09
-  JMP Quote_Bank49
-Quote_ResetTramp:               ; RESET (exp.asm) -> Quote_Reset49 (plains_split.asm)
-  LDA #10
   JMP Quote_Bank49
   warnpc $C000
 
 bank $49
 org $881B                       ; Quote49_Table entry 9
   JMP Shovel_SelectNames
-org Reward_CodeEnd
+org Core49End
 ; Write Select_Writes (gen) with the screen off: groups of [PPU hi, lo, count-1, bytes]
 ; chunks, each group skipped when its $A9 mask says that boss is beaten.
 Shovel_SelectNames:

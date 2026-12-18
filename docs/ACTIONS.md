@@ -1871,3 +1871,10 @@ Not started:
 
 ## 2026-12-18 Claude — Plains caves less noisy
 - plains_art_preview.py: cave rock black inside, 10-px cobble rim on exposed edges (source cave look). Mesen PASS: verify_plains_scenery, verify_plains_route (protected, --survival, --clear), shovel enemies, boneclang. ROM e0f2f909 sent.
+
+## 2026-12-18 Claude — Quote removed, stock Mega Man is the player (step 1 of the replacement)
+- User: "Replace MegaMan first"; extras: "Remove all"; partners: "Stock Rush and Eddie".
+- Removed modules: movement, polarstar, exp, hud, save, weapons, menu, missile, bubbler, blade, spur, booster, curly, rewards and gen/quote_gfx, menu_gfx, curly_gfx (+ their generators/tests). Everything they patched is MM4's own code again: Mega Man's sprite, physics, buster, charge shot, MM4's menu and weapon get, MM4 HP/energy bars, Rush Coil/Jet/Marine, Eddie.
+- New hack/core.asm keeps the shared parts: Quote_FarCall + table (bank $27 $B7C0), Quote_BankY, MM4's HUD bars moved to bank $27 with the stage hooks (Plains $50 tick, Shovel stream $4E, frame counter, Grasstown rain $5C), boss bar scaled 31 HP -> 28 units (Core_Scale31), reset hook (Quote_Reset49 + boss theme copy now at reset), sound-path patch, Core_DamageHook at $3A:814E (Doc Robot armour/E-tank guard and Small Mario now apply to MM4's per-weapon damage), Core_MenuClose at $3C:97AA (Plains restores its room's tiles after MM4's menu), battery save of MM4 state (lives, E-tanks, $A9, $AA, $B0-$BF) at stage pick and CONTINUE on the title. Save marker $C4 -> $C5: old Quote saves are discarded on first boot.
+- Weapons are MM4's per-weapon damage tables again (no more "every weapon reads the buster's table"). New boss weapons not done yet.
+- Checks: test_save (rewritten), test_music (copy now at reset), test_boss_health (scale) pass; test_game (cynes) pass with Mega Man's walk; Mesen test_mesen all stages + cynes/Mesen cross-check pass; verify_bossmusic pass. test_boss_health "Misery native intro padding" fails identically at HEAD before this change (byte at $57:9F40); test_plains_stage (NES 2.0 unsupported) and test_running_sky (missing build/running-sky json) fail identically before it.

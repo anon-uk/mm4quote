@@ -96,13 +96,11 @@ Quote_Reset49:
   LDA #$80
   STA $A001                     ; PRG-RAM enabled, writable
   LDA $6000
-  CMP #$C4
+  CMP #{SAVE_MARK}               ; first boot (or Quote's old save layout): no saved game
   BEQ .ok
   LDA #$00
-  STA {QLV}
-  STA {QEXP}
-  STA $6010                     ; no saved game
-  LDA #$C4
+  STA {SAVE_OK}
+  LDA #{SAVE_MARK}
   STA $6000
 .ok:
   LDX #0
