@@ -12,6 +12,7 @@ incsrc ../hack/gen/music.asm      ; Eyes of Flame (boss theme)
 ; Stock Mega Man (user, 2026-12-18): Quote's modules are gone; this keeps the shared
 ; far calls, HUD hooks, reset, battery save and damage guards.
 incsrc ../hack/core.asm
+incsrc ../hack/weapons_mm.asm   ; the four boss weapons
 
 incsrc ../hack/gen/shovel_gfx.asm
 incsrc ../hack/shovel.asm         ; Shovel Knight AI prototype in Drill slot

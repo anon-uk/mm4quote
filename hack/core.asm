@@ -17,6 +17,11 @@ define QB46  $05E5              ; Quote_BankY: routine number
 define QBANK $05F6              ; Quote_BankY: the bank to call into
 define QBOSS_MAX 31             ; user: maximum five-bit boss HP (2026-10-30)
 
+define PD_STATE $6030           ; pile drive: 0 idle, 1 launched (battery RAM, free since Quote)
+define PD_T     $6031           ; frames of forward push left
+define PD_DIR   $6032           ; 1 right, 2 left
+define SHAKE    $6033           ; frames of ground shake left (Core_Hooks)
+
 define SAVE_MARK $C5            ; $6000 once initialised ($C4 was Quote's save layout)
 define SAVE_OK   $6010          ; 1 = a saved game exists
 define SAVE      $6011          ; +0 lives, +1 E-tanks, +2 bosses beaten, +3 fortress,
@@ -83,6 +88,20 @@ Core_MenuClose:
   JMP Plains_Far
 +
   RTS
+
+; Player_FireWeapon for the new weapons (bank $3C table, weapons_mm.asm): their code is in
+; bank $78, mapped at $A000 for the call. X = 0 (player) on return.
+Wpn_FireTramp:
+  LDA $F6
+  PHA
+  LDA #$78
+  STA $F6
+  JSR Bank_Apply
+  JSR Wpn_Fire78
+  PLA
+  STA $F6
+  LDX #$00
+  JMP Bank_Apply
 Core_FixedEnd:
   warnpc $DF5F
 
@@ -179,6 +198,12 @@ Core_HUDRev:
   JMP Core_Rain
 
 Core_Hooks:
+  LDA {SHAKE}                   ; Shovel Knight's pile drive: the ground shakes (weapons_mm.asm)
+  BEQ +
+  DEC {SHAKE}
+  AND #$02
+  STA $FA                       ; MM4's Y scroll, 0 in side-scrolling rooms; 0 again at the end
++
   LDA #0
   LDY #$50
   JSR Quote_BankY               ; Plains waterfalls and split, desert animation, Doc chain
@@ -325,7 +350,7 @@ Core27End:
 ; ---------------------------------------------------------------------------
 bank $46
 org $8800
-  JMP Doc_HealGuard
+  JMP Wpn_DamageMod             ; weapons_mm.asm, then Doc_HealGuard -> Mario_Guard
 Core46End:
 
 ; ---------------------------------------------------------------------------

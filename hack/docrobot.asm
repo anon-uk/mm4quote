@@ -613,7 +613,7 @@ Doc_CodeEnd:
 ; Every weapon hit passes through here (core.asm Core_DamageHook, bank $46 entry 0). Preserve X;
 ; cap only the first lethal hit, so the AI gets a turn to consume its E-tank.
 bank $46
-org Core46End
+org Wpn46End
 Doc_HealGuard:
   LDA $22
   CMP #7

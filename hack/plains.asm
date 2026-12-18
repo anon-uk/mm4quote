@@ -144,6 +144,9 @@ Plains_Horizontal:
 .done:
   RTS
 Plains_Start:
+  LDA #0                        ; every stage (re)start: weapon effects off (weapons_mm.asm)
+  STA {PD_STATE}
+  STA {SHAKE}
   ; Doc Robot (stage 7) is MM3's Doc Shadow stage alone (user, 2026-12-17: one stage only).
   ; Select held at the start jumps to checkpoint 2 (the boss corridor), for tests.
   LDA $22

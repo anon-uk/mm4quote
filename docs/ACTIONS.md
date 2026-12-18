@@ -1878,3 +1878,11 @@ Not started:
 - New hack/core.asm keeps the shared parts: Quote_FarCall + table (bank $27 $B7C0), Quote_BankY, MM4's HUD bars moved to bank $27 with the stage hooks (Plains $50 tick, Shovel stream $4E, frame counter, Grasstown rain $5C), boss bar scaled 31 HP -> 28 units (Core_Scale31), reset hook (Quote_Reset49 + boss theme copy now at reset), sound-path patch, Core_DamageHook at $3A:814E (Doc Robot armour/E-tank guard and Small Mario now apply to MM4's per-weapon damage), Core_MenuClose at $3C:97AA (Plains restores its room's tiles after MM4's menu), battery save of MM4 state (lives, E-tanks, $A9, $AA, $B0-$BF) at stage pick and CONTINUE on the title. Save marker $C4 -> $C5: old Quote saves are discarded on first boot.
 - Weapons are MM4's per-weapon damage tables again (no more "every weapon reads the buster's table"). New boss weapons not done yet.
 - Checks: test_save (rewritten), test_music (copy now at reset), test_boss_health (scale) pass; test_game (cynes) pass with Mega Man's walk; Mesen test_mesen all stages + cynes/Mesen cross-check pass; verify_bossmusic pass. test_boss_health "Misery native intro padding" fails identically at HEAD before this change (byte at $57:9F40); test_plains_stage (NES 2.0 unsupported) and test_running_sky (missing build/running-sky json) fail identically before it.
+
+## 2026-12-18 Claude — boss weapons, step 2 (WIP, cynes only)
+- New `hack/weapons_mm.asm` (bank $78 AI, fixed $3F:$FFB3 helpers, $46 damage mod).
+- Mario (slot 11): bouncing fireballs; charge level 1/2/3 = damage x1/x2/x3 (x3 and pierce from MM4's own anim $49 rule), energy 1/2/3.
+- Shovel (slot 9): pile drive hop, landing shake, three dirt clods (Drill explosion splash on hit). Stale PD_STATE fixed by clearing in Plains_Start.
+- Misery (slot 4): shield (Skull Barrier object) kills buster-hurtable enemies with ≤6 HP, 1 dmg otherwise, never deflected, stays on hit; second B turns it into 3 homing bats (type $0E, 3 dmg). Art is a placeholder (Rain Flush tiles / anim $50); user asked why it isn't a ring of small circles: art pass pending.
+- Doc Robot (slot 13): not started; native weapon pages conflict (one 16-tile page per weapon), design open.
+- Only exploratory cynes probes so far; no Mesen verification yet. verify_damage.py removed (Quote-only).
