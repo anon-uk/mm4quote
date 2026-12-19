@@ -7,6 +7,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from mesen import Run
 from shovel_stage_enemies import placements,IDS
+import re
+CUT = int(re.search(r'define CUT_BOSSES\s+\$([0-9A-Fa-f]+)', open('hack/stage_select.asm').read())[1], 16)  # $A9 at a new game: the cut bosses
 R=Path('build/mm4quote.nes').read_bytes();fail=0;S=8
 # Divedrake variants live in spawn X&3: across, up/down, follower
 DRAKE={'divedrake':0,'divedrake-updown':1,'divedrake-follow':2}
@@ -63,7 +65,7 @@ if __name__=='__main__':
     q.write(0xB0,0x9C).wait(1).read('f'+str(i),0x308,0x488,0x338,0x350,0x380,0x458,0x560,0x428,0xA9)
     if i in (1,80,160,260,400):q.snap(str(i))
    z=q.go();rows=[z.reads.get('f'+str(i),[]) for i in range(420)];alive=[a for a in rows if len(a)==9 and a[0] in (0x7A,0x7B)]
-   check(name+' runs and stays an ordinary enemy',z.code==0 and not z.timeout and len(alive)>200 and all(a and a[0]!=0x77 and a[-1]==0x71 for a in rows),len(alive))
+   check(name+' runs and stays an ordinary enemy',z.code==0 and not z.timeout and len(alive)>200 and all(a and a[0]!=0x77 and a[-1]==CUT for a in rows),len(alive))
    states={a[1] for a in alive}
    want={'beeto':{0},'blorb':{0,1},'boneclang':{0,1,2,3,5}}.get(name,{0})
    check(name+' states',want<=states,sorted(states))
@@ -93,7 +95,7 @@ if __name__=='__main__':
   gone=[i for i,a in enumerate(rows) if a and a[0]!=0x7A]
   check('Polar Star flips Beeto (harmless, launched) before it pops',z.code==0 and not z.timeout and bool(flipped)
         and all(rows[i][4]==0x41 for i in flipped) and min(rows[i][5] for i in flipped)<rows[flipped[0]][5]-8,(flipped[:1],len(flipped)))
-  check('flipped Beeto pops on landing, no boss reward',bool(gone) and bool(flipped) and gone[0]>flipped[0] and all(a and a[0]!=0x77 and a[2]==0x71 for a in rows),gone[:1])
+  check('flipped Beeto pops on landing, no boss reward',bool(gone) and bool(flipped) and gone[0]>flipped[0] and all(a and a[0]!=0x77 and a[2]==CUT for a in rows),gone[:1])
   z.save_grid('build/shovel-enemies/beeto-hit-mesen.png',cols=5)
   q=fixture('boneclang',tmp)
   for i in range(200):

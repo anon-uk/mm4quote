@@ -52,6 +52,8 @@ file is that list. Each task says what to do, where, and how to prove it is done
 
 ## Open tasks (in suggested order)
 
+- **Mad Forest: exact CV3 enemies** (user, 2026-12-19): full instructions in `docs/HANDOFF_ANTIGRAVITY_CV3_ENEMIES.md`.
+
 ### 1. Ask the user about sprite corruption (blocked on the user)
 The user reported "color and sprite corruptions in e0.png and other images".
 - The colour (background) corruption is fixed. See ACTIONS, 2026-12-18: the water upload

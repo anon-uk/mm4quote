@@ -87,3 +87,19 @@ checkpoints and the switch back to the shared Eyes of Flame boss theme.
   of Flame battery copy stays intact); tools/test_music.py renders Eyes of Flame on a fortress
   stage (apu_render.run_driver stage=8). Listen: build/audio/mm11_boss_theme.wav
   (`python3 -I tools/apu_render.py 11 75 build/audio/mm11_boss_theme.wav build/mm4quote.nes`).
+
+# Mad Forest (Castlevania stage, track $05)
+`tools/mad_forest_music.py` reads Castlevania III's own song data (the disassembly's
+bank_8A channels `off_ch_00/01/02/05_*_50_mad_forest`) by interpreting the bytecode as
+CV3's driver (`bank___8001_875D.asm`) does: note = pitch nibble + length nibble
+(length = speed x (n + 1) frames), C = rest, D = speed/instrument, E0-E5 octave (E5 lowest),
+EA transpose, FB/FE repeat, FD call/return, FE FF jump; the noise channel's nibbles are
+drums. All four channels loop after 2688 frames (384 sixteenths of 7 frames). MM4
+plays it at 6 ticks per sixteenth with tempo $00DB (7.014 frames per sixteenth, 0.2%
+slow). Pitches are exact. Approximated: CV3's volume envelopes, release and vibrato
+(MM4 instrument $11, gate $E0, CV3 volumes 7/8/9 -> 12/14/15, CV3 duty kept), the drums
+(CV3's noise effects $02/$03/$05 as MM4 noise notes; its DPCM kick becomes a low noise
+hit). Storage: bank $4B, read as $E000+ when `$60B3 = 3`, which `Running_Init`
+(hack/music_ste.asm, moved to $1E:$9808) sets when track $05's header ($1E:$9FAB) starts.
+Checks: `tools/test_mad_forest_music.py` (CPU: every CV3 note against MM4's driver, two
+passes; CV3_DIR for the source part) and `tools/verify_mad_forest_music.py` (Mesen).

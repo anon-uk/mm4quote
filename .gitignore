@@ -7,4 +7,4 @@ tools/bin/
 # third-party libs from the CSE2 checkout (not needed as a reference)
 CSE2/external/
 __pycache__/
-tools/mesen/
+tools/mesen

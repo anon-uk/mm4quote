@@ -93,8 +93,8 @@ for k in range(6):
         write(0x302, 0); write(0x303, 0)            # fixture: free the bat slots
         hold(2)
 for i in range(12):                                 # second one homes in a frame later is timing)
-    if g.ram[0x301] == 0x0E:
-        onto(1, B2)
+    if g.ram[0x301] == 0x0E or i < 6:               # held on for 6 frames even after cynes's hit:
+        onto(1, B2)                                 # the hit can land a frame apart in the two
     hold(1)
     read(f"bat{i}", 0x450 + B2, 0x301, 0x304)
     if i == 1:

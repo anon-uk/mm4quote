@@ -8,6 +8,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from mesen import Run
 from grasstown_enemies import IDS,placements,screen_room,KULALA_ROOMS
+import re
+CUT = int(re.search(r'define CUT_BOSSES\s+\$([0-9A-Fa-f]+)', open('hack/stage_select.asm').read())[1], 16)  # $A9 at a new game: the cut bosses
 R=Path('build/mm4quote.nes').read_bytes();fail=0;S=8
 
 def check(n,v,d=''):
@@ -54,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix='grasstown-roster-') as tmp:
    q.read('f'+str(i),0x308,0x488,0x338,0x350,0x380,0x458,0x560,0x410,0xA9,*range(0x300,0x318))
    if i in (1,80,160,260,420):q.snap(str(i))
   z=q.go();rows=[z.reads.get('f'+str(i),[]) for i in range(480)];good=[a for a in rows if len(a)==33 and a[0] in (0x7A,0x7B)]
-  check(name+' emulator and ordinary enemy lifecycle',z.code==0 and not z.timeout and len(good)>(100 if name=='mannan' else 400) and all(len(a)==33 and a[8]==0x71 and 0x77 not in a[9:] for a in rows),len(good))
+  check(name+' emulator and ordinary enemy lifecycle',z.code==0 and not z.timeout and len(good)>(100 if name=='mannan' else 400) and all(len(a)==33 and a[8]==CUT and 0x77 not in a[9:] for a in rows),len(good))
   states={a[1] for a in good};anims={a[6] for a in good}
   if name=='mannan':
    check('Mannan real shots trigger retaliating animation',0x55 in anims and any(a[5]<100 for a in good),sorted(anims))

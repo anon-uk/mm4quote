@@ -6,6 +6,11 @@ org $8800
   JMP Plains_WaterTick
 Plains_WaterTick:
   LDA $22
+  CMP #6                        ; Mad Forest (stage 6): stairs and room transfers
+  BNE +
+  JMP MF_Tick50
++
+  LDA $22
   CMP #1                        ; Grasstown (stage 1): rain and water (grasstown_fx.asm)
   BNE +
   JMP Grass_Tick

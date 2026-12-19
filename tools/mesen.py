@@ -92,6 +92,9 @@ class Result:
             elif m := re.match(r"READ (\S+) (.*)$", line):
                 self.reads[m[1]] = [int(v) for v in m[2].split(",")]
         self.timeout = next((l[8:] for l in out.splitlines() if l.startswith("TIMEOUT ")), None)
+        # Run.log_writes: [(frame, address, value)] of every CPU write in the watched range
+        self.writes = [tuple(int(v, 16) if i else int(v) for i, v in enumerate(l.split()[1:]))
+                       for l in out.splitlines() if l.startswith("W ")]
 
     def save_grid(self, path, cols=4):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -113,12 +116,20 @@ class Run:
         power-on RAM is random, which can shift MM4's frame counter by a frame from run
         to run)."""
         self.rom, self.steps, self.zero_ram = os.path.abspath(rom), [], zero_ram
+        self.prefix = []
         if fresh_save:
             sav = os.path.join(os.path.dirname(MESEN), "Saves",
                                os.path.splitext(os.path.basename(self.rom))[0] + ".sav")
             if os.path.exists(sav):
                 os.remove(sav)
         self.boss_max = open(self.rom, "rb").read()[16 + 0x3D * 8192 + 0x1207]
+
+    def log_writes(self, lo, hi):
+        """log every CPU write to lo-hi (e.g. the APU, $4000-$4017) as Result.writes
+        [(frame, address, value)], frames counted from power-on"""
+        self.prefix.append(f'emu.addMemoryCallback(function(a, v) print(string.format("W %d %04x %02x", wframe, a, v)) end, '
+                           f'emu.callbackType.write, {lo}, {hi})')
+        return self
 
     def hold(self, frames, *buttons):
         pad = "{" + ",".join(f"{BUTTON[b]}=true" for b in buttons) + "}"
@@ -202,7 +213,9 @@ class Run:
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1)
         with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as f:
-            f.write(LUA_HEAD.replace("STEPS", "{" + ",\n".join(self.steps) + "}", 1))
+            pre = ("local wframe = 0\nemu.addEventCallback(function() wframe = wframe + 1 end, emu.eventType.endFrame)\n"
+                   + "\n".join(self.prefix) + "\n") if self.prefix else ""
+            f.write(pre + LUA_HEAD.replace("STEPS", "{" + ",\n".join(self.steps) + "}", 1))
         cfg = os.path.join(os.path.dirname(MESEN), "settings.json")
         saved = open(cfg).read() if self.zero_ram and os.path.exists(cfg) else None
         if saved is not None:
