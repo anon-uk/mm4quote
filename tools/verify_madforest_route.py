@@ -1,7 +1,7 @@
 """Mad Forest (stage 6, hack/madforest_engine.asm): the whole CV3 Forest of Madness route in
 Mesen with controller inputs only, R0 -> R9 -> Trevor's arena.
 
-Covers: CV3 stairs (mount at both ends, climbing both ways, stepping off, crossing floors),
+Covers: CV3 stairs (mount at both ends, also off-centre where MM4's ladder grab fires first, climbing both ways, stepping off, crossing floors),
 the stair room transfers (up and down, camera screen offsets), the sub-level edge exits and
 starts, MM4's boss door. No game state is written after the stage starts (no HP writes: the
 stage has no enemies yet).
@@ -37,7 +37,9 @@ ROUTE = [
     ("xE0", 3, None, 0xB4, 0),
     ("u110", 3, None, None, 1),                    # up one stairs and straight onto the next
     ("u140", 4, (0x100, 0x100), 0x94, 0),          # up into R4, off at its top end
-    ("x3C0", 4, (0x3BF, 0x3C1), 0xB4, 0),
+    ("x3AC", 4, (0x3AA, 0x3AE), 0xB4, 0),
+    ("d30", 4, (0x3AA, 0x3AE), 0xB4, 0),          # Down on the stair-cut floor, out of reach: stays
+    ("x3B6", 4, (0x3B4, 0x3B8), 0xB4, 0),          # 10 px short of the stair top (MM4 grabs first)
     ("d64", 3, None, None, 1),                     # down out of R4 into R3
     ("d48", 3, (0x360, 0x360), 0x54, 0),
     ("x3D0", 3, None, 0xB4, 0), ("x3E8", 3, None, 0xB4, 0),
@@ -63,7 +65,7 @@ ROUTE = [
     ("J40", None, None, None, 0),
     ("r400", 10, None, 0xB4, 0),                   # through the boss door: Trevor's arena
 ]
-SNAPS = {4: "r1-top", 6: "r2-start", 15: "r4", 22: "r5", 31: "r8-start", 44: "arena"}
+SNAPS = {4: "r1-top", 6: "r2-start", 15: "r4", 24: "r5", 33: "r8-start", 46: "arena"}
 
 
 def generate():

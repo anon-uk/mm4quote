@@ -40,7 +40,12 @@ Checkpoints: 1 = sub-level 2's start (R3), 2 = R9 (the boss corridor; `goto_boss
 - Floors a staircase passes through are ladder tops ($40) in the map. MM4 kills the player
   when either of two points 4 px above and below his centre is in a solid cell
   ($3A:808A, probe $3E); CV3's stairs pass through floors. Ladder tops are stood on like the
-  floor. MM4's ladder grab on one is cancelled (Mad Forest has no ladders).
+  floor. MM4's ladder grab on one is cancelled (Mad Forest has no ladders), and Mega Man is put
+  back where he stood the frame before (`MF_PX`/`MF_PY`, saved at the end of every MF_Tick):
+  the grab centres him on the 'ladder' and moves him 12 px down, so without that the mount
+  check missed unless Down was pressed at the stair end's exact pixel, and he dropped into the
+  stair shaft (R4's down stairs: a pit with no way on; reported by the user, fixed 2026-12-19).
+  Out of reach of an end he just keeps standing (vertical speed reset, no bob).
 
 ## How it hooks MM4
 
@@ -62,7 +67,7 @@ Checkpoints: 1 = sub-level 2's start (R3), 2 = R9 (the boss corridor; `goto_boss
 ## RAM
 
 `$6040` MF_SEG, `$6041` MF_ON, `$6042` MF_T, `$6043` MF_UP, `$6044-45` MF_C, `$6046` MF_N,
-`$6047` MF_ROOM (battery RAM, free before; arbitrary at power-on, so every use is guarded by
+`$6047` MF_ROOM, `$6048-49` MF_PX, `$604A` MF_PY (battery RAM, free before; arbitrary at power-on, so every use is guarded by
 `$22 = 6`).
 
 ## Not done

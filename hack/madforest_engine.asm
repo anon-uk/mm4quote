@@ -27,6 +27,8 @@ define MF_UP    $6043           ; 1 = the transfer goes up
 define MF_C     $6044           ; ($6044-$6045) column being drawn
 define MF_N     $6046           ; columns left
 define MF_ROOM  $6047
+define MF_PX    $6048           ; ($6048-$6049) Mega Man's X at the end of the last frame
+define MF_PY    $604A           ; his Y then (MM4's ladder grab moves both: see MF_Body)
 
 define MF_Bank_Apply  $FF37
 define MF_ScreenOff   $C369
@@ -211,6 +213,16 @@ MF_Tick:
   STA $F6
   JSR {MF_Bank_Apply}
   JSR MF_Body
+  LDA $0300                     ; keep this frame's position for the next one
+  CMP #$01
+  BNE +
+  LDA $0330
+  STA {MF_PX}
+  LDA $0348
+  STA {MF_PX}+1
+  LDA $0378
+  STA {MF_PY}
++
   PLA
   STA $F6
   JMP {MF_Bank_Apply}
@@ -247,7 +259,19 @@ MF_Body:
   LDA {MF_ON}
   BNE +
   STA $30                       ; MM4's ladder on a stair-cut ladder top ($40): no ladders here
+  LDA {MF_PX}                   ; MM4's grab moved him onto the 'ladder' (x centred, y +12):
+  STA $0330                     ; back to where he stood, or the stair check below misses
+  LDA {MF_PX}+1                 ; and he drops into the stair shaft (a pit)
+  STA $0348
+  LDA {MF_PY}
+  STA $0378
   JSR MF_Mount                  ; (the stairs instead, when at an end)
+  LDA {MF_ON}
+  BNE .mounted
+  LDX #0                        ; not at an end: standing, as before the grab (no bob)
+  JSR {MF_GroundY}
+  LDX {MF_ROOM}
+.mounted:
   JMP MF_Edges
 +
   LDA $0378
@@ -525,3 +549,4 @@ MF_Transfer:
   STA $2000
   JMP {MF_ScreenOn}
 
+  warnpc $9800
