@@ -1,59 +1,137 @@
 # Excitebike stage: design (2026-12-18, decided; not implemented)
 
-Status: design decided by the user (see Decisions). Nothing here is built. Excitebike facts below are
-from general knowledge of the game, not yet checked against its disassembly
+Status: design decided by the user (see Decisions). Nothing here is built. Excitebike facts were
+checked against web sources (see the next section), not yet against its disassembly
 (cyneprepou4uk/NES-Games-Disassembly, `Excitebike/`; the earlier read-only checkout
 under `build/references/` is not in the current workspace). Check each against the
 source before implementing.
 
 ## What the stage has to carry over from Excitebike
-- **Four lanes** on a flat track, switched with Up/Down.
-- **Ramps** of several sizes, including long jumps and double ramps. Landing angle
-  matters: you lean in the air with Left/Right and crash if you land nose-first or
-  tail-first.
-- **Mud and grass patches** that slow you down.
-- **Low hurdles** (barriers) that make you crash.
-- **Temperature gauge**: B (turbo) is faster but heats the engine. At the top it
-  overheats and the bike stops until it cools. A ("normal") heats more slowly.
-  **Cooling arrows** on the track reset the temperature.
-- **Rival riders**: touching their rear wheel crashes you; you can make them crash.
-- Crash: the rider tumbles off, runs back to the bike and remounts.
-- Look: crowd stands and billboards behind a brown track, side view, scrolling right.
+Checked on the web (2026-12-19; snippets from search results, not full pages):
+- **Temperature bar at the bottom of the screen.** B gives more acceleration but
+  heats the engine; when the bar fills, the bike is stuck for several seconds while it
+  cools. **Driving over an arrow** brings the temperature down at once. A crash
+  clears the overheat. (Wikipedia; Prima guide; a GameSpot user review.)
+- **Ramps and lanes**: you shift between lanes and jump ramps; the D-pad also
+  balances the bike in the air, and pushing left raises the front wheel to clear high
+  obstacles. (Wikipedia; Prima guide.)
+- **Track pieces**: gaps, rough patches that slow you down, and bottlenecks where
+  only two lanes are open (Wikipedia). Design Mode has 19 pieces, A to S (NES manual,
+  via a search snippet).
+- **Trackside**: grandstands full of spectators (about 16,000 by the sprite count,
+  per the Super Mario Wiki), people with cameras along the sidelines, onlookers who
+  react as you pass (GameSpot and FunTrivia, weak sources).
+Not confirmed: whether the pieces include mud or low hurdles by name, banners or
+flags, and the exact palette. Check these and the 19 pieces in the disassembly or
+manual before drawing anything.
 
 ## Stage shape: on foot, with one riding section (chosen by the user)
 Mega Man stays on foot for most of the stage, as in the other guest stages, and
-Excitebike's hazards become stage pieces. One middle section puts him on the bike.
+Excitebike's track pieces become stage pieces. The middle section puts him on a bike.
 
-1. **Paddock (on foot, ~4 screens).** Garage and pit area. Enemies: mechanics and
-   rival riders pushing their bikes, who mount and charge at Mega Man when he is in
-   front of them. Ramps are terrain (slopes he can walk up and jump from). Mud
-   patches slow his walking speed; hurdles are low walls to jump.
-2. **Grandstand climb (on foot, vertical, ~3 screens).** Up the stands and
-   scaffolding, billboards as platforms. This is where MM4's vertical rooms and
-   ladders go. Enemies: riders jumping off ramps above and arcing down.
-3. **The race (riding, auto-scroll, ~6 screens).** Mega Man rides a bike: Up/Down
-   switch lanes, Left/Right lean in the air, B for turbo with the temperature gauge
-   in place of the weapon bar, cooling arrows, rival riders, ramps, mud and hurdles.
-   A crash costs a little health and a few seconds, like a remount. It can shoot
-   (normal buster) so rivals can be knocked out.
-4. **Boss corridor (on foot).** Off the bike at the finish line, into the arena.
+Setting: **Excite Stadium on race day.** Mega Man arrives outside the stadium, gets
+through the paddock, climbs the grandstand, races one heat himself, and meets the
+champion at the finish line. Everything is drawn from Excitebike's own tiles and
+palette where they exist (riders, bikes, track, ramps, arrows, crowd, stands,
+spectators); where the stage needs something the game does not have (gates, pit
+garages, scaffolding), it is built from those tiles in the same style.
 
-Cheaper alternative: skip section 3 and keep the stage on foot throughout. The
-riding section is the most work in the whole stage: a new player mode, lane depth
-and an auto-scroll camera (see Risks).
+Enemy rule (docs/MISERY_STAGE.md, HANDOFF_GPT: each guest stage uses its own
+series' enemies): Excitebike's only "enemies" are the **CPU riders**, so the cast is
+rider variants plus track hazards. Anything else (pit mechanics, thrown tools) would
+be new characters: only with the user's approval.
 
-## Boss: the Excitebike racer
-Arena: one screen of track with a small ramp at each end.
-- **Charge**: rides across at speed; jumping over him is the answer.
-- **Ramp jump**: takes a ramp and lands on Mega Man's position; the landing kicks up
-  dirt that travels along the ground.
-- **Turbo**: a faster charge that raises his own temperature gauge (shown above
-  him). Three turbos in a row overheat the bike: he stops, the engine smokes, he
-  climbs off and kicks it. That pause is the big damage window: he takes
-  double damage while overheated, normal damage otherwise.
-- **Crash**: a hit during a jump makes him crash and tumble, then run back to the
-  bike, as in the original.
-- Low health: faster charges, ramp jumps chain into each other.
+### 1. Paddock (on foot, ~4 screens, horizontal)
+- **Look**: the stadium's outer track: brown dirt floor, a row of parked bikes, tyre
+  stacks, a low fence with spectators behind it. The crowd's heads bob (a CHR cycle,
+  like Grasstown's rain), and the sideline photographers' cameras flash now and then.
+- **Terrain**: ramps are real slopes (MM4 has none in its tiles, so they are stairs
+  of small steps that look like a ramp); rough patches halve Mega Man's walking
+  speed; gaps are pits.
+- **Enemies**:
+  - *Parked rider*: sits on a stopped bike; when Mega Man is ahead within half a
+    screen, revs (exhaust puffs, ~0.5 s) and charges in a straight line. Hits a wall
+    or slope wrong: crashes, tumbles, runs back and remounts (as in Excitebike).
+  - *Ramp rider*: rides back and forth over a ramp, jumping at its top.
+  - *Turbo rider* (red bike): faster, but overheats after two runs and stops,
+    smoking, for 3 s (shootable without risk then).
+- **Hazards**: cooling arrows do nothing on foot (decoration that teaches the
+  symbol for later).
+
+### 2. Grandstand climb (on foot, ~3 screens, vertical)
+- **Look**: inside the stands: tiers of the crowd as background, stairs and
+  scaffolding, billboards and the scoreboard as platforms. The crowd does a wave as
+  Mega Man climbs past (CHR cycle).
+- **Terrain**: ladders are the stand stairways; some tiers are one-way platforms
+  (drop through with Down + A, as MM4 already does where it has them; check).
+- **Enemies**: riders on the upper tiers' service ramps jump off and arc down
+  across the shaft; a rider crashing above sends the bike tumbling down the stairs
+  (a falling hazard).
+- Top: the press box; a door leads to the start line of section 3 (checkpoint).
+
+### 3. The race (riding, auto-scroll, ~6 screens)
+- **Look**: Excitebike's own track screen: four lanes, the grandstand at the top,
+  spectators at the sides, the **temperature bar at the bottom** as in the original
+  (replacing the weapon bar for this section).
+- **Controls** (Excitebike's): A = throttle, B = turbo (heats the engine),
+  Up/Down = change lane, Left/Right in the air = lean. The NES pad has no button
+  left for the buster: shoot with Select, or no shooting in this section (open
+  question below).
+- **Track**, in order: open stretch (learn lanes) -> small ramps -> rough patches ->
+  cooling arrows -> a two-lane bottleneck with riders -> a double ramp over a gap ->
+  long jump -> finish line.
+- **Crash**: a bad landing, a rival's rear wheel or a hurdle: Mega Man tumbles,
+  loses a few HP, runs back to the bike and remounts (the original's crash), and the
+  overheat clears (as in the original).
+- **Riders**: CPU riders in the other lanes; touching one's rear wheel crashes you;
+  shooting one or landing on it crashes it.
+- **No timer.** The screen scrolls at a fixed speed; falling behind past the left
+  edge counts as a crash (and puts Mega Man back in the middle).
+
+### 4. Boss corridor (on foot)
+The finish line: chequered stripe, the stadium's end wall, a short walk to the
+boss shutter. A refill pickup before the shutter.
+
+## Boss: the Excitebike champion
+**Arena**: one screen of track. A small ramp at each end (Excitebike's smallest ramp
+piece), a **cooling arrow strip** in the middle of the floor, grandstand behind.
+**HP**: MM4's standard 28. **Size**: rider + bike, about 24x24 px.
+**Intro**: he rides in from the left, pulls a wheelie and stops facing Mega Man (in
+place of MM4's boss pose).
+
+**His heat**: a small three-segment gauge above his head, and his bike's palette goes
+from normal to orange to flashing red. Turbo adds one segment; crossing the arrow
+strip empties it.
+
+**Attacks** (picked by MM4's RNG from the ones allowed by his heat and position):
+1. **Charge** (normal speed, ~2.5 px/frame): revs for 30 frames (exhaust puffs),
+   rides across, turns at the far ramp with a wheelie. Answer: jump over him.
+2. **Ramp leap**: rides up an end ramp and jumps in an arc that lands where Mega
+   Man was; on landing, two dirt clods slide out left and right along the floor
+   (jump them).
+3. **Turbo charge** (~4.5 px/frame): one heat segment; leaves a short flame trail on
+   the floor for 1 s.
+4. **Cooling run**: with two segments, he may aim for the arrow strip to cool down.
+   **If Mega Man hits him while he is on the strip, the cooling fails.** Pushing him
+   into a third turbo is the player's job.
+
+**Overheat** (three segments): the bike stalls and smokes; he climbs off and kicks
+it for 3 s. **Double damage** in this window (user decision). Then he remounts with
+the gauge empty.
+
+**Crash**: any hit while he is in the air (ramp leap) makes him land badly: he and
+the bike tumble apart, he runs back and remounts (~2 s, normal damage). This is
+the original's crash, and the second way to open him up.
+
+**Second half** (14 HP or less):
+- A **rival rider** crosses the arena every few seconds in the front lane. It hurts
+  Mega Man, but if the champion touches its rear wheel he crashes (the original's
+  rule): the player can try to time it.
+- Ramp leap can chain straight into a turbo charge.
+- Overheats after **two** turbos instead of three.
+
+**Weakness (proposal)**: Shovel Drop. A Pile Drive landing on him while he rides
+knocks him off the bike (crash). Weapons that hit him in the air crash him anyway.
 
 ## Weapon reward: Turbo Bike
 **Turbo Bike**: Mega Man summons a small bike that races along the ground in front of
@@ -92,7 +170,7 @@ Plains. Boss music: same approach as the other guest bosses.
   too).
 - Everything must stay playable start to finish and be checked in Mesen.
 
-## Decisions (all made)
+## Decisions
 1. ~~Stage shape~~ **Decided (user, 2026-12-18): on foot plus riding** (paddock,
    grandstand climb, the race on the bike, boss corridor).
 2. **Decided (user, 2026-12-18): Dive Man's stage (6).**
@@ -100,6 +178,13 @@ Plains. Boss music: same approach as the other guest bosses.
    damage the rest of the time.
 4. **Decided (user, 2026-12-18): Turbo Bike** (heat gauge as its weapon energy).
 
-All design decisions are made. Next: check the Excitebike facts against the
+Open questions from the fleshed-out draft (2026-12-19):
+5. Shooting during the race: Select fires the buster, or no shooting (crash riders
+   only by landing on them).
+6. Boss weakness: Shovel Drop (proposal).
+7. Non-rider enemies (pit mechanics, thrown tools): leave them out to keep to
+   Excitebike's own cast (recommended), or allow new style-matched characters.
+
+The original four decisions are made. Next: check the Excitebike facts against the
 disassembly, then plan the slot restoration together with Billy Lee and Trevor
 Belmont before building.
