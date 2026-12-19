@@ -109,6 +109,10 @@ org $8000
   BNE +
   JMP Plains_InitialGfx
 +
+  CMP #Plains_Far>>8
+  BNE +
+  JMP MF_Stair50                ; Mad Forest stairs (madforest_engine.asm)
++
   CMP #5
   BEQ Plains_Horizontal
   JMP Plains_LoadRoomCHR
@@ -321,5 +325,6 @@ Plains_End:
   STA $18
 .rts:
   RTS
+Plains50End:                    ; hack/madforest_engine.asm goes on here
   warnpc $9000
 

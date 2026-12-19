@@ -29,465 +29,371 @@ CHR_BANK = 0x40
 STAGE_MUSIC = 0x05  # Mad Forest (replaces Dive Man's track $05)
 ARENA_OVERLAY = 0x2A  # Stage 6 arena sprite overlay set in bank $29 ($BB89)
 
-# Exact CV3 Mad Forest BG palettes from bank_80.asm:
-# Pal 0 is CV3's shared torch/brick/HUD palette ($0F,$16,$26,$20);
-# Pals 1-3 are con_8779_06 ($87AF), con_8779_07 ($87B8), con_8779_08 ($87C1).
-CV3_PALETTES = [
-    # Set 0: con_8779_06 (02_00_00 ruined temple & Trevor's arena)
-    [0x0F, 0x16, 0x26, 0x20,  0x0F, 0x0B, 0x1C, 0x2A,  0x0F, 0x02, 0x09, 0x06,  0x0F, 0x00, 0x20, 0x18],
-    # Set 1: con_8779_07 (02_01_00 iconic Mad Forest & 02_02_00 deep forest)
-    [0x0F, 0x16, 0x26, 0x20,  0x0F, 0x08, 0x18, 0x2A,  0x0F, 0x02, 0x09, 0x06,  0x0F, 0x02, 0x20, 0x13],
-    # Set 2: con_8779_08 (02_04_00 statue hall & 02_04_01 fog ruins)
-    [0x0F, 0x16, 0x26, 0x20,  0x0F, 0x0B, 0x1C, 0x2A,  0x0F, 0x02, 0x09, 0x08,  0x0F, 0x02, 0x31, 0x12],
-]
+# Castlevania III's Forest of Madness, all ten rooms in CV3's own sub-level order (user,
+# 2026-12-19: "Change MM4's camera/room engine ... make sure ... the stage map looks exactly
+# the same as the original"). MM4 room index = position here; the arena (Trevor) follows
+# the last room through MM4's own boss door. Rooms are linked by hack/madforest_engine.asm
+# (stairs, edge exits), not by MM4's room order. Sub-level -> MM4 room:
+#   0: R0 (0,0) R1 (0,1) | 1: R2 (1,0) | 2: R3 (2,0) R4 (2,1) | 3: R5 (3,2) R6 (3,1) R7 (3,0)
+#   4: R8 (4,1) R9 (4,0) | R10 arena
+ROOM_ORDER = [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1), (3, 2), (3, 1), (3, 0), (4, 1), (4, 0)]
+ARENA_SRC = ((0, 0), 1)            # arena drawn from (0,0)'s second screen (columns, statues)
+CV3_DY = 4                         # MM4 player Y ($0378) = CV3 player Y + 4 (feet: CV3 Y+$10, MM4 y+12)
+ROW0 = 2                           # CV3's 12 metatile rows go to MM4 metatile rows 2-13 (y 32-223)
 
-# Room chain (all horizontal rightward rooms; flags = $20 | (nscreens - 1)):
-# (name, bank_90_label, screen_slice, bg0_bank, pal_idx, exit_shutter)
-ROOM_PLAN = [
-    ("temple_ruins",  "_off047_9C57_02_00_00_Forest_of_Madness", slice(0, 3), 0x4B, 0, False),
-    ("mad_forest",    "_off047_99E4_02_01_00_Forest_of_Madness", slice(0, 6), 0x4B, 1, True),
-    ("deep_forest",   "_off047_9CE8_02_02_00_Forest_of_Madness", slice(0, 4), 0x4C, 1, True),
-    ("statue_hall",   "_off047_9F8D_02_04_00_Forest_of_Madness", slice(0, 2), 0x4C, 2, False),
-    ("fog_ruins",     "_off047_9E9B_02_04_01_Forest_of_Madness", slice(2, 3), 0x4C, 2, False),
-    ("boss_corridor", "_off047_9E9B_02_04_01_Forest_of_Madness", slice(3, 4), 0x4C, 2, True),
-    ("trevor_arena",  "_off047_9C57_02_00_00_Forest_of_Madness", slice(1, 2), 0x4B, 0, False),
-]
-
-
-def parse_asm_bytes(txt: str, label: str) -> list[int]:
-    m = re.search(rf"^{re.escape(label)}:", txt, re.M)
-    if not m:
-        raise ValueError(f"Label not found: {label}")
-    out = []
-    for line in txt[m.end():].splitlines():
-        s = line.strip()
-        if not s or s.startswith(";"):
-            continue
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*:", s):
-            break
-        mb = re.search(r"\.byte\s+([^;]+)", s)
-        if mb:
-            for tok in mb.group(1).split(","):
-                tok = tok.strip()
-                if tok.startswith("$"):
-                    out.append(int(tok[1:], 16))
-    return out
+# bank_8E _off051 (stairs): [flags, X]; bit 7 = top end, bit 6 = rises to the left,
+# low nibble x 16 = CV3 player Y at that end
+STAIRS = {
+    (0, 0): [(0x0B, 0x280), (0x87, 0x2C0), (0x47, 0x2E0)],
+    (0, 1): [(0xCA, 0x250), (0x07, 0x020)],
+    (1, 0): [],
+    (2, 0): [(0x4B, 0x0E0), (0xC5, 0x080), (0x05, 0x080), (0x05, 0x360)],
+    (2, 1): [(0x89, 0x100), (0x8B, 0x3C0)],
+    (3, 0): [(0x45, 0x0E0)],
+    (3, 1): [(0x05, 0x060), (0xCB, 0x380)],
+    (3, 2): [(0x8B, 0x0C0)],
+    (4, 0): [(0x09, 0x040)],
+    (4, 1): [(0x0B, 0x040), (0x87, 0x080), (0x8B, 0x0E0), (0xC7, 0x120), (0x4B, 0x160)],
+}
+# bank_90 _off044 stairs transition bytes [down, up] per room: through the bottom -> room - 1,
+# through the top -> room + 1, camera screen += byte; $E0 none, $D1 = the next sub-level
+STAIR_EXITS = {
+    (0, 0): (None, 0), (0, 1): (0, "next"),
+    (2, 0): (None, 0), (2, 1): (0, None),
+    (3, 0): (None, 3), (3, 1): (-3, 0), (3, 2): (0, None),
+    (4, 0): (None, 0), (4, 1): (0, None),
+}
+# sub-level starts (bank_88 _off048): (room, X, Y, camera screen); facing left when X >= $80
+SUB_START = {1: ((1, 0), 0x40, 0xB0, 0), 2: ((2, 0), 0x20, 0xB0, 0),
+             3: ((3, 2), 0x20, 0xB0, 0), 4: ((4, 1), 0xE0, 0x90, 3)}
+# CV3's door/edge exits between sub-levels (inferred from the room art and the stairs; CV3's
+# own door code was not located): room, side -> next sub-level
+EDGE_EXITS = {((1, 0), "right"): 2, ((2, 0), "right"): 3, ((3, 0), "left"): 4}
+CHECKPOINTS = [((2, 0), 0), ((4, 0), 0)]    # sub-level 2's start, the last room before the arena
 
 
 def cv3_tile_to_mm4(ti: int, bg0_bank: int) -> int:
-    """Map a CV3 8x8 tile index into our unified 256-tile MM4 BG CHR bank $40.
-      $00-$3F: CV3 bank $40 (shared; $01-$04 replaced by the shutter)
-      $40-$7F: CV3 bank $4B (temple/forest BG)
-      $80-$BF: CV3 bank $4D (shared solid ground/foliage/bricks)
-      $C0-$FF: CV3 bank $4C (deep forest/statue/fog BG)
-    """
+    """One 256-tile MM4 BG set holds every forest room ($43 is never used):
+      $00-$3F: CV3 bank $40 (shared; $01-$04 replaced by the shutter, unused by the forest)
+      $40-$7F: CV3 bank $4B   $80-$BF: CV3 bank $4D   $C0-$FF: CV3 bank $4C"""
     if ti < 0x40:
-        # CV3 bank $40 (shared): $3A-$3C vine pieces, $3D/$3E solid colour-1/2 fills.
-        # $01-$04 hold the shutter here; the forest uses none of them.
         assert ti == 0 or ti > 4, ti
         return ti
-    if 0x40 <= ti < 0x80:
-        return ti if bg0_bank == 0x4B else (ti + 0x80)
-    if 0x80 <= ti < 0xC0:
-        return ti
-    return 0x00
-
-
-def cv3_metatile_solid(tl_tile: int) -> int:
-    """Exact CV3 solidity from bank_80.asm (_off001_8499_4B, _off001_84AF_4D) + bank_FF.asm."""
-    return 0x10 if (0xB8 <= tl_tile < 0xC0) else 0x00
+    if ti < 0x80:
+        return ti if bg0_bank == 0x4B else ti + 0x80
+    assert ti < 0xC0, f"bank $43 tile {ti:02X}"
+    return ti
 
 
 def build_chr(chr_rom: bytes) -> bytearray:
-    """Pack CV3 banks $4B, $4D, $4C verbatim into 4096 bytes ($00-$FF)."""
     out = bytearray(4096)
-    b4b = chr_rom[0x4B * 1024 : 0x4C * 1024]
-    b4d = chr_rom[0x4D * 1024 : 0x4E * 1024]
-    b4c = chr_rom[0x4C * 1024 : 0x4D * 1024]
-    out[0x00 * 16 : 0x40 * 16] = chr_rom[0x40 * 1024 : 0x41 * 1024]
-    out[0x40 * 16 : 0x80 * 16] = b4b
-    out[0x80 * 16 : 0xC0 * 16] = b4d
-    out[0xC0 * 16 : 0x100 * 16] = b4c
-    # Shutter 2x2 tiles ($01-$04): CV3 gothic door pillar tile $B8 (bank $4D offset $38) + $B9/$BA/$BB
-    for i, src_t in enumerate((0x38, 0x38, 0x38, 0x38)):
-        out[(1 + i) * 16 : (2 + i) * 16] = b4d[src_t * 16 : (src_t + 1) * 16]
+    out[0x00 * 16:0x40 * 16] = chr_rom[0x40 * 1024:0x41 * 1024]
+    out[0x40 * 16:0x80 * 16] = chr_rom[0x4B * 1024:0x4C * 1024]
+    out[0x80 * 16:0xC0 * 16] = chr_rom[0x4D * 1024:0x4E * 1024]
+    out[0xC0 * 16:0x100 * 16] = chr_rom[0x4C * 1024:0x4D * 1024]
+    b4d = chr_rom[0x4D * 1024:0x4E * 1024]
+    for i in range(4):            # boss shutter ($01-$04): CV3's door pillar tile $B8
+        out[(1 + i) * 16:(2 + i) * 16] = b4d[0x38 * 16:0x39 * 16]
     return out
 
 
+def pal_set(key):
+    """$B590 set: 0 and 1 = con_8779_06, 2 = _07, 3 = _08 (set 0 only at the stage start;
+    MM4's Room_Pal skips index 0)"""
+    from cv3_forest import PAL_SET
+    return 1 + PAL_SET[key] - 6
+
+
+def stair_segments():
+    """per room: ends [(x, y_mm4, top, dir, seg)], segments [(dir, top_y, bot_y)] with
+    top_y 0 = leaves through the top, bot_y $FF = leaves through the bottom; continuation of
+    each open segment into the next room (by the stairs transition bytes)"""
+    ends, segs = {}, []
+    for key in ROOM_ORDER:
+        lst = []
+        raw = [(f, x, (f & 15) * 16 + CV3_DY, bool(f & 0x80), (f >> 6) & 1) for f, x in STAIRS[key]]
+        used = set()
+        for i, (f, x, y, top, d) in enumerate(raw):
+            if i in used:
+                continue
+            mate = None
+            for j, (f2, x2, y2, top2, d2) in enumerate(raw):
+                if j == i or j in used or d2 != d or top2 == top:
+                    continue
+                dy = (y - y2) if not top else (y2 - y)      # rise from the bottom end
+                if dy <= 0:
+                    continue
+                if not top and x2 == x + (dy if d == 0 else -dy): mate = j
+                if top and x2 == x - (dy if d == 0 else -dy): mate = j
+            seg = len(segs)
+            if mate is None:
+                segs.append((d, y if top else 0, 0xFF if top else y, key))
+                lst.append((x, y, top, d, seg))
+                used.add(i)
+            else:
+                xb, yb = (x, y) if not top else raw[mate][1:3]
+                xt, yt = (x, y) if top else raw[mate][1:3]
+                segs.append((d, yt, yb, key))
+                lst.append((xb, yb, False, d, seg)); lst.append((xt, yt, True, d, seg))
+                used |= {i, mate}
+        ends[key] = lst
+    return ends, segs
+
+
 def build_stage():
-    chr_rom = (CV3_DIR / "CHR_ROM.chr").read_bytes()
-    txt90 = (CV3_DIR / "bank_90.asm").read_text()
-    blocks = parse_asm_bytes(txt90, "_off045_0x022120_02_Forest_of_Madness")
-    attrs = parse_asm_bytes(txt90, "_off046_0x022640_02_Forest_of_Madness")
-
-    chr_data = build_chr(chr_rom)
-
-    # Each cell in a 16x16 screen grid is a metatile tuple: (tl, tr, bl, br, attr_col)
-    # where attr_col = (collision & 0xF0) | (pal & 0x03).
+    from cv3_forest import Forest, BG_BANKS
+    f = Forest()
+    chr_rom = f.chr
     BLANK = (0x00, 0x00, 0x00, 0x00, 0x00)
-    SHUTTER = (0x01, 0x02, 0x03, 0x04, 0x50 | 0x03)  # collision $50 = MM4 boss door, pal 3 (stone/silver)
-    SWAMP_TILES = {0x86, 0x87, 0x96, 0x97}
+    SHUTTER = (0x01, 0x02, 0x03, 0x04, 0x50 | 0x03)    # MM4 boss door ($50)
 
-    def extract_screen(body: list[int], sc: int, bg0_bank: int, room_name: str):
-        grid = [[BLANK for _ in range(16)] for _ in range(16)]
-        # Place CV3's 6x8 32x32 blocks (12x16 metatiles) at MM4 rows 2..13
+    def screen(key, sc):
+        b0 = BG_BANKS[key][0]
+        body = f.rooms[key][sc]
+        g = [[BLANK] * 16 for _ in range(16)]
         for br in range(6):
             for bc in range(8):
-                bi = body[sc * 48 + br * 8 + bc]
-                at = attrs[bi]
-                blk = blocks[bi * 16 : (bi + 1) * 16]
+                bi = body[br * 8 + bc]
+                blk, at = f.blocks[bi * 16:bi * 16 + 16], f.attrs[bi]
                 for qr in range(2):
                     for qc in range(2):
                         q = qr * 2 + qc
-                        pi = (at >> (q * 2)) & 3
-                        t00 = blk[(qr * 2) * 4 + (qc * 2)]
-                        t01 = blk[(qr * 2) * 4 + (qc * 2 + 1)]
-                        t10 = blk[(qr * 2 + 1) * 4 + (qc * 2)]
-                        t11 = blk[(qr * 2 + 1) * 4 + (qc * 2 + 1)]
-                        col = cv3_metatile_solid(t00)
-                        mt = (
-                            cv3_tile_to_mm4(t00, bg0_bank),
-                            cv3_tile_to_mm4(t01, bg0_bank),
-                            cv3_tile_to_mm4(t10, bg0_bank),
-                            cv3_tile_to_mm4(t11, bg0_bank),
-                            col | pi,
-                        )
-                        grid[2 + br * 2 + qr][bc * 2 + qc] = mt
-        # Extend bottom rows 14..15:
-        # In CV3 Mad Forest, the walkable grass top is at row 12 ($B8-$BF solid) and row 13 is
-        # decorative dirt underneath. Extend solid dirt into rows 14..15 whenever row 12 OR 13 is solid.
-        # In deep_forest (02_02_00), swamp water tiles ($86/$87/$96/$97) at row 13 become MM4 water ($60)
-        # over a solid swamp bed at rows 14..15.
-        for x in range(16):
-            r12_solid = (grid[12][x][4] & 0xF0) == 0x10
-            r13_solid = (grid[13][x][4] & 0xF0) == 0x10
-            if r12_solid or r13_solid:
-                tl, tr, bl, br, ac = grid[13][x]
-                solid_dirt = (tl, tr, bl, br, 0x10 | (ac & 3))
-                grid[13][x] = solid_dirt
-                grid[14][x] = solid_dirt
-                grid[15][x] = solid_dirt
-            elif room_name == "deep_forest" and (grid[13][x][0] in SWAMP_TILES or grid[13][x][2] in SWAMP_TILES):
-                tl, tr, bl, br, ac = grid[13][x]
-                grid[13][x] = (tl, tr, bl, br, 0x60 | (ac & 3))  # MM4 water!
-                grid[14][x] = (0x86, 0x87, 0x86, 0x87, 0x10 | (ac & 3))  # solid swamp bed
-                grid[15][x] = (0x86, 0x87, 0x86, 0x87, 0x10 | (ac & 3))
-        return grid
+                        t = [blk[(qr * 2 + r) * 4 + qc * 2 + c] for r in range(2) for c in range(2)]
+                        solid = 0x10 if 0xB8 <= t[0] < 0xC0 else 0     # CV3: only tiles $B8-$BF
+                        g[ROW0 + br * 2 + qr][bc * 2 + qc] = tuple(cv3_tile_to_mm4(v, b0) for v in t) + (solid | ((at >> (q * 2)) & 3),)
+        for x in range(16):        # MM4 rows 14-15 (below CV3's playfield): the bottom row again
+            m = g[13][x]
+            if (g[12][x][4] | m[4]) & 0x10:
+                m = m[:4] + (0x10 | (m[4] & 3),)
+            g[14][x] = g[15][x] = m
+        return g
 
-    screens = []
-    rooms_meta = []
-    solid_ground_sample = None
-
-    for name, lbl, slc, bg0_bank, pal_idx, exit_shutter in ROOM_PLAN:
-        data = parse_asm_bytes(txt90, lbl)
-        nscr = data[0] + 1
-        body = data[1 : 1 + nscr * 48]
-        idxs = list(range(nscr))[slc]
+    screens, rooms = [], []
+    for key in ROOM_ORDER:
         s0 = len(screens)
-        for sc in idxs:
-            g = extract_screen(body, sc, bg0_bank, name)
-            if solid_ground_sample is None:
-                # Grab a real CV3 mossy solid ground metatile from row 12
-                for x in range(16):
-                    if (g[12][x][4] & 0xF0) == 0x10:
-                        solid_ground_sample = g[12][x]
-                        break
-            screens.append(g)
-        rooms_meta.append(dict(
-            name=name, start=s0, count=len(idxs), pal=pal_idx,
-            exit_shutter=exit_shutter, bg0=bg0_bank,
-        ))
+        for sc in range(len(f.rooms[key])):
+            screens.append(screen(key, sc))
+        rooms.append(dict(key=list(key), start=s0, count=len(screens) - s0, pal=pal_set(key)))
 
-    # --- Arena customization (last screen = Room 5, Trevor Belmont's Arena) ---
-    arena_idx = len(screens) - 1
-    ag = screens[arena_idx]
-    # Flat mossy floor at row 12..15 (matching CV3's row-12 grass top!), open playfield rows 1..11
-    # Keep CV3's iconic Greek columns in rows 1..11 as passable background!
+    # CV3's stairs pass through floors; MM4 kills the player when the point 4 px above his
+    # centre or the point 4 px below ($3A808A probe $3E: two points) is inside a solid cell. Floor cells a staircase cuts through
+    # become ladder tops ($40): stood on like the floor, not solid to that probe.
+    ends, _ = stair_segments()
+    for room in rooms:
+        for x, y, top, d, seg in ends[tuple(room["key"])]:
+            step = 1 if d == 0 else -1          # x change going up
+            for k in range(0, 0x100):
+                px, py = (x + k * step, y - k) if not top else (x - k * step, y + k)
+                if not (0 <= py < 0xF0) or px < 0 or px >= room["count"] * 256:
+                    break
+                if any(e[4] == seg and e[2] != top and (e[1] > py if not top else e[1] < py)
+                       for e in ends[tuple(room["key"])]):
+                    break                       # past this segment's other end
+                g = screens[room["start"] + px // 256]
+                for qy in (py - 4, py + 4):
+                    if not 0 <= qy < 0xF0:
+                        continue
+                    cy, cx = qy // 16, (px % 256) // 16
+                    m = g[cy][cx]
+                    if m[4] & 0x10:
+                        g[cy][cx] = m[:4] + (0x40 | (m[4] & 3),)
+
+    # the boss door at the last room's right end, on its floor
+    last = screens[rooms[-1]["start"] + rooms[-1]["count"] - 1]
+    floor = next(y for y in range(6, 16) if last[y][14][4] & 0x10)
+    ground = last[floor][14]
+    for y in range(0, floor - 4):
+        last[y][15] = ground
+    for y in range(floor - 4, floor):
+        last[y][15] = SHUTTER
+        if last[y][14][4] & 0x10:
+            last[y][14] = BLANK
+    for y in range(floor, 16):
+        last[y][15] = ground
+
+    # arena: (0,0)'s second screen, its columns as background, flat floor and walls
+    ag = screen(*ARENA_SRC)
+    sample = next(ag[y][x] for y in (12, 13, 11, 10) for x in range(16) if ag[y][x][4] & 0x10)
     for x in range(16):
         for y in range(1, 12):
-            tl, tr, bl, br, ac = ag[y][x]
-            if (ac & 0xF0) == 0x10:
+            if ag[y][x][4] & 0x10:
                 ag[y][x] = BLANK
-        ag[12][x] = solid_ground_sample
-        ag[13][x] = solid_ground_sample
-        ag[14][x] = solid_ground_sample
-        ag[15][x] = solid_ground_sample
-    # Solid arena walls on col 0 (rows 0..11, shutter entry at rows 8..11) and col 15 (rows 0..11)
+        for y in range(12, 16):
+            ag[y][x] = sample
+        ag[0][x] = sample
     for y in range(12):
-        ag[y][0] = solid_ground_sample
-        ag[y][15] = solid_ground_sample
-    # Solid ceiling row 0 in arena
-    for x in range(16):
-        ag[0][x] = solid_ground_sample
+        ag[y][0] = ag[y][15] = sample
+    rooms.append(dict(key=None, start=len(screens), count=1, pal=pal_set(ARENA_SRC[0])))
+    screens.append(ag)
 
-    # --- Clean up room transitions & shutters (floor_y = 12 = CV3 grass top) ---
-    def ensure_open_walk(s_out, s_in, floor_y=12):
-        for y in range(floor_y - 4, floor_y):
-            for x in (13, 14, 15):
-                if (screens[s_out][y][x][4] & 0xF0) == 0x10:
-                    screens[s_out][y][x] = BLANK
-            for x in (0, 1, 2):
-                if (screens[s_in][y][x][4] & 0xF0) == 0x10:
-                    screens[s_in][y][x] = BLANK
-        for x in (13, 14, 15):
-            for yy in range(floor_y, 16):
-                screens[s_out][yy][x] = solid_ground_sample
-        for x in (0, 1, 2):
-            for yy in range(floor_y, 16):
-                screens[s_in][yy][x] = solid_ground_sample
-
-    def ensure_shutter(s_out, s_in, floor_y=12):
-        # Solid wall above shutter, 4-cell MM4 shutter at col 15 rows [floor_y-4..floor_y-1]
-        for y in range(0, floor_y - 4):
-            screens[s_out][y][15] = solid_ground_sample
-            screens[s_in][y][0] = solid_ground_sample
-        for y in range(floor_y - 4, floor_y):
-            screens[s_out][y][15] = SHUTTER
-            for x in (11, 12, 13, 14):
-                if (screens[s_out][y][x][4] & 0xF0) == 0x10:
-                    screens[s_out][y][x] = BLANK
-            screens[s_in][y][0] = solid_ground_sample
-            for x in (1, 2, 3):
-                if (screens[s_in][y][x][4] & 0xF0) == 0x10:
-                    screens[s_in][y][x] = BLANK
-        for x in (11, 12, 13, 14, 15):
-            for yy in range(floor_y, 16):
-                screens[s_out][yy][x] = solid_ground_sample
-        for x in (0, 1, 2):
-            for yy in range(floor_y, 16):
-                screens[s_in][yy][x] = solid_ground_sample
-
-    for r_idx in range(len(rooms_meta) - 1):
-        rm = rooms_meta[r_idx]
-        s_out = rm["start"] + rm["count"] - 1
-        s_in = rooms_meta[r_idx + 1]["start"]
-        if rm["exit_shutter"]:
-            ensure_shutter(s_out, s_in, floor_y=12)
-        else:
-            ensure_open_walk(s_out, s_in, floor_y=12)
-
-    # --- Ensure jumpable path across any wide pit (> 4 cells) or high ledge (> 3 cells) ---
-    # In CV3 02_02_00 (deep_forest, screens 9..12), there are mossy platforms over wide pits;
-    # let's check reachability and add minimal mossy stepping stones only where Mega Man's jump
-    # can't bridge a CV3 stair/gap.
-    # Screen 10 (deep_forest[1]): bridge the pit with a 2-tile mossy stepping stone at row 12
-    # Screen 11 (deep_forest[2]): mossy stepping stone at row 12 cols 6..7
-    # Screen 13 (statue_hall[0]): stairs up from row 13 to row 11
-    for sc_idx in range(len(screens) - 1):
-        # Ensure screen 0 col 4 has solid floor at row 13 (spawn point)
-        if sc_idx == 0:
-            for x in range(2, 7):
-                if (screens[0][13][x][4] & 0xF0) != 0x10:
-                    screens[0][13][x] = solid_ground_sample
-                    screens[0][14][x] = solid_ground_sample
-                    screens[0][15][x] = solid_ground_sample
-
-    # Auto-bridge any pit wider than 3 columns on rows 9..13 in rooms 0..4
-    for rm in rooms_meta[:-1]:
-        # Build stitched collision map of the room
-        w = rm["count"] * 16
-        def col_has_floor(gx):
-            sc = rm["start"] + gx // 16
-            lx = gx % 16
-            return any((screens[sc][y][lx][4] & 0xF0) == 0x10 for y in range(6, 14))
-        gap_start = None
-        for gx in range(w):
-            if not col_has_floor(gx):
-                if gap_start is None:
-                    gap_start = gx
-            else:
-                if gap_start is not None:
-                    gap_len = gx - gap_start
-                    if gap_len > 3:
-                        # Place 2-cell mossy stepping stones every 5 cells across the pit at row 12
-                        px = gap_start + 3
-                        while px < gx - 2:
-                            for dx in (0, 1):
-                                if px + dx < gx:
-                                    sc = rm["start"] + (px + dx) // 16
-                                    lx = (px + dx) % 16
-                                    screens[sc][12][lx] = solid_ground_sample
-                            px += 5
-                    gap_start = None
-
-    # Deduplicate metatiles (reserve $FF for SHUTTER, $00 for BLANK)
-    mts = [None] * 256
-    mts[0] = BLANK
-    mts[0xFF] = SHUTTER
-    mt_map = {BLANK: 0, SHUTTER: 0xFF}
-    next_mt = 1
-    mt_grids = []
+    mts, mt_map = [BLANK], {BLANK: 0, SHUTTER: 0xFF}
+    grids = []
     for g in screens:
-        gg = [[0] * 16 for _ in range(16)]
-        for y in range(16):
-            for x in range(16):
-                m = g[y][x]
+        gg = []
+        for row in g:
+            r = []
+            for m in row:
                 if m not in mt_map:
-                    assert next_mt < 255, "Too many metatiles (>254)"
-                    mt_map[m] = next_mt
-                    mts[next_mt] = m
-                    next_mt += 1
-                gg[y][x] = mt_map[m]
-        mt_grids.append(gg)
-    mts = [m if m is not None else BLANK for m in mts]
-
-    # Build 32x32 blocks (2x2 metatiles) and 64-byte screen layouts
-    blocks_out, bid = [], {}
-    lays, lid, which = [], {}, []
-    for gg in mt_grids:
+                    mt_map[m] = len(mts); mts.append(m)
+                    assert len(mts) < 255, "too many metatiles"
+                r.append(mt_map[m])
+            gg.append(r)
+        grids.append(gg)
+    mts += [BLANK] * (255 - len(mts)) + [SHUTTER]
+    blocks, bid, lays, lid, which = [], {}, [], {}, []
+    for gg in grids:
         lay = []
         for br in range(8):
             for bc in range(8):
-                b4 = (
-                    gg[br * 2][bc * 2],
-                    gg[br * 2][bc * 2 + 1],
-                    gg[br * 2 + 1][bc * 2],
-                    gg[br * 2 + 1][bc * 2 + 1],
-                )
+                b4 = (gg[br * 2][bc * 2], gg[br * 2][bc * 2 + 1], gg[br * 2 + 1][bc * 2], gg[br * 2 + 1][bc * 2 + 1])
                 if b4 not in bid:
-                    bid[b4] = len(blocks_out)
-                    blocks_out.append(b4)
+                    bid[b4] = len(blocks); blocks.append(b4)
                 lay.append(bid[b4])
         lay = tuple(lay)
         if lay not in lid:
-            lid[lay] = len(lays)
-            lays.append(lay)
+            lid[lay] = len(lays); lays.append(lay)
         which.append(lid[lay])
+    assert len(blocks) <= 256 and len(lays) <= 32 and len(screens) <= 48, (len(blocks), len(lays), len(screens))
+    return dict(chr_data=build_chr(chr_rom), mts=mts, blocks=blocks, lays=lays, which=which,
+                rooms=rooms, screens=screens, mt_count=len(mt_map) - 1, palettes=f.palettes)
 
-    assert len(blocks_out) <= 256, f"Too many 32x32 blocks: {len(blocks_out)}"
-    assert len(lays) <= 32, f"Too many screen layouts: {len(lays)}"
-    assert len(screens) <= 48, f"Too many screens: {len(screens)}"
 
-    return dict(
-        chr_data=chr_data,
-        mts=mts,
-        blocks=blocks_out,
-        lays=lays,
-        which=which,
-        rooms=rooms_meta,
-        screens=screens,
-        mt_count=next_mt,
-    )
+def engine_tables(st):
+    """bank $41 data for hack/madforest_engine.asm"""
+    rooms = st["rooms"]
+    idx = {tuple(r["key"]): i for i, r in enumerate(rooms) if r["key"]}
+    ends, segs = stair_segments()
+    # transfers: (dest room, mode, cam, x, y, flags); mode 0 = stairs (camera += cam screens,
+    # player keeps screen X, Y -/+ $C0, stays on the stairs), 1 = a sub-level start
+    T = []
+    def start_of(sub):
+        key, x, y, cam = SUB_START[sub]
+        return (idx[key], 1, cam, x, y + CV3_DY, 0x40 if x < 0x80 else 0)
+    up, down, left, right = ([0xFF] * len(rooms) for _ in range(4))
+    for key, (dn, upb) in STAIR_EXITS.items():
+        r = idx[key]
+        if upb == "next":
+            up[r] = len(T); T.append(start_of(key[0] + 1))
+        elif upb is not None:
+            up[r] = len(T); T.append((idx[(key[0], key[1] + 1)], 0, upb & 0xFF, 0, 0, 0))
+        if dn is not None:
+            down[r] = len(T); T.append((idx[(key[0], key[1] - 1)], 0, dn & 0xFF, 0, 0, 0))
+    for (key, side), sub in EDGE_EXITS.items():
+        (right if side == "right" else left)[idx[key]] = len(T); T.append(start_of(sub))
+    # segment continuation through the top / bottom of the room
+    seg_up, seg_dn = [0xFF] * len(segs), [0xFF] * len(segs)
+    for s, (d, ty, by, key) in enumerate(segs):
+        r = idx[key]
+        for tab, out, cond in ((up, seg_up, ty == 0), (down, seg_dn, by == 0xFF)):
+            if not cond or tab[r] == 0xFF or T[tab[r]][1] != 0:
+                continue
+            dest, _, cam, *_ = T[tab[r]]
+            cam = cam - 256 if cam > 127 else cam
+            ex = [e for e in ends[ROOM_ORDER[dest]] if e[3] == d]
+            # an end on the same diagonal: world X shifts by cam screens, Y by 192
+            mine = [e for e in ends[key] if e[4] == s][0]
+            sx, sy = mine[0] + cam * 256, mine[1] + (192 if out is seg_up else -192)
+            for e in ex:
+                k = (e[0] - sx) + (e[1] - sy) if d == 0 else (e[0] - sx) - (e[1] - sy)
+                if k == 0 and ((out is seg_up and segs[e[4]][2] == 0xFF) or (out is seg_dn and segs[e[4]][1] == 0)):
+                    out[s] = e[4]
+            assert out[s] != 0xFF, (key, s, "no continuation")
+    return dict(T=T, up=up, down=down, left=left, right=right, ends=ends, segs=segs,
+                seg_up=seg_up, seg_dn=seg_dn, idx=idx)
 
 
 def emit(st):
-    L = [
-        "; generated by tools/madforest_stage.py",
-        "; Castlevania III: Mad Forest -> MM4 stage 6 (bank $26) + BG CHR (bank $40)",
-        "",
-    ]
+    L = ["; generated by tools/madforest_stage.py",
+         "; Castlevania III Forest of Madness (all ten rooms) -> MM4 stage 6 (bank $26),",
+         "; BG CHR (bank $40), room engine tables (bank $41, hack/madforest_engine.asm)", ""]
 
     def db(raw):
+        raw = list(raw)
         for i in range(0, len(raw), 16):
-            L.append("  db " + ",".join(f"${v & 255:02X}" for v in raw[i : i + 16]))
+            L.append("  db " + ",".join(f"${v & 255:02X}" for v in raw[i:i + 16]))
 
     def at(addr, raw):
         L.append(f"org ${addr:04X}")
-        db(list(raw))
+        db(raw)
 
+    rooms = st["rooms"]
     L.append(f"bank ${STAGE_BANK:02X}")
-    mts = st["mts"]
     for q in range(5):
-        at(0xA000 + q * 0x100, [m[q] for m in mts])
-    blocks = st["blocks"]
-    at(0xA500, [v for b4 in blocks for v in b4] + [0] * (4 * (256 - len(blocks))))
+        at(0xA000 + q * 0x100, [m[q] for m in st["mts"]])
+    at(0xA500, [v for b4 in st["blocks"] for v in b4] + [0] * (4 * (256 - len(st["blocks"]))))
     at(0xA900, [v for l in st["lays"] for v in l])
-
-    # Authentic Mad Forest enemy placements: (screen, x, y, map_id)
-    #   $37 = Zombie, $38 = Crow, $39 = Owl, $3A = Skeleton, $45 = Spider, $79 = Boss trigger
-    arena_scr = st["rooms"][-1]["start"]
-    recs = [
-        # Room 0: temple_ruins (screens 0-2)
-        (0, 200, 176, 0x37),  # Zombie on temple bridge
-        (1,  96, 176, 0x37),  # Zombie by Greek columns
-        (1, 200, 176, 0x3A),  # Skeleton guarding temple exit
-        (2, 128,  80, 0x38),  # Crow perched above ruins
-        (2, 192, 176, 0x37),  # Zombie before Mad Forest
-        # Room 1: mad_forest (screens 3-8) - Owls in trees, Zombies & Crows on forest path
-        (3, 180,  88, 0x39),  # Mad Forest Owl perched in canopy
-        (4,  96, 176, 0x37),  # Zombie on forest path
-        (4, 196,  80, 0x39),  # Owl perched in trees
-        (5, 112, 176, 0x3A),  # Skeleton before skull pit
-        (5, 208,  84, 0x38),  # Crow over skull pit
-        (6, 112, 176, 0x37),  # Zombie past skull pit
-        (6, 192,  80, 0x39),  # Owl in canopy
-        (7, 120, 176, 0x3A),  # Skeleton by fence
-        (7, 208,  88, 0x39),  # Owl watching ruin gate
-        (8, 128, 176, 0x37),  # Zombie before gothic door
-        # Room 2: deep_forest (screens 9-12) - Spiders dropping over swamp, Owls & Skeletons
-        (9,  160,  56, 0x45),  # Spider dropping from canopy
-        (10,  96,  56, 0x45),  # Spider over mossy chasm
-        (10, 192,  80, 0x39),  # Owl in deep forest
-        (11, 112,  56, 0x45),  # Spider over swamp
-        (11, 208,  84, 0x38),  # Crow over swamp
-        (12, 128, 176, 0x3A),  # Skeleton before statue hall door
-        # Room 3: statue_hall (screens 13-14)
-        (13, 144,  56, 0x45),  # Spider in statue hall
-        (14, 120, 176, 0x3A),  # Skeleton among statues
-        (14, 208,  84, 0x38),  # Crow above statues
-        # Room 4: fog_approach (screens 15-16)
-        (15, 180,  80, 0x39),  # Owl in fog ruins
-        (16, 112, 176, 0x3A),  # Skeleton guarding Trevor's boss door
-        # Room 5: trevor_arena (screen 17)
-        (arena_scr, 216, 0, 0x79),
-    ]
+    arena = rooms[-1]["start"]
+    recs = [(arena, 216, 0, 0x79)]          # the boss trigger (CV3 enemies: madforest_enemies.asm)
     recs.sort(key=lambda e: (e[0], e[1]))
     at(0xB100, b"".join(bytes([e[k] for e in recs] + [255] * (128 - len(recs))) for k in range(4)))
     at(0xB300, [sum(e[0] < sc for e in recs) for sc in range(48)])
-
-    which = st["which"]
-    at(0xB500, which + [0] * (48 - len(which)))
-    rooms = st["rooms"]
-    at(0xB530, [0x20 | (rm["count"] - 1) for rm in rooms] + [0] * (16 - len(rooms)))
+    at(0xB500, st["which"] + [0] * (48 - len(st["which"])))
+    # flag $20 ("room + 1 continues to the right", $3ECB11) only on room 0 and the arena (the
+    # boss door); the engine links the others and keeps $20 in $2B itself
+    at(0xB530, [(0x20 if r in (0, len(rooms) - 1) else 0) | (rm["count"] - 1)
+                for r, rm in enumerate(rooms)] + [0] * (16 - len(rooms)))
     at(0xB540, [255] * 16)
     at(0xB550, [rm["pal"] for rm in rooms] + [0] * (16 - len(rooms)))
-    # Room overlays: only the final arena room loads stage 6's boss sprite overlay ($2A)
-    arena_room = len(rooms) - 1
-    at(0xB560, [ARENA_OVERLAY if r == arena_room else 0 for r in range(16)])
-    # Palettes at $B590 (20 bytes per set: 16 BG + 4 padding)
-    at(0xB590, [v for p in CV3_PALETTES for v in list(p) + [0, 0, 0, 0]])
+    at(0xB560, [ARENA_OVERLAY if r == len(rooms) - 1 else 0 for r in range(16)])
+    from cv3_forest import PAL_SET
+    sets = []
+    for con in (6, 6, 7, 8):
+        key = next(k for k, v in PAL_SET.items() if v == con)
+        sets += [v for p in st["palettes"](key) for v in p] + [0, 0, 0, 0]
+    at(0xB590, sets)
 
-    # BG CHR in bank $40 ($A000-$AFFF)
     L += ["", f"bank ${CHR_BANK:02X}"]
     at(0xA000, st["chr_data"])
+    L += ["", "bank $28", "org $B9AE", f"  db ${CHR_BANK:02X}, $10, $80, $00",
+          "org $BB9D", f"  db ${CHR_BANK:02X}, $08, $80, $00"]
 
-    # Bank $28: Stage 6 BG CHR load ($B9AE) & pause-menu restore ($BB9D)
-    L += [
-        "",
-        "bank $28",
-        "org $B9AE",
-        f"  db ${CHR_BANK:02X}, $10, $80, $00",
-        "org $BB9D",
-        f"  db ${CHR_BANK:02X}, $08, $80, $00",
-    ]
-
-    # Bank $3E: Stage 6 checkpoints (cp1 = Room 2 deep_forest screen 9, cp2 = Room 5 boss_corridor screen 16)
-    cp1_room, cp2_room = 2, 5
-    cp_bytes = [
-        rooms[cp1_room]["start"], cp1_room, 0, rooms[cp1_room]["pal"],
-        rooms[cp2_room]["start"], cp2_room, 0, rooms[cp2_room]["pal"],
-    ]
+    idx = {tuple(r["key"]): i for i, r in enumerate(rooms) if r["key"]}
+    cps = [(rooms[idx[k]]["start"] + c, idx[k], rooms[idx[k]]["pal"]) for k, c in CHECKPOINTS]
     L += ["", "bank $3E"]
-    at(0xC8A7 + STAGE_SLOT * 8 + 4, cp_bytes)
+    at(0xC8A7 + STAGE_SLOT * 8 + 4, [v for s, r, p in cps for v in (s, r, 0, p)])
+    at(0xC88B + STAGE_SLOT * 2, [s for s, r, p in cps])          # screens that set checkpoints 1/2
     at(0xC85B + STAGE_SLOT, [STAGE_MUSIC])
+
+    E = engine_tables(st)
+    L += ["", "; --- room engine tables (bank $41, hack/madforest_engine.asm) ---", "bank $41", "org $9800"]
+    def table(name, vals):
+        L.append(f"{name}:"); db(vals)
+    table("MF_RoomStart", [r["start"] for r in rooms])
+    for nm in ("up", "down", "left", "right"):
+        table(f"MF_T{nm.capitalize()}", E[nm] + [0xFF] * (16 - len(E[nm])))
+    T = E["T"]
+    for k, nm in enumerate(("Dest", "Mode", "Cam", "X", "Y", "Face")):
+        table(f"MF_Tr{nm}", [t[k] for t in T])
+    ends = E["ends"]
+    first, ex, exh, ey, ef, es = [], [], [], [], [], []
+    for key in ROOM_ORDER:
+        first.append(len(ex))
+        for x, y, top, d, seg in ends[key]:
+            ex.append(x & 255); exh.append(x >> 8); ey.append(y); ef.append((0x80 if top else 0) | (d << 6)); es.append(seg)
+    first += [len(ex)] * (17 - len(first))
+    table("MF_EndFirst", first)
+    for nm, v in (("X", ex), ("XHi", exh), ("Y", ey), ("Flag", ef), ("Seg", es)):
+        table(f"MF_End{nm}", v)
+    segs = E["segs"]
+    table("MF_SegDir", [s[0] for s in segs]); table("MF_SegTop", [s[1] for s in segs])
+    table("MF_SegBot", [s[2] for s in segs])
+    table("MF_SegUp", E["seg_up"]); table("MF_SegDown", E["seg_dn"])
+    L.append("org $B400                       ; the same, for MF_Stair (run with bank $41 at $A000)")
+    table("MF_SegDirA", [s[0] for s in segs]); table("MF_SegTopA", [s[1] for s in segs])
+    table("MF_SegBotA", [s[2] for s in segs])
 
     OUT_ASM.parent.mkdir(parents=True, exist_ok=True)
     OUT_ASM.write_text("\n".join(L) + "\n")
-
-    meta = dict(
-        slot=STAGE_SLOT,
-        bank=STAGE_BANK,
-        chr_bank=CHR_BANK,
-        nscreens=len(st["screens"]),
-        nblocks=len(st["blocks"]),
-        nlays=len(st["lays"]),
-        nmetatiles=st["mt_count"],
-        rooms=rooms,
-        checkpoints=[[rooms[cp1_room]["start"], cp1_room], [rooms[cp2_room]["start"], cp2_room]],
-    )
-    OUT_JSON.write_text(json.dumps(meta, indent=2) + "\n")
+    meta = dict(slot=STAGE_SLOT, bank=STAGE_BANK, chr_bank=CHR_BANK, nscreens=len(st["screens"]),
+                nblocks=len(st["blocks"]), nlays=len(st["lays"]), nmetatiles=st["mt_count"], rooms=rooms,
+                checkpoints=[[s, r] for s, r, p in cps], transfers=T,
+                exits={k: E[k] for k in ("up", "down", "left", "right")},
+                stairs={f"{k[0]},{k[1]}": v for k, v in ends.items()}, segments=segs,
+                seg_up=E["seg_up"], seg_down=E["seg_dn"])
+    OUT_JSON.write_text(json.dumps(meta, indent=1) + "\n")
     print(f"Mad Forest stage emitted: {meta['nscreens']} screens, {len(rooms)} rooms, "
-          f"{meta['nmetatiles']} metatiles, {meta['nblocks']} 32x32 blocks, {meta['nlays']} layouts")
+          f"{meta['nmetatiles']} metatiles, {meta['nblocks']} blocks, {meta['nlays']} layouts, "
+          f"{len(T)} transfers, {len(segs)} stair segments")
 
 
 def save_preview(st, out_path: str):
@@ -511,7 +417,7 @@ def save_preview(st, out_path: str):
     sheet = np.full((total_h, max_w, 3), 32, np.uint8)
 
     for ri, rm in enumerate(rooms):
-        pal = CV3_PALETTES[rm["pal"]]
+        pal = [v for p in st["palettes"](tuple(rm["key"] or ARENA_SRC[0])) for v in p]
         y0 = ri * (256 + 8)
         for ci in range(rm["count"]):
             g = screens[rm["start"] + ci]
