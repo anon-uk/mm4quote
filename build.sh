@@ -42,6 +42,7 @@ else
   python3 -I tools/docrobot_native.py   # native pattern tables + tiles (needs build/vanilla.nes)
   python3 -I tools/running_sky.py
   python3 -I tools/mm11_boss.py       # MM11_BOSS_NSF optional; committed data otherwise
+  python3 -I tools/mad_forest_music.py   # Mad Forest music (CV3_DIR optional; committed data otherwise)
   python3 -I tools/madforest_stage.py # Castlevania III Mad Forest stage (CV3_DIR optional; committed data otherwise)
   SRC="assemble.asm ../hack/main.asm"
 fi

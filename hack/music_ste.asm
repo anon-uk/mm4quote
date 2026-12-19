@@ -6,6 +6,7 @@
 incsrc ../hack/gen/music_ste.asm
 incsrc ../hack/gen/music_mm11_boss.asm ; the Robot Masters' boss theme (MM11), $E000-$FFFF in bank {BOSS_BANK}
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF, separate from STE’s $E000-$EFFF
+incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $E000+ in bank {MADF_BANK}, $60B3 = 3
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
@@ -91,9 +92,18 @@ bank $1E
 org $816F
   JSR Running_Init
   NOP
-org $9A00
+org $9808                       ; (was $9A00; moved for the Mad Forest check, 2026-12-19)
 Running_Init:
   LDX #0
+  LDA $C2
+  CMP #{MADF_HEADER_HI}         ; 3: Mad Forest (tools/mad_forest_music.py)
+  BNE +
+  LDA $C1
+  CMP #{MADF_HEADER_LO}
+  BNE +
+  LDX #3
+  BNE .store
++
   LDA $C2
   CMP #{RUNNING_HEADER_HI}
   BNE .boss
@@ -126,7 +136,7 @@ Running_Init:
   STX $C9
   LDA #0
   RTS
-  warnpc $9A40
+  warnpc $9A00
 org $9A40
 Running_Read:
   SEC
@@ -157,6 +167,8 @@ Boss_Check:
   LDA $60B3
   CMP #2
   BEQ .boss
+  CMP #3
+  BEQ .madf
   PLA
 .native:
   JMP Ste_Read
@@ -168,6 +180,27 @@ Boss_Check:
   LDA #$07
   STA $8000
   LDA #{BOSS_BANK}
+  STA $8001
+  LDA ($C1),y
+  PHA
+  LDA #$07
+  STA $8000
+  LDA #$1F
+  STA $8001
+  LDA #$40
+  CLC
+  ADC $C2
+  STA $C2
+  PLA
+  RTS
+.madf:                          ; Mad Forest: $E000+ from bank {MADF_BANK}
+  PLA
+  SEC
+  SBC #$40
+  STA $C2
+  LDA #$07
+  STA $8000
+  LDA #{MADF_BANK}
   STA $8001
   LDA ($C1),y
   PHA
