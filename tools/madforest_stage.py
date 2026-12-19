@@ -76,13 +76,16 @@ def parse_asm_bytes(txt: str, label: str) -> list[int]:
 
 def cv3_tile_to_mm4(ti: int, bg0_bank: int) -> int:
     """Map a CV3 8x8 tile index into our unified 256-tile MM4 BG CHR bank $40.
-      $00: blank black tile
+      $00-$3F: CV3 bank $40 (shared; $01-$04 replaced by the shutter)
       $40-$7F: CV3 bank $4B (temple/forest BG)
       $80-$BF: CV3 bank $4D (shared solid ground/foliage/bricks)
       $C0-$FF: CV3 bank $4C (deep forest/statue/fog BG)
     """
     if ti < 0x40:
-        return 0x00
+        # CV3 bank $40 (shared): $3A-$3C vine pieces, $3D/$3E solid colour-1/2 fills.
+        # $01-$04 hold the shutter here; the forest uses none of them.
+        assert ti == 0 or ti > 4, ti
+        return ti
     if 0x40 <= ti < 0x80:
         return ti if bg0_bank == 0x4B else (ti + 0x80)
     if 0x80 <= ti < 0xC0:
@@ -101,6 +104,7 @@ def build_chr(chr_rom: bytes) -> bytearray:
     b4b = chr_rom[0x4B * 1024 : 0x4C * 1024]
     b4d = chr_rom[0x4D * 1024 : 0x4E * 1024]
     b4c = chr_rom[0x4C * 1024 : 0x4D * 1024]
+    out[0x00 * 16 : 0x40 * 16] = chr_rom[0x40 * 1024 : 0x41 * 1024]
     out[0x40 * 16 : 0x80 * 16] = b4b
     out[0x80 * 16 : 0xC0 * 16] = b4d
     out[0xC0 * 16 : 0x100 * 16] = b4c

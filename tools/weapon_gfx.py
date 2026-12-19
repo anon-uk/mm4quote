@@ -168,7 +168,9 @@ VK_FRAMES = {
 }
 VK_DY, VK_DX = 0, -4                # CV3 Trevor's origin -> Mega Man's (checked in Mesen)
 VK_REACH = {"chain": 28, "star": 36}   # the object sits at the whip's middle (its hitbox)
-VK_TIMING = (5, 7, 9)               # CV3 _off042_BE19_00: the three whip frames (anim duration 0 = 1 frame)
+VK_TIMING = (9,)                    # the extended whip only (CV3 _off042_BE19_00: 5/7/9; the user had
+                                    # the 5 + 7 wind-up/swing-back frames removed, 2026-12-19)
+VK_WIND = ()                        # wind-up frames kept before the crack (CV3: ("up", "back"))
 VK_ANIM = {"chain": 0x01, "star": 0x02}
 VK_SID = 0x01                       # sprite bank $4A (the whip's AI bank; VK_DATA after its code)
 VK_DATA = 0xA200
@@ -178,7 +180,7 @@ def vk_sprites():
     sprites, anims, sid = {}, {}, VK_SID
     for kind, reach in VK_REACH.items():
         ids = []
-        for fr in ("up", "back", kind):
+        for fr in VK_WIND + (kind,):
             sprites[sid] = [(VK_T[t], 0x00, dy + VK_DY, dx + VK_DX + reach) for dy, t, dx in VK_FRAMES[fr]]
             ids.append(sid)
             sid += 1
@@ -234,7 +236,7 @@ def emit():
           f"define MS_ANIM_RING5_PREV ${ANIM_RING[5] - 1:02X}", f"define MS_ANIM_RING1 ${ANIM_RING[1]:02X}"]
     L += [f"define VK_ANIM_{k.upper()} ${a:02X}" for k, a in VK_ANIM.items()]
     L += [f"define VK_REACH_{k.upper()} {r}" for k, r in VK_REACH.items()]
-    L += [f"define VK_LIFE {sum(VK_TIMING)}", f"define VK_HIT {VK_TIMING[2]}"]
+    L += [f"define VK_LIFE {sum(VK_TIMING) + (0 if VK_WIND else 1)}", f"define VK_HIT {VK_TIMING[-1]}"]
     L += [f"define DOC_ANIM_{k.upper()} ${a:02X}" for k, (d, a) in DOC_ANIMS.items()]
     open(OUT, "w").write("\n".join(L) + "\n")
 

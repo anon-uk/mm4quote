@@ -1,15 +1,16 @@
 """Mesen: Vampire Killer (slot 7) draws and times Castlevania III's whip (Claude, 2026-12-19).
 tools/weapon_gfx.py: CV3 sprite set 00 frames $2C/$2E/$30 (chain) and $2C/$2E/$32 (morning
-star), CHR bank $01 tiles $46-$53, 5/7/9 frames, hurting only on the extended frame.
+star), CHR bank $01 tiles $46-$53. CV3 times it 5/7/9 frames (wind-up, swing, chain); the user
+had the wind-up/swing-back removed (2026-12-19), so only the 9-frame extended chain is left.
 1. page/palette: selecting V.KILLER in the menu loads bank $79 $8200 at sprite tiles $90-$9F
    and Mega Man's colours $08/$37/$26 (CV3's whip palette, $3C:$9B03 + 4*7).
-2. tap, facing right and left: wind-up 5 frames (tiles $90-$93), swing 7 ($94-$96), chain 9
-   ($97-$98), drawn by slot 2; the hidden hitter (slot 1, the only hit-tested slot) exists
-   only on the chain frames; both are gone after 21.
+2. tap, facing right and left: the extended chain ($97-$98) at once, drawn by slot 2 for 10
+   frames; the hidden hitter (slot 1, the only hit-tested slot) from the 2nd to the 10th;
+   no wind-up ($90-$93) or swing ($94-$96) frames.
    Chain from Mega Man's hand: nearest link 20 px in front of him, knot 36-44 px.
 3. full charge: morning star, five pieces, knot 52-60 px in front.
-4. Trevor (stage 6 boss, held 28 px in front): no damage during wind-up/swing, damage on
-   the extended frame.
+4. Trevor (stage 6 boss, held 28 px in front): damaged by the chain within its first 2
+   frames, once per crack.
     python3 -I tools/verify_vk_whip.py
 """
 import re, sys
@@ -53,7 +54,7 @@ def timing_ok(fr):
         tiles = {s[0] for s in spr}
         k = "-" if t == 0 else "U" if tiles <= UP and tiles else "B" if tiles <= BACK and tiles else "E" if tiles <= EXT and tiles else "?"
         kinds.append(k + ("!" if hit == 7 else ""))
-    want = ["U"] * 5 + ["B"] * 7 + ["E!"] * 9 + ["-"] * 3
+    want = ["E"] + ["E!"] * 9 + ["-"] * 14
     return kinds == want, " ".join(kinds)
 
 
@@ -88,7 +89,7 @@ for tag, right, name, near, far in (("tr", True, "tap right", 20, (36, 44)), ("t
                                     ("sr", True, "charge right", 20, (52, 60)), ("sl", False, "charge left", 20, (52, 60))):
     fr = frames(z, tag)
     ok, kinds = timing_ok(fr)
-    check(f"{name}: 5/7/9 frames, hurts only extended (U/B/E, ! = can hit)", ok, kinds)
+    check(f"{name}: chain only, 10 frames, hits from the 2nd (E, ! = can hit)", ok, kinds)
     rc = reach(fr, right)
     check(f"{name}: reach from the hand, knot {far[0]}-{far[1]} px", rc and abs(rc[0] - near) <= 2 and far[0] <= rc[1] <= far[1],
           f"near {rc[0]} far {rc[1]} pieces {rc[2]}" if rc else None)
@@ -125,12 +126,12 @@ for k in range(3):
     rows = [z2.reads.get(f"t{k}_{f}") for f in range(22)]
     if not all(rows): continue
     hp = [x[1] for x in rows]
-    pre.append(hp[11] - hp[0])      # wind-up and swing
-    post.append(hp[21] - hp[11])    # extended
+    pre.append(hp[2] - hp[0])       # first two frames: the chain hits at once
+    post.append(hp[21] - hp[2])     # rest of the crack: no second hit
     alive.append(sum(1 for x in rows[1:21] if x[2] == 7))
 for k in range(3): print(f"crack {k} rows (type, hp, whip, hitter)", [z2.reads.get(f"t{k}_{f}") for f in range(22)])
-check("Trevor: no damage during wind-up/swing", pre and all(d == 0 for d in pre), pre)
-check("Trevor: damage on the extended frame", post and any(d < 0 for d in post), post)
+check("Trevor: damaged at once by every crack (no wind-up)", len(pre) == 3 and all(d < 0 for d in pre), pre)
+check("Trevor: one hit per crack", len(post) == 3 and all(d == 0 for d in post), post)
 print("info: frames the whip stays out per crack (of 20):", alive)
 print("FAIL" if fails else "PASS", f"({len(fails)} failed)" if fails else "")
 sys.exit(1 if fails else 0)

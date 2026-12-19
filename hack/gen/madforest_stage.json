@@ -3,9 +3,9 @@
   "bank": 38,
   "chr_bank": 64,
   "nscreens": 18,
-  "nblocks": 114,
+  "nblocks": 115,
   "nlays": 17,
-  "nmetatiles": 182,
+  "nmetatiles": 185,
   "rooms": [
     {
       "name": "temple_ruins",
