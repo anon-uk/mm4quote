@@ -182,7 +182,12 @@ Wpn_DmgBank:
 .skull:
   LDA #$0D
 .bank:
+  CMP #$07                      ; the Vampire Killer: its own table (tools/vk_damage_post.py)
+  BEQ .vk
   ORA #$20
+  RTS
+.vk:
+  LDA #$44
   RTS
 .misery:
   LDA $0300,y

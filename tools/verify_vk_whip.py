@@ -54,18 +54,28 @@ def timing_ok(fr):
         tiles = {s[0] for s in spr}
         k = "-" if t == 0 else "U" if tiles <= UP and tiles else "B" if tiles <= BACK and tiles else "E" if tiles <= EXT and tiles else "?"
         kinds.append(k + ("!" if hit == 7 else ""))
-    want = ["E"] + ["E!"] * 9 + ["-"] * 14
+    # 2 + 2 frames unfurling from the hand (user, 2026-12-19: "still somewhat animated"),
+    # then 9 extended frames that can hit
+    want = ["E"] * 4 + ["E!"] * 9 + ["-"] * 11
     return kinds == want, " ".join(kinds)
 
 
 def reach(fr, right):
     """(near, far) px in front of Mega Man on the first extended frame"""
-    for t, flags, mmx, spr in fr:
-        if spr and {s[0] for s in spr} <= EXT:
+    for t, hit, mmx, spr in fr:
+        if hit == 7 and spr and {s[0] for s in spr} <= EXT:
             xs = [x - mmx if right else mmx - x - 8 for _, x in spr]
             return min(xs), max(xs) + 8, len(spr)
     return None
 
+
+# 0: the whip's own damage table (bank $44 $B700, tools/vk_damage_post.py): everything the
+# buster hurts, the whip hurts (user, 2026-12-19: "the vampire killer seems to deal no damage")
+_rom = open("build/mm4quote.nes", "rb").read()
+_tab = lambda b: _rom[16 + b * 0x2000 + 0x1700:16 + b * 0x2000 + 0x1800]
+_miss = [hex(t) for t in range(256) if _tab(0x20)[t] & 0x7F and not _tab(0x44)[t]]
+check("whip damage table: every type the buster hurts", not _miss, _miss)
+check("whip damage table: Grasstown $7A/$7B, Trevor $57", all(_tab(0x44)[t] for t in (0x7A, 0x7B, 0x57)))
 
 # 1-3: Pharaoh's stage opening (no enemies in reach)
 r = Run(fresh_save=True).start_stage("pharaoh").wait(120)
@@ -89,7 +99,7 @@ for tag, right, name, near, far in (("tr", True, "tap right", 20, (36, 44)), ("t
                                     ("sr", True, "charge right", 20, (52, 60)), ("sl", False, "charge left", 20, (52, 60))):
     fr = frames(z, tag)
     ok, kinds = timing_ok(fr)
-    check(f"{name}: chain only, 10 frames, hits from the 2nd (E, ! = can hit)", ok, kinds)
+    check(f"{name}: chain unfurls 4 frames, then 9 extended that hit (E, ! = can hit)", ok, kinds)
     rc = reach(fr, right)
     check(f"{name}: reach from the hand, knot {far[0]}-{far[1]} px", rc and abs(rc[0] - near) <= 2 and far[0] <= rc[1] <= far[1],
           f"near {rc[0]} far {rc[1]} pieces {rc[2]}" if rc else None)
@@ -126,11 +136,11 @@ for k in range(3):
     rows = [z2.reads.get(f"t{k}_{f}") for f in range(22)]
     if not all(rows): continue
     hp = [x[1] for x in rows]
-    pre.append(hp[2] - hp[0])       # first two frames: the chain hits at once
-    post.append(hp[21] - hp[2])     # rest of the crack: no second hit
+    pre.append(hp[7] - hp[0])       # unfurled after 5 frames: the chain hits then
+    post.append(hp[21] - hp[7])     # rest of the crack: no second hit
     alive.append(sum(1 for x in rows[1:21] if x[2] == 7))
 for k in range(3): print(f"crack {k} rows (type, hp, whip, hitter)", [z2.reads.get(f"t{k}_{f}") for f in range(22)])
-check("Trevor: damaged at once by every crack (no wind-up)", len(pre) == 3 and all(d < 0 for d in pre), pre)
+check("Trevor: damaged by every crack once it unfurls (no wind-up)", len(pre) == 3 and all(d < 0 for d in pre), pre)
 check("Trevor: one hit per crack", len(post) == 3 and all(d == 0 for d in post), post)
 print("info: frames the whip stays out per crack (of 20):", alive)
 print("FAIL" if fails else "PASS", f"({len(fails)} failed)" if fails else "")

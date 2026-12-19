@@ -165,12 +165,18 @@ VK_FRAMES = {
     "back":  [(-16, "4Ca", 8), (-14, "4Ea", 16), (-6, "4Eb", 16)],                     # $2E
     "chain": [(-8, "50a", -40), (-8, "52a", -32), (-8, "52a", -24)],                   # $30
     "star":  [(-8, "50a", -56)] + [(-8, "52a", x) for x in (-48, -40, -32, -24)],      # $32
+    # the crack unfurling from the hand (user, 2026-12-19: "still somewhat animated"), tip first
+    "chain1": [(-8, "50a", -24)],
+    "chain2": [(-8, "50a", -32), (-8, "52a", -24)],
+    "star1":  [(-8, "50a", -32), (-8, "52a", -24)],
+    "star2":  [(-8, "50a", -48)] + [(-8, "52a", x) for x in (-40, -32, -24)],
 }
 VK_DY, VK_DX = 0, -4                # CV3 Trevor's origin -> Mega Man's (checked in Mesen)
 VK_REACH = {"chain": 28, "star": 36}   # the object sits at the whip's middle (its hitbox)
-VK_TIMING = (9,)                    # the extended whip only (CV3 _off042_BE19_00: 5/7/9; the user had
-                                    # the 5 + 7 wind-up/swing-back frames removed, 2026-12-19)
-VK_WIND = ()                        # wind-up frames kept before the crack (CV3: ("up", "back"))
+VK_TIMING = (2, 2, 9)               # CV3 _off042_BE19_00 is 5/7/9 (wind-up behind, swing, extended);
+                                    # the user had the swing-back removed (2026-12-19) but wants it
+                                    # animated: the chain unfurls from the hand over 2 + 2 frames
+VK_WIND = {"chain": ("chain1", "chain2"), "star": ("star1", "star2")}   # CV3: ("up", "back")
 VK_ANIM = {"chain": 0x01, "star": 0x02}
 VK_SID = 0x01                       # sprite bank $4A (the whip's AI bank; VK_DATA after its code)
 VK_DATA = 0xA200
@@ -180,7 +186,7 @@ def vk_sprites():
     sprites, anims, sid = {}, {}, VK_SID
     for kind, reach in VK_REACH.items():
         ids = []
-        for fr in VK_WIND + (kind,):
+        for fr in VK_WIND[kind] + (kind,):
             sprites[sid] = [(VK_T[t], 0x00, dy + VK_DY, dx + VK_DX + reach) for dy, t, dx in VK_FRAMES[fr]]
             ids.append(sid)
             sid += 1
@@ -236,7 +242,7 @@ def emit():
           f"define MS_ANIM_RING5_PREV ${ANIM_RING[5] - 1:02X}", f"define MS_ANIM_RING1 ${ANIM_RING[1]:02X}"]
     L += [f"define VK_ANIM_{k.upper()} ${a:02X}" for k, a in VK_ANIM.items()]
     L += [f"define VK_REACH_{k.upper()} {r}" for k, r in VK_REACH.items()]
-    L += [f"define VK_LIFE {sum(VK_TIMING) + (0 if VK_WIND else 1)}", f"define VK_HIT {VK_TIMING[-1]}"]
+    L += [f"define VK_LIFE {sum(VK_TIMING) + (0 if VK_WIND["chain"] else 1)}", f"define VK_HIT {VK_TIMING[-1]}"]
     L += [f"define DOC_ANIM_{k.upper()} ${a:02X}" for k, (d, a) in DOC_ANIMS.items()]
     open(OUT, "w").write("\n".join(L) + "\n")
 

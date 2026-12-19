@@ -1037,41 +1037,94 @@ org $BF10
 
 bank $4A
 org $A200
-  db $F8, $F0, $F8, $F8, $F8, $00, $F8, $08, $F8, $00, $F8, $F8, $02, $02, $97, $00
-  db $98, $00, $98, $00, $F8, $E8, $F8, $F0, $F8, $F8, $F8, $00, $F8, $08, $F8, $10
-  db $F8, $08, $F8, $00, $F8, $F8, $F8, $F0, $04, $04, $97, $00, $98, $00, $98, $00
-  db $98, $00, $98, $00, $09, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-  db $09, $00, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02
+  db $F8, $00, $F8, $F8, $00, $02, $97, $00, $F8, $F8, $F8, $00, $F8, $00, $F8, $F8
+  db $01, $04, $97, $00, $98, $00, $F8, $F0, $F8, $F8, $F8, $00, $F8, $08, $F8, $00
+  db $F8, $F8, $02, $06, $97, $00, $98, $00, $98, $00, $F8, $00, $F8, $08, $F8, $F8
+  db $F8, $F0, $01, $08, $97, $00, $98, $00, $F8, $F0, $F8, $F8, $F8, $00, $F8, $08
+  db $F8, $08, $F8, $00, $F8, $F8, $F8, $F0, $03, $0A, $97, $00, $98, $00, $98, $00
+  db $98, $00, $F8, $E8, $F8, $F0, $F8, $F8, $F8, $00, $F8, $08, $F8, $10, $F8, $08
+  db $F8, $00, $F8, $F8, $F8, $F0, $04, $0C, $97, $00, $98, $00, $98, $00, $98, $00
+  db $98, $00, $0D, $00, $01, $01, $01, $02, $02, $03, $03, $03, $03, $03, $03, $03
+  db $03, $03, $0D, $00, $04, $04, $04, $05, $05, $06, $06, $06, $06, $06, $06, $06
+  db $06, $06
 org $B801
-  db $0C
+  db $04
 org $BA01
   db $A2
 org $B802
-  db $28
+  db $10
 org $BA02
+  db $A2
+org $B803
+  db $22
+org $BA03
+  db $A2
+org $B804
+  db $32
+org $BA04
+  db $A2
+org $B805
+  db $48
+org $BA05
+  db $A2
+org $B806
+  db $66
+org $BA06
   db $A2
 org $BC02
   db $00
 org $BD02
   db $A2
 org $BC03
-  db $06
+  db $02
 org $BD03
   db $A2
 org $BC04
-  db $14
+  db $08
 org $BD04
   db $A2
 org $BC05
-  db $1E
+  db $0C
 org $BD05
   db $A2
+org $BC06
+  db $16
+org $BD06
+  db $A2
+org $BC07
+  db $1C
+org $BD07
+  db $A2
+org $BC08
+  db $2A
+org $BD08
+  db $A2
+org $BC09
+  db $2E
+org $BD09
+  db $A2
+org $BC0A
+  db $38
+org $BD0A
+  db $A2
+org $BC0B
+  db $40
+org $BD0B
+  db $A2
+org $BC0C
+  db $52
+org $BD0C
+  db $A2
+org $BC0D
+  db $5C
+org $BD0D
+  db $A2
 org $BE01
-  db $34
+  db $72
 org $BF01
   db $A2
 org $BE02
-  db $40
+  db $82
 org $BF02
   db $A2
 
@@ -1084,7 +1137,7 @@ define VK_ANIM_CHAIN $01
 define VK_ANIM_STAR $02
 define VK_REACH_CHAIN 28
 define VK_REACH_STAR 36
-define VK_LIFE 10
+define VK_LIFE 13
 define VK_HIT 9
 define DOC_ANIM_PHARAOH $04
 define DOC_ANIM_RING $05
