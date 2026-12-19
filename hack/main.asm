@@ -39,4 +39,9 @@ incsrc ../hack/grasstown_fx.asm    ; Grasstown background rain and moving water
 
 incsrc ../hack/docrobot.asm
 incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOSSES.md)
+incsrc ../hack/gen/madforest_stage.asm ; Castlevania III Mad Forest stage (bank $26, BG CHR bank $40)
+incsrc ../hack/gen/madforest_gfx.asm   ; Castlevania III Mad Forest & Trevor sprites (banks $47/$48)
+incsrc ../hack/madforest_enemies.asm   ; Castlevania III Mad Forest enemy AI (bank $45)
+incsrc ../hack/trevor.asm              ; Trevor Belmont boss (bank $45, type $83/$87)
+incsrc ../hack/vampire_killer.asm      ; Vampire Killer boss weapon (slot 7, bank $4A)
 incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitions

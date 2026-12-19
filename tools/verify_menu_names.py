@@ -16,11 +16,11 @@ from mesen import Run
 
 FONT = {"A": 0x0D, "B": 0x42, "D": 0x34, "E": 0x46, "G": 0x0B, "H": 0x0C, "I": 0x0A, "K": 0x7F,
         "M": 0x39, "N": 0x37, "O": 0x70, "P": 0x36, "R": 0x47, "S": 0x44, "T": 0x45, "U": 0x43,
-        ".": 0x1C, "Y": 0x1B, " ": 0x00, "L": 0x35, "C": 0x54, "F": 0x55, "V": 0x64, "W": 0x65}
-NAMES = {4: ("BLACK WIND", 10, 7), 9: ("SHOVEL DROP", 12, 7), 11: ("FIRE FLOWER", 14, 7), 13: ("D.SPIN", 8, 21)}
+        ".": 0x1C, "Y": 0x1B, " ": 0x00, "L": 0x35, "C": 0x74, "F": 0x75, "V": 0x76, "W": 0x77}
+NAMES = {4: ("BLACK WIND", 10, 7), 7: ("V.KILLER", 6, 21), 9: ("SHOVEL DROP", 12, 7), 11: ("FIRE FLOWER", 14, 7), 13: ("D.SPIN", 8, 21)}
 Y_TILE = [0x00, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x18, 0x00] + [0] * 8
-GLYPHS = {0x540: [0x00, 0x3C, 0x66, 0x60, 0x60, 0x66, 0x3C, 0x00], 0x550: [0x00, 0x7E, 0x60, 0x78, 0x60, 0x60, 0x60, 0x00],
-          0x640: [0x00, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00], 0x650: [0x00, 0xC6, 0xC6, 0xD6, 0xD6, 0xFE, 0x6C, 0x00]}
+GLYPHS = {0x740: [0x00, 0x3C, 0x66, 0x60, 0x60, 0x66, 0x3C, 0x00], 0x750: [0x00, 0x7E, 0x60, 0x78, 0x60, 0x60, 0x60, 0x00],
+          0x760: [0x00, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00], 0x770: [0x00, 0xC6, 0xC6, 0xD6, 0xD6, 0xFE, 0x6C, 0x00]}
 fails = []
 
 
@@ -57,7 +57,7 @@ for owned, label in (([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "all"), ([4],
     check(f"{label}: Y uploaded", list(res.chr["y"]) == Y_TILE, bytes(res.chr["y"]).hex())
     check(f"{label}: tile $1B restored", res.chr["after"] == res.chr["before"], bytes(res.chr["after"]).hex())
     bad = [f"${a // 16:02X}" for a, g in GLYPHS.items() if list(res.chr[f"g{a:X}"]) != g + [0] * 8]
-    check(f"{label}: C F V W uploaded", not bad, "tiles $54 $55 $64 $65" if not bad else "wrong: " + " ".join(bad))
+    check(f"{label}: C F V W uploaded", not bad, "tiles $74 $75 $76 $77" if not bad else "wrong: " + " ".join(bad))
     bad = [f"${a // 16:02X}" for a in GLYPHS if res.chr[f"after{a:X}"] != res.chr[f"before{a:X}"]]
     check(f"{label}: their tiles restored", not bad, "after closing" if not bad else "not: " + " ".join(bad))
 
@@ -69,12 +69,12 @@ for line in open("hack/gen/menu_icons.asm"):
     b = [int(x.strip().lstrip("$"), 16) for x in line[2:].split(",") if x.strip()]
     if len(b) == 2: cur = [b[0] << 8 | b[1], []]; chunks.append(cur)
     else: cur[1] += b
-assert len(chunks) == 16 and all(len(c[1]) == 32 for c in chunks), "menu_icons.asm layout"
-BG_ICON = {4: (10, 4, 0x2A), 9: (12, 4, 0x4C), 11: (14, 4, 0x4A), 13: (8, 18, 0x52)}
-SPRITE = {4: (0x04, 3), 9: (0x06, 1), 11: (0x08, 0), 13: (0x0A, 2)}   # top-left tile, palette
+assert len(chunks) == 20 and all(len(c[1]) == 32 for c in chunks), "menu_icons.asm layout"
+BG_ICON = {4: (10, 4, 0x2A), 7: (6, 18, 0x54), 9: (12, 4, 0x4C), 11: (14, 4, 0x4A), 13: (8, 18, 0x52)}
+SPRITE = {4: (0x04, 3), 7: (0x0C, 2), 9: (0x06, 1), 11: (0x08, 0), 13: (0x0A, 2)}   # top-left tile, palette
 r = Run(fresh_save=True).start_stage("pharaoh")
 for sl in range(1, 14):
-    r.write(0xB0 + sl, 0 if sl in (7, 8, 10, 12) else 0x9C)   # what a debug ROM owns
+    r.write(0xB0 + sl, 0 if sl in (8, 10, 12) else 0x9C)   # what a debug ROM owns
 r.wait(10)
 for i, (a, _) in enumerate(chunks):
     r.chr(f"b{i}", a, a + 31)
@@ -82,7 +82,7 @@ r.hold(6, "start").wait(60)
 for i, (a, _) in enumerate(chunks):
     r.chr(f"m{i}", a, a + 31)
 r.chr("nt", 0x400, 0x7BF, "nesNametableRam")
-moves = ["down", "down", "down", "up", "up", "up", "right"] + ["up"] * 6
+moves = ["down", "down", "down", "up", "up", "up", "right"] + ["up"] * 7
 r.chr("oam0", 0x200, 0x2FF, "nesInternalRam").snap("buster")
 for k, d in enumerate(moves):
     r.tap(d, after=20).chr(f"oam{k + 1}", 0x200, 0x2FF, "nesInternalRam").snap(f"{k + 1}-{d}")
@@ -95,9 +95,9 @@ if res.timeout or res.code:
 else:
     res.save_grid("build/shots/verify_menu_icons.png", cols=5)
     bad = [f"${a:04X}" for i, (a, d) in enumerate(chunks) if list(res.chr[f"m{i}"]) != d]
-    check("icons: patterns uploaded", not bad, "all 16 chunks" if not bad else " ".join(bad))
+    check("icons: patterns uploaded", not bad, "all 20 chunks" if not bad else " ".join(bad))
     bad = [f"${a:04X}" for i, (a, _) in enumerate(chunks) if res.chr[f"a{i}"] != res.chr[f"b{i}"]]
-    check("icons: stage tiles restored", not bad, "all 16 chunks" if not bad else " ".join(bad))
+    check("icons: stage tiles restored", not bad, "all 20 chunks" if not bad else " ".join(bad))
     nt = res.chr["nt"]
     for sl, (row, col, t) in BG_ICON.items():
         got = [nt[row * 32 + col], nt[row * 32 + col + 1], nt[(row + 1) * 32 + col], nt[(row + 1) * 32 + col + 1]]

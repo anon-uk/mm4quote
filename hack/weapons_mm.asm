@@ -82,6 +82,8 @@ org $9CAE
   db $03
 org $9CC0                       ; Mario (cursor 4): tiles $08/$09/$18/$19 (Ring's), palette 0
   db 111, $08, $00, 32, 111, $09, $00, 40, 119, $18, $00, 32, 119, $19, $00, 40
+org $9CF0                       ; Trevor / Vampire Killer (cursor 8): tiles $0C/$0D/$1C/$1D, palette 2
+  db 47, $0C, $02, 144, 47, $0D, $02, 152, 55, $1C, $02, 144, 55, $1D, $02, 152
 org $9D00                       ; Doc Robot (cursor 9): tiles $0A/$0B/$1A/$1B (Dust's), palette 2
   db 63, $0A, $02, 144, 63, $0B, $02, 152, 71, $1A, $02, 144, 71, $1B, $02, 152
 org $91F6                       ; through Wpn_MarioTramp: the buster's charge sound and
@@ -378,6 +380,10 @@ Wpn_Fire78:
   CMP #$0B
   BNE +
   JMP MarioW_Fx
++
+  CMP #$07
+  BNE +
+  JMP VK_Fire
 +
   RTS
 
@@ -1884,7 +1890,7 @@ Menu_Names:
   CPY #95
   BNE .glyph
   JSR Menu_Icons
-  LDX #$03
+  LDX #$04
 .name:
   STX $0F
   LDY MenuName_Slot,x
@@ -1926,9 +1932,8 @@ Menu_Names:
   DEX
   BPL .name
   RTS
-; The four weapons' icons (tools/menu_icons.py): grey BG tiles and the selected sprite,
-; written straight to the PPU (rendering is off). The sprite tiles are the cut weapons'
-; old ones; tiles are reloaded when the menu closes.
+; The five weapons' icons (tools/menu_icons.py): grey BG tiles and the selected sprite,
+; written straight to the PPU (rendering is off). Tiles are reloaded when the menu closes.
 Menu_Icons:
   LDA $00
   PHA
@@ -1938,7 +1943,7 @@ Menu_Icons:
   STA $00
   LDA #MenuIcon_Data>>8
   STA $01
-  LDX #$10
+  LDX #$14                      ; 5 icons x 4 chunks (BG/spr x 2 rows) = 20 chunks
 .chunk:
   LDY #$00
   LDA ($00),y
@@ -1967,46 +1972,49 @@ Menu_Icons:
   STA $00
   RTS
 MenuName_Slot:
-  db $04, $09, $0B, $0D
+  db $04, $09, $0B, $0D, $07
 MenuName_Len:
-  db 10, 11, 11, 6
+  db 10, 11, 11, 6, 8
 MenuName_Off:
-  db 0, 10, 21, 32
-; The weapons' own names, as on the weapon get screen (user, 2026-12-18; Doc Robot's is
-; D.SPIN). Menu font: A $0D B $42 D $34 E $46 G $0B H $0C I $0A K $7F L $35 M $39 N $37
-; O $70 P $36 R $47 S $44 T $45 U $43 . $1C blank $00; uploaded with the menu (MenuY_Queue):
-; Y $1B, and C $54 F $55 V $64 W $65 over the icon tiles of Dive, a cut weapon never owned
-; (an unowned line, icon included, is blank). Left names fit 11 (cols 7-17), right 9.
+  db 0, 10, 21, 32, 38
+; The weapons' own names, as on the weapon get screen. Menu font: A $0D B $42 D $34 E $46
+; G $0B H $0C I $0A K $7F L $35 M $39 N $37 O $70 P $36 R $47 S $44 T $45 U $43 . $1C
+; blank $00; uploaded with the menu (MenuY_Queue): Y $1B, and C $74 F $75 V $76 W $77
+; (unused BG tiles < $80, keeping slot 7's icon tiles $54/$55/$64/$65 free).
+; Left names fit 11 (cols 7-17), right 9 (cols 21-29).
 MenuName_Text:
-  db $42, $35, $0D, $54, $7F, $00, $65, $0A, $37, $34               ; BLACK WIND
-  db $44, $0C, $70, $64, $46, $35, $00, $34, $47, $70, $36          ; SHOVEL DROP
-  db $55, $0A, $47, $46, $00, $55, $35, $70, $65, $46, $47          ; FIRE FLOWER
+  db $42, $35, $0D, $74, $7F, $00, $77, $0A, $37, $34               ; BLACK WIND
+  db $44, $0C, $70, $76, $46, $35, $00, $34, $47, $70, $36          ; SHOVEL DROP
+  db $75, $0A, $47, $46, $00, $75, $35, $70, $77, $46, $47          ; FIRE FLOWER
   db $34, $1C, $44, $36, $0A, $37                                   ; D.SPIN
+  db $76, $1C, $7F, $0A, $35, $35, $46, $47                         ; V.KILLER
 MenuY_Queue:                    ; 5 records of 19 bytes: PPU address, count, 16 bytes
   db $01, $B0, $0F
   db $00, $66, $66, $3C, $18, $18, $18, $00   ; Y, plane 0 (the font's colour 1)
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $05, $40, $0F
-  db $00, $3C, $66, $60, $60, $66, $3C, $00   ; C
+  db $07, $40, $0F
+  db $00, $3C, $66, $60, $60, $66, $3C, $00   ; C (tile $74)
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $05, $50, $0F
-  db $00, $7E, $60, $78, $60, $60, $60, $00   ; F
+  db $07, $50, $0F
+  db $00, $7E, $60, $78, $60, $60, $60, $00   ; F (tile $75)
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $06, $40, $0F
-  db $00, $66, $66, $66, $66, $3C, $18, $00   ; V
+  db $07, $60, $0F
+  db $00, $66, $66, $66, $66, $3C, $18, $00   ; V (tile $76)
   db $00, $00, $00, $00, $00, $00, $00, $00
-  db $06, $50, $0F
-  db $00, $C6, $C6, $D6, $D6, $FE, $6C, $00   ; W
+  db $07, $70, $0F
+  db $00, $C6, $C6, $D6, $D6, $FE, $6C, $00   ; W (tile $77)
   db $00, $00, $00, $00, $00, $00, $00, $00
 MenuY_QueueEnd:                 ; (Menu_Names: CPY #95 = its length)
 
+  incsrc ../hack/gen/menu_icons.asm
+Wpn78End:
+  warnpc $B000                  ; $B000-$B64F: Misery's weapon sprites (weapon_gfx.asm)
+
 ; ---------------------------------------------------------------------------
 ; Weapon get (bank $39, after a boss): "YOU GOT" + the weapon's name, then RUSH JET /
-; RUSH MARINE after stages 2 / 1. MM4's name records 2-10 ($39:$93EF-$9470) now hold the
-; boss-intro names and portrait overlays (stage_select.asm), so the records of entries
-; 2/3/4/8/9/10 are here and MM4's typing routine (code_399281) is entered after its table
-; lookup with the pointer in $02/$03. Names (user: "do the weapon get screen").
+; RUSH MARINE after stages 2 / 1. Placed in bank $78 $B650-$B7FF (after weapon_gfx).
 ; ---------------------------------------------------------------------------
+org $B650
 WGet_Weapon:                    ; $39:8D72: was LDY $22 / LDX $93B1,y / LDA #$9C / STA $B0,x
   LDY $22                       ; / INY / JSR code_399281
   LDX $93B1,y
@@ -2021,7 +2029,7 @@ WGet_Rush:                      ; $39:8E5D: was LDY #9 / (stage 2: +0, else +1) 
   BEQ WGet_Print
   INY
 WGet_Print:                     ; Y = MM4's text entry
-  LDX #$05
+  LDX #$06
 -
   TYA
   CMP WGet_Entry,x
@@ -2037,27 +2045,86 @@ WGet_Print:                     ; Y = MM4's text entry
   STA $03
   JMP $928D                     ; code_399281 after its table lookup
 WGet_Entry:
-  db 2, 3, 4, 8, 9, 10
+  db 2, 3, 4, 7, 8, 9, 10
 WGet_Lo:
-  db WGet_R2, WGet_R3, WGet_R4, WGet_R8, WGet_R9, WGet_R10
+  db WGet_R2, WGet_R3, WGet_R4, WGet_R7, WGet_R8, WGet_R9, WGet_R10
 WGet_Hi:
-  db WGet_R2>>8, WGet_R3>>8, WGet_R4>>8, WGet_R8>>8, WGet_R9>>8, WGet_R10>>8
+  db WGet_R2>>8, WGet_R3>>8, WGet_R4>>8, WGet_R7>>8, WGet_R8>>8, WGet_R9>>8, WGet_R10>>8
 WGet_R2:                       ; BLACK WIND
   db $21, $8F, $81, $8B, $80, $82, $8A, $9A, $96, $88, $8D, $83, $FF
 WGet_R3:                       ; SHOVEL DROP
   db $21, $8F, $92, $87, $8E, $95, $84, $8B, $9A, $83, $91, $8E, $8F, $FF
 WGet_R4:                       ; FIRE FLOWER
   db $21, $8F, $85, $88, $91, $84, $9A, $85, $8B, $8E, $96, $84, $91, $FF
+WGet_R7:                       ; VAMPIRE KILLER
+  db $21, $8F, $95, $80, $8C, $8F, $88, $91, $84, $9A, $8A, $88, $8B, $8B, $84, $91, $FF
 WGet_R8:                       ; D.SPIN (user, 2026-12-18; was DOC ROULETTE)
   db $21, $8F, $83, $9C, $92, $8F, $88, $8D, $FF
 WGet_R9:                       ; RUSH JET
   db $21, $8F, $91, $94, $92, $87, $9A, $89, $84, $93, $FF
 WGet_R10:                       ; RUSH MARINE
   db $21, $8F, $91, $94, $92, $87, $9A, $8C, $80, $91, $88, $8D, $84, $FF
-
-  incsrc ../hack/gen/menu_icons.asm
-Wpn78End:
-  warnpc $B000                  ; $B000-$BFFF: Misery's weapon sprites
+; --- Vampire Killer (slot 7, $B7): tap = Leather Whip (1 ammo), charge = Morning Star (2 ammo) ---
+VK_Fire:
+  LDY $A0
+  LDA $00B0,y
+  AND #$7F
+  BEQ .vk_end
+  LDA $16                       ; B held?
+  AND #$40
+  BEQ .vk_rel
+  JMP Wpn_ChargeFx              ; charge sound & flash
+.vk_rel:
+  LDA {DOC_CH}
+  BEQ .vk_rts
+  PHA                           ; save charge count
+  JSR Wpn_ChargeEnd
+  PLA
+  CMP #50                       ; full charge -> Morning Star (2 segments, 42px reach, 2 ammo)
+  BCC .vk_tap
+  LDA $0301
+  ORA $0302
+  BNE .vk_rts
+  LDY #$01
+  LDA #22
+  JSR VK_SpawnSeg
+  LDY #$02
+  LDA #42
+  JSR VK_SpawnSeg
+  LDA #20
+  STA $0469
+  STA $046A
+  JSR Weapon_SpendAmmo
+  JSR Weapon_SpendAmmo
+  LDA #$24                      ; charged whip crack SFX
+  JMP Sound_Play
+.vk_tap:
+  LDA $0301
+  BNE .vk_rts
+  LDY #$01
+  LDA #22
+  JSR VK_SpawnSeg
+  LDA #14
+  STA $0469
+  JSR Weapon_SpendAmmo
+  LDA #$28                      ; quick whip crack SFX
+  JMP Sound_Play
+.vk_end:
+  JMP Wpn_ChargeEnd
+.vk_rts:
+  RTS
+VK_SpawnSeg:                    ; Y = slot (1 or 2), A = forward offset px
+  STA $0480,y
+  LDX #$00
+  LDA #$48                      ; horizontal whip-crack sprite animation (native Mega Man weapon bank)
+  JSR code_3FF452
+  LDA #$07                      ; type $07 -> bank $4A VK_WhipInit
+  STA $0300,y
+  LDA #$06                      ; generous whip hitbox
+  STA $0408,y
+  RTS
+WGet78End:
+  warnpc $B800                  ; $B800-$BFFF: sprite/offset/anim pointer tables
 
 bank $18                        ; the text font (tiles $80-$9B, loaded from $9800): tile $9C,
 org $99C0                       ; blank in MM4, becomes a period for D.SPIN

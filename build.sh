@@ -36,11 +36,13 @@ else
   python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
   python3 -I tools/mario2chr.py   # Fire Mario (SMB3_DIR optional; committed data otherwise)
   python3 -I tools/mario_sfx.py   # Fire Mario's SMB3 sound effects (SMB3_DIR optional; committed data otherwise)
-  python3 -I tools/boss_arena_intro.py   # after docrobot2chr: Doc Robot's arena entrance ($4B)
+  python3 -I tools/madforest_gfx.py   # Castlevania III Mad Forest enemy & Trevor sprites (CV3_DIR optional)
+  python3 -I tools/boss_arena_intro.py   # after docrobot2chr & madforest_gfx: arena entrances ($4A/$4B)
   python3 -I tools/docrobot_presentation.py
   python3 -I tools/docrobot_native.py   # native pattern tables + tiles (needs build/vanilla.nes)
   python3 -I tools/running_sky.py
   python3 -I tools/mm11_boss.py       # MM11_BOSS_NSF optional; committed data otherwise
+  python3 -I tools/madforest_stage.py # Castlevania III Mad Forest stage (CV3_DIR optional; committed data otherwise)
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header

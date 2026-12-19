@@ -1,0 +1,77 @@
+{
+  "slot": 6,
+  "bank": 38,
+  "chr_bank": 64,
+  "nscreens": 18,
+  "nblocks": 114,
+  "nlays": 17,
+  "nmetatiles": 182,
+  "rooms": [
+    {
+      "name": "temple_ruins",
+      "start": 0,
+      "count": 3,
+      "pal": 0,
+      "exit_shutter": false,
+      "bg0": 75
+    },
+    {
+      "name": "mad_forest",
+      "start": 3,
+      "count": 6,
+      "pal": 1,
+      "exit_shutter": true,
+      "bg0": 75
+    },
+    {
+      "name": "deep_forest",
+      "start": 9,
+      "count": 4,
+      "pal": 1,
+      "exit_shutter": true,
+      "bg0": 76
+    },
+    {
+      "name": "statue_hall",
+      "start": 13,
+      "count": 2,
+      "pal": 2,
+      "exit_shutter": false,
+      "bg0": 76
+    },
+    {
+      "name": "fog_ruins",
+      "start": 15,
+      "count": 1,
+      "pal": 2,
+      "exit_shutter": false,
+      "bg0": 76
+    },
+    {
+      "name": "boss_corridor",
+      "start": 16,
+      "count": 1,
+      "pal": 2,
+      "exit_shutter": true,
+      "bg0": 76
+    },
+    {
+      "name": "trevor_arena",
+      "start": 17,
+      "count": 1,
+      "pal": 0,
+      "exit_shutter": false,
+      "bg0": 75
+    }
+  ],
+  "checkpoints": [
+    [
+      9,
+      2
+    ],
+    [
+      16,
+      5
+    ]
+  ]
+}

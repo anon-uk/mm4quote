@@ -1,0 +1,628 @@
+; =============================================================================
+; Trevor Belmont (Castlevania III: Dracula's Curse) — Stage 6 Boss (Mad Forest)
+; =============================================================================
+; Replaces Dive Man's unused boss slot (stage 6) using stage-6-only type $83
+; (leaving $7C untouched for Misery's lightning bolt).
+; Native MM4 boss pipeline: 31 HP bar, hurt immunity, boss explosion ($77),
+; victory fanfare, $A9 bit 6 ($40), and VAMPIRE KILLER weapon-get (slot 7, $B7).
+;
+; Sub-objects (type $87, sprite bank $47):
+;   subkind 0 = Vampire Killer extended chain whip hitbox (stationary, 12f)
+;   subkind 1 = Axe (exact CV3 arc: vx=+/-$0140, vy=-$0440, grav=+$002C)
+;   subkind 2 = Cross / Boomerang (exact CV3: vx=+/-$0240, decel $000C -> reverses!)
+;   subkind 3 = Holy Water bottle (vx=+/-$0140, vy=-$0200, grav=+$0030 -> flame on floor)
+;   subkind 4 = Holy Water Flame (lingers on arena floor for 60 frames)
+;
+; Phase 1 (HP >= 16): strides at 1.0 px/f, whips up close, cycles Axe/Cross/Holy Water, leaps.
+; Phase 2 (HP < 16): strides at 1.5 px/f, shorter cooldowns, throws Axe/Cross mid-jump.
+
+define TR_TYPE      $83
+define TR_SUB_TYPE  $87
+define TR_HALF      16
+define TR_FLOOR_Y   $B0         ; arena floor top ($C0) - 16px feet offset
+
+; --- Stage 6 boss spawn type & initial anim (bank $35: $A8BC+6=$A8C2, $A8C4+6=$A8CA) ---
+bank $35
+org $A8C2
+  db {TR_TYPE}
+org $A8CA
+  db {TR_A_STAND}
+
+; --- Runtime object tables (bank $3A) ---
+bank $3A
+org $85B3+{TR_TYPE}
+  db $45
+org $8683+{TR_TYPE}
+  db Trevor_Init
+org $8753+{TR_TYPE}
+  db Trevor_Init>>8
+org $84E3+{TR_TYPE}
+  db $77                        ; native boss death -> victory + $A9 |= $40 + Vampire Killer!
+org $8413+{TR_TYPE}
+  db $04                        ; body contact damage
+
+org $85B3+{TR_SUB_TYPE}
+  db $45
+org $8683+{TR_SUB_TYPE}
+  db TrevorSub_Init
+org $8753+{TR_SUB_TYPE}
+  db TrevorSub_Init>>8
+org $84E3+{TR_SUB_TYPE}
+  db $00                        ; ordinary despawn
+org $8413+{TR_SUB_TYPE}
+  db $03                        ; whip / sub-weapon contact damage
+
+; --- Sprite bank table (bank $3F: $DFFA + type) ---
+bank $3F
+org $DFFA+{TR_TYPE}
+  db {MF_SPR_BANK}
+org $DFFA+{TR_SUB_TYPE}
+  db {MF_SPR_BANK}
+org $DFFA+$DB                   ; stage-select boss intro type $DB
+  db {MF_SPR_BANK}
+
+; --- Stage-select & Boss Intro presentation (bank $39) ---
+bank $39
+org $945D                       ; Guest_IntroTypes + 6 -> $DB
+  db $DB
+org $964E                       ; stage 6 intro sprite palettes 2/3
+  db {TREVOR_PAL2}, {TREVOR_PAL3}
+org $8C45                       ; suppress vanilla Dive stage-select overlay (idx 5 -> $94B6=$FF)
+  db $B6
+org $8C4D
+  db $94
+org $94EA                       ; intro text entry 17 lo -> $93CC ("TREVOR BELMONT")
+  db $CC
+org $9502                       ; intro text entry 17 hi
+  db $93
+org $93CC                       ; unused weapon-name space before Shovel's $93DF (19 bytes free)
+  ; MM4 boss intro text: [PPU hi, lo, letters..., $FF] (A=$80..Z=$99, space=$9A)
+  db $22, $49, $93,$91,$84,$95,$8E,$91,$9A,$81,$84,$8B,$8C,$8E,$8D,$93,$FF
+  warnpc $93DF
+
+; --- Credits entry (bank $1B:$8D41, 38 bytes before $8D67) ---
+bank $1B
+org $8D41
+  db $21, $D0, $0D, $93,$91,$84,$95,$8E,$91,$9A,$81,$84,$8B,$8C,$8E,$8D,$93
+  db $22, $10, $05, $8A,$8E,$8D,$80,$8C,$88
+  db $FF
+  warnpc $8D67
+
+; =============================================================================
+; Bank $45 (after MF_EnemiesEnd): Trevor Belmont Boss AI & Sub-Weapons
+; =============================================================================
+bank $45
+org MF_EnemiesEnd
+
+; Per-object fields for Trevor ($83):
+;   $0480,x = state (0=decide/walk, 1=whip windup, 2=whip strike, 3=throw sub, 4=jump)
+;   $0468,x = state timer
+;   $0498,x = sub-weapon cycle counter (0=Axe, 1=Cross, 2=Holy Water)
+;   $04B0,x = vy_lo
+;   $04C8,x = vy_hi
+;   $04E0,x = mid-air throw done flag
+;   $04F8,x = intro done flag (waits for HP bar refill)
+
+Trevor_Init:
+  LDA #Trevor_Tick
+  STA $0588,x
+  LDA #Trevor_Tick>>8
+  STA $05A0,x
+  LDA #0
+  STA $0480,x
+  STA $0498,x
+  STA $04B0,x
+  STA $04C8,x
+  STA $04E0,x
+  STA $04F8,x
+  STA $0318,x
+  STA $0360,x
+  LDA #24
+  STA $0468,x
+  LDA #{TR_FLOOR_Y}
+  STA $0378,x
+  JSR MF_FacePlayer
+  LDA #{TR_A_STAND}
+  JMP $F446
+
+Trevor_Tick:
+  ; Wait for MM4's boss HP bar fill ($BF & $1F == QBOSS_MAX)
+  LDA $04F8,x
+  BNE .active
+  LDA $BF
+  AND #$1F
+  CMP #{QBOSS_MAX}
+  BEQ +
+  RTS
++
+  INC $04F8,x
+  LDA #$CB                      ; shootable ($40) + hurts player ($80) + 18x24 hitbox ($0B)
+  STA $0408,x
+  LDA #18
+  STA $0468,x
+  LDA #{TR_A_STAND}
+  JSR MF_SetAnim
+  RTS
+
+.active:
+  LDA $0480,x
+  BEQ .st_walk
+  CMP #1
+  BNE +
+  JMP .st_windup
++
+  CMP #2
+  BNE +
+  JMP .st_whip
++
+  CMP #3
+  BNE +
+  JMP .st_throw
++
+  JMP .st_jump
+
+; --- State 0: Walk / Stride toward player, then pick attack ---
+.st_walk:
+  JSR MF_FacePlayer
+  ; Walk speed: 1.0 px/f (Phase 1) or 1.5 px/f (Phase 2: HP < 16)
+  LDA $0390,x
+  AND #$40
+  BNE .wr
+  ; Facing left
+  LDA $0450,x
+  CMP #{TR_HALF}
+  BCC .wl_fast
+  LDA #$00
+  STA $03A8,x
+  LDA #$FF
+  STA $03C0,x
+  JMP .wmove
+.wl_fast:
+  LDA #$80
+  STA $03A8,x
+  LDA #$FE
+  STA $03C0,x
+  JMP .wmove
+.wr:
+  LDA $0450,x
+  CMP #{TR_HALF}
+  BCC .wr_fast
+  LDA #$00
+  STA $03A8,x
+  LDA #$01
+  STA $03C0,x
+  JMP .wmove
+.wr_fast:
+  LDA #$80
+  STA $03A8,x
+  LDA #$01
+  STA $03C0,x
+.wmove:
+  JSR MF_MoveX
+  JSR Trevor_ClampX
+  LDA #{TR_A_WALK}
+  JSR MF_SetAnim
+
+  DEC $0468,x
+  BNE .wret
+  ; Decide next action based on distance & RNG
+  JSR MF_DistX
+  CMP #$48
+  BCS .far
+  ; Close range: Vampire Killer Whip Strike!
+  LDA #1
+  STA $0480,x
+  LDA #12
+  STA $0468,x
+  LDA #{TR_A_WIND}
+  JSR MF_SetAnim
+.wret:
+  RTS
+
+.far:
+  ; Mix sub-weapon throw (2/3) and acrobatic leap (1/3)
+  LDA $E4
+  ADC $E6
+  STA $E6
+  AND #$03
+  BEQ .start_jump
+  ; Throw next sub-weapon (Axe / Cross / Holy Water)
+  LDA #3
+  STA $0480,x
+  LDA #16
+  STA $0468,x
+  LDA #{TR_A_THROW}
+  JSR MF_SetAnim
+  JSR Trevor_ThrowSub
+  RTS
+
+.start_jump:
+  LDA #4
+  STA $0480,x
+  LDA #0
+  STA $04E0,x                   ; air-throw not yet used
+  LDA #$00
+  STA $04B0,x
+  LDA #$FC                      ; vy = -$0400
+  STA $04C8,x
+  ; Horizontal leap velocity +/- $0140
+  LDA $0390,x
+  AND #$40
+  BNE .jr
+  LDA #$C0
+  STA $03A8,x
+  LDA #$FE
+  STA $03C0,x
+  JMP .ja
+.jr:
+  LDA #$40
+  STA $03A8,x
+  LDA #$01
+  STA $03C0,x
+.ja:
+  LDA #{TR_A_JUMP}
+  JSR MF_SetAnim
+  RTS
+
+; --- State 1: Vampire Killer Whip Windup ---
+.st_windup:
+  DEC $0468,x
+  BNE .wret
+  LDA #2
+  STA $0480,x
+  LDA #14
+  STA $0468,x
+  LDA #{TR_A_WHIP}
+  JSR MF_SetAnim
+  JSR Trevor_SpawnWhip
+  RTS
+
+; --- State 2: Vampire Killer Whip Strike ---
+.st_whip:
+  DEC $0468,x
+  BNE .wret
+  JMP Trevor_ToWalk
+
+; --- State 3: Sub-weapon Throw recovery ---
+.st_throw:
+  DEC $0468,x
+  BNE .wret
+  JMP Trevor_ToWalk
+
+; --- State 4: Acrobatic Jump (Phase 2 throws sub-weapon at apex!) ---
+.st_jump:
+  JSR MF_MoveX
+  JSR Trevor_ClampX
+  JSR MF_MoveY
+  ; Gravity +$0028/frame
+  LDA $04B0,x
+  CLC
+  ADC #$28
+  STA $04B0,x
+  LDA $04C8,x
+  ADC #$00
+  STA $04C8,x
+  ; Phase 2: throw sub-weapon once near apex (vy crosses >= 0)
+  BMI .chk_land
+  LDA $0450,x
+  CMP #{TR_HALF}
+  BCS .chk_land
+  LDA $04E0,x
+  BNE .chk_land
+  INC $04E0,x
+  JSR MF_FacePlayer
+  JSR Trevor_ThrowSub
+.chk_land:
+  LDA $0378,x
+  CMP #{TR_FLOOR_Y}
+  BCC .jret
+  LDA #{TR_FLOOR_Y}
+  STA $0378,x
+  LDA #0
+  STA $04B0,x
+  STA $04C8,x
+  JMP Trevor_ToWalk
+.jret:
+  RTS
+
+Trevor_ToWalk:
+  LDA #0
+  STA $0480,x
+  LDA #34                       ; Phase 1 stride time
+  LDY $0450,x
+  CPY #{TR_HALF}
+  BCS +
+  LDA #20                       ; Phase 2 aggressive stride time
++
+  STA $0468,x
+  LDA #{TR_A_STAND}
+  JSR MF_SetAnim
+  RTS
+
+; Keep Trevor inside arena walls ($22..$DE)
+Trevor_ClampX:
+  LDA $0330,x
+  CMP #$22
+  BCS +
+  LDA #$22
+  STA $0330,x
+  RTS
++
+  CMP #$DE
+  BCC +
+  LDA #$DE
+  STA $0330,x
++
+  RTS
+
+; --- Spawn Vampire Killer extended Morning Star hitbox ($87, subkind 0) ---
+Trevor_SpawnWhip:
+  JSR $FB6C
+  BCC +
+  RTS
++
+  LDA #{TR_SUB_TYPE}
+  STA $0300,y
+  LDA #{TR_A_WHIPEX}
+  JSR $F452
+  ; Offset 24 px in front of Trevor, chest height (y - 4)
+  LDA $0378,y
+  SEC
+  SBC #4
+  STA $0378,y
+  LDA $0390,x
+  AND #$40
+  BNE .whr
+  LDA $0330,y
+  SEC
+  SBC #24
+  STA $0330,y
+  JMP .whset
+.whr:
+  LDA $0330,y
+  CLC
+  ADC #24
+  STA $0330,y
+.whset:
+  LDA #$80                      ; hurts player, 20x16 hitbox, not shootable
+  STA $0408,y
+  LDA #0
+  STA $0480,y                   ; subkind 0 = whip hitbox
+  LDA #12                       ; active 12 frames
+  STA $0468,y
+  LDA #TrevorSub_Tick
+  STA $0588,y
+  LDA #TrevorSub_Tick>>8
+  STA $05A0,y
+  RTS
+
+; --- Throw CV3 Sub-Weapon (cycles Axe -> Cross -> Holy Water) ---
+Trevor_ThrowSub:
+  JSR $FB6C
+  BCC +
+  RTS
++
+  LDA #{TR_SUB_TYPE}
+  STA $0300,y
+  LDA $0498,x
+  INC $0498,x
+  CMP #2
+  BCC +
+  LDA #0
+  STA $0498,x
+  LDA #2
++
+  ; A = 0 (Axe), 1 (Cross), 2 (Holy Water)
+  PHA
+  BEQ .sp_axe
+  CMP #1
+  BEQ .sp_cross
+  ; Holy Water
+  LDA #{TR_A_HW}
+  JMP .sp_common
+.sp_axe:
+  LDA #{TR_A_AXE}
+  JMP .sp_common
+.sp_cross:
+  LDA #{TR_A_CROSS}
+.sp_common:
+  JSR $F452
+  LDA $0378,y
+  SEC
+  SBC #8
+  STA $0378,y
+  LDA #$8F                      ; hurts player, not shootable, small box
+  STA $0408,y
+  LDA #0
+  STA $0318,y
+  STA $0360,y
+  LDA #TrevorSub_Tick
+  STA $0588,y
+  LDA #TrevorSub_Tick>>8
+  STA $05A0,y
+  PLA
+  CLC
+  ADC #1                        ; subkind: 1=Axe, 2=Cross, 3=Holy Water
+  STA $0480,y
+  CMP #1
+  BEQ .init_axe
+  CMP #2
+  BEQ .init_cross
+  ; --- Init Holy Water (exact CV3 toss: vx=+/-$0140, vy=-$0200) ---
+  LDA $0390,x
+  AND #$40
+  BNE .hwr
+  LDA #$C0
+  STA $03A8,y
+  LDA #$FE
+  STA $03C0,y
+  JMP .hwy
+.hwr:
+  LDA #$40
+  STA $03A8,y
+  LDA #$01
+  STA $03C0,y
+.hwy:
+  LDA #$00
+  STA $04B0,y
+  LDA #$FE                      ; -$0200
+  STA $04C8,y
+  RTS
+
+.init_axe:
+  ; --- Init Axe (exact CV3 high arc: vx=+/-$0140, vy=-$0440) ---
+  LDA $0390,x
+  AND #$40
+  BNE .axr
+  LDA #$C0
+  STA $03A8,y
+  LDA #$FE
+  STA $03C0,y
+  JMP .axy
+.axr:
+  LDA #$40
+  STA $03A8,y
+  LDA #$01
+  STA $03C0,y
+.axy:
+  LDA #$C0
+  STA $04B0,y
+  LDA #$FB                      ; -$0440 = $FBC0
+  STA $04C8,y
+  RTS
+
+.init_cross:
+  ; --- Init Cross / Boomerang (exact CV3: vx=+/-$0240, decel $000C -> reverses!) ---
+  LDA #90                       ; lifetime safety cap
+  STA $0468,y
+  LDA $0390,x
+  AND #$40
+  BNE .crr
+  LDA #$C0
+  STA $03A8,y
+  LDA #$FD                      ; -$0240 = $FDC0
+  STA $03C0,y
+  LDA #0                        ; dir=0 (started left -> accel right +$000C)
+  STA $0498,y
+  RTS
+.crr:
+  LDA #$40
+  STA $03A8,y
+  LDA #$02                      ; +$0240
+  STA $03C0,y
+  LDA #1                        ; dir=1 (started right -> accel left -$000C)
+  STA $0498,y
+  RTS
+
+; =============================================================================
+; Sub-weapon / Whip tick ($87)
+; =============================================================================
+TrevorSub_Init:
+  LDA #$8F                      ; hurts player ($80), unshootable, small hitbox
+  STA $0408,x
+  LDA #TrevorSub_Tick
+  STA $0588,x
+  LDA #TrevorSub_Tick>>8
+  STA $05A0,x
+  RTS
+
+TrevorSub_Tick:
+  LDA $0480,x
+  BEQ .whip
+  CMP #1
+  BEQ .axe
+  CMP #2
+  BEQ .cross
+  CMP #3
+  BEQ .hw
+  ; Subkind 4: Holy Water Flame pillar (lingers 60 frames)
+  DEC $0468,x
+  BNE .ret
+.kill:
+  LDA #0
+  STA $0300,x
+.ret:
+  RTS
+
+.whip:
+  DEC $0468,x
+  BEQ .kill
+  RTS
+
+.axe:
+  JSR MF_MoveX
+  JSR MF_MoveY
+  ; Gravity +$002C/frame
+  LDA $04B0,x
+  CLC
+  ADC #$2C
+  STA $04B0,x
+  LDA $04C8,x
+  ADC #$00
+  STA $04C8,x
+  LDA $0378,x
+  CMP #$E4
+  BCS .kill
+  RTS
+
+.cross:
+  JSR MF_MoveX
+  ; Decelerate & reverse!
+  LDA $0498,x
+  BNE .cr_left
+  ; Started left -> add +$000C
+  LDA $03A8,x
+  CLC
+  ADC #$0C
+  STA $03A8,x
+  LDA $03C0,x
+  ADC #$00
+  STA $03C0,x
+  JMP .cr_age
+.cr_left:
+  ; Started right -> subtract $000C
+  LDA $03A8,x
+  SEC
+  SBC #$0C
+  STA $03A8,x
+  LDA $03C0,x
+  SBC #$00
+  STA $03C0,x
+.cr_age:
+  DEC $0468,x
+  BEQ .kill
+  LDA $0330,x
+  CMP #$0C
+  BCC .kill
+  CMP #$F4
+  BCS .kill
+  RTS
+
+.hw:
+  JSR MF_MoveX
+  JSR MF_MoveY
+  ; Gravity +$0030/frame
+  LDA $04B0,x
+  CLC
+  ADC #$30
+  STA $04B0,x
+  LDA $04C8,x
+  ADC #$00
+  STA $04C8,x
+  ; Ignite on arena floor ($B8)!
+  LDA $0378,x
+  CMP #$B8
+  BCS +
+  RTS
++
+  LDA #$B8
+  STA $0378,x
+  LDA #4                        ; become Holy Water Flame!
+  STA $0480,x
+  LDA #60
+  STA $0468,x
+  LDA #{TR_A_FLAME}
+  JMP MF_SetAnim
+
+Trevor_CodeEnd:
+  warnpc $C000

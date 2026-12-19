@@ -19,15 +19,12 @@ from PIL import Image
 PAD = {"a": 0x80, "b": 0x40, "select": 0x20, "start": 0x10,   # same bits as MM4's $14/$16
        "up": 0x08, "down": 0x04, "left": 0x02, "right": 0x01}
 # stage select: the cursor starts on the centre square
-STAGES = {"ring": ("up", "left"), "dive": ("up",), "skull": ("up", "right"),
+STAGES = {"ring": ("up", "left"), "dive": ("up",), "trevor": ("up",), "skull": ("up", "right"),
           "pharaoh": ("left",), "bright": ("right",),
           "toad": ("down", "left"), "drill": ("down",), "dust": ("down", "right")}
-# Four bosses (user, 2026-10-30): Bright, Ring, Dust and Dive Man are cut and their slots
-# can't be picked. Test fixture: pick Drill's slot, then load the cut stage ($22) before
-# stage init, as for the fortress stages (their content is still in the ROM). They count
-# as beaten, so their boss fights don't run: boss tests use KEPT.
-KEPT = ("toad", "drill", "pharaoh", "skull")
-CUT = {"bright": 0, "ring": 4, "dust": 5, "dive": 6}
+# Three bosses (Bright, Ring, Dust) are cut; Dive (stage 6) is Trevor Belmont / Mad Forest.
+KEPT = ("toad", "drill", "pharaoh", "dive", "skull")
+CUT = {"bright": 0, "ring": 4, "dust": 5}
 for _name in CUT: STAGES[_name] = STAGES["drill"]
 ST_TELEPORT, ST_STAND = 0x0A, 0x00          # player state $30
 BOSS_HP = 0xBF

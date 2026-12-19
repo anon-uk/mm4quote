@@ -8,7 +8,7 @@
 ; portraits and names are written straight to the PPU (screen off) once MM4 has drawn the
 ; screen (after code_3982FF, the all-bosses check). Shovel Knight's intro pose:
 ; tools/shovel_intro.py. Letters: A = $80 ... Z = $99, space $9A (MM4's font).
-define CUT_BOSSES $71           ; Bright 0, Ring 4, Dust 5, Dive 6
+define CUT_BOSSES $31           ; Bright 0, Ring 4, Dust 5 (stage 6 is Trevor Belmont / Mad Forest)
 
 bank $3F
 org Plains_FixedEnd             ; 8 bytes left before code_3FE261's RTS
@@ -23,8 +23,8 @@ org $80A5                       ; stage select: JSR code_398495 (draw)
   JSR Shovel_SelectPre
 org $80B4                       ; stage select, after drawing: JSR code_3982FF
   JSR Shovel_SelectStub
-org $8870                       ; grid slot -> stage: the cut bosses' slots do nothing ($80)
-  db $80, $80
+org $8870                       ; grid slot -> stage: Ring cut ($80), stage 6 active ($06)
+  db $80, $06
 org $8875
   db $80
 org $8878
@@ -50,11 +50,10 @@ Shovel_IntroType:
 org $9457                       ; unused weapon-name bytes, before Misery's name
 Guest_IntroTypes:
   db $81,$DE,$DF,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81
-; the cut bosses' weapons (Dive 7, Ring 8, Dust $0A, Bright $0C) are never owned (user,
-; 2026-12-18: "Remove the other weapons"), whatever a password, save or debug ROM set
+; the cut bosses' weapons (Ring 8, Dust $0A, Bright $0C) are never owned; stage 6's
+; Vampire Killer (slot 7, $B7) is live.
 Sel_ClearCut:
   LDA #0
-  STA $B7
   STA $B8
   STA $BA
   STA $BC
@@ -127,6 +126,67 @@ Shovel_SelectNames:
   BNE -
   JMP .chunk
 .done:
+  ; Upload Trevor Belmont's 4x4 portrait tiles ($50-$5F -> PPU $0500) + name + portrait
+  LDA #$05
+  STA $2006
+  LDA #$00
+  STA $2006
+  LDY #$00
+-
+  LDA Trevor_PortraitCHR,y
+  STA $2007
+  INY
+  BNE -
+  ; Name "TREVOR" at $212D
+  LDA #$21
+  STA $2006
+  LDA #$2D
+  STA $2006
+  LDY #$00
+-
+  LDA Trevor_SelName,y
+  STA $2007
+  INY
+  CPY #6
+  BNE -
+  ; Portrait at top-middle (row 4, col 14 -> $208E, $20AE, $20CE, $20EE) if not beaten ($A9 & $40)
+  LDA $A9
+  AND #$40
+  BNE .tr_done
+  LDY #$00
+  LDA #$8E
+  STA $03
+  LDX #$50
+.tr_row:
+  LDA #$20
+  STA $2006
+  LDA $03
+  STA $2006
+  STX $2007
+  INX
+  STX $2007
+  INX
+  STX $2007
+  INX
+  STX $2007
+  INX
+  LDA $03
+  CLC
+  ADC #$20
+  STA $03
+  INY
+  CPY #4
+  BNE .tr_row
+  ; Attribute bytes for top-middle portrait (BG pal 1 = $0F,$37,$16,$30)
+  LDA #$23
+  STA $2006
+  LDA #$CB
+  STA $2006
+  LDA #$44
+  STA $2007
+  LDA #$11
+  STA $2007
+.tr_done:
   JSR $C373                     ; screen on
   PLA
   TAX
@@ -139,6 +199,8 @@ Shovel_SelectNames:
   INC $01
 +
   RTS
+Trevor_SelName:
+  db $93,$91,$84,$95,$8E,$91    ; TREVOR
 incsrc ../hack/gen/stage_select.asm   ; (last in bank $49: it switches to banks $39 / $1B)
 
 ; Ending roll call (bank $1B, Drill Man's record at $8CEF, 40 bytes; lo/hi pointers $8E26/$8E2E):
