@@ -135,6 +135,7 @@ and in Mesen. Fix the one that is wrong, and log the reasoning.
 `CLAUDE.md` lists the planned roster: Excitebike racer, Billy Lee, Trevor Belmont. It
 also lists new fights/slots. None of these are implemented. Do not start them unless
 the user asks.
+**Excitebike (Dive's stage 6) has a full build spec: [HANDOFF_ANTIGRAVITY_EXCITEBIKE.md](HANDOFF_ANTIGRAVITY_EXCITEBIKE.md)** (user asked for it, 2026-12-19). Start it when the user gives it to you.
 
 ## Test suite to run before sending a ROM
 

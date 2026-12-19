@@ -1,5 +1,7 @@
 # Excitebike stage: design (2026-12-18, decided; not implemented)
 
+**Build instructions for Antigravity: [HANDOFF_ANTIGRAVITY_EXCITEBIKE.md](HANDOFF_ANTIGRAVITY_EXCITEBIKE.md)** (2026-12-19). Where the two differ, the handoff is newer: object types `$7C/$7D` are Misery's (not free), and the race camera follows the bike (Excitebike's own behaviour, to confirm) instead of auto-scrolling.
+
 Status: design decided by the user (see Decisions). Nothing here is built. Excitebike facts were
 checked against web sources (see the next section), not yet against its disassembly
 (cyneprepou4uk/NES-Games-Disassembly, `Excitebike/`; the earlier read-only checkout
@@ -85,8 +87,8 @@ be new characters: only with the user's approval.
   overheat clears (as in the original).
 - **Riders**: CPU riders in the other lanes; touching one's rear wheel crashes you;
   shooting one or landing on it crashes it.
-- **No timer.** The screen scrolls at a fixed speed; falling behind past the left
-  edge counts as a crash (and puts Mega Man back in the middle).
+- **No timer.** Superseded 2026-12-19: the camera follows the bike, as Excitebike's
+  does (to confirm in Mesen), so there is no left-edge rule.
 
 ### 4. Boss corridor (on foot)
 The finish line: chequered stripe, the stadium's end wall, a short walk to the
@@ -153,8 +155,9 @@ Plains. Boss music: same approach as the other guest bosses.
   name, the "beaten" bit ($A9 |= $71 currently marks the cut four as beaten), rewards
   (hack/rewards.asm) and save progress. That work is shared with Billy Lee and Trevor
   Belmont, so it is best planned once for all three.
-- **Object types**: Dive's own `$7C/$7D` are free; Dust's `$7A/$7B` are taken by
-  Grasstown. The boss keeps MM4's boss object pipeline (HP bar, damage, defeat,
+- **Object types**: correction (2026-12-19): Dive's `$7C/$7D` are **not** free; Misery's
+  lightning bolt and falling block use them (`hack/misery.asm`), and Dust's `$7A/$7B` are
+  Grasstown's. New types come from those only vanilla stage 6 used (see the handoff). The boss keeps MM4's boss object pipeline (HP bar, damage, defeat,
   rewards) as Misery, Shovel Knight and Mario do.
 - **Banks**: new stage art, CHR and code go in free expansion banks (check the
   current map in docs before allocating).

@@ -2,7 +2,7 @@
 
 **Player (2026-12-18): stock Mega Man again.** Quote's code is gone; `hack/core.asm` holds the shared far calls, HUD hooks, reset, battery save (MM4 state) and damage guards. The four new boss weapons (Toad slot 4 Misery, Drill 9 Shovel, Pharaoh 11 Mario, Skull 13 Doc Robot) and the menu/weapon-get screens are in progress; the cut bosses' weapons (slots 7/8/$0A/$0C) are cleared at every stage select; see docs/ACTIONS.md. Notes below about Quote, Booster, Curly, Balrog, rewards and Cave Story weapons are historical.
 
-**Open tasks for the next agent (Google Antigravity or anyone): [docs/HANDOFF_ANTIGRAVITY.md](docs/HANDOFF_ANTIGRAVITY.md)** (user, 2026-12-18).
+**Open tasks for the next agent (Google Antigravity or anyone): [docs/HANDOFF_ANTIGRAVITY.md](docs/HANDOFF_ANTIGRAVITY.md)** (user, 2026-12-18). Excitebike stage build spec: [docs/HANDOFF_ANTIGRAVITY_EXCITEBIKE.md](docs/HANDOFF_ANTIGRAVITY_EXCITEBIKE.md) (design: docs/EXCITEBIKE_STAGE.md).
 
 **Current direction for Claude:** read the latest section of
 [docs/HANDOFF_GPT.md](docs/HANDOFF_GPT.md) before acting on historical plans below.
