@@ -9,6 +9,8 @@ import os,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,os.path.dirname(__file__))
 from mesen import Run
+import re
+CUT = int(re.search(r'define CUT_BOSSES\s+\$([0-9A-Fa-f]+)', open('hack/stage_select.asm').read())[1], 16)  # $A9 at a new game: the cut bosses
 fails=0
 def check(name,ok,detail=''):
     global fails
@@ -43,7 +45,7 @@ for kind in (sys.argv[1:] or ('critter','bat','frog')):
     check(f'{kind}: script completes',z.code==0 and not z.timeout,z.timeout)
     good=[a for a in rows if len(a)==7 and a[0] in (0x7A,0x7B)]
     states=sorted({a[1] for a in good})
-    check(f'{kind}: actual AI runs, no boss-death object',len(good)>120 and all(len(a)==7 and a[0]!=0x77 and a[6]==0x71 for a in rows),(states,len(good),[(f,a) for f,a in enumerate(rows) if len(a)!=7 or a[0] not in (0x7A,0x7B)][:3]))
+    check(f'{kind}: actual AI runs, no boss-death object',len(good)>120 and all(len(a)==7 and a[0]!=0x77 and a[6]==CUT for a in rows),(states,len(good),[(f,a) for f,a in enumerate(rows) if len(a)!=7 or a[0] not in (0x7A,0x7B)][:3]))
     import json
     open(f'build/grasstown-{kind}-trace.json','w').write(json.dumps(rows))
     check(f'{kind}: source attack states execute',({1,3} if kind=='bat' else {1,2,10} if kind=='frog' else {1,2,3,4})<=set(states),states)
@@ -58,6 +60,6 @@ for f in range(150):
     r.read(f'h{f}',0x308,0x458,0x317,0xA9)
 z=r.go();rows=[z.reads.get(f'h{f}',[]) for f in range(150)]
 check('real weapon hits destroy a stage enemy through ordinary death',z.code==0 and not z.timeout and any(len(a)==4 and a[1]==0 and a[0]!=0x7A for a in rows),rows[-1])
-check('stage enemy death never grants a boss clear',all(len(a)==4 and a[0]!=0x77 and a[3]==0x71 for a in rows))
+check('stage enemy death never grants a boss clear',all(len(a)==4 and a[0]!=0x77 and a[3]==CUT for a in rows))
 print('all passed' if not fails else f'{fails} FAILED',flush=True)
 sys.exit(bool(fails))

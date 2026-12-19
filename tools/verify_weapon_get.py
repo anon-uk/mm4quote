@@ -22,6 +22,7 @@ CASES = {                      # stage name: (weapon slot, weapon name, Rush ite
     "drill": (9, "SHOVEL DROP", "RUSH JET"),
     "pharaoh": (11, "FIRE FLOWER", None),
     "skull": (13, "D.SPIN", None),
+    "dive": (7, "VAMPIRE KILLER", None),       # Trevor Belmont (stage 6)
 }
 B = 23                         # the boss's slot
 fails = []

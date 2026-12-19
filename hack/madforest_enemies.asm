@@ -8,84 +8,315 @@
 ;   $5D = Thrown Bone  (CV3 Skeleton Bone: spd_X = $00E0, spd_Y = -$0340, gravity +$0028)
 ; All enemy sprites live in bank $47 (CHR in bank $48 $A000 -> PPU $1A00-$1FFF).
 
+; Map IDs (stage 6's spawn list, $26:$B280; vanilla used them only in Dive Man's stage)
+define MF_M_ZOMBIE  $37
+define MF_M_SPIDER  $45
+; Object types (Claude, 2026-12-19). The first version used the map IDs' numbers as types,
+; but $38/$45/$5D/$83/$87 are live MM4 types: fortress map IDs $1C/$57/$6A create $45/$87/
+; $5D, shared engine code creates $38 and $83 (MM4's "poof"). These are created only by map
+; IDs no live stage uses ($37 <- $15, $3E <- $2E/$2F, $4E <- $36, $5F <- $45, $57 <- $3D/$BB,
+; $69 <- $46/$4B) or by nothing at all ($39, $3A); none is created by code outside bank $45.
 define MF_T_ZOMBIE  $37
-define MF_T_CROW    $38
+define MF_T_CROW    $4E
 define MF_T_OWL     $39
 define MF_T_SKEL    $3A
-define MF_T_SPIDER  $45
-define MF_T_BONE    $5D
+define MF_T_SPIDER  $3E
+define MF_T_BONE    $5F
 
-; --- Map-spawn descriptor tables (bank $38) ---
+; --- Map-spawn descriptor tables (bank $38, indexed by map ID) ---
 bank $38
-org $817F+{MF_T_ZOMBIE}
-  db $90,$90,$90,$90            ; $37-$3A: ordinary world objects
-org $817F+{MF_T_SPIDER}
+org $817F+{MF_M_ZOMBIE}
+  db $90,$90,$90,$90            ; map $37-$3A: ordinary world objects
+org $817F+{MF_M_SPIDER}
   db $90
 
-org $820F+{MF_T_ZOMBIE}
+org $820F+{MF_M_ZOMBIE}
   db {MF_T_ZOMBIE},{MF_T_CROW},{MF_T_OWL},{MF_T_SKEL}
-org $820F+{MF_T_SPIDER}
+org $820F+{MF_M_SPIDER}
   db {MF_T_SPIDER}
 
-org $829F+{MF_T_ZOMBIE}
+org $829F+{MF_M_ZOMBIE}
   db $CD,$C1,$C1,$CD            ; Zombie/Skeleton tall ($CD), Crow/Owl small ($C1)
-org $829F+{MF_T_SPIDER}
+org $829F+{MF_M_SPIDER}
   db $C1
 
-org $832F+{MF_T_ZOMBIE}
+org $832F+{MF_M_ZOMBIE}
   db {MF_A_ZOMBIE},{MF_A_CROW_P},{MF_A_OWL_P},{MF_A_SKEL_W}
-org $832F+{MF_T_SPIDER}
+org $832F+{MF_M_SPIDER}
   db {MF_A_SPIDER}
 
-org $83BF+{MF_T_ZOMBIE}
+org $83BF+{MF_M_ZOMBIE}
   db 2,2,2,4                    ; HP: Zombie 2, Crow 2, Owl 2, Skeleton 4
-org $83BF+{MF_T_SPIDER}
+org $83BF+{MF_M_SPIDER}
   db 2
 
-org $844F+{MF_T_ZOMBIE}
+org $844F+{MF_M_ZOMBIE}
   db 0,0,0,0
-org $844F+{MF_T_SPIDER}
+org $844F+{MF_M_SPIDER}
   db 0
 
-; --- Runtime object tables (bank $3A) ---
+; --- Runtime object tables (bank $3A, indexed by type) ---
 bank $3A
 org $85B3+{MF_T_ZOMBIE}
-  db $45,$45,$45,$45            ; AI bank $45
+  db $45
+org $8683+{MF_T_ZOMBIE}
+  db MF_ZombieInit
+org $8753+{MF_T_ZOMBIE}
+  db MF_ZombieInit>>8
+org $8413+{MF_T_ZOMBIE}
+  db 2                        ; contact damage
+org $84E3+{MF_T_ZOMBIE}
+  db $00                        ; ordinary death
+org $85B3+{MF_T_CROW}
+  db $45
+org $8683+{MF_T_CROW}
+  db MF_CrowInit
+org $8753+{MF_T_CROW}
+  db MF_CrowInit>>8
+org $8413+{MF_T_CROW}
+  db 2                        ; contact damage
+org $84E3+{MF_T_CROW}
+  db $00                        ; ordinary death
+org $85B3+{MF_T_OWL}
+  db $45
+org $8683+{MF_T_OWL}
+  db MF_OwlInit
+org $8753+{MF_T_OWL}
+  db MF_OwlInit>>8
+org $8413+{MF_T_OWL}
+  db 2                        ; contact damage
+org $84E3+{MF_T_OWL}
+  db $00                        ; ordinary death
+org $85B3+{MF_T_SKEL}
+  db $45
+org $8683+{MF_T_SKEL}
+  db MF_SkelInit
+org $8753+{MF_T_SKEL}
+  db MF_SkelInit>>8
+org $8413+{MF_T_SKEL}
+  db 3                        ; contact damage
+org $84E3+{MF_T_SKEL}
+  db $00                        ; ordinary death
 org $85B3+{MF_T_SPIDER}
   db $45
-org $85B3+{MF_T_BONE}
-  db $45
-
-org $8683+{MF_T_ZOMBIE}
-  db MF_ZombieInit, MF_CrowInit, MF_OwlInit, MF_SkelInit
 org $8683+{MF_T_SPIDER}
   db MF_SpiderInit
-org $8683+{MF_T_BONE}
-  db MF_BoneInit
-
-org $8753+{MF_T_ZOMBIE}
-  db MF_ZombieInit>>8, MF_CrowInit>>8, MF_OwlInit>>8, MF_SkelInit>>8
 org $8753+{MF_T_SPIDER}
   db MF_SpiderInit>>8
+org $8413+{MF_T_SPIDER}
+  db 2                        ; contact damage
+org $84E3+{MF_T_SPIDER}
+  db $00                        ; ordinary death
+org $85B3+{MF_T_BONE}
+  db $45
+org $8683+{MF_T_BONE}
+  db MF_BoneInit
 org $8753+{MF_T_BONE}
   db MF_BoneInit>>8
-
-org $8413+{MF_T_ZOMBIE}
-  db 2,2,2,3                    ; contact damage
-org $8413+{MF_T_SPIDER}
-  db 2
 org $8413+{MF_T_BONE}
-  db 2
+  db 2                        ; contact damage
+org $84E3+{MF_T_BONE}
+  db $00                        ; ordinary death
 
 ; --- Sprite bank table (bank $3F: $DFFA + type) ---
 bank $3F
 org $DFFA+{MF_T_ZOMBIE}
-  db {MF_SPR_BANK},{MF_SPR_BANK},{MF_SPR_BANK},{MF_SPR_BANK}
+  db {MF_SPR_BANK}
+org $DFFA+{MF_T_CROW}
+  db {MF_SPR_BANK}
+org $DFFA+{MF_T_OWL}
+  db {MF_SPR_BANK}
+org $DFFA+{MF_T_SKEL}
+  db {MF_SPR_BANK}
 org $DFFA+{MF_T_SPIDER}
   db {MF_SPR_BANK}
 org $DFFA+{MF_T_BONE}
   db {MF_SPR_BANK}
 
+; --- Weapon damage: one table per weapon ($A0), bank $20+$A0 at $B700+type.
+;     Buster 1, Vampire Killer 3, the other live weapons 2, Rush 0, cut weapons 1.
+bank $20
+org $B700+{MF_T_ZOMBIE}
+  db 1
+org $B700+{MF_T_CROW}
+  db 1
+org $B700+{MF_T_OWL}
+  db 1
+org $B700+{MF_T_SKEL}
+  db 1
+org $B700+{MF_T_SPIDER}
+  db 1
+org $B700+{MF_T_BONE}
+  db 0
+bank $21
+org $B700+{MF_T_ZOMBIE}
+  db 0
+org $B700+{MF_T_CROW}
+  db 0
+org $B700+{MF_T_OWL}
+  db 0
+org $B700+{MF_T_SKEL}
+  db 0
+org $B700+{MF_T_SPIDER}
+  db 0
+org $B700+{MF_T_BONE}
+  db 0
+bank $22
+org $B700+{MF_T_ZOMBIE}
+  db 0
+org $B700+{MF_T_CROW}
+  db 0
+org $B700+{MF_T_OWL}
+  db 0
+org $B700+{MF_T_SKEL}
+  db 0
+org $B700+{MF_T_SPIDER}
+  db 0
+org $B700+{MF_T_BONE}
+  db 0
+bank $23
+org $B700+{MF_T_ZOMBIE}
+  db 0
+org $B700+{MF_T_CROW}
+  db 0
+org $B700+{MF_T_OWL}
+  db 0
+org $B700+{MF_T_SKEL}
+  db 0
+org $B700+{MF_T_SPIDER}
+  db 0
+org $B700+{MF_T_BONE}
+  db 0
+bank $24
+org $B700+{MF_T_ZOMBIE}
+  db 2
+org $B700+{MF_T_CROW}
+  db 2
+org $B700+{MF_T_OWL}
+  db 2
+org $B700+{MF_T_SKEL}
+  db 2
+org $B700+{MF_T_SPIDER}
+  db 2
+org $B700+{MF_T_BONE}
+  db 0
+bank $25
+org $B700+{MF_T_ZOMBIE}
+  db 1
+org $B700+{MF_T_CROW}
+  db 1
+org $B700+{MF_T_OWL}
+  db 1
+org $B700+{MF_T_SKEL}
+  db 1
+org $B700+{MF_T_SPIDER}
+  db 1
+org $B700+{MF_T_BONE}
+  db 0
+bank $26
+org $B700+{MF_T_ZOMBIE}
+  db 1
+org $B700+{MF_T_CROW}
+  db 1
+org $B700+{MF_T_OWL}
+  db 1
+org $B700+{MF_T_SKEL}
+  db 1
+org $B700+{MF_T_SPIDER}
+  db 1
+org $B700+{MF_T_BONE}
+  db 0
+bank $27
+org $B700+{MF_T_ZOMBIE}
+  db 3
+org $B700+{MF_T_CROW}
+  db 3
+org $B700+{MF_T_OWL}
+  db 3
+org $B700+{MF_T_SKEL}
+  db 3
+org $B700+{MF_T_SPIDER}
+  db 3
+org $B700+{MF_T_BONE}
+  db 0
+bank $28
+org $B700+{MF_T_ZOMBIE}
+  db 1
+org $B700+{MF_T_CROW}
+  db 1
+org $B700+{MF_T_OWL}
+  db 1
+org $B700+{MF_T_SKEL}
+  db 1
+org $B700+{MF_T_SPIDER}
+  db 1
+org $B700+{MF_T_BONE}
+  db 0
+bank $29
+org $B700+{MF_T_ZOMBIE}
+  db 2
+org $B700+{MF_T_CROW}
+  db 2
+org $B700+{MF_T_OWL}
+  db 2
+org $B700+{MF_T_SKEL}
+  db 2
+org $B700+{MF_T_SPIDER}
+  db 2
+org $B700+{MF_T_BONE}
+  db 0
+bank $2A
+org $B700+{MF_T_ZOMBIE}
+  db 1
+org $B700+{MF_T_CROW}
+  db 1
+org $B700+{MF_T_OWL}
+  db 1
+org $B700+{MF_T_SKEL}
+  db 1
+org $B700+{MF_T_SPIDER}
+  db 1
+org $B700+{MF_T_BONE}
+  db 0
+bank $2B
+org $B700+{MF_T_ZOMBIE}
+  db 2
+org $B700+{MF_T_CROW}
+  db 2
+org $B700+{MF_T_OWL}
+  db 2
+org $B700+{MF_T_SKEL}
+  db 2
+org $B700+{MF_T_SPIDER}
+  db 2
+org $B700+{MF_T_BONE}
+  db 0
+bank $2C
+org $B700+{MF_T_ZOMBIE}
+  db 1
+org $B700+{MF_T_CROW}
+  db 1
+org $B700+{MF_T_OWL}
+  db 1
+org $B700+{MF_T_SKEL}
+  db 1
+org $B700+{MF_T_SPIDER}
+  db 1
+org $B700+{MF_T_BONE}
+  db 0
+bank $2D
+org $B700+{MF_T_ZOMBIE}
+  db 2
+org $B700+{MF_T_CROW}
+  db 2
+org $B700+{MF_T_OWL}
+  db 2
+org $B700+{MF_T_SKEL}
+  db 2
+org $B700+{MF_T_SPIDER}
+  db 2
+org $B700+{MF_T_BONE}
+  db 0
 ; ============================================================================
 ; Bank $45: Exact Castlevania III Mad Forest Enemy AI (60 Hz NTSC)
 ; ============================================================================
@@ -104,7 +335,7 @@ MF_SetAnim:
 .same:
   RTS
 
-; Face player: sets $0390 bit 6 ($40 = facing right, $00 = facing left)
+; Face player: sets $0528 bit 6 ($40 = facing right), MM4's facing bit (was $0390 = Y screen)
 MF_FacePlayer:
   LDA $0348,x                   ; compare screen page first
   CMP $0348
@@ -114,14 +345,14 @@ MF_FacePlayer:
   CMP $0330
   BCC .right
 .left:
-  LDA $0390,x
+  LDA $0528,x
   AND #$BF
-  STA $0390,x
+  STA $0528,x
   RTS
 .right:
-  LDA $0390,x
+  LDA $0528,x
   ORA #$40
-  STA $0390,x
+  STA $0528,x
   RTS
 
 ; Horizontal distance to player -> A ($FF if different screen / > 255)
@@ -277,7 +508,7 @@ MF_CrowTick:
   LDA #{MF_A_CROW_F}
   JSR MF_SetAnim
   ; Set horizontal speed +/- $0140 ($03A8=lo, $03C0=hi)
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .cr
   LDA #$C0
@@ -364,7 +595,7 @@ MF_OwlTick:
   LDA #{MF_A_OWL_S}
   JSR MF_SetAnim
   ; Horizontal speed +/- $0120 ($03A8=lo, $03C0=hi)
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .or
   LDA #$E0
@@ -522,7 +753,7 @@ MF_SpawnBone:
   LDA #MF_BoneTick>>8
   STA $05A0,y
   ; Exact CV3 Bone velocity: spd_X = +/- $00E0 ($03A8=lo, $03C0=hi), spd_Y = -$0340
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .br
   LDA #$20

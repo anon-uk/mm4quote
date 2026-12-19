@@ -1035,6 +1035,9 @@ MS_Shield:
   JSR code_3FF452
   LDA #$0F
   STA $0301
+  LDA #$00                      ; tick hi 0: MM4 starts the slot as a new type $0F, as
+  STA $05A1                     ; Obj_Delete leaves it (the 6th bat becoming the shield kept its
+                                ; bat tick, then run in type $0F's bank $3B; Claude, 2026-12-19)
   LDA #$06
   STA $0409
   PLA
@@ -2114,10 +2117,14 @@ VK_Fire:
 .vk_rts:
   RTS
 VK_SpawnSeg:                    ; Y = slot (1 or 2), A = forward offset px
-  STA $0480,y
+  PHA
   LDX #$00
   LDA #$48                      ; horizontal whip-crack sprite animation (native Mega Man weapon bank)
-  JSR code_3FF452
+  JSR code_3FF452               ; (copies Mega Man's position and zeroes $0480,y: offset after it)
+  PLA
+  STA $0480,y
+  LDA #$00                      ; tick hi 0: started as type $07 (VK_WhipInit)
+  STA $05A0,y
   LDA #$07                      ; type $07 -> bank $4A VK_WhipInit
   STA $0300,y
   LDA #$06                      ; generous whip hitbox

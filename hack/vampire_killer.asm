@@ -52,13 +52,13 @@ VK_WhipTick:
   ; Track Mega Man's position + signed horizontal offset ($0480,x = dist px)
   LDA $0378
   STA $0378,x
-  LDA $0390
+  LDA $0528                     ; Mega Man's facing (bit 6); $0390 is the Y screen
   AND #$40
   STA $00
-  LDA $0390,x
+  LDA $0528,x
   AND #$BF
   ORA $00
-  STA $0390,x
+  STA $0528,x
   LDA $0348
   STA $0348,x
   LDA $00
@@ -84,6 +84,7 @@ VK_WhipTick:
 .done:
   LDA #0
   STA $0300,x
+  STA $05A0,x                   ; tick hi 0, as Obj_Delete leaves a slot
   RTS
 
 VK_CodeEnd:

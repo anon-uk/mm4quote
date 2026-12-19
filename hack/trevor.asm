@@ -1,12 +1,13 @@
 ; =============================================================================
 ; Trevor Belmont (Castlevania III: Dracula's Curse) — Stage 6 Boss (Mad Forest)
 ; =============================================================================
-; Replaces Dive Man's unused boss slot (stage 6) using stage-6-only type $83
-; (leaving $7C untouched for Misery's lightning bolt).
+; Replaces Dive Man's unused boss slot (stage 6) with type $57 (Claude, 2026-12-19: was $83,
+; which is MM4's shared "poof" object; $57 and $69 are created only by map IDs no live stage
+; uses; $7C stays Misery's lightning bolt).
 ; Native MM4 boss pipeline: 31 HP bar, hurt immunity, boss explosion ($77),
 ; victory fanfare, $A9 bit 6 ($40), and VAMPIRE KILLER weapon-get (slot 7, $B7).
 ;
-; Sub-objects (type $87, sprite bank $47):
+; Sub-objects (type $69, sprite bank $47):
 ;   subkind 0 = Vampire Killer extended chain whip hitbox (stationary, 12f)
 ;   subkind 1 = Axe (exact CV3 arc: vx=+/-$0140, vy=-$0440, grav=+$002C)
 ;   subkind 2 = Cross / Boomerang (exact CV3: vx=+/-$0240, decel $000C -> reverses!)
@@ -16,8 +17,8 @@
 ; Phase 1 (HP >= 16): strides at 1.0 px/f, whips up close, cycles Axe/Cross/Holy Water, leaps.
 ; Phase 2 (HP < 16): strides at 1.5 px/f, shorter cooldowns, throws Axe/Cross mid-jump.
 
-define TR_TYPE      $83
-define TR_SUB_TYPE  $87
+define TR_TYPE      $57
+define TR_SUB_TYPE  $69
 define TR_HALF      16
 define TR_FLOOR_Y   $B0         ; arena floor top ($C0) - 16px feet offset
 
@@ -51,6 +52,81 @@ org $84E3+{TR_SUB_TYPE}
   db $00                        ; ordinary despawn
 org $8413+{TR_SUB_TYPE}
   db $03                        ; whip / sub-weapon contact damage
+
+
+; --- Weapon damage to Trevor (bank $20+$A0, $B700+type): Buster 1, Fire Flower 4 (Holy
+;     Water's fire: weakness, proposal), Black Wind / Vampire Killer / Shovel Drop / D.Spin 2,
+;     Rush 0, cut weapons 1. Sub-weapons: none (they can't be shot).
+bank $20
+org $B700+{TR_TYPE}
+  db 1
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $21
+org $B700+{TR_TYPE}
+  db 0
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $22
+org $B700+{TR_TYPE}
+  db 0
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $23
+org $B700+{TR_TYPE}
+  db 0
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $24
+org $B700+{TR_TYPE}
+  db 2
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $25
+org $B700+{TR_TYPE}
+  db 1
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $26
+org $B700+{TR_TYPE}
+  db 1
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $27
+org $B700+{TR_TYPE}
+  db 2
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $28
+org $B700+{TR_TYPE}
+  db 1
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $29
+org $B700+{TR_TYPE}
+  db 2
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $2A
+org $B700+{TR_TYPE}
+  db 1
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $2B
+org $B700+{TR_TYPE}
+  db 4
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $2C
+org $B700+{TR_TYPE}
+  db 1
+org $B700+{TR_SUB_TYPE}
+  db 0
+bank $2D
+org $B700+{TR_TYPE}
+  db 2
+org $B700+{TR_SUB_TYPE}
+  db 0
 
 ; --- Sprite bank table (bank $3F: $DFFA + type) ---
 bank $3F
@@ -165,7 +241,7 @@ Trevor_Tick:
 .st_walk:
   JSR MF_FacePlayer
   ; Walk speed: 1.0 px/f (Phase 1) or 1.5 px/f (Phase 2: HP < 16)
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .wr
   ; Facing left
@@ -246,7 +322,7 @@ Trevor_Tick:
   LDA #$FC                      ; vy = -$0400
   STA $04C8,x
   ; Horizontal leap velocity +/- $0140
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .jr
   LDA #$C0
@@ -370,7 +446,7 @@ Trevor_SpawnWhip:
   SEC
   SBC #4
   STA $0378,y
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .whr
   LDA $0330,y
@@ -449,7 +525,7 @@ Trevor_ThrowSub:
   CMP #2
   BEQ .init_cross
   ; --- Init Holy Water (exact CV3 toss: vx=+/-$0140, vy=-$0200) ---
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .hwr
   LDA #$C0
@@ -471,7 +547,7 @@ Trevor_ThrowSub:
 
 .init_axe:
   ; --- Init Axe (exact CV3 high arc: vx=+/-$0140, vy=-$0440) ---
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .axr
   LDA #$C0
@@ -495,7 +571,7 @@ Trevor_ThrowSub:
   ; --- Init Cross / Boomerang (exact CV3: vx=+/-$0240, decel $000C -> reverses!) ---
   LDA #90                       ; lifetime safety cap
   STA $0468,y
-  LDA $0390,x
+  LDA $0528,x
   AND #$40
   BNE .crr
   LDA #$C0
