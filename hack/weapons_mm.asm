@@ -37,11 +37,17 @@ org $BBE4
   db $79
 org $BBE6
   db $80
+org $BBF3                       ; slot 7's tile page: bank $79 $8200 (CV3 whip)
+  db $79
+org $BBF5
+  db $82
 org $BC0C                       ; weapon set $3D (slot 13's tile page): bank $79 $8100
   db $79
 org $BC0E
   db $81
 bank $3F                        ; sprite bank by type ($3EDFFA + type): $0E bat, $0F shield
+org $E001                       ; $07 Vampire Killer's whip (its sprites: bank $4A, weapon_gfx)
+  db $4A
 org $E008
   db $78, $78
 
@@ -53,6 +59,9 @@ org $8691
 org $8761
   db MBat_Init>>8
 
+bank $3C                        ; Mega Man's colours by weapon ($3C:$9B03, 4 bytes each): slot 7
+org $9B03+4*7                   ; = CV3's whip palette 0 ($08 outline; $37/$26 swapped to match
+  db $0F, $08, $37, $26         ; tools/weapon_gfx.py's tiles)
 bank $3C                        ; Player_FireWeapon by $A0: slots 4, 9 and 13; 11 (Mario)
 bank $39
 org $8D72                       ; weapon get: the weapon's name (WGet_Weapon, bank $78)
@@ -2067,7 +2076,9 @@ WGet_R9:                       ; RUSH JET
   db $21, $8F, $91, $94, $92, $87, $9A, $89, $84, $93, $FF
 WGet_R10:                       ; RUSH MARINE
   db $21, $8F, $91, $94, $92, $87, $9A, $8C, $80, $91, $88, $8D, $84, $FF
-; --- Vampire Killer (slot 7, $B7): tap = Leather Whip (1 ammo), charge = Morning Star (2 ammo) ---
+; --- Vampire Killer (slot 7, $B7): CV3's whip. Tap = chain whip (1 ammo), full charge =
+; morning star (2 ammo). One object (type $07, slot 1) plays CV3's three whip frames for
+; 5/7/9 frames (sprites/anims: tools/weapon_gfx.py) and hurts only on the last, as in CV3.
 VK_Fire:
   LDY $A0
   LDA $00B0,y
@@ -2083,52 +2094,74 @@ VK_Fire:
   PHA                           ; save charge count
   JSR Wpn_ChargeEnd
   PLA
-  CMP #50                       ; full charge -> Morning Star (2 segments, 42px reach, 2 ammo)
-  BCC .vk_tap
-  LDA $0301
-  ORA $0302
+  LDY $0302                     ; one whip at a time (slot 2 draws it)
   BNE .vk_rts
-  LDY #$01
-  LDA #22
-  JSR VK_SpawnSeg
-  LDY #$02
-  LDA #42
-  JSR VK_SpawnSeg
-  LDA #20
-  STA $0469
-  STA $046A
+  CMP #50                       ; full charge -> morning star
+  BCC .vk_tap
+  LDA #{VK_ANIM_STAR}
+  LDY #{VK_REACH_STAR}
+  LDX #$06                      ; hitbox +-22 px around the chain's middle
+  JSR VK_Spawn
   JSR Weapon_SpendAmmo
   JSR Weapon_SpendAmmo
   LDA #$24                      ; charged whip crack SFX
   JMP Sound_Play
 .vk_tap:
-  LDA $0301
-  BNE .vk_rts
-  LDY #$01
-  LDA #22
-  JSR VK_SpawnSeg
-  LDA #14
-  STA $0469
+  LDA #{VK_ANIM_CHAIN}
+  LDY #{VK_REACH_CHAIN}
+  LDX #$03                      ; hitbox +-14 px
+  JSR VK_Spawn
   JSR Weapon_SpendAmmo
-  LDA #$28                      ; quick whip crack SFX
+  LDA #$28                      ; whip crack SFX
   JMP Sound_Play
 .vk_end:
   JMP Wpn_ChargeEnd
 .vk_rts:
   RTS
-VK_SpawnSeg:                    ; Y = slot (1 or 2), A = forward offset px
-  PHA
+VK_Spawn:                       ; A = anim, Y = reach px, X = hitbox (for the hitter)
+  STY $00
+  STX $01
+  LDY #$02
   LDX #$00
-  LDA #$48                      ; horizontal whip-crack sprite animation (native Mega Man weapon bank)
-  JSR code_3FF452               ; (copies Mega Man's position and zeroes $0480,y: offset after it)
-  PLA
+  JSR code_3FF452               ; Mega Man's position/facing, anim A (zeroes $0468/$0480,y)
+  LDA $00
   STA $0480,y
+  LDA $0528,y                   ; at the whip's middle from the first frame (VK_WhipTick)
+  AND #$40
+  BEQ .left
+  LDA $0330,y
+  CLC
+  ADC $00
+  STA $0330,y
+  LDA $0348,y
+  ADC #$00
+  STA $0348,y
+  JMP .placed
+.left:
+  LDA $0330,y
+  SEC
+  SBC $00
+  STA $0330,y
+  LDA $0348,y
+  SBC #$00
+  STA $0348,y
+.placed:
+  LDA $01
+  STA $0408,y
+  LDA #{VK_LIFE}
+  STA $0468,y
   LDA #$00                      ; tick hi 0: started as type $07 (VK_WhipInit)
   STA $05A0,y
-  LDA #$07                      ; type $07 -> bank $4A VK_WhipInit
+  LDA #$07
   STA $0300,y
-  LDA #$06                      ; generous whip hitbox
-  STA $0408,y
+  LDA #{VK_LIFE}                ; shooting pose (arm out) for the whole crack, as CV3's
+  STA $32                       ; Trevor holds his whip pose
+  LDA $33
+  BNE +
+  LDA #$01
+  STA $33
+  INC $0558
++
   RTS
 WGet78End:
   warnpc $B800                  ; $B800-$BFFF: sprite/offset/anim pointer tables

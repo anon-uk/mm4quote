@@ -14,8 +14,11 @@
 ;   subkind 3 = Holy Water bottle (vx=+/-$0140, vy=-$0200, grav=+$0030 -> flame on floor)
 ;   subkind 4 = Holy Water Flame (lingers on arena floor for 60 frames)
 ;
-; Phase 1 (HP >= 16): strides at 1.0 px/f, whips up close, cycles Axe/Cross/Holy Water, leaps.
-; Phase 2 (HP < 16): strides at 1.5 px/f, shorter cooldowns, throws Axe/Cross mid-jump.
+; AI (Claude, 2026-12-19): a spacing duel, not pursuit (Trevor_Decide): stands guard 30
+; frames (16 in phase 2, HP < 16) between moves; < 32 px: leap back / back off / whip;
+; 32-63: whip (axe if Mega Man is above), sometimes back off; 64-119: cross / axe / holy
+; water (axe at a jumper) or a short approach; 120+: cross or approach. Cornered near a wall
+; with Mega Man close: leaps over him. Phase 2 walks faster and throws at a jump's apex.
 
 define TR_TYPE      $57
 define TR_SUB_TYPE  $69
@@ -171,7 +174,8 @@ bank $45
 org MF_EnemiesEnd
 
 ; Per-object fields for Trevor ($83):
-;   $0480,x = state (0=decide/walk, 1=whip windup, 2=whip strike, 3=throw sub, 4=jump)
+;   $0480,x = state (0=stand guard/decide, 1=whip windup, 2=whip strike, 3=throw sub,
+;             4=jump, 5=short walk toward/away)
 ;   $0468,x = state timer
 ;   $0498,x = sub-weapon cycle counter (0=Axe, 1=Cross, 2=Holy Water)
 ;   $04B0,x = vy_lo
@@ -235,109 +239,43 @@ Trevor_Tick:
   BNE +
   JMP .st_throw
 +
+  CMP #5
+  BNE +
+  JMP .st_stride
++
   JMP .st_jump
 
-; --- State 0: Walk / Stride toward player, then pick attack ---
+; --- State 0: stand guard facing Mega Man; when the timer runs out, pick a move ---
+; (Claude, 2026-12-19, user: "he just keeps pursuing the player". CV3 has no Trevor fight,
+; so this is a duel built from his CV3 moves: he keeps his distance, whips at chain range,
+; answers jumps with the axe, zones with cross/holy water, backs off or leaps away when
+; crowded, leaps over Mega Man when cornered, and only closes in in short bursts.)
 .st_walk:
   JSR MF_FacePlayer
-  ; Walk speed: 1.0 px/f (Phase 1) or 1.5 px/f (Phase 2: HP < 16)
-  LDA $0528,x
-  AND #$40
-  BNE .wr
-  ; Facing left
-  LDA $0450,x
-  CMP #{TR_HALF}
-  BCC .wl_fast
-  LDA #$00
-  STA $03A8,x
-  LDA #$FF
-  STA $03C0,x
-  JMP .wmove
-.wl_fast:
-  LDA #$80
-  STA $03A8,x
-  LDA #$FE
-  STA $03C0,x
-  JMP .wmove
-.wr:
-  LDA $0450,x
-  CMP #{TR_HALF}
-  BCC .wr_fast
-  LDA #$00
-  STA $03A8,x
-  LDA #$01
-  STA $03C0,x
-  JMP .wmove
-.wr_fast:
-  LDA #$80
-  STA $03A8,x
-  LDA #$01
-  STA $03C0,x
-.wmove:
+  LDA #{TR_A_STAND}
+  JSR MF_SetAnim
+  DEC $0468,x
+  BNE .wret
+  JMP Trevor_Decide
+.wret:
+  RTS
+
+; --- State 5: a short walk (velocity set by Trevor_Walk), still facing Mega Man ---
+.st_stride:
+  JSR MF_FacePlayer
   JSR MF_MoveX
   JSR Trevor_ClampX
   LDA #{TR_A_WALK}
   JSR MF_SetAnim
-
   DEC $0468,x
-  BNE .wret
-  ; Decide next action based on distance & RNG
-  JSR MF_DistX
-  CMP #$48
-  BCS .far
-  ; Close range: Vampire Killer Whip Strike!
-  LDA #1
-  STA $0480,x
-  LDA #12
-  STA $0468,x
-  LDA #{TR_A_WIND}
-  JSR MF_SetAnim
-.wret:
-  RTS
-
-.far:
-  ; Mix sub-weapon throw (2/3) and acrobatic leap (1/3)
-  LDA $E4
-  ADC $E6
-  STA $E6
-  AND #$03
-  BEQ .start_jump
-  ; Throw next sub-weapon (Axe / Cross / Holy Water)
-  LDA #3
-  STA $0480,x
-  LDA #16
-  STA $0468,x
-  LDA #{TR_A_THROW}
-  JSR MF_SetAnim
-  JSR Trevor_ThrowSub
-  RTS
-
-.start_jump:
-  LDA #4
-  STA $0480,x
-  LDA #0
-  STA $04E0,x                   ; air-throw not yet used
-  LDA #$00
-  STA $04B0,x
-  LDA #$FC                      ; vy = -$0400
-  STA $04C8,x
-  ; Horizontal leap velocity +/- $0140
-  LDA $0528,x
-  AND #$40
-  BNE .jr
-  LDA #$C0
-  STA $03A8,x
-  LDA #$FE
-  STA $03C0,x
-  JMP .ja
-.jr:
-  LDA #$40
-  STA $03A8,x
-  LDA #$01
-  STA $03C0,x
-.ja:
-  LDA #{TR_A_JUMP}
-  JSR MF_SetAnim
+  BNE +
+  JMP Trevor_ToWalk
++
+  JSR MF_DistX                  ; Mega Man within chain range: whip at once
+  CMP #48
+  BCS +
+  JMP Trevor_Whip
++
   RTS
 
 ; --- State 1: Vampire Killer Whip Windup ---
@@ -401,14 +339,237 @@ Trevor_Tick:
 .jret:
   RTS
 
+Trevor_Decide:
+  JSR MF_DistX
+  STA $00
+  ; cornered (within 48 px of a wall) with Mega Man close: leap over him
+  CMP #48
+  BCS .not_cornered
+  LDA $0330,x
+  CMP #$38
+  BCC .over
+  CMP #$C8
+  BCC .not_cornered
+.over:
+  LDA #0
+  JMP Trevor_Jump
+.not_cornered:
+  JSR Trevor_Rand
+  STA $01
+  LDA $00
+  CMP #32
+  BCS .d_mid
+  ; too close: leap back / back off / whip
+  LDA $01
+  AND #$03
+  CMP #2
+  BCC .leap_back
+  BEQ .whip
+  LDA #1
+  LDY #24
+  JMP Trevor_Walk
+.leap_back:
+  LDA #1
+  JMP Trevor_Jump
+.d_mid:
+  CMP #64
+  BCS .d_far
+  ; chain range: whip, or axe if Mega Man is above; sometimes back off
+  LDA $01
+  AND #$03
+  CMP #3
+  BNE +
+  LDA #1
+  LDY #20
+  JMP Trevor_Walk
++
+  JSR Trevor_MegaAbove
+  BCC .whip
+  LDA #0
+  JMP Trevor_Throw
+.whip:
+  JMP Trevor_Whip
+.d_far:
+  CMP #120
+  BCS .d_long
+  ; mid range: cross / axe / holy water, or close in a little
+  LDA $01
+  AND #$03
+  BNE +
+  LDA #0
+  LDY #24
+  JMP Trevor_Walk
++
+  CMP #1
+  BEQ .cross
+  CMP #2
+  BEQ +
+  LDA #0                        ; axe
+  JMP Trevor_Throw
++
+  JSR Trevor_MegaAbove
+  LDA #2                        ; holy water on the ground, axe at a jumper
+  BCC +
+  LDA #0
++
+  JMP Trevor_Throw
+.cross:
+  LDA #1
+  JMP Trevor_Throw
+.d_long:
+  ; long range: the cross (it comes back), or walk in
+  LDA $01
+  AND #$01
+  BEQ .cross
+  LDA #0
+  LDY #32
+  JMP Trevor_Walk
+
+; A = 0 toward / 1 away from Mega Man, Y = frames
+Trevor_Walk:
+  STA $02
+  TYA
+  STA $0468,x
+  LDA #5
+  STA $0480,x
+  JSR MF_FacePlayer
+  LDA $0528,x
+  AND #$40                      ; facing right
+  LDY $02
+  BEQ +
+  EOR #$40                      ; away: the other way
++
+  TAY                           ; Y = $40: right
+  LDA $02
+  BNE .slow
+  LDA $0450,x                   ; toward: 1.0 px/f, 1.5 in phase 2
+  CMP #{TR_HALF}
+  BCC .fast
+  LDA #$00
+  STA $03A8,x
+  LDA #$01
+  BNE .dir
+.fast:
+  LDA #$80
+  STA $03A8,x
+  LDA #$01
+  BNE .dir
+.slow:
+  LDA #$C0                      ; away: 0.75 px/f
+  STA $03A8,x
+  LDA #$00
+.dir:
+  STA $03C0,x
+  CPY #$40
+  BEQ +
+  LDA #0                        ; left: negate the 16-bit speed
+  SEC
+  SBC $03A8,x
+  STA $03A8,x
+  LDA #0
+  SBC $03C0,x
+  STA $03C0,x
++
+  LDA #{TR_A_WALK}
+  JMP MF_SetAnim
+
+Trevor_Whip:
+  JSR MF_FacePlayer
+  LDA #1
+  STA $0480,x
+  LDA #12
+  STA $0468,x
+  LDA #{TR_A_WIND}
+  JMP MF_SetAnim
+
+; A = 0 axe / 1 cross / 2 holy water
+Trevor_Throw:
+  STA $0498,x
+  JSR MF_FacePlayer
+  LDA #3
+  STA $0480,x
+  LDA #16
+  STA $0468,x
+  LDA #{TR_A_THROW}
+  JSR MF_SetAnim
+  JMP Trevor_ThrowSub
+
+; A = 0: leap toward (over) Mega Man, 1: leap away
+Trevor_Jump:
+  STA $02
+  JSR MF_FacePlayer
+  LDA #4
+  STA $0480,x
+  LDA #0
+  STA $04E0,x                   ; air-throw not yet used
+  STA $04B0,x
+  LDA #$FC                      ; vy = -$0400
+  STA $04C8,x
+  LDA $0528,x                   ; facing right?
+  AND #$40
+  LDY $02
+  BEQ +
+  EOR #$40
++
+  BNE .jr
+  LDA #$C0                      ; -$0140 (over him: -$0200 to clear Mega Man)
+  LDY $02
+  BNE +
+  LDA #$00
++
+  STA $03A8,x
+  LDA #$FE
+  STA $03C0,x
+  JMP .ja
+.jr:
+  LDA #$40
+  LDY $02
+  BNE +
+  LDA #$00
++
+  STA $03A8,x
+  LDA #$01
+  LDY $02
+  BNE +
+  LDA #$02
++
+  STA $03C0,x
+.ja:
+  LDA #{TR_A_JUMP}
+  JMP MF_SetAnim
+
+; C set: Mega Man is more than 24 px above Trevor (jumping at him)
+Trevor_MegaAbove:
+  LDA $0378,x
+  SEC
+  SBC #24
+  BCC +
+  CMP $0378
+  RTS
++
+  CLC
+  RTS
+
+Trevor_Rand:
+  LDA $E6
+  ASL
+  ASL
+  CLC
+  ADC $E6
+  CLC
+  ADC #$1B
+  EOR $E4
+  STA $E6
+  RTS
+
 Trevor_ToWalk:
   LDA #0
   STA $0480,x
-  LDA #34                       ; Phase 1 stride time
+  LDA #30                       ; Phase 1: stands guard 30 frames between moves
   LDY $0450,x
   CPY #{TR_HALF}
   BCS +
-  LDA #20                       ; Phase 2 aggressive stride time
+  LDA #16                       ; Phase 2: 16
 +
   STA $0468,x
   LDA #{TR_A_STAND}

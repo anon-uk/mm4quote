@@ -1,11 +1,14 @@
 ; =============================================================================
 ; Vampire Killer (Stage 6 Boss Weapon, Slot 7 / $B7) — Bank $4A + Bank $78 hook
 ; =============================================================================
-; Tap B:   Quick Leather Whip crack 22px in front of Mega Man (14 frames, 1 ammo)
+; Tap B:   CV3 chain whip (frames $2C/$2E/$30, 5/7/9 frames, 1 ammo)
 ; Hold B:  Charge with Mega Buster sound/flash (Wpn_ChargeFx); release at full
-;          charge for extended Morning Star Chain Whip (2 segments: 22px + 42px
-;          reach, 20 frames, 2 ammo, piercing hit).
-; Uses player-shot object type $07 (Dive Missile's unused slot) in slots 1-2.
+;          charge for the morning star (frames $2C/$2E/$32, 2 ammo).
+; Type $07 (Dive Missile's) objects at the whip's middle: slot 2 draws the whip (not
+; hit-tested: $FAC5 = 1); on the extended frame it puts a hidden hitter in slot 1 for 9
+; frames, so only that frame hurts and a hit never cuts the drawn whip short ($0528 bit 7
+; can't gate hits: the draw routine $3E:DC5D sets it for every on-screen object).
+; Art: tools/weapon_gfx.py (sprite bank $4A).
 
 define VK_TYPE $07
 
@@ -19,7 +22,7 @@ org $9200
 ; --- Weapon_HitTest ($FAC2 + 3 = $FAC5) & Weapon_SpendAmmo ($FD92 + 3 = $FD95) ---
 bank $3F
 org $FAC5
-  db $03                        ; slots 1-3 participate in hit test
+  db $01                        ; only slot 1 (the hidden hitter) is hit-tested; slot 2 draws
 org $FD95
   db $01                        ; 1 ammo per whip crack (charged spends 1 extra = 2)
 
@@ -49,6 +52,28 @@ VK_WhipTick:
   ; Count down lifetime ($0468,x); despawn when 0
   DEC $0468,x
   BEQ .done
+  CPX #$02                      ; the drawn whip (slot 2): on CV3's extended frame, the
+  BNE .track                    ; hitter (slot 1, hidden: $0528 bit 2) for its 9 frames
+  LDA $0468,x
+  CMP #{VK_HIT}
+  BNE .track
+  LDY #$01
+  LDA $0558,x
+  JSR code_3FF452               ; slot 2's position/facing
+  LDA $0528,y
+  ORA #$04
+  STA $0528,y
+  LDA $0480,x
+  STA $0480,y
+  LDA $0408,x
+  STA $0408,y
+  LDA #{VK_HIT}-1                ; (+ its spawn frame: VK_HIT frames)
+  STA $0468,y
+  LDA #$00                      ; -> VK_WhipInit
+  STA $05A0,y
+  LDA #{VK_TYPE}
+  STA $0300,y
+.track:
   ; Track Mega Man's position + signed horizontal offset ($0480,x = dist px)
   LDA $0378
   STA $0378,x

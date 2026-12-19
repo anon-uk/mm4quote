@@ -3,7 +3,8 @@ review of 6804a90 (Trevor wrote his facing into $0390, the Y screen: MM4 deleted
 soon as Mega Man passed him, with the boss bar still full).
 Fixture: goto_boss('dive') (checkpoint 2, walk into the arena, bar full); Mega Man's HP is
 held full ($B0 written every step) so the run is about Trevor, not survival.
-1. fight: 900 frames of Mega Man walking back and forth through Trevor, firing the buster.
+1. fight: 900 frames of Mega Man walking back and forth, firing the buster, moved to the
+   right wall at sample 30 and the left at 60 (Trevor keeps his distance and leaps away).
    Trevor (type TR_TYPE) stays in his slot with Y screen 0, faces Mega Man ($0528 bit 6)
    while walking, and loses HP to the buster.
 2. defeat: Trevor's HP held at 1 under buster shots: the clear sets $A9 bit 6 and gives
@@ -26,6 +27,8 @@ r = Run(fresh_save=True).goto_boss("dive")
 N = 90
 for i in range(N):
     way = "left" if (i // 15) % 2 == 0 else "right"
+    if i in (30, 60):                  # his AI keeps its distance (Trevor_Decide): put Mega
+        r.write(0x330, 0xD8 if i == 30 else 0x28)   # Man at a wall, so sides change
     r.hold(4, way, "b").hold(6, way).write(0xB0, 0x9C)
     r.read(f"f{i}", 0x300 + SLOT, 0x390 + SLOT, 0x528 + SLOT, 0x330 + SLOT, 0x330, 0x480 + SLOT, 0xBF)
     if i % 15 == 0: r.snap(f"f{i}")
