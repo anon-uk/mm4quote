@@ -46,4 +46,16 @@ org $BAEE
 ; Each phase now has its own 31-HP pool and displays that pool directly.
 bank $3A
 org $8373
-  fill $000F,$EA
+  ; (Claude, 2026-12-19) A kill switches the type ($839D, e.g. to the $77 boss
+  ; explosion) but keeps the animation frame index, and the object is drawn once
+  ; with the new type's sprite bank before its own code resets the animation. A
+  ; frame index past that bank's anim reads frame id 0 and $3E:DD43 deletes the
+  ; object, so a boss killed late in a long animation (Trevor's 21-entry throw)
+  ; vanished without the victory. Restart the animation when HP reaches 0.
+  LDA $0450,x
+  BNE +
+  STA $0540,x
+  STA $0570,x
++
+  fill $0004,$EA
+  warnpc $8383

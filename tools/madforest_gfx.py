@@ -36,9 +36,9 @@ TILE_LIMIT = 96
 # Stage enemies: Pal 2 = Zombie/Bone/Skeleton ($0F,$0B,$2A,$30), Pal 3 = Owl/Crow/Spider ($0F,$13,$17,$30)
 ENEMY_PAL2 = [0x0F, 0x0B, 0x2A, 0x30]
 ENEMY_PAL3 = [0x0F, 0x13, 0x17, 0x30]
-# Trevor arena: Pal 2 = Trevor (_off003_8982_0A: $0F,$08,$26,$37), Pal 3 = Sub-weapons/Flame ($0F,$16,$27,$30)
+# Trevor arena: Pal 2 = Trevor (_off003_8982_0A pal 0: $0F,$08,$26,$37), Pal 3 = sub-weapons (pal 1)
 TREVOR_PAL2 = [0x0F, 0x08, 0x26, 0x37]
-TREVOR_PAL3 = [0x0F, 0x16, 0x27, 0x30]
+TREVOR_PAL3 = [0x0F, 0x0F, 0x22, 0x34]   # CV3 sprite palette 1 (axe, cross, holy water)
 
 # Animation IDs (in bank $47; never use 0 because MM4 Obj_Draw skips anim 0):
 # Stage enemies:
@@ -139,60 +139,93 @@ def build_enemy_frames(banks: dict):
     return fr, anims
 
 
+# --- Trevor from CV3's own metasprites (Claude, 2026-12-19; replaces hand-guessed tile pairs).
+# bank_9A sprite set 00 (_off039_825C_00): [count, then per sprite: Y byte = (dy << 1) | 1 if the
+# attribute is the previous one's, tile (8x16: bit 0 = pattern table), attribute (unless reused),
+# X], drawn as is facing left (sub_8079). Sprite CHR for Trevor ($5120-$5127): $00, $01, -, -,
+# $40 (holy-water flames' table $1000).
+CV3_SPR_BANKS = {0: 0x00, 1: 0x01, 4: 0x40}
+# CV3 palette -> MM4 sprite palette: enemies get 2 and 3 only. 0 (Trevor, whip) -> 2; 1 (axe,
+# cross, holy water: $0F,$0F,$22,$34) -> 3; 3 (flames: $0F,$0F,$16,$25) -> 2 (no third
+# palette: Trevor's $26/$37 stand in for the flames' $16/$25).
+CV3_PAL = {0: 2, 1: 3, 2: 3, 3: 2}
+
+
+def cv3_set00():
+    import re
+    sys.path.insert(0, os.path.dirname(__file__))
+    from cv3_forest import label_bytes
+    txt = (CV3_DIR / "bank_9A.asm").read_text()
+    m = re.search(r"^_off039_825C_00:", txt, re.M)
+    labels = []
+    for line in txt[m.end():].splitlines():
+        s_ = line.split(";")[0].strip()
+        w = re.search(r"\.word\s+(\w+)", s_)
+        if w: labels.append(w.group(1))
+        elif re.match(r"^[A-Za-z_]\w*:", s_) and labels: break
+    def meta(sid):
+        b = label_bytes(txt, labels[sid // 2])
+        i, out, attr = 1, [], 0
+        for _ in range(b[0]):
+            y = b[i]; t = b[i + 1]; i += 2
+            if not y & 1:
+                attr = b[i]; i += 1
+            x = b[i]; i += 1
+            out.append(((y - 256 if y >= 128 else y) >> 1, t, attr, x - 256 if x >= 128 else x))
+        return out
+    return meta
+
+
+def cv3_frame(banks, meta, *sids):
+    """8x8 (px, MM4 palette, dy, dx) pieces of CV3 sprites drawn together (facing left)."""
+    out = []
+    for sid in sids:
+        for dy, t, a, dx in meta(sid):
+            bank = banks[CV3_SPR_BANKS[((t & 0xFE) >> 6) + 4 * (t & 1)]]
+            T = (t & 0xFE) % 64
+            halves = [bank[T], bank[T + 1]]
+            if a & 0x80:
+                halves = [np.flipud(halves[1]), np.flipud(halves[0])]
+            for h, px in enumerate(halves):
+                if a & 0x40:
+                    px = np.fliplr(px)
+                out.append((px, CV3_PAL[a & 3], dy + 8 * h, dx))
+    return out
+
+
 def build_trevor_frames(banks: dict):
-    """Build exact CV3 Trevor Belmont + Vampire Killer + Sub-weapon metasprites (facing left)."""
-    fr = {}
-    # Trevor Belmont (bank $00, pal 2): 16x32 (feet at dy=+16, matching MM4 boss standing y)
-    # Stand (off_00_16_8402_02: pairs 0,1 upper; 2,3 lower)
-    fr["t_st"] = (pair_8x16(banks, 0x00, 0, 2, -16, -8) + pair_8x16(banks, 0x00, 1, 2, -16, 0) +
-                  pair_8x16(banks, 0x00, 2, 2,   0, -8) + pair_8x16(banks, 0x00, 3, 2,   0, 0))
-    # Walk 1 (mid-stride: pairs 4,5 upper; 6,3 lower)
-    fr["t_w0"] = (pair_8x16(banks, 0x00, 4, 2, -16, -8) + pair_8x16(banks, 0x00, 5, 2, -16, 0) +
-                  pair_8x16(banks, 0x00, 6, 2,   0, -4))
-    # Walk 2 (full stride: pairs 7,8 upper; 9,10 lower)
-    fr["t_w1"] = (pair_8x16(banks, 0x00, 7, 2, -16, -8) + pair_8x16(banks, 0x00, 8, 2, -16, 0) +
-                  pair_8x16(banks, 0x00, 9, 2,   0, -8) + pair_8x16(banks, 0x00, 10, 2,  0, 0))
-    # Jump/Crouch (pairs 0,1 upper shifted down + 11,12 tucked legs)
-    fr["t_jp"] = (pair_8x16(banks, 0x00, 0, 2, -12, -8) + pair_8x16(banks, 0x00, 1, 2, -12, 0) +
-                  pair_8x16(banks, 0x00, 11, 2,  4, -8) + pair_8x16(banks, 0x00, 12, 2,  4, 0))
-    # Whip windup (arm raised behind, pairs 16,17 + whip coil behind pair 28)
-    fr["t_wd"] = (pair_8x16(banks, 0x00, 16, 2, -16, -8) + pair_8x16(banks, 0x00, 17, 2, -16, 0) +
-                  pair_8x16(banks, 0x00, 2,  2,   0, -8) + pair_8x16(banks, 0x00, 3,  2,   0, 0) +
-                  pair_8x16(banks, 0x00, 28, 3, -16,  8))
-    # Whip crack / follow-through (leaning forward, pairs 19,20)
-    fr["t_wh"] = (pair_8x16(banks, 0x00, 19, 2, -16, -8) + pair_8x16(banks, 0x00, 20, 2, -16, 0) +
-                  pair_8x16(banks, 0x00, 2,  2,   0, -8) + pair_8x16(banks, 0x00, 3,  2,   0, 0))
-    # Sub-weapon throw (pairs 21,22)
-    fr["t_th"] = (pair_8x16(banks, 0x00, 21, 2, -16, -8) + pair_8x16(banks, 0x00, 22, 2, -16, 0) +
-                  pair_8x16(banks, 0x00, 2,  2,   0, -8) + pair_8x16(banks, 0x00, 3,  2,   0, 0))
-
-    # Extended Vampire Killer Morning Star chain whip (bank $01, pal 3): 32px horizontal chain + spiked star
-    fr["whip_ext"] = (pair_8x16(banks, 0x01, 8, 3, -8, -16) + pair_8x16(banks, 0x01, 9, 3, -8, -8) +
-                      pair_8x16(banks, 0x01, 9, 3, -8,   0) + pair_8x16(banks, 0x01, 9, 3, -8,  8))
-    # Axe (bank $01, pal 3): 2-frame spinning axe (pairs 28, 29)
-    fr["axe0"] = pair_8x16(banks, 0x01, 28, 3, -8, -8) + pair_8x16(banks, 0x01, 29, 3, -8, 0)
-    fr["axe1"] = pair_8x16(banks, 0x01, 29, 3, -8, -8, hflip=True) + pair_8x16(banks, 0x01, 28, 3, -8, 0, hflip=True)
-    # Cross / Boomerang (bank $01, pal 3): symmetric 16x16 spinning cross
-    fr["crs0"] = pair_8x16(banks, 0x01, 10, 3, -8, -8) + pair_8x16(banks, 0x01, 10, 3, -8, 0, hflip=True)
-    fr["crs1"] = pair_8x16(banks, 0x01, 11, 3, -8, -8) + pair_8x16(banks, 0x01, 12, 3, -8, 0)
-    # Holy Water bottle (bank $01, pal 3, pair 13) + Holy Water Flame (bank $08, pal 3, pair 26)
-    fr["hw0"]  = pair_8x16(banks, 0x01, 13, 3, -8, -4)
-    fr["fl0"]  = pair_8x16(banks, 0x08, 26, 3, -8, -4)
-    fr["fl1"]  = pair_8x16(banks, 0x08, 26, 3, -8, -4, hflip=True)
-
+    """CV3 Trevor Belmont, his whip and sub-weapons (sprite set 00 ids), facing left."""
+    meta = cv3_set00()
+    f = lambda *s: cv3_frame(banks, meta, *s)
+    fr = {
+        "t_st": f(0x02),                                    # stand
+        "t_w0": f(0x06), "t_w1": f(0x08), "t_w2": f(0x0A),  # walk (stride, pass, stride)
+        "t_jp": f(0x0E),                                    # jump (crouched)
+        "t_wd0": f(0x18, 0x2C), "t_wd1": f(0x1A, 0x2E),     # whip: raised, swinging
+        "t_wh": f(0x1C, 0x32),                              # whip out: the morning star
+        "t_th0": f(0x18), "t_th1": f(0x1A), "t_th2": f(0x1C),  # sub-weapon throw: same body
+        "axe0": f(0x46), "axe1": f(0x48), "axe2": f(0x4A), "axe3": f(0x4C),
+        "crs0": f(0x40), "crs1": f(0x42), "crs2": f(0x44),
+        "hw0": f(0x52),                                     # thrown holy water
+        "fl0": f(0x5E), "fl1": f(0x60),
+    }
+    # the whip's hitbox object: one transparent tile (hiding it with $0528 bit 2 would also
+    # skip MM4's player collision, $3F:F96D)
+    fr["none"] = [(np.zeros((8, 8), np.uint8), 2, -4, -4)]
     anims = {
+        # CV3's whip timing _off042_BE19_00 (5/7/9 frames), duration 0 = one frame an entry
         ANIM_TREVOR_STAND:    (12, ["t_st"]),
-        ANIM_TREVOR_WALK:     (7,  ["t_w0", "t_st", "t_w1", "t_st"]),
+        ANIM_TREVOR_WALK:     (8,  ["t_w0", "t_w1", "t_w2", "t_w1"]),   # sequence: inference
         ANIM_TREVOR_JUMP:     (12, ["t_jp"]),
-        ANIM_TREVOR_WIND:     (12, ["t_wd"]),
+        ANIM_TREVOR_WIND:     (0,  ["t_wd0"] * 5 + ["t_wd1"] * 7),
         ANIM_TREVOR_WHIP:     (12, ["t_wh"]),
-        ANIM_TREVOR_THROW:    (12, ["t_th"]),
-        ANIM_TREVOR_WHIP_TIP: (8,  ["whip_ext"]),
-        ANIM_AXE:             (5,  ["axe0", "axe1"]),
-        ANIM_CROSS:           (4,  ["crs0", "crs1"]),
+        ANIM_TREVOR_THROW:    (0,  ["t_th0"] * 5 + ["t_th1"] * 7 + ["t_th2"] * 9),
+        ANIM_TREVOR_WHIP_TIP: (12, ["none"]),
+        ANIM_AXE:             (3,  ["axe0", "axe1", "axe2", "axe3"]),
+        ANIM_CROSS:           (3,  ["crs0", "crs1", "crs2"]),
         ANIM_HOLYWATER:       (8,  ["hw0"]),
-        ANIM_FLAME:           (5,  ["fl0", "fl1"]),
-        ANIM_TREVOR_INTRO:    (10, ["t_st", "t_st", "t_wd", "t_wd", "t_wh", "t_wh"]),
+        ANIM_FLAME:           (4,  ["fl0", "fl1"]),
+        ANIM_TREVOR_INTRO:    (10, ["t_st", "t_st", "t_wd0", "t_wd1", "t_wh", "t_wh"]),
     }
     return fr, anims
 
@@ -221,7 +254,7 @@ def pack_tileset(fr: dict, anims: dict):
                 continue
             entries = []
             for px, pal, dy, dx in fr[k]:
-                if not px.any():
+                if not px.any() and len(fr[k]) > 1:
                     continue
                 t, fl = get_tile(px)
                 entries.append((t, fl | pal, dy, dx))
@@ -242,7 +275,7 @@ def chr_bytes(tiles: list[np.ndarray], pad_to: int = 96) -> bytes:
 
 def build_all():
     chr_rom = (CV3_DIR / "CHR_ROM.chr").read_bytes()
-    banks = {b: decode_bank(chr_rom, b) for b in (0x00, 0x01, 0x08, 0x0C, 0x13)}
+    banks = {b: decode_bank(chr_rom, b) for b in (0x00, 0x01, 0x08, 0x0C, 0x13, 0x40)}
 
     e_fr, e_anims = build_enemy_frames(banks)
     t_fr, t_anims = build_trevor_frames(banks)
@@ -422,8 +455,8 @@ def save_preview(res, out_path: str):
     r1 = render_row(res["e_fr"], ["z0", "z1", "c_perch", "c_fly0", "c_fly1", "sp0", "sp1",
                                   "o_perch", "o_sw0", "o_sw1", "sk0", "sk1", "sk_th", "bn0", "bn1"],
                     ENEMY_PAL2, ENEMY_PAL3)
-    r2 = render_row(res["t_fr"], ["t_st", "t_w0", "t_w1", "t_jp", "t_wd", "t_wh", "t_th",
-                                  "whip_ext", "axe0", "axe1", "crs0", "crs1", "hw0", "fl0", "fl1"],
+    r2 = render_row(res["t_fr"], ["t_st", "t_w0", "t_w1", "t_w2", "t_jp", "t_wd0", "t_wd1", "t_wh",
+                                  "t_th2", "axe0", "axe1", "crs0", "crs1", "hw0", "fl0", "fl1"],
                     TREVOR_PAL2, TREVOR_PAL3)
     w = max(r1.shape[1], r2.shape[1])
     sheet = np.full((r1.shape[0] + r2.shape[0] + 4, w, 3), 40, np.uint8)

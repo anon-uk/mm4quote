@@ -284,7 +284,7 @@ Trevor_Tick:
   BNE .wret
   LDA #2
   STA $0480,x
-  LDA #14
+  LDA #9                        ; CV3: the whip is out 9 frames (after 5 + 7 of wind-up)
   STA $0468,x
   LDA #{TR_A_WHIP}
   JSR MF_SetAnim
@@ -300,8 +300,13 @@ Trevor_Tick:
 ; --- State 3: Sub-weapon Throw recovery ---
 .st_throw:
   DEC $0468,x
-  BNE .wret
+  BNE +
   JMP Trevor_ToWalk
++
+  LDA $0468,x                   ; CV3's throw is the whip's body motion (5/7/9 frames):
+  CMP #9                        ; the sub-weapon leaves as the arm comes forward
+  BNE .wret
+  JMP Trevor_ThrowSub
 
 ; --- State 4: Acrobatic Jump (Phase 2 throws sub-weapon at apex!) ---
 .st_jump:
@@ -488,11 +493,10 @@ Trevor_Throw:
   JSR MF_FacePlayer
   LDA #3
   STA $0480,x
-  LDA #16
+  LDA #21                       ; ThrowSub at 9 frames left (.st_throw)
   STA $0468,x
   LDA #{TR_A_THROW}
-  JSR MF_SetAnim
-  JMP Trevor_ThrowSub
+  JMP MF_SetAnim
 
 ; A = 0: leap toward (over) Mega Man, 1: leap away
 Trevor_Jump:
@@ -600,9 +604,9 @@ Trevor_SpawnWhip:
 +
   LDA #{TR_SUB_TYPE}
   STA $0300,y
-  LDA #{TR_A_WHIPEX}
+  LDA #{TR_A_WHIPEX}             ; a transparent tile: Trevor's own frame draws the whip
   JSR $F452
-  ; Offset 24 px in front of Trevor, chest height (y - 4)
+  ; the morning star ($32: 40 px, 16-56 px in front, y - 8..y) has its middle 36 px out
   LDA $0378,y
   SEC
   SBC #4
@@ -612,20 +616,20 @@ Trevor_SpawnWhip:
   BNE .whr
   LDA $0330,y
   SEC
-  SBC #24
+  SBC #36
   STA $0330,y
   JMP .whset
 .whr:
   LDA $0330,y
   CLC
-  ADC #24
+  ADC #36
   STA $0330,y
 .whset:
-  LDA #$80                      ; hurts player, 20x16 hitbox, not shootable
+  LDA #$90                      ; hurts Mega Man; box $10: 24 px either way of the middle
   STA $0408,y
   LDA #0
   STA $0480,y                   ; subkind 0 = whip hitbox
-  LDA #12                       ; active 12 frames
+  LDA #9                        ; out 9 frames, as the whip
   STA $0468,y
   LDA #TrevorSub_Tick
   STA $0588,y

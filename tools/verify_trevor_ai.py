@@ -2,8 +2,9 @@
 "trevor's ai needs to be fixed, he just keeps pursuing the player"). hack/trevor.asm
 Trevor_Decide. Fixture: goto_boss('dive'), Mega Man's HP held full.
 A. Mega Man stands still 900 frames (Trevor phase 1, HP held 31); B. Mega Man walks
-back and forth through the arena 900 frames (phase 2, HP held 10).
-Checks over both:
+back and forth through the arena 900 frames (phase 2, HP held 10); C. both pinned 96 px
+apart 1200 frames (mid range, where he picks holy water; it counts once it burns too).
+Checks over A and B (sub-weapons over all three):
 1. he uses every move: whip (states 1-2), sub-weapon throw (3), jump (4), short walk (5),
    and all three sub-weapons (axe, cross, holy water: sub-object kinds 1-3);
 2. he stands guard between moves (state 0 for at least 20% of the time);
@@ -25,7 +26,7 @@ def check(name, ok, info=""):
     if not ok: fails.append(name)
 
 r = Run(fresh_save=True).goto_boss("dive")
-N1, N2 = 450, 450                           # samples, every 2 frames
+N1, N2, N3 = 450, 450, 600                  # samples, every 2 frames
 for i in range(N1):
     r.wait(2).write(0xB0, 0x9C).write(0x450 + SLOT, 31)
     r.read(f"a{i}", 0x480 + SLOT, 0x330 + SLOT, 0x330, 0x3C0 + SLOT, *[0x300 + s for s in range(8, 23)], *[0x480 + s for s in range(8, 23)])
@@ -34,16 +35,23 @@ for i in range(N2):                         # crowd him: walk toward him while f
     r.hold(2, "right" if (i // 25) % 2 == 0 else "left")
     r.read(f"b{i}", 0x480 + SLOT, 0x330 + SLOT, 0x330, 0x3C0 + SLOT, *[0x300 + s for s in range(8, 23)], *[0x480 + s for s in range(8, 23)])
     if i % 75 == 0: r.snap(f"b{i}")
-z = r.go(timeout=500)
+for i in range(N3):                         # mid range (64-120 px), where he picks holy water
+    r.write(0xB0, 0x9C).write(0x450 + SLOT, 31).write(0x330, 0x60).write(0x330 + SLOT, 0xC0)
+    r.wait(2)
+    r.read(f"c{i}", 0x480 + SLOT, 0x330 + SLOT, 0x330, 0x3C0 + SLOT, *[0x300 + s for s in range(8, 23)], *[0x480 + s for s in range(8, 23)])
+z = r.go(timeout=600)
 if z.timeout: sys.exit(f"timed out: {z.timeout}")
 A = [z.reads.get(f"a{i}") for i in range(N1)]
 B = [z.reads.get(f"b{i}") for i in range(N2)]
+C = [z.reads.get(f"c{i}") for i in range(N3)]
 rows = [x for x in A + B if x]
 states = [x[0] for x in rows]
 subs = set()
 for x in rows:
     types, kinds = x[4:19], x[19:34]
     subs |= {k for t, k in zip(types, kinds) if t == SUB}
+for x in C:                                 # holy water burns as kind 4 once it lands
+    if x: subs |= {min(k, 3) for t, k in zip(x[4:19], x[19:34]) if t == SUB}
 seen = {s: states.count(s) for s in sorted(set(states))}
 check("uses whip / throw / jump / walk (states 1, 3, 4, 5)", all(s in seen for s in (1, 3, 4, 5)), seen)
 check("throws axe, cross and holy water (sub kinds 1-3)", {1, 2, 3} <= subs, sorted(subs))

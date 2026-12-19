@@ -104,7 +104,10 @@ if not mm: sys.exit("no Mega Man position")
 tx = mm[0] + 28
 
 def hold_trevor(r):
-    return r.write(0x330 + SLOT, tx & 255).write(0x348 + SLOT, mm[1] + (tx >> 8)).write(0xB0, 0x9C)
+    # Trevor kept in his guard state (state 0, timer 60) so his own attacks can't knock
+    # Mega Man back between cracks
+    return (r.write(0x330 + SLOT, tx & 255).write(0x348 + SLOT, mm[1] + (tx >> 8)).write(0xB0, 0x9C)
+             .write(0x480 + SLOT, 0).write(0x468 + SLOT, 60))
 
 r = Run(fresh_save=True).goto_boss("dive")
 select_vk(r).hold(2, "right").wait(4)
