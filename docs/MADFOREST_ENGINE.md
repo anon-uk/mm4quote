@@ -67,12 +67,49 @@ Checkpoints: 1 = sub-level 2's start (R3), 2 = R9 (the boss corridor; `goto_boss
 ## RAM
 
 `$6040` MF_SEG, `$6041` MF_ON, `$6042` MF_T, `$6043` MF_UP, `$6044-45` MF_C, `$6046` MF_N,
-`$6047` MF_ROOM, `$6048-49` MF_PX, `$604A` MF_PY (battery RAM, free before; arbitrary at power-on, so every use is guarded by
+`$6047` MF_ROOM, `$6048-49` MF_PX, `$604A` MF_PY; CV3 bridge `$7D00-$7DC2` and CV3's objects
+`$7900-$7CFF`, collision bitmap `$7E00-$7E8F` (battery RAM, free before; arbitrary at power-on, so every use is guarded by
 `$22 = 6`).
+
+## CV3's enemies (Claude, 2026-12-20)
+
+CV3's own enemy code runs on CV3's own data; MM4 only hosts it. Files:
+`tools/cv3_port.py` (the image), `hack/madforest_cv3.asm` (runner + bridge + sprites),
+`tools/cv3_sprites.py` (sprites), `hack/madforest_enemies.asm` (proxy types).
+
+- **Code image (banks $7B/$7C):** CV3's bank_96 (object AI interpreter, collision, damage)
+  in place at $8000-$BFFF, plus the parts of bank_94 (spawner columns, spawner scripts),
+  bank_88/8C and the fixed bank_FF it calls, relocated into bank_96's free holes. CV3's
+  $0400-$07FF object RAM is moved +$7500 ($7900-$7CFF). The AI scripts kept are the
+  Forest's, found as a fixed point: the rooms' spawner scripts, every script a kept handler
+  sets (`LDA #n` .. `STA $05EF`), the death scripts (bank_88 tbl_B6A1) and the Bone
+  Pillar fireball's ($60). A missing script once let a handler run over reused bytes and
+  write the MMC3 bank-select register (room 4 hang).
+- **Runner (bank $7C):** NMI off, zero-page swap (45 bytes; unrolled, `CV3_ZPIn/Out`,
+  14 cycles a byte), then CV3's room set-up (bank_94 $8047) or one frame: spawner columns
+  as the camera moves ($808A), per slot 1-$12: MM4's damage handed in as CV3's own
+  (bank_96 $B4C4), camera shift, AI, movement/animation, off-screen removal; then spawners.
+- **Bridge (bank $41, `CB_Frame` from MF_Tick):** camera and Mega Man into CV3's RAM (slot 0:
+  screen X, Y - 4, facing), the runner, then one MM4 proxy object per CV3 object CV3 would
+  hit-test (types $37/$4E/$39/$3A/$3E/$5F by CV3 damage class, `CB_HitTab`). Proxies carry
+  MM4's contact damage and take MM4's weapons; damage goes back to CV3 (CB_DMG) the next frame.
+- **Sprites:** `tools/cv3_sprites.py` turns every frame the Forest's enemies use into MM4
+  8x8 sprites. Each distinct pattern has a slot in sprite tiles $A0-$FF (PPU $1A00-$1FFF)
+  for the whole stage; a room uploads its patterns (up to 74) and its two enemy palettes
+  (MM4 sprite palettes 2/3, from CV3's palettes 1-3 and the room's tbl_89CE colours) with
+  rendering off: `CB_Upload`, called by MF_Transfer (`MF_Chr41`) and the stage start
+  (`MF_Chr50` from Plains_InitialGfx, room = `$46`). `CB_Draw` (bank $45, Quote_BankY from
+  Core_Rain, after MM4's objects) places CV3 slots 1-$12 with bank_9A $8079's rules
+  (facing, spr_A palette override, carry rule for screen edges), starting slot rotating each
+  frame, at most `CB_MAXSPR` (32) sprites a frame.
+- **CPU time:** MM4's own frame in this stage reaches ~20k cycles; CV3's frame is ~5-8k and
+  the draw ~1-5k. Room R2 (four ravens) still drops about one frame in five (it was one in
+  two before the unrolled swap and the faster draw). `tools/profile_madforest.py` measures it.
+- **Left to MM4:** contact damage and weapon hits (proxies), sound, drops/score/hearts.
 
 ## Not done
 
-- CV3's enemies and candles (spawner columns: `bank_94 off_95B9..off_96BD`, decoded in
-  ACTIONS.md). The stage has no enemies now; the earlier approximate enemies in
-  `hack/madforest_enemies.asm` are not spawned.
+- Candles (left out; the user decides).
+- CV3's sound effects for enemies.
 - Vertical scrolling between rooms (redrawn instead).
+- Further CPU savings (proxies, MM4's own frame) so R2 never slows down.

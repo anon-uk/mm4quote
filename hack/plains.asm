@@ -215,6 +215,10 @@ Plains_InitialGfx:
   BNE +
   JMP Grass_LoadRain            ; Grasstown's rain copies (grasstown_fx.asm)
 +
+  CMP #6
+  BNE +
+  JMP MF_Chr50                  ; Mad Forest: CV3 enemies' patterns (madforest_engine.asm)
++
   CMP #2
   BNE .rts
   JMP Plains_LoadRoomCHR

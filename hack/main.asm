@@ -42,7 +42,8 @@ incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOS
 incsrc ../hack/gen/madforest_stage.asm ; Castlevania III Mad Forest stage (bank $26, BG CHR bank $40)
 incsrc ../hack/madforest_engine.asm    ; its room engine: CV3 stairs and room transfers (bank $41)
 incsrc ../hack/gen/madforest_gfx.asm   ; Castlevania III Mad Forest & Trevor sprites (banks $47/$48)
-incsrc ../hack/madforest_enemies.asm   ; Castlevania III Mad Forest enemy AI (bank $45)
+incsrc ../hack/madforest_enemies.asm   ; Mad Forest enemies, MM4 side: proxy types (bank $45)
+incsrc ../hack/madforest_cv3.asm       ; CV3's own enemy code for it (banks $7B/$7C, bridge in $41)
 incsrc ../hack/trevor.asm              ; Trevor Belmont boss (bank $45, type $83/$87)
 incsrc ../hack/vampire_killer.asm      ; Vampire Killer boss weapon (slot 7, bank $4A)
 incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitions
