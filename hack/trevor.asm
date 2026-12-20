@@ -866,4 +866,4 @@ TrevorSub_Tick:
   JMP MF_SetAnim
 
 Trevor_CodeEnd:
-  warnpc $C000
+  warnpc $A800                  ; bank $45 offset $0800 on: CB_Draw's $8000 view (madforest_cv3.asm)

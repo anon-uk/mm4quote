@@ -86,6 +86,24 @@ MF_Stair50:                     ; Plains_Far routine >Plains_Far: MF_Stair, bank
   LDA {MF_C}
   PHA
   RTS
+MF_Chr50:                       ; stage start (Plains_InitialGfx, rendering off): the room's
+  LDA $F6                       ; CV3 enemy patterns/palettes
+  PHA
+  LDA #$45
+  STA $F6
+  JSR {MF_Bank_Apply}
+  LDA $FF
+  AND #$FE
+  TAY
+  LDA $46                       ; the checkpoint's room ($3EC583; $2B is set after this)
+  AND #$0F
+  CMP #10
+  BCS +
+  JSR CB_Upload
++
+  PLA
+  STA $F6
+  JMP {MF_Bank_Apply}
   warnpc $8500
 
 ; --- bank $41 ---
@@ -223,6 +241,8 @@ MF_Tick:
   LDA $0378
   STA {MF_PY}
 +
+  JSR CB_Frame                  ; CV3's enemies (hack/madforest_cv3.asm)
+MF_CBFrameRet:                  ; (tools/profile_madforest.py)
   PLA
   STA $F6
   JMP {MF_Bank_Apply}
@@ -482,6 +502,7 @@ MF_Transfer:
   STA $28
   JSR {MF_ClearObjs}
   JSR {MF_RoomPal}
+  JSR MF_Chr41                  ; CV3 enemies' patterns/palettes for the room
   ; columns: the camera's to 32 on (MM4 hides the leftmost 8 px; the 33rd is the scroll cursor)
   LDA $F9
   STA {MF_C}+1
@@ -548,5 +569,24 @@ MF_Transfer:
   LDA $FF
   STA $2000
   JMP {MF_ScreenOn}
+
+MF_Chr41:                       ; rendering off, NMI off, +32 before and after
+  LDA $F6
+  PHA
+  LDA #$45
+  STA $F6
+  JSR {MF_Bank_Apply}
+  LDA $FF
+  AND #$7F
+  ORA #$04
+  TAY
+  LDA {MF_ROOM}
+  CMP #10
+  BCS +
+  JSR CB_Upload
++
+  PLA
+  STA $F6
+  JMP {MF_Bank_Apply}
 
   warnpc $9800

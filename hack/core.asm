@@ -227,6 +227,13 @@ Core_Rain:
   LDY #$5C
   JSR Quote_BankY               ; Grasstown rain, after HUD/objects (X = OAM index)
   STX $97
+  TXA
+  BEQ +
+  LDA #0
+  LDY #$45
+  JSR Quote_BankY               ; Mad Forest: CV3's enemies (madforest_cv3.asm CB_Draw)
+Core_CBDrawRet:                 ; (tools/profile_madforest.py)
+  STX $97
 +
   RTS
 

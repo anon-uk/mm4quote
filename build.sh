@@ -44,6 +44,8 @@ else
   python3 -I tools/mm11_boss.py       # MM11_BOSS_NSF optional; committed data otherwise
   python3 -I tools/mad_forest_music.py   # Mad Forest music (CV3_DIR optional; committed data otherwise)
   python3 -I tools/madforest_stage.py # Castlevania III Mad Forest stage (CV3_DIR optional; committed data otherwise)
+  python3 -I tools/cv3_port.py       # Castlevania III enemy code for Mad Forest (CV3_DIR optional; committed data otherwise)
+  python3 -I tools/cv3_sprites.py    # their sprites: CV3 frames as MM4 8x8 sprites (CV3_DIR optional)
   SRC="assemble.asm ../hack/main.asm"
 fi
 # xkas patches into the output file, which must start as the 16-byte iNES header

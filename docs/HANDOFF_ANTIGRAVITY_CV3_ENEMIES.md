@@ -1,5 +1,9 @@
 # Handoff: exact Castlevania III enemies for Mad Forest (from Claude, 2026-12-19)
 
+**Status 2026-12-20: done by Claude** (the user asked Claude to finish it). The port as built
+is described in docs/MADFOREST_ENGINE.md, section "CV3's enemies"; the log is in
+docs/ACTIONS.md. Kept below for reference.
+
 The user asked Claude to stop this task and leave precise instructions for Google
 Antigravity. This file has everything Claude decoded, the chosen design, and the steps to
 finish. Read it fully before starting.

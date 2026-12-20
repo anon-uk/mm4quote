@@ -9,7 +9,7 @@ stage has no enemies yet).
 The inputs are found by a reactive player in cynes (exploration only: it walks to targets);
 Mesen replays the recorded inputs from power-on and decides pass/fail against the
 expectations below, which come from the CV3 data (tools/madforest_stage.py), not from cynes.
-Usage: python3 -I tools/verify_madforest_route.py   (Mesen, ~2 min)
+Usage: python3 -I tools/verify_madforest_route.py [--protect]   (Mesen, ~2-5 min)
 """
 import sys
 from pathlib import Path
@@ -68,11 +68,22 @@ ROUTE = [
 SNAPS = {4: "r1-top", 6: "r2-start", 15: "r4", 24: "r5", 33: "r8-start", 46: "arena"}
 
 
+PROTECT = "--protect" in sys.argv
+
+
 def generate():
     """cynes: walk the route reactively, recording the controller inputs"""
     g = emu.Game().start_stage("dive")
     runs = []
-    hold0 = g.hold
+    hold_raw = g.hold
+
+    def hold0(frames, *buttons):
+        for _ in range(frames):
+            if PROTECT:
+                g.ram[0x3C] = 0x10
+                g.ram[0xB0] = 0x9C
+            hold_raw(1, *buttons)
+        return g
 
     def hold(frames, *buttons):
         for _ in range(frames):
@@ -99,18 +110,26 @@ def generate():
             if abs(rx() - target) <= 1:
                 return
             d = "right" if target > rx() else "left"
+            fire = () if PROTECT or t % 8 >= 2 else ("b",)   # unprotected: the buster, 4 shots/s
             if stuck > 6 and (t // 16) % 2 == 0:
-                hold(1, d, "a")
+                hold(1, d, "a", *fire)
             else:
-                hold(1, d)
+                hold(1, d, *fire)
             stuck, last = (stuck + 1 if g.x() == last else 0), g.x()
         raise RuntimeError(f"cynes: never reached {target:X} (at {rx():X})")
-    for cmd, *_ in ROUTE:
+    for cmd, room, _, _, on in ROUTE:
         k, v = cmd[0], cmd[1:]
         if k == "x":
             walk_to(int(v, 16))
         elif k in "udlr":
-            hold(int(v), {"u": "up", "d": "down", "l": "left", "r": "right"}[k])
+            pad = {"u": "up", "d": "down", "l": "left", "r": "right"}[k]
+            hold(int(v), pad)
+            # enemies cost CPU time (lag frames) and knock Mega Man about: go on until the
+            # expected room and stairs state hold (Mesen still checks the recorded inputs)
+            for _ in range(400):
+                if (room is None or g.ram[0x2B] & 15 == room) and (g.ram[0x30] == 3) == bool(on):
+                    break
+                hold(1, pad)
         elif k == "J":
             hold(int(v), "right", "a")
         elif k == "K":
@@ -126,12 +145,16 @@ def main():
     j = 0
     for i, m in enumerate(marks):
         while j < m:
-            r.hold(runs[j][0], *runs[j][1])
+            if PROTECT:
+                for _ in range(runs[j][0]):
+                    r.write(0x3C, 0x10).write(0xB0, 0x9C).hold(1, *runs[j][1])
+            else:
+                r.hold(runs[j][0], *runs[j][1])
             j += 1
         r.read(f"w{i}", *regs)
         if i in SNAPS:
             r.snap(SNAPS[i])
-    res = r.go(timeout=900)
+    res = r.go(timeout=2400 if PROTECT else 900)
     res.save_grid(str(ROOT / "build/verify_madforest_route.png"), cols=3)
     bad = []
     for i, (cmd, room, xr, y, on) in enumerate(ROUTE):
@@ -156,7 +179,7 @@ def main():
     if bad:
         print("FAIL\n" + "\n".join(bad))
         sys.exit(1)
-    print("PASS: R0 -> R9 -> arena, every stairs/edge transfer (build/verify_madforest_route.png)")
+    print("PASS: R0 -> R9 -> arena, every stairs/edge transfer" + (" (protected)" if PROTECT else " (unprotected)") + " (build/verify_madforest_route.png)")
 
 
 if __name__ == "__main__":
