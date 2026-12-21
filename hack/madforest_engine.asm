@@ -85,6 +85,7 @@ MF_Stair50:                     ; Plains_Far routine >Plains_Far: MF_Stair, bank
   PHA
   LDA {MF_C}
   PHA
+  LDX #0                        ; restore Mega Man's object slot (clobbered by saved $F5 in TAX)
   RTS
 MF_Chr50:                       ; stage start (Plains_InitialGfx, rendering off): the room's
   LDA $F6                       ; CV3 enemy patterns/palettes

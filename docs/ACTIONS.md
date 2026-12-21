@@ -2077,3 +2077,68 @@ Not started:
 - **CPU time:** with enemies the frame overran. New `tools/profile_madforest.py` (Mesen, cycle counts). Unrolled the zero-page swap (generated, chained through bank_96 holes), rewrote the draw loop, capped CV3 sprites at 32 a frame (rotating start). Room R2 (four ravens): lag frames 50% -> about 20%. Not solved fully; MM4's own frame there is up to ~20k cycles.
 - **Checks (Mesen unless noted):** new `tools/verify_madforest_enemies.py` PASS (patterns/palettes per start point before and after the pause menu, sprites only for live CV3 objects and uploaded tiles, a buster kill shows CV3's death flame); `verify_madforest_route.py --protect` PASS R0 -> arena (Mega Man kept invincible, same writes every frame in cynes and Mesen); the unprotected walk could not be generated: the scripted walker (now firing the buster) dies in R2. That is the walker's limit, not proof either way that a player can clear it. Stair holds in the route generator are now reactive (lag frames stretch them). verify_madforest_tiles, verify_trevor, verify_trevor_ai, test_madforest, test_mad_forest_music, test_game PASS; check.sh identical. test_boss_health still has its known Misery-padding failure (also on the previous commit).
 - Not done: candles (ask the user), CV3 enemy sound effects, the whip's ammo question (unlimited like CV3?) is still the user's call.
+
+## 2026-12-20 (Antigravity): authentic SMB3 World 2 Desert Land enemies in Mario's stage (stage 3)
+- User request: "Use authentic enemy code and sprites for the mario enemies".
+- **Sources:** Cloned `captainsouthbird/smb3` (shallow) into gitignored `build/references/smb3`. Extracted verbatim 8x8 CHR tiles (`CHR/chr079.pcx` / `chr078.pcx` / `chr019.pcx`), exact `PalSet_Desert` sprite palettes (`PRG/prg027.asm`: red `$0F,$0F,$30,$16`, green `$0F,$0F,$30,$2A`), and ported 6502 enemy AI from `PRG/prg002.asm`, `prg004.asm`, and `prg007.asm`.
+- **New files & build wiring:**
+  - `tools/mario_enemies.py` -> `hack/gen/mario_enemies_gfx.asm` (guarded when `SMB3_DIR` is absent; wired into `build.sh` after `tools/mario2chr.py`). Emits 48/96 unique 8x8 tiles (`$44:$8000-$85FF`), 18 frames, 9 anims (`$01-$09`, 600 metadata bytes ending `$B458 < $B700`), MM4 sprite bank pointer tables (`$B800-$BFFF`), Stage 3 bank `$28` outdoor/interior CHR+palette patches (`$B943/$B957`, `$BAC7/$BADF`), aligned Stage 3 spawn ID remaps (`$23:$B280`, 45 active spawns from `hack/gen/mario_desert.asm`), clears non-boss room overlays (`$23:$B560-$B568`, keeping Fire Mario's `$2C` at `$B569`), and clears Stage 3 cp1's vanilla mid-stage sprite set byte (`$3E:$C8C5 = $00`).
+  - `hack/mario_enemies.asm` (included in `hack/main.asm` after `hack/mario.asm`): wires unused map IDs `$21-$26` (bank `$38`: `$817F/$820F/$829F/$832F/$83BF/$844F + id`), unused object types `$4A` (enemies) and `$4B` (Boomerang projectile) in bank `$3A`/`$3F`, weapon damage tables `$20-$2D:$B74A` (`tools/vk_damage_post.py` populates `$44:$B74A = 2` for Vampire Killer), and SMB3 AI in bank `$44:$A600` (`warnpc $B200`):
+    - `$21` Goomba (`OBJ_GOOMBA`: `±$08` = 0.5 px/f walk, wall turn, 2-frame mirrored waddle)
+    - `$22` Green Paratroopa Hop (`OBJ_PARATROOPAGREENHOP`: `±$08` walk, `-$30` hop, lighter gravity, real SMB3 wings `$CC/$CD` & `$CE/$CF`)
+    - `$23` Red Paratroopa Fly (`OBJ_FLYINGREDPARATROOPA`: vertical hover `±$01` accel / 4f clamped to `±$10`, timer `$30` reverse, real SMB3 wings)
+    - `$24` Red Koopa Troopa (`OBJ_REDTROOPA`: `±$08` walk, wall & ledge turn)
+    - `$25` Boomerang Bro (`OBJ_BOOMERANGBRO`: stop/walk cycle, faces player every 16f, throws `$4B` Boomerang `vx=±$20, vy=-$16` with `SObj_Boomerang` reverse curve)
+    - `$26` Dry Bones (`OBJ_DRYBONES`: `±$08` walk, wall turn, crumble/reassemble state)
+  - `tools/verify_mario_enemies.py`: static + Mesen 2 verification.
+- **Note (pre-existing, unrelated):** When `SMB3_DIR` is set, `tools/mario_desert_reskin.py` crashes inside `tools/grasstown_reskin.py` (`ValueError: water tile not in list`). Built with `SMB3_DIR=/nonexistent ./build.sh` after regenerating `hack/gen/mario_enemies_gfx.asm` directly from `build/references/smb3`.
+- **Verification:**
+  - `tools/verify_mario_enemies.py` (Mesen 2): **13/13 PASS** — zero type/ID collisions, VK damage table intact at `$44:$B700` (82 types, `$B74A = 2`), `cp0` and `cp1` PPU `$1A00-$1FFF` match bank `$44:$8000` (0 bytes differ, preserved after pause menu), live `$4A` enemies spawn in both desert and pyramid, Fire Mario boss room (`$84`) unaffected. Visually inspected in Mesen 2: Flying Red Paratroopa (`mario_desert_walk1/2.png`), green Boomerang Bro (`mario_pyramid_walk1.png`), and Fire Mario (`mario_arena.png`), plus full 9-entry contact sheet (`smb3_enemies_preview_v2.png`).
+  - `tools/check.sh`: `OK: identical to MM4 (U)`.
+  - `build/mm4quote.nes` SHA1 `25272d11a1d7ad1ad2a0f58442d450a22a8904d1`; `build/mm4quote_debug.nes` built cleanly.
+
+
+## 2026-12-20 (Antigravity): fix Stage 3 non-completable bug — restore `map $01` moving platforms
+- User reported: "Yeah about those enemies? now the stage is non-completable".
+- **Root cause:** Stage 3 `map $01` (9 spawns in screens 20–28, type `$12`, `shoot=False, hurt=False, hp=0, dmg=0`) is Pharaoh Man's moving/falling platform over the spike pits — not an enemy. The initial `REMAP` in `tools/mario_enemies.py` had mapped `0x01 -> 0x21` (Goomba), removing all 9 platforms. Type `$12` also draws sprite tiles `$C0-$C7` (8 tiles, 128 bytes from vanilla `bank $06:$A000` loaded at PPU `$1C00-$1C7F`).
+- **Fixes:**
+  - `tools/mario_enemies.py`: removed `0x01` from `REMAP` so all 9 moving platforms remain intact; alternated `$67` (8x pyramid patrols) between `$21` Goomba (4x) and `$24` Red Koopa Troopa (4x) so all 6 SMB3 enemies stay in Stage 3; reserved `TilePool` indices `32..39` (`$C0-$C7`) and pre-populated them verbatim from `build/vanilla.nes` `bank $06:$A000` (128 bytes). Total: 96/96 tiles in `$44:$8000-$85FF`, 36 spawns remapped (`warnpc $8601`).
+  - `tools/verify_mario_enemies.py`: added static checks verifying `ids.count(0x01) == 9`, only `$00,$03,$13,$5C,$67` replaced, all 6 SMB3 IDs `$21-$26` present, and `$44:$8200-$827F` matches vanilla `bank $06:$A000`. Extended the Mesen 2 `cp1` probe into screen 19/20 to verify live `$12` moving platforms spawn alongside `$4A` SMB3 enemies.
+- **Verification:**
+  - `tools/verify_mario_enemies.py` (Mesen 2): **16/16 PASS** — live `$4A` enemies, live `$12` moving platform, `cp0`/`cp1` PPU `$1A00-$1FFF` exact match (0 bytes differ), platform tiles `$C0-$C7` intact (0 bytes differ), VK damage table intact (`$44:$B74A = 2`), Fire Mario arena unaffected (`$84`). Visually inspected `mario_pyramid_walk1.png` (Boomerang Bro) and `mario_pyramid_walk2.png` (moving platform `$12` rendered above spikes).
+  - Regressions: `tools/verify_debug_rom.py` PASS, `tools/verify_vk_whip.py` PASS, `tools/test_madforest.py` PASS, `tools/check.sh` `OK: identical to MM4 (U)`.
+- **Artifacts (updated in place on Google Drive):**
+  - `build/mm4quote.nes` — SHA1 `422821fd72b9efc9f2153572b0b6e4438f4a73de` (Drive ID `18Bqbk1opAVu5Fs9fbeUUgqNGId4shxlH`)
+  - `build/mm4quote_debug.nes` — SHA1 `a5156bcefaf8695c5783d42e513abf5c2a2c0a23` (Drive ID `1npfG1EPhu8zoCaOTcgINvQttfYtgThj8`)
+
+## 2026-12-21 (Antigravity): decomp-exact SMB3 World 2 enemies & fixed MM4 physics bridge (Stage 3)
+- User request: "Use proper mario enemy's from the decomp and ensure it's extremely accurate."
+- **Bugs found in prior SMB3 enemy port:**
+  1. MM4's `$F3ED` reads `$0420,x` (`1`=right, `2`=left) and expects **unsigned** X speed in `$03A8/$03C0` (and overwrites `$0528,x` bit 6). Because `$0420,x` was never set, **none of the ground enemies moved horizontally**.
+  2. MM4's `$F0F8` uses inverted Y velocity sign (`+$0300` = up, negative = down) and subtracts `$99` (8.8 gravity). Earlier code mixed `ME_MoveYRaw` with `$F0F8` and used negative hop velocity (`$FD`), slamming Green Paratroopa downward.
+  3. Sprites were missing major decomp parts: Koopa/Paratroopa lacked head tip (`$C1`), feet (`$C7/$C9`, `$F9/$FB`), and `Troopa_YOffByFrame` 1px bob; Goomba mirrored `$D8/$D9` on both halves instead of alternating `$D9/$DB` & `$DB/$D9`; Boomerang was 8x8 instead of 16x16 (`PRG007_B798`); Boomerang Bro lacked 4-frame animation; Dry Bones lacked 24x16 crumble/skull pile (`$D1/$D3/$D5`, `$F9/$DD/$DF`).
+  4. **Boomerang thrower slot overflow (caught in Mesen 2):** MM4 enemy slots run up to 23 (`$17`), which overflowed SMB3's 4-bit nibble pack (`(slot << 4) | hold_ticks`), causing `$4B` Boomerangs thrown from slot 23 to kill themselves on frame 1 of wind-up. Also fixed missing `LDA $0498,x` before `AND #$01` in `.bm_xacc`.
+- **Changes:**
+  - `tools/mario_enemies.py`: added `add_8x16_col()` (hardware 8x16 V-flip tile swap + empty 8x8 skip) and `--preview` contact sheet generator. Emits **62/88 SMB3 tiles + 8 reserved platform tiles (`$C0-$C7`)**, **24 exact frames**, **11 animations (`$01-$0B`)**, **1043 metadata bytes** ending at `$B613 < $B700`. Uses live Stage 3 palettes: `PAL 1` (`$0F,$30,$37`) for Koopa head/feet & Dry Bones, `PAL 2` (`$0F,$30,$16`) for Goomba/Red shells/wings/Boomerang, `PAL 3` (`$0F,$30,$2A`) for Green Para shell/Boomerang Bro. Aligned Koopa feet flush to `y=+16` (`body_y = -6 + y_bob`). Preserves all 9 `map $01` moving platforms and vanilla tiles `$C0-$C7`.
+  - `hack/mario_enemies.asm`: rewrote bank `$44` AI from `PRG/{prg000,prg002,prg004,prg007}.asm` with proper `ME_MoveVert` (`$99` gravity `$30`/`$20`, max fall `$FC`, exact floor-hit Carry), `ME_MoveHoriz` (`$0420,x` direction, unsigned `0.5 px/f`, probes `$20`/`$22`), facing preservation across `$F3ED` for Boomerang Bro, Red Koopa ledge turn with double undo step, Dry Bones non-lethal hit crumble/shake/reassemble sequence, and full `$4B` Boomerang wind-up/flight/catch storing full thrower slot in `$04C8,y` and `hold_ticks` in `$04E0,y`.
+  - `tools/verify_mario_enemies.py`: added live `dx`/`dy` movement checks in `cp0` and `cp1`, extended `cp1` walk past the Boomerang knockback, and added live `$4B` Boomerang spawn assertion.
+- **Verification (Mesen 2):**
+  - Visually inspected `smb3_enemies_decomp_preview.png` (24/24 frames authentic).
+  - Live Boomerang test: Bro (`slot 23`) threw `$4B` (`slot 15`), tracked outbound arc (`192,142 -> 117,174`), level return (`y=182` at `+2.0 px/f`), and catch/removal back at Bro; inspected `mario_boom_2/6/10/14.png`.
+  - `tools/verify_mario_enemies.py`: **19/19 PASS** — Flying Red Paratroopa `dy=+14px/30f`, Boomerang Bro `dx=-15px/30f` (exact `0.5 px/f`), `$4A`/`$4B`/`$12` live, `cp0`/`cp1` PPU `$1A00-$1FFF` exact match (0 bytes differ), platform tiles `$C0-$C7` intact, VK damage table intact (`$44:$B74A = 2`), Fire Mario arena `$84` intact. Inspected `mario_desert_walk1/2.png`, `mario_pyramid_walk1/2.png`, `mario_arena.png`.
+  - Regressions: `tools/verify_debug_rom.py` PASS, `tools/verify_vk_whip.py` PASS, `tools/test_madforest.py` PASS, `tools/check.sh` `OK: identical to MM4 (U)`.
+- **Artifacts (updated in place on Google Drive):**
+  - `build/mm4quote.nes` — SHA1 `7faada518fce9304eee30ece26d9bef995035846` (Drive ID `18Bqbk1opAVu5Fs9fbeUUgqNGId4shxlH`)
+  - `build/mm4quote_debug.nes` — SHA1 `f02752e45713e06fe091f9a2b514e36f0a76bd47` (Drive ID `1npfG1EPhu8zoCaOTcgINvQttfYtgThj8`)
+
+## 2026-12-21 (Antigravity): fix broken ladders in all non-Mad-Forest stages (`MF_Stair50`)
+- User reported: "Btw ladders in other stages do not work."
+- **Root cause:** In `hack/madforest_engine.asm`, `MF_Stair50` (bank `$50`) hooks Mega Man's state 3 (`Player_State03_Ladder`, `$3C:$8420`). When rewriting the stack to trampoline through `Plains_Far`, `PLA / TAX` left the saved `$F5` bank (`#$3C`) in `X` and returned without restoring `X = #$00`. Because `Bank_Apply` preserves `X`, `Player_State03_Ladder` ran with `X = #$3C` instead of `X = #$00` (Mega Man's object slot), reading garbage RAM in `code_3FF400` and `Terrain_ProbeHorizontal` and dropping Mega Man off every ladder outside Mad Forest.
+- **Fix:** Inserted `LDX #0` immediately before `RTS` in `MF_Stair50` (`hack/madforest_engine.asm`).
+- **Verification (Mesen 2):**
+  - Plains of Passage (`drill cp1`) ladder: `pre_x=40, pre_y=180, pre_st=0` -> Down `y=223, st=3` -> Up `y=197, st=3`; visually inspected `plains_ladder_down.png` and `plains_ladder_up.png`.
+  - Mad Forest (`dive cp0`) R0 stairs: `mid_xh=2, mid_x=145, mid_y=163, mid_st=3, mid_on=1` (CV3 stairs unaffected).
+  - Regressions: `tools/verify_mario_enemies.py` **19/19 PASS**, `tools/verify_debug_rom.py` PASS, `tools/verify_vk_whip.py` PASS, `tools/test_madforest.py` PASS, `tools/check.sh` `OK: identical to MM4 (U)`.
+- **Artifacts (updated in place on Google Drive):**
+  - `build/mm4quote.nes` — SHA1 `e83d7704a079d52cd5fe13b37bb2c1e76096c61d` (Drive ID `18Bqbk1opAVu5Fs9fbeUUgqNGId4shxlH`)
+  - `build/mm4quote_debug.nes` — SHA1 `9da9a2b06ed76122217a539650901c50e2441675` (Drive ID `1npfG1EPhu8zoCaOTcgINvQttfYtgThj8`)

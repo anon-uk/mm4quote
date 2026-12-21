@@ -39,6 +39,7 @@ incsrc ../hack/grasstown_fx.asm    ; Grasstown background rain and moving water
 
 incsrc ../hack/docrobot.asm
 incsrc ../hack/mario.asm            ; Fire Mario in Pharaoh Man's slot (docs/BOSSES.md)
+incsrc ../hack/mario_enemies.asm    ; SMB3 Desert Land enemies in Stage 3 (bank $44)
 incsrc ../hack/gen/madforest_stage.asm ; Castlevania III Mad Forest stage (bank $26, BG CHR bank $40)
 incsrc ../hack/madforest_engine.asm    ; its room engine: CV3 stairs and room transfers (bank $41)
 incsrc ../hack/gen/madforest_gfx.asm   ; Castlevania III Mad Forest & Trevor sprites (banks $47/$48)

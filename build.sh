@@ -35,6 +35,7 @@ else
   python3 -I tools/docrobot_mm3weapons.py   # paired MM3 weapon art (needs build/mm3 recordings; else committed)
   python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
   python3 -I tools/mario2chr.py   # Fire Mario (SMB3_DIR optional; committed data otherwise)
+  python3 -I tools/mario_enemies.py # SMB3 Desert Land enemies (SMB3_DIR optional; committed data otherwise)
   python3 -I tools/mario_sfx.py   # Fire Mario's SMB3 sound effects (SMB3_DIR optional; committed data otherwise)
   python3 -I tools/madforest_gfx.py   # Castlevania III Mad Forest enemy & Trevor sprites (CV3_DIR optional)
   python3 -I tools/boss_arena_intro.py   # after docrobot2chr & madforest_gfx: arena entrances ($4A/$4B)
