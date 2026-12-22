@@ -2325,3 +2325,10 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 - Song 8,053 bytes: needs the whole 8 KB `$E000-$FFFF` window of an expansion bank if it goes into the game. Still not in the game.
 - Driver facts measured: `$0D v` slides about v/90 semitones per frame; vibrato width instruments $0C/$10/$1A +-25 cents, $06 +-55, $22/$03 +-70, $13 +-84 (less above MIDI 72). A channel volume v is subtracted from the envelope, so notes at volume 5 or less die within about 3 frames on instrument $11.
 - Checks: all notes of four or more ticks at pitch on both passes (pulse 1 240, pulse 2 637, triangle 436); Mesen's APU writes equal the interpreter's (12,645 in 1,500 frames).
+
+## 2026-12-22 (Claude) — Straight Ahead, third arrangement (NSF and MP3 only)
+
+- User: "Give the track more voice, more faithful to the midi". Everything not in the MIDI was removed (chugs, answers, arpeggios, thirds, fills, ghost hats, added crashes, the raised chorus melody). Each pulse now alternates between notes and parts, including the MIDI's own echo parts (one sixteenth late); see the docstring of `tools/straight_ahead.py`.
+- Driver facts: every struck note has one silent frame first, so fast arpeggios of struck notes buzz; a tied note keeps its old pitch unless it slides. Two-note chords therefore sit in one tied note moved by `$0C` detune (period units, +-127).
+- Song 9,952 bytes: more than one 8 KB window, so in the game it would need two banks or trimming. Not in the game.
+- Checks: 3,840 pulse notes over both passes all sound at pitch, 768 of 768 bass notes; no pulse note outside the MIDI's notes at that moment except the 3-tick starts of the bends; Mesen's APU writes equal the interpreter's (13,181 in 1,500 frames).
