@@ -84,6 +84,8 @@ emu.addEventCallback(function()
       print("CHR " .. s[2] .. " " .. table.concat(t)); i = i + 1
     elseif s[1] == "snap" then
       print("SNAP " .. s[2] .. " " .. hex(emu.takeScreenshot())); i = i + 1
+    elseif s[1] == "lua" then
+      load(s[2])(); i = i + 1
     elseif s[1] == "read" then
       local v = {}
       for k = 3, #s do v[#v + 1] = tostring(rd(s[k])) end
@@ -175,6 +177,11 @@ class Run:
 
     def read(self, label, *addrs):
         self.steps.append('{"read","%s",%s}' % (label, ",".join(map(str, addrs))))
+        return self
+
+    def lua(self, code):
+        """run Lua code at this step (globals it sets are seen by Run.prefix callbacks)"""
+        self.steps.append('{"lua",[==[%s]==]}' % code)
         return self
 
     def write(self, addr, value):
