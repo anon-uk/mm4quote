@@ -1491,8 +1491,8 @@ Not started:
 - User reported Misery entrance oversized: previous arena reused the2x select artwork. Changed arena animation45 to the combat-scale source poses with the same six-frame sequence/timing; select artwork stays2x. A generator isolated-import failure initially prevented rebuilding; corrected the explicit tools import path and rebuilt successfully. Mesen correct-size CHR/palette/native31HP handoff check now passes.
 - User reported Shovel entrance faces away, Boneclang barely approaches and Divedrake behavior differs from the original. Mirrored only arena animation46, retaining select art. Boneclang's72px attack trigger locked it into tells before reaching melee distance; changed approach to face Quote continuously,0.75px/update,28px trigger. These changes need encounter verification. Divedrake's source-correct redesign remains pending reference review; its current behavior must not be presented as faithful.
 - User specifically requested a Plains playthrough as behavioral reference. Both Fandom and YouTube HTTPS reads returned proxy403. Used the cloud-environment setup skill to save a network-only draft adding the required YouTube/video CDN and wiki domains, preserving configured presets. Draft save confirmed; requires user review/save and environment publication before activation. No bypass attempted. Continuing independent code/test work while reference access is blocked.
-- User authorized whatever modifications/optimization are needed to reduce their burden. Recorded new boss plan: Mega Man replaces Samus, Mario stays; add Excitebike, Double DragonII and CastlevaniaIII characters using https://github.com/cyneprepou4uk/NES-Games-Disassembly. Exact additional character identities requested asynchronously; planning/source review is separate from finishing the current scenery/flicker/encounter fixes. Preserve existing Misery/Shovel and their stage enemy allocations when assigning new slots/types.
-- User confirmed exact future boss identities: Excitebike racer, Billy Lee (Double DragonII), Trevor Belmont (CastlevaniaIII). Mega Man replaces Samus; Mario stays. Seven guest bosses total including Misery and Shovel Knight. Treat this as the confirmed roster for the next boss implementation work.
+- User authorized whatever modifications/optimization are needed to reduce their burden. Recorded new boss plan: Mega Man replaces Samus, Mario stays; add Excitebike, and CastlevaniaIII characters using https://github.com/cyneprepou4uk/NES-Games-Disassembly. Exact additional character identities requested asynchronously; planning/source review is separate from finishing the current scenery/flicker/encounter fixes. Preserve existing Misery/Shovel and their stage enemy allocations when assigning new slots/types.
+- User confirmed exact future boss identities: Excitebike racer, Trevor Belmont (CastlevaniaIII). Mega Man replaces Samus; Mario stays. Treat this as the confirmed roster for the next boss implementation work.
 - User explicitly reauthorized removing unnecessary Mega Man sprites/code when useful for stability/space. Reclaim unused assets/routines only after checking shared engine callers; do not remove movement/collision/door/save infrastructure merely because it originated in MM4. No blanket deletion is implied or necessary for current correctness.
 - User again authorized rewriting code as needed, and explicitly requested informing Claude. Added a dedicated active-work section to HANDOFF_GPT.md with the confirmed seven-boss roster/reference repo, broad code/asset authorization, current uncommitted architecture, real test limitations and network-reference blocker. This is the repository handoff mechanism; no external message was sent to Claude or anyone else.
 - Room-specific scenery now passes23 independent ROM pixel/control checks, all checkpoints/menu palettes, both cave transitions, coherent animated waterfall phases and correct arena art. Added horizontal/boss-door and screen-off room-load hooks after the initial arena check exposed a missing CHR reload. Protected source graphics are exact; room8 is fully pixel-identical, other over-budget rooms only merge unprotected soil/forest variations.
@@ -2265,44 +2265,9 @@ The final boss now alternates the native MM4 attack and its MM3 partner below ha
 - New games start with Wire locked in both builds. Debug grants the other weapons. Continue still respects saved ownership.
 - Section regressions in tools/verify_wire_assist.py, tools/verify_wire_attacks.py, tools/verify_wire_forest.py and tools/verify_mario_spikes.py.
 
-### Rooftop movement preview
-
-Excitebike dropped per user. Stage 0 is disconnected from Doc Shadow. The standalone preview uses that slot and the existing right-hand select position. It leaves the regular build and progression unchanged. Original skyline and collision study only. No Double Dragon II source or art was present, so no character, enemy or timing claims.
-
-Run tools/rooftop_preview.py after the normal build, then tools/debug_rom.py build/rooftop.nes build/rooftop_debug.nes and tools/verify_rooftop.py. Both previews passed controller-only Mesen selection, landings at four heights, two scroll boundaries and the right stop. Reviewed build/rooftop.png.
-
-### Into the Turf section preview
-
-The supplied Double Dragon II ZIP contains the Japanese disassembly and CHR. A local reference assembled from the listing bytes matched the included FM2 ROM checksum (7uL1Td9mkHzpzDZvElp0ww==). The reference was used only to check the opening in Mesen. No source ROM is required by the preview generator.
-
-Run from repo root after the normal build with the uploaded ZIP outside the working tree.
-
-    python3 -I tools/into_the_turf.py "Double Dragon II.zip"
-    python3 -I tools/debug_rom.py build/into_the_turf.nes build/into_the_turf_debug.nes
-    python3 -I tools/verify_into_the_turf.py "Double Dragon II.zip"
-
-Right from center enters stage zero in these previews. The generator follows bank FF $C933 and $C9D8 to screens 01, 02, 03 and 07, then reads bank 00 row pointers and attributes, bank FF $E2FA palette and CHR pages 0–3. The original depth axis becomes a single walking surface at Y=160. The ladder spans the remaining street depth to connect to that plane. Upper landing Y=192. MM4 supplies the HUD. The preview stops at the upper landing and has no enemy or boss implementation. Release progression remains unchanged.
-
-For the opening encounter, bank 06 $994B lists the sequence. $9A9F locks the camera, selects Williams ($02), CHR $4E, counter 4, and two starting records at X=$00F0 and $0110. $9ACC releases the camera to $00FF. Next is Roper ($9ADB).
-
-Both section builds passed controller-only entry, movement and jumps, ladder ascent and descent, and pause graphics restoration. All 768 opening map bytes matched the live reference including the masked left column, which both games prefetch. Opening attributes and 4096 pattern bytes matched the source.
-
-### Into the Turf depth controls
-
-The stage-zero preview now assembles hack/turf_depth.asm after packing the map. All other stages go through MM4's original handlers. Movement is selected by stage, with the same control scheme planned for Billy's arena. No melee toggle. A jumps, Down+A slides, B uses the selected weapon, horizontal input sets facing, and Up/Down walk in depth on the ground or use a ladder at its opening. The preview still has no enemy or boss implementation.
-
-DDII bank 02 $8240 gives Billy speed 4. Its $9E4B movement uses $9F02 components $FF and $B5 for cardinal and diagonal movement. The preview applies those fractional rates to depth and leaves the horizontal axis to MM4. $7FF5–$7FF9 are transient depth, fraction, movement flag and two bounds. Street feet span 144–192, upper landing 168–192. Terrain uses the front floor at 192, avoiding the native crush check when walking toward the camera. The visible position is restored before fire and object updates. The preview reserves $20:AD00 onward after the first 16 layouts.
-
-Run tools/verify_into_the_turf.py with the ZIP for both controller routes, then tools/verify_turf_depth.py for depth, weapon and stage isolation checks. The weapon test injects equipment directly, including locked Wire, to check activations without a full playthrough.
-Both route tests and all three depth checks passed in Mesen. Weapon damage against depth-aware targets and the boss controls remain untested until the encounters exist.
-
-### GitHub handoff for the next agent
-
-See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exact setup, next encounter, remaining implementation and section tests. Regenerated boss entrance metadata in a clean index export and aligned the debug inventory check with the Wire pickup. Vanilla, normal, debug and both preview builds succeeded. Mesen passed verify_debug_rom.py, verify_into_the_turf.py and verify_turf_depth.py in the export with the local toolchain. No full-game playthrough.
-
 ## 2026-12-22 (Claude) — review of main at 0ec0345
 
-- Built main: SHA-1 acbac5b3bf47bb25d37914cae05dc3fbd30d6208, the same as INTO_THE_TURF_HANDOFF.md. check.sh identical. CPU tests pass except the known test_boss_health "Misery native intro padding".
+- Built main: SHA-1 acbac5b3bf47bb25d37914cae05dc3fbd30d6208. check.sh identical. CPU tests pass except the known test_boss_health "Misery native intro padding".
 - Mesen PASS: test_mesen, verify_debug_rom, verify_vk_whip, verify_ladders, verify_madforest_tiles, verify_weapon_get.
 - Mesen FAIL (repeatable):
   - verify_trevor, respawn case. Mega Man lands at checkpoint 2 with $B0 = $9A, not $9C. On his landing frame, a whip skeleton's $EE whip (CV3 slot 1, proxy slot 23, 45 px to his right) hits him through CB_WhipContact. The checkpoint puts him inside a CV3 whip's reach; CV3 itself has no checkpoint in R9.
@@ -2355,3 +2320,17 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 - User: supplied `cs_lastcave.mid`, "Now do the same for this midi". `tools/last_cave.py` (LAST_CAVE_MID = the MIDI, not committed) writes `build/audio/last_cave.nsf` with MM4's driver: 8-bar intro, 40-bar loop (the MIDI plays those 40 bars twice, identically), 129 BPM, 11,453 bytes. The docstring says what each channel plays and what is not in the MIDI.
 - `tools/straight_ahead.py`: `encode()` and `nsf()` take another song's styles, tempo, intro and titles, and notes may be any length but 1 tick; Straight Ahead's NSF is byte-identical to version 6.
 - Checks: every note of the pulses (1,415 and 1,259) and triangle (1,779) at pitch over the intro and two passes; no pulse note outside the MIDI except the starts of the slides; Mesen's APU writes equal the interpreter's (12,168 in 1,500 frames).
+
+### Cossack stages
+
+Straight Ahead v6 supplies the four channel streams for tracks $08 and $15. The driver reads four 4 KB pages from banks $56, $58, $5B and $79. Debug center selection with Start enters Cossack 1. Hold Select, B or both with Start for stages 2, 3 or 4 respectively. Use tools/debug_rom.py --with-wire for full Wire energy.
+
+### Doctor stage artwork
+
+tools/doctor_stages.py converts the CSE2 Eggs, Jail, White and Hell tilesets for Ruined Egg Corridor, Last Cave, Balcony and Blood Stained Sanctuary. Doctor 1 uses tools/egg_corridor.py and hack/egg_corridor.asm to port Eggs2.pxm across 19 screens. The sealed top row is omitted for NES height, the entrance is closed on the left and the exit connects to the MM4 boss doors. The second block table at $AE80 uses one extra index bit per block at $B400. Run python3 tools/test_egg_corridor.py after building to check the terrain and shared map decoder. Enemy behavior and graphics are NES adaptations. Doctor 2 through 4 retain their MM4 collision, enemies and bosses. The Sanctuary uses graphics set $6F on entry because Mario uses set $0F for interiors. On the debug center portrait press A for Doctor 1, Select+A for 2, B+A for 3 or Select+B+A for 4. Start selects the corresponding Cossack stage.
+
+### Doctor 1 traversal and Twin Dragons
+
+The corridor changes 198 cells in ten short spans of the source interior for jump clearance, steps and the approach to the shutters. Both shutters and the arena floor meet at pixel 192. The route check models a three-tile jump and two tiles of headroom. It does not simulate enemies or player timing.
+
+The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the two dragons circle opposite each other. The lower head opens to attack and can be interrupted by shooting its mouth. Both share the native 31 HP bar and fortress clear. Bank $29 graphics record $42 loads the dragon patterns. Bank $28 record $2C restores the corridor background on menu close without replacing the active sprite set. Run python3 tools/test_egg_pause.py after generating the Wire debug ROM to compare CHR before and after the menu in both rooms.

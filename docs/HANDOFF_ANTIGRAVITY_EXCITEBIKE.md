@@ -78,7 +78,7 @@ changed to a new type** (phase 4).
 `hack/` names them: `$40 $41 $44 $45 $47 $48 $4A $4B $7B $7C`.
 - Before you use one, grep `tools/*.py` for writers to it. `tools/boss_arena_intro.py` has
   dict keys `0x45/0x46/0x47/0x4B`; find out whether those are banks or animation ids.
-- Keep `$7B/$7C` for Billy Lee and Trevor.
+- Keep `$7B/$7C` for Trevor.
 
 Proposed allocation:
 
@@ -141,7 +141,7 @@ as Cave Story needed.
   This removes the "no auto-scroll camera" risk and the "left edge = crash" rule from the
   design. Update the design doc if you confirm it.
 
-## Phase 1: give stage 6 back to the stage select (do this first; Billy Lee and Trevor will reuse it)
+## Phase 1: give stage 6 back to the stage select (do this first; Trevor will reuse it)
 
 Steps:
 1. `hack/stage_select.asm`:

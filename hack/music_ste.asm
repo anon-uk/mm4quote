@@ -96,6 +96,20 @@ org $9808                       ; (was $9A00; moved for the Mad Forest check, 20
 Running_Init:
   LDX #0
   LDA $C2
+  CMP #$9B
+  BNE +
+  LDA $C1
+  CMP #$80
+  BNE .cossack
+  LDX #5
+  BNE .store
+.cossack:
+  CMP #$70
+  BNE +
+  LDX #4
+  BNE .store
++
+  LDA $C2
   CMP #{MADF_HEADER_HI}         ; 3: Mad Forest (tools/mad_forest_music.py)
   BNE +
   LDA $C1
@@ -215,3 +229,74 @@ Boss_Check:
   PLA
   RTS
   warnpc $9B98
+
+; Straight Ahead and Last Cave use the MM4 driver. Route only music fetches so
+; sound effects can keep using their native $C000 pointers in bank $1D.
+bank $1E
+org $8A53
+  db $9B,$70
+org $8A6D
+  db $9B,$70
+; Doctor 1-2 (track $09) and 3-4 ($16)
+org $8A55
+  db $9B,$80
+org $8A6F
+  db $9B,$80
+org $85A0
+  JMP Fortress_Read
+org $9B00
+Fortress_Read:
+  PHA
+  LDA $60B3
+  CMP #4
+  BCS .song
+  PLA
+  JMP $803A
+.song:
+  STY $C1
+  PLA
+  STA $C2
+  PHA
+  LSR
+  LSR
+  LSR
+  LSR
+  TAY
+  LDA $60B3
+  CMP #5
+  BNE .map
+  INY
+  INY
+  INY
+  INY
+.map:
+  LDA #7
+  STA $8000
+  LDA Fortress_Banks-12,y
+  STA $8001
+  PLA
+  PHA
+  AND #$0F
+  ORA #$B0
+  STA $C2
+  LDY #0
+  LDA ($C1),y
+  PHA
+  LDA #7
+  STA $8000
+  LDA #$1F
+  STA $8001
+  PLA
+  TAY
+  PLA
+  STA $C2
+  TYA
+  LDY #0
+  ORA #0
+  RTS
+Fortress_Banks:
+  db $56,$58,$5B,$79
+  db $40,$59,$74
+  warnpc $9B70
+incsrc ../hack/gen/straight_ahead.asm
+incsrc ../hack/gen/last_cave.asm
