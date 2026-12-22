@@ -54,6 +54,7 @@ incsrc ../hack/wire_sfx.asm
 incsrc ../hack/wire_runtime.asm
 incsrc ../hack/balloon.asm
 incsrc ../hack/shot_level.asm       ; shots at the height of Mega Man's arm
+incsrc ../hack/shot_tiles.asm       ; the buster's shots: CHR-RAM copies of sprite tiles $40-$7F
 incsrc ../hack/gen/doctor_stages.asm
 incsrc ../hack/egg_corridor.asm
 incsrc ../hack/twin_dragons.asm
