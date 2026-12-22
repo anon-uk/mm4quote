@@ -52,3 +52,6 @@ incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitio
 incsrc ../hack/wire_sfx.asm
 incsrc ../hack/wire_runtime.asm
 incsrc ../hack/balloon.asm
+incsrc ../hack/gen/doctor_stages.asm
+incsrc ../hack/egg_corridor.asm
+incsrc ../hack/twin_dragons.asm

@@ -1,0 +1,252 @@
+"""Convert the ruined Egg Corridor from CSE2 to the Doctor 1 stage bank."""
+from collections import Counter
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from misery_stage import encode
+from nes_palette import NES
+
+SOURCE = Path('CSE2/game_english/data/Stage')
+
+
+def representatives(values, groups, vectors, limit):
+    """Weighted farthest-first packing. Different collision signatures never merge."""
+    counts = Counter(values)
+    keys = list(counts)
+    weights = np.array([counts[k] for k in keys])
+    distances = np.full(len(keys), np.inf)
+    chosen = []
+    assignment = np.zeros(len(keys), dtype=int)
+    for i in range(min(limit,len(keys))):
+        best = int(np.argmax(weights*distances))
+        chosen.append(keys[best])
+        delta = ((vectors-vectors[best])**2).sum(axis=1)
+        improved = (groups==groups[best]) & (delta<distances)
+        assignment[improved] = i
+        distances[improved] = delta[improved]
+        distances[best] = 0
+    assert np.isfinite(distances).all()
+    return chosen, dict(zip(keys,assignment))
+
+
+def build_corridor(emit, stage, chrdata, palettes):
+    raw = (SOURCE/'Eggs2.pxm').read_bytes()
+    assert raw[:8] == b'PXM\x10,\x01\x10\x00'
+    source = np.frombuffer(raw[8:],dtype=np.uint8).reshape(16,300)
+    attr = (SOURCE/'Eggs.pxa').read_bytes()
+    # Remove the solid ceiling row to fit the 240-line display. The bottom
+    # floor occupies the last visible row. Keep the original boss airlock.
+    grid = np.ones((16,22*16),dtype=np.uint8)
+    grid[:15,:300] = source[1:]
+    grid[:,0] = 1
+    # Clear narrow overhangs and bridge climbs beyond a normal jump.
+    for left,right,top,bottom in [(127,131,2,6),(170,176,7,10),
+                                   (201,205,3,8),(216,221,2,6),(241,243,3,6)]:
+        grid[top:bottom,left:right] = 0
+    for left,right,top in [(36,37,12),(38,39,10),(111,112,6),(173,175,10),(182,183,10),(270,271,11),(272,272,9),(239,240,7)]:
+        grid[top:14,left:right+1] = 1
+        grid[top,left:right+1] = 0x21
+    # Descending approach to the two native shutters at floor y=$C0.
+    for x in range(292,303):
+        floor = min(12, 9+(x-292)//2)
+        grid[5:floor,x] = 0
+        grid[floor:,x] = 1
+        grid[floor,x] = 0x21
+    grid[8:12,303] = 255
+    grid[:,304:] = 1
+    grid[4:12,304:320] = 0
+    grid[8:12,319] = 255
+    grid[1:12,320:] = 0
+    grid[12,298:] = 0x21
+    # Broken egg shell, behind the fight. All 24 tiles are background.
+    for y in range(4):
+        grid[8+y,325:331] = np.arange(0x6A,0x70)+16*y
+    grid[11,330] = 0  # $9F is a spike, outside the shell.
+    assert all(attr[t] in (0,1,0x40) for t in grid[8:12,325:331].flat)
+    for x in (303,319):
+        grid[4:8,x] = 1
+        grid[7,x] = 0x21
+    art = np.array(Image.open(SOURCE/'PrtEggs.pbm').convert('RGB'),dtype=int)
+    shell = set(grid[8:12,325:331].flat) - {0}
+    table = bytearray(stage[:1280])
+    tiles = {}
+    for m in sorted(set(grid.flat)):
+        m = int(m)
+        if m==255:
+            continue
+        kind = {0:0,1:0,0x40:0,0x41:1,0x42:3}[attr[m]]
+        y,x = divmod(m,16)
+        rgb = art[16*y:16*y+16,16*x:16*x+16]
+        options = [3] if kind==3 else [0,1,2]
+        def quantize(p):
+            colors = np.array([NES[c] for c in palettes[p]],int)
+            errors = ((rgb[:,:,None,:]-colors)**2).sum(axis=3)
+            return errors.min(axis=2).sum(),p,errors.argmin(axis=2)
+        _,pal,pixels = min(map(quantize,options))
+        if m in shell:
+            pal = 2
+            pixels = np.digitize(rgb.mean(axis=2),[25,145,210])
+        table[1024+m] = 16*kind+pal
+        for q in range(4):
+            r,c = q//2*8,q%2*8
+            tiles[m,q] = bytes(pixels[r:r+8,c:c+8].astype('u1'))
+    reserved = {stage[255+256*q] for q in range(4)}
+    # Ridged shutter halves. The native door animation erases these rows.
+    shutter = np.array([[int(c) for c in row] for row in (
+        "13333333","13222222","13111111","13222222",
+        "13222222","13111111","13222222","10000000")])
+    for t,half in zip(sorted(reserved), (shutter, shutter[:,::-1])):
+        chrdata[t*16:t*16+16] = encode(half)
+    slots = sorted(set(range(256))-reserved)
+    patterns = list(tiles.values())
+    vectors = np.array([list(t) for t in dict.fromkeys(patterns)],dtype=int)
+    groups = np.zeros(len(vectors),int)
+    protected = {t for (m,q),t in tiles.items() if m in shell or m%16 in (12,13) or attr[m]==0x42}
+    for i,t in enumerate(dict.fromkeys(patterns)):
+        if t in protected:
+            groups[i]=i+1
+    chosen,ids = representatives(patterns,groups,vectors,len(slots))
+    for t,data in zip(slots,chosen):
+        chrdata[t*16:t*16+16] = encode(np.frombuffer(data,dtype='u1').reshape(8,8))
+    for (m,q),data in tiles.items():
+        table[m+256*q] = slots[ids[data]]
+    blocks = [tuple(int(t) for t in grid[y:y+2,x:x+2].flat)
+              for page in range(22) for y in range(0,16,2)
+              for x in range(16*page,16*page+16,2)]
+    # Each map byte indexes one of two block tables. A separate ninth
+    # bit per block keeps every source tile in its original position.
+    unique = list(dict.fromkeys(blocks))
+    assert len(unique)<=416
+    ids = {block:i for i,block in enumerate(unique)}
+    layout = [ids[b] for b in blocks]
+    assert all(unique[i]==b for i,b in zip(layout,blocks))
+    emit(44,0xA000,table+bytes(m for b in unique[:256] for m in b))
+    emit(44,0xA900,[i&255 for i in layout])
+    emit(44,0xAE80,bytes(m for b in unique[256:] for m in b))
+    emit(44,0xB400,np.packbits(np.array(layout)>=256,bitorder='little'))
+    emit(44,0xB530,[0x22,0x30,0x30])
+    emit(44,0xB540,[255]*16)
+    emit(44,0xB550,[0,0,1])
+    emit(44,0xB560,[0,0,0x42])
+    emit(62,0xC90B,[8,0,0,0])
+
+
+def encounters(emit):
+    import struct
+    # Map id $89 already routes through the shared Cave Story object bank.
+    # The low nibble stores the species until Egg_InitActor centers the sprite.
+    types = [200,203,204,205,206,208,210,201]
+    records = []
+    for x,y,flag,event,npc,bits in struct.iter_unpack('<6H',(SOURCE/'Eggs2.pxe').read_bytes()[8:]):
+        if npc in types:
+            tag = types.index(npc)
+            if bits & 0x1000:
+                tag |= 8
+            records.append((x//16,16*(x%16)+tag,y*16-8,0x89))
+    records.sort()
+    records.extend([(20,184,135,108)])
+    assert len(records)<128
+    for i in range(4):
+        emit(44,0xB100+i*128,[e[i] for e in records]+[255]*(128-len(records)))
+    emit(44,0xB300,[sum(e[0]<s for e in records) for s in range(48)])
+
+    image = Image.open(SOURCE.parent/'Npc/NpcEggs2.pbm').convert('RGB')
+    projectile = Image.open(SOURCE.parent/"Npc/NpcSym.pbm").convert("RGB")
+    patterns = {}
+    data = bytearray()
+    def put(low,high,key,values):
+        address = 0xAD00+len(data)
+        emit(0x5D,low+key,[address&255])
+        emit(0x5D,high+key,[address>>8])
+        data.extend(v&255 for v in values)
+    spikes = Image.open(SOURCE/"PrtEggs.pbm").convert("RGB")
+    sprites = {}
+    def sprite(idx,left,top,w,h,pal):
+        sheet = spikes if idx in (3,4) else projectile if 10<=idx<=15 else image
+        pieces = []
+        for y in range(0,h,8):
+            for x in range(0,w,8):
+                rgb = np.asarray(sheet.crop((left+x,top+y,left+x+8,top+y+8)))
+                pixels = np.select([rgb.max(2)==0,rgb.max(2)<52,rgb.min(2)>110],[0,1,3],2)
+                if pixels.any():
+                    tile = encode(pixels)
+                    if tile not in patterns and len(patterns)==96:
+                        # Only the additional dragon poses need approximate tiles.
+                        tile=min(patterns,key=lambda other:sum((a^b).bit_count() for a,b in zip(tile,other)))
+                    pieces.append((patterns.setdefault(tile,len(patterns))+160,pal,y-h//2,x-w//2))
+        if 11<=idx<=15:
+            pieces = [(t,p,y-20,x+16) for t,p,y,x in pieces]+sprites[5]
+        sprites[idx]=pieces
+        assert pieces,idx
+        sid = 0x38+idx
+        for flip in range(2):
+            put(0xBC00,0xBD00,sid*2+flip,[v for t,p,y,x in pieces for v in (y,-8-x if flip else x)])
+        put(0xB800,0xBA00,sid,[len(pieces)-1,2*sid]+[v for t,p,y,x in pieces for v in (t,p)])
+    # ActNpc200/203/204/205/206/208/210, left-facing frames.
+    for i,(x,y,w,h,p) in enumerate([
+        (0,0,40,40,2),(0,80,16,16,3),(32,80,16,16,3),
+        (240,80,16,16,2),(112,80,16,32,2),(80,80,40,40,3),
+        (248,80,24,24,3),(272,80,24,24,3),(0,112,16,16,2),(16,112,16,16,2),
+        (184,216,16,24,3)]):
+        sprite(i,x,y,w,h,p)
+    for i in range(5):
+        sprite(11+i,16*i,144,16,16,3)
+    sprite(16,200,0,40,40,2)
+    sprite(17,160,0,40,40,2)
+    for i,frames in enumerate([[0],[1],[3],[4],[5],[6,7],[8,9],[2],[10],[11],[12],[13],[14],[15],[16],[17]]):
+        put(0xBE00,0xBF00,0x60+i,[len(frames)-1,2]+[0x38+f for f in frames])
+    print('Eggs sprites',len(patterns),len(data))
+    assert len(data)<=0xB00 and len(patterns)<=96
+    emit(0x5D,0xAD00,data)
+    emit(0x42,0x9800,b''.join(patterns))
+    emit(40,0xBA6C,[15,15,0x1C,0x30,15,15,0x27,0x30])
+    emit(40,0xBA80,[0x42,6,0x98,0x1A,255])
+
+
+def twin_dragons(emit):
+    """Pack NpcTwinD heads and wing frames into one arena sprite set."""
+    image = Image.open(SOURCE.parent/'Npc/NpcTwinD.pbm').convert('RGB')
+    patterns = {}
+    data = bytearray()
+
+    def put(table, key, values):
+        address = 0xB340 + len(data)
+        emit(0x5D, table+key, [address & 255])
+        emit(0x5D, table+key+(512 if table==0xB800 else 256), [address >> 8])
+        data.extend(v & 255 for v in values)
+
+    def pieces(box, size, dx, dy, palette):
+        art = image.crop(box).resize(size, Image.Resampling.NEAREST)
+        for y in range(0,size[1],8):
+            for x in range(0,size[0],8):
+                rgb = np.asarray(art.crop((x,y,x+8,y+8)), dtype=int)
+                pixels = np.select([rgb.max(2)==0,rgb.max(2)<95,
+                                    (rgb[:,:,0]>160)|(rgb[:,:,1]>110)], [0,1,3],2)
+                if pixels.any():
+                    tile = patterns.setdefault(encode(pixels),len(patterns))
+                    yield (160+tile,palette,y+dy,x+dx)
+
+    wings = [list(pieces((u,0,u+40,40),(24,24),6,-22,2)) for u in (0,40)]
+    for i,u in enumerate([0,80,120,40]):
+        head = list(pieces((u,80,u+40,112),(32,24),-16,-12,3))
+        for j,wing in enumerate(wings):
+            sid = 0x50+2*i+j
+            parts = head + wing
+            for flip in range(2):
+                put(0xBC00,2*sid+flip,[v for _,_,y,x in parts for v in (y,-8-x if flip else x)])
+            put(0xB800,sid,[len(parts)-1,sid*2]+[v for t,p,_,_ in parts for v in (t,p)])
+        put(0xBE00,0x70+i,[1,6,0x50+2*i,0x51+2*i])
+    # Dragon flame from the same NPC sheet used by the corridor projectiles.
+    image = Image.open(SOURCE.parent/'Npc/NpcSym.pbm').convert('RGB')
+    flame = list(pieces((184,216,200,240),(16,16),-8,-8,3))
+    for flip in range(2):
+        put(0xBC00,0xB0+flip,[v for _,_,y,x in flame for v in (y,x)])
+    put(0xB800,0x58,[len(flame)-1,0xB0]+[v for t,p,_,_ in flame for v in (t,p)])
+    put(0xBE00,0x74,[0,2,0x58])
+    assert len(data)<=0x4C0 and len(patterns)<=96
+    emit(0x5D,0xB340,data)
+    emit(0x55,0x8B00,b''.join(patterns))
+    emit(41,0xBD51,[15,7,0x17,0x27,15,7,0x16,0x37,0x55,len(patterns),0x8B,0x1A,255])
+    for i, (center, radius) in enumerate([(128,88),(111,62)]):
+        angle = np.arange(256)*np.pi/128
+        emit(0x56,0xAC00+i*256,np.rint(center+radius*(np.cos(angle) if not i else np.sin(angle))).astype('u1'))

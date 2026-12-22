@@ -1,8 +1,7 @@
 # Boss designs and current roster
 
 Current roster revision (user confirmed 2026-10-31): Misery, Shovel Knight and Mario
-stay; Mega Man replaces the planned Samus fight. Add Excitebike racer, Billy Lee
-(Double Dragon II) and Trevor Belmont (Castlevania III), with reference source at
+stay; Mega Man replaces the planned Samus fight. Add Excitebike racer and Trevor Belmont (Castlevania III), with reference source at
 https://github.com/cyneprepou4uk/NES-Games-Disassembly. New fights/slots and their
 progress/reward changes are pending. The Samus design below is historical and
 superseded. See `HANDOFF_GPT.md` for current implementation and resource constraints.

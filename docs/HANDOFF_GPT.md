@@ -145,7 +145,7 @@ specific replacement is needed. Routine implementation choices need no repeated
 permission. Do not equate a state-transition fixture with faithful enemy AI.
 
 Confirmed roster: Misery and Shovel Knight stay; Mario stays; **Mega Man replaces
-Samus**. Add the **Excitebike racer**, **Billy Lee (Double Dragon II)** and **Trevor
+Samus**. Add the **Excitebike racer**, and **Trevor
 Belmont (Castlevania III)**. User confirmed those exact identities. Reference repo:
 https://github.com/cyneprepou4uk/NES-Games-Disassembly . Seven bosses total. Slot,
 AI-type and bank allocation for new fights is not implemented yet; keep existing
@@ -189,7 +189,7 @@ Implementation changes in this work (publication status below):
 - Read-only reference checkout for upcoming bosses:
   `build/references/NES-Games-Disassembly`, commit
   `df2c8e55e7f13e5792482527db9e7c9e4a84c6e1`, sparse directories Castlevania 3,
-  Double Dragon II and Excitebike. Source files are present; none of its binaries
+  Excitebike. Source files are present; none of its binaries
   or scripts were run and no new boss source was copied into the hack yet.
 
 Next priorities for Claude:

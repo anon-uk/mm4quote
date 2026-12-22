@@ -110,6 +110,10 @@ org $A000                       ; object AI, $A000 mapping
 ; types with its own code (shovel_stage_enemies.asm).
 Weed_Init:
   LDA $22
+  CMP #12
+  BNE +
+  JMP Egg_Actor
++
   CMP #2
   BNE +
   JMP Plains_GroundInit

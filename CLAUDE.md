@@ -1,6 +1,6 @@
 # MM4 → Quote (Cave Story) ROM hack
 
-**Current stage handoff** — [Billy Lee and Into the Turf](docs/INTO_THE_TURF_HANDOFF.md). Start with the Williams encounter. Excitebike is dropped. Older roster and Doc Robot chain notes below are historical.
+The Cossack stages use Straight Ahead. The active stage select has five bosses.
 
 **Player (2026-12-18): stock Mega Man again.** Quote's code is gone; `hack/core.asm` holds the shared far calls, HUD hooks, reset, battery save (MM4 state) and damage guards. The four new boss weapons (Toad slot 4 Misery, Drill 9 Shovel, Pharaoh 11 Mario, Skull 13 Doc Robot) and the menu/weapon-get screens are in progress; the cut bosses' weapons (slots 7/8/$0A/$0C) are cleared at every stage select; see docs/ACTIONS.md. Notes below about Quote, Booster, Curly, Balrog, rewards and Cave Story weapons are historical.
 
@@ -57,8 +57,7 @@ sessions (HTTP 403, session policy). Claude sent the tested cleanup ROM (SHA1
 - **Latest user direction for Claude (2026-10-31):** read the current section of
   docs/HANDOFF_GPT.md. Rewrite/optimize as needed, including removing unused MM4
   assets/code after checking shared dependencies. Confirmed roster: Misery,
-  Shovel Knight, Mario, Mega Man replacing Samus, Excitebike racer, Billy Lee
-  (Double Dragon II), Trevor Belmont (Castlevania III). New fights/slots are
+  Shovel Knight, Mario, Mega Man replacing Samus, Excitebike racer, Trevor Belmont (Castlevania III). New fights/slots are
   planned, not implemented. Reference: cyneprepou4uk/NES-Games-Disassembly.
   Boneclang approach/slash functionality is corrected; Divedrake's source-based
   rewrite remains blocked on reference review (YouTube/Fandom proxy403).

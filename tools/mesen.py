@@ -169,8 +169,9 @@ class Run:
         """Same route as emu.Game.start_stage: power-on to Quote standing in the stage.
         stage: load that stage number ($22) instead (8-11 Dr. Cossack, 12+ Dr. Wily)."""
         self.wait(60 * 14)
-        for _ in range(3):
+        for _ in range(2):
             self.tap("start", after=90)
+        self.wait(96)  # A third Start selects the fortress in debug builds.
         for d in STAGES[name]:
             self.tap(d)
         self.tap("start", after=60).write(0x1F, checkpoint)

@@ -218,6 +218,10 @@ Plains_OwnRooms:                ; Plains (2), the Doc Robot chain (0, 4, 5, 7)
   db 1,0,1,0,1,1,0,1
 Plains_InitialGfx:
   LDX $22
+  CPX #15
+  BNE +
+  LDX #$6F                     ; Sanctuary, separate from Mario interiors
++
   JSR $DA05
   LDA $22
   CMP #1

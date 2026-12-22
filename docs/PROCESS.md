@@ -123,6 +123,6 @@ Strict rules for the next assistant: `docs/HANDOFF_GPT.md`.
 The user authorizes substantial rewrites and removal of unnecessary MM4 code/art
 where needed for stability and resource use. Preserve playable shared systems and
 CAPCOM text. The confirmed roster is Misery, Shovel Knight, Mario, Mega Man in
-Samus's place, Excitebike racer, Billy Lee and Trevor Belmont. The extra slots,
+Samus's place, Excitebike racer, Trevor Belmont. The extra slots,
 new fights and progress/reward migration are still to implement. See the current
 section of `HANDOFF_GPT.md` for sources, tested fixes and Divedrake's pending work.

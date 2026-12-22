@@ -153,7 +153,7 @@ Plains. Boss music: same approach as the other guest bosses.
   Dive. Doc Robot's stage uses MM4 stages 0/4/5/7, so **Dive Man's stage (6)** is the
   free one. Restoring a cut slot means: making it selectable again, its portrait and
   name, the "beaten" bit ($A9 |= $71 currently marks the cut four as beaten), rewards
-  (hack/rewards.asm) and save progress. That work is shared with Billy Lee and Trevor
+  (hack/rewards.asm) and save progress. That work is shared with Trevor
   Belmont, so it is best planned once for all three.
 - **Object types**: correction (2026-12-19): Dive's `$7C/$7D` are **not** free; Misery's
   lightning bolt and falling block use them (`hack/misery.asm`), and Dust's `$7A/$7B` are
@@ -189,5 +189,5 @@ Open questions from the fleshed-out draft (2026-12-19):
    Excitebike's own cast (recommended), or allow new style-matched characters.
 
 The original four decisions are made. Next: check the Excitebike facts against the
-disassembly, then plan the slot restoration together with Billy Lee and Trevor
+disassembly, then plan the slot restoration together with Trevor
 Belmont before building.
