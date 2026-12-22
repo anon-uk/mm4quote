@@ -17,13 +17,20 @@
 ; AI (Claude, 2026-12-19): a spacing duel, not pursuit (Trevor_Decide): stands guard 30
 ; frames (16 in phase 2, HP < 16) between moves; < 32 px: leap back / back off / whip;
 ; 32-63: whip (axe if Mega Man is above), sometimes back off; 64-119: cross / axe / holy
-; water (axe at a jumper) or a short approach; 120+: cross or approach. Cornered near a wall
-; with Mega Man close: leaps over him. Phase 2 walks faster and throws at a jump's apex.
+; water (axe at a jumper) or a short approach; 120+: cross or approach. If Mega Man
+; is near a wall and Trevor is crowding that side, Trevor hops back toward mid-arena.
+; Phase 2 walks faster and can throw at the apex of a combat jump.
 
 define TR_TYPE      $57
 define TR_SUB_TYPE  $69
 define TR_HALF      16
 define TR_FLOOR_Y   $B0         ; arena floor top ($C0) - 16px feet offset
+define TR_LEFT_EDGE $38         ; Mega Man's wall zones
+define TR_RIGHT_EDGE $C8
+define TR_LEFT_LANE $78         ; Trevor yields before entering whip range of the wall zones
+define TR_RIGHT_LANE $88
+define TR_HOP_LEFT  2
+define TR_HOP_RIGHT 3
 
 ; --- Stage 6 boss spawn type & initial anim (bank $35: $A8BC+6=$A8C2, $A8C4+6=$A8CA) ---
 bank $35
@@ -58,8 +65,9 @@ org $8413+{TR_SUB_TYPE}
 
 
 ; --- Weapon damage to Trevor (bank $20+$A0, $B700+type): Buster 1, Fire Flower 4 (Holy
-;     Water's fire: weakness, proposal), Black Wind / Vampire Killer / Shovel Drop / D.Spin 2,
-;     Rush 0, cut weapons 1. Sub-weapons: none (they can't be shot).
+;     Water's fire: weakness, proposal), Black Wind / Shovel Drop / D.Spin 2,
+;     Vampire Killer 3 (charged buster damage, bank $44), Rush 0, cut weapons 1.
+;     Sub-weapons can't be shot.
 bank $20
 org $B700+{TR_TYPE}
   db 1
@@ -180,7 +188,7 @@ org MF_EnemiesEnd
 ;   $0498,x = sub-weapon cycle counter (0=Axe, 1=Cross, 2=Holy Water)
 ;   $04B0,x = vy_lo
 ;   $04C8,x = vy_hi
-;   $04E0,x = mid-air throw done flag
+;   $04E0,x = airborne throw state (0 available, 1 thrown, 2 retreat)
 ;   $04F8,x = intro done flag (waits for HP bar refill)
 
 Trevor_Init:
@@ -225,6 +233,28 @@ Trevor_Tick:
   RTS
 
 .active:
+  LDA $0480,x
+  CMP #2                        ; let an extended whip finish
+  BEQ .resume
+  CMP #4                        ; finish the current jump
+  BEQ .resume
+  LDA $0330
+  CMP #{TR_LEFT_EDGE}
+  BCS .right_edge
+  LDA $0330,x
+  CMP #{TR_LEFT_LANE}
+  BCS .resume
+  LDA #{TR_HOP_RIGHT}
+  JMP Trevor_Jump
+.right_edge:
+  CMP #{TR_RIGHT_EDGE}
+  BCC .resume
+  LDA $0330,x
+  CMP #{TR_RIGHT_LANE}
+  BCC .resume
+  LDA #{TR_HOP_LEFT}
+  JMP Trevor_Jump
+.resume:
   LDA $0480,x
   BEQ .st_walk
   CMP #1
@@ -312,6 +342,25 @@ Trevor_Tick:
 .st_jump:
   JSR MF_MoveX
   JSR Trevor_ClampX
+  LDA $04E0,x
+  CMP #2                        ; corner retreat: stop horizontal travel at center
+  BNE .jump_y
+  LDA $0330,x
+  CMP #$80
+  LDA $03C0,x
+  BEQ .jump_y
+  BPL .rightbound
+  BCS .jump_y
+  BCC .centered
+.rightbound:
+  BCC .jump_y
+.centered:
+  LDA #$80
+  STA $0330,x
+  LDA #0
+  STA $03A8,x
+  STA $03C0,x
+.jump_y:
   JSR MF_MoveY
   ; Gravity +$0028/frame
   LDA $04B0,x
@@ -498,7 +547,7 @@ Trevor_Throw:
   LDA #{TR_A_THROW}
   JMP MF_SetAnim
 
-; A = 0: leap toward (over) Mega Man, 1: leap away
+; A = 0: leap toward Mega Man, 1: leap away, 2/3: retreat toward mid-arena
 Trevor_Jump:
   STA $02
   JSR MF_FacePlayer
@@ -509,6 +558,21 @@ Trevor_Jump:
   STA $04B0,x
   LDA #$FC                      ; vy = -$0400
   STA $04C8,x
+  LDY $02
+  CPY #{TR_HOP_LEFT}
+  BCC .aim
+  LDA #0
+  STA $03A8,x
+  LDA #2                        ; retreat marker also suppresses the apex throw
+  STA $04E0,x
+  LDA #$FE
+  CPY #{TR_HOP_RIGHT}
+  BCC +
+  LDA #$02
++
+  STA $03C0,x
+  JMP .ja
+.aim:
   LDA $0528,x                   ; facing right?
   AND #$40
   LDY $02
@@ -780,8 +844,7 @@ TrevorSub_Tick:
   DEC $0468,x
   BNE .ret
 .kill:
-  LDA #0
-  STA $0300,x
+  JMP Obj_Delete                ; clear the AI pointer before a death particle reuses the slot
 .ret:
   RTS
 

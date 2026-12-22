@@ -67,9 +67,9 @@ def static_checks():
     check("stage 3 preserves all 9 moving platforms ($01)", ids.count(0x01) == 9, ids.count(0x01))
     check("stage 3 uses all 6 SMB3 map IDs $21-$26", new_seen == list(range(0x21, 0x27)), [hex(x) for x in new_seen])
 
-    # Platform tiles $C0-$C7 at bank $44:$8200-$827F must match vanilla bank $06:$A000
+    # Platform tiles $C0-$C7 at bank $44:$8200-$827F must match vanilla bank $07:$A000
     plat_actual = rom[0x44 * 0x2000 + 0x200:0x44 * 0x2000 + 0x280]
-    plat_expect = vrom[0x06 * 0x2000:0x06 * 0x2000 + 0x80]
+    plat_expect = vrom[0x07 * 0x2000:0x07 * 0x2000 + 0x80]
     check("platform tiles $C0-$C7 preserved in $44:$8200", plat_actual == plat_expect,
           f"{sum(a != b for a, b in zip(plat_actual, plat_expect))} bytes differ")
 

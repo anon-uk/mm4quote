@@ -132,6 +132,7 @@ Shield_TransStart:
 +
   RTS
 Plains_Horizontal:
+  JSR Shadow_Open
   JSR Shield_TransStart
   JSR {Room_Pal}
   LDA $22
@@ -169,6 +170,14 @@ Plains_Start:
   STA {SHAKE}
   STA {DOC_CH}
   STA {DOC_RNG}
+  STA {W_STATE}                ; discard grapple on a new life
+  LDX #$FF
+  STX {W_SLOT}
+  STA $60DD
+  STA $60DE
+  STA $60E1
+  STA $60E2
+  STA $60E3
   ; Doc Robot (stage 7) is MM3's Doc Shadow stage alone (user, 2026-12-17: one stage only).
   ; Select held at the start jumps to checkpoint 2 (the boss corridor), for tests.
   LDA $22

@@ -167,6 +167,9 @@ class Stage:
                     for x in (1, 2, 3):
                         if Bc[y, x] not in PASS: Bc[y, x] = 0x00
                     Bc[y, 0] = 0x10
+                    if self.name == "shadow":
+                        # The pan streams open brickwork. Shadow_Shutter closes it afterwards.
+                        self.grids[s0][y, 0] = 0x33
             self.doors.append(dict(room=r, out=s0 - 1, inn=s0, rows=rows))
         self.shutter_mt = shut.most_common(1)[0][0] if shut else None
         # metatiles: native where the collision is unchanged, else by context

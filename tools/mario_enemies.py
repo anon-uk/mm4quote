@@ -71,7 +71,7 @@ REMAP = {
 }
 
 PLATFORM_SLOT_START = 0xC0 - CHR_BASE_TILE   # index 32 (PPU $1C00-$1C7F)
-PLATFORM_TILE_COUNT = 8                       # tiles $C0-$C7 (128 bytes from vanilla bank $06:$A000)
+PLATFORM_TILE_COUNT = 8                       # tiles $C0-$C7 (128 bytes from vanilla bank $07:$A000)
 
 
 def load_chr_pcx(bank_num):
@@ -220,7 +220,7 @@ def main():
     t13 = load_chr_pcx(0x13)   # $C0-$FF: Dry Bones
 
     vrom = VANILLA.read_bytes()[16:]
-    platform_bytes = vrom[0x06 * 0x2000:0x06 * 0x2000 + PLATFORM_TILE_COUNT * 16]
+    platform_bytes = vrom[0x07 * 0x2000:0x07 * 0x2000 + PLATFORM_TILE_COUNT * 16]
     pool = TilePool(platform_bytes=platform_bytes)
 
     PAL_CREAM = 0x01   # $0F, $30, $37 — Koopa head/feet, Dry Bones

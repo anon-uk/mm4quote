@@ -39,6 +39,7 @@ define MA_FLICKER  $48             ; big/small flicker (shrinking, growing)
 define MA_SMALLTICKS 225           ; Small Mario's time before growing back: 225 x 4 frames (15 s)
 incsrc ../hack/gen/mario_gfx.asm
 incsrc ../hack/gen/mario_sfx.asm   ; SMB3 sound effects, ids $47-$4B (tools/mario_sfx.py)
+  warnpc $A9B0                     ; Wire pulse streams follow in bank $1F
 
 ; --- object tables: type $84 -------------------------------------------------------------
 bank $3A

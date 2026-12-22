@@ -8,6 +8,8 @@ For each start point (opening R0, checkpoint 1 = R3, checkpoint 2 = R9):
     CV3 objects are drawn: OAM sprites with tiles $A0-$FF appear, each one a tile of a CV3
     object that is active and visible in CV3's RAM that frame;
   * the buster kills a CV3 enemy at least once (CV3's death flame, object $68, appears).
+    At the opening, stay by the ledge and keep firing after the initial approach so
+    the check catches bats on a later pass as well.
 The full route with enemies: tools/verify_madforest_route.py. Usage:
 python3 -I tools/verify_madforest_enemies.py   (Mesen, ~2 min)
 """
@@ -60,22 +62,35 @@ def main():
     shots = []
     for cp, room in rooms.items():
         r = Run(zero_ram=True, fresh_save=True).start_stage("dive", checkpoint=cp)
+        r.log_writes(C_ID + 1, C_ID + 18)
         r.write(0x3C, 0x10).wait(2)
         r.read("rm", 0x2B, 0x7D60, 0x7D69)
         r.chr("spr", 0x1A00, 0x1FFF).chr("pal", 0, 31, "nesPaletteRam")
         r.hold(6, "start").wait(90).hold(6, "start").wait(90)
         r.chr("spr2", 0x1A00, 0x1FFF).chr("pal2", 0, 31, "nesPaletteRam").snap(f"cp{cp}_menu")
-        n = 0
-        for i in range(36):
+        samples = 60 if cp == 0 else 36
+        for i in range(samples):
             for k in range(10):
+                frame = i * 10 + k
                 r.write(0x3C, 0x10).write(0xB0, 0x9C)
-                r.hold(1, "right", "b") if (i + k) % 4 < 2 else r.hold(1, "right")
+                if cp == 0:
+                    buttons = ["right"] if frame < 200 else []
+                    if frame % 7 < 2:
+                        buttons.append("b")
+                    if frame >= 400 and frame % 37 < 14:
+                        buttons.append("a")
+                    r.hold(1, *buttons)
+                else:
+                    r.hold(1, "right", "b") if (i + k) % 4 < 2 else r.hold(1, "right")
             r.chr(f"o{i}", 0, 255, "nesSpriteRam")
             r.read(f"c{i}", *[C_ANIM + s for s in range(1, 19)], *[C_FLAGS + s for s in range(1, 19)],
                    *[C_ID + s for s in range(1, 19)], *[C_HP + s for s in range(1, 19)], 0x7D60, 0x7D69)
             if i in (8, 20, 32):
-                r.write(0x3C, 0).wait(1).snap(f"cp{cp}_walk{i}")
+                if cp != 0:
+                    r.write(0x3C, 0).wait(1)
+                r.snap(f"cp{cp}_walk{i}")
         res = r.go(timeout=400)
+        killed_any |= any(value == 0x68 for _, _, value in res.writes)  # CV3 death flame
         shots += res.shots
         rm = res.reads.get("rm")
         if not rm:
@@ -94,7 +109,7 @@ def main():
             if got[1:4] != want[1:4] or got[5:8] != want[5:8]:
                 bad.append(f"cp{cp}: sprite palettes 2/3 {got.hex()} {when}, {want.hex()} expected")
         drawn = 0
-        for i in range(36):
+        for i in range(samples):
             o, c = res.chr.get(f"o{i}"), res.reads.get(f"c{i}")
             if o is None or c is None:
                 bad.append(f"cp{cp}: Mesen stopped at sample {i}")
@@ -111,9 +126,7 @@ def main():
                 stray = [hex(t) for t in tiles if (t - 0xA0) not in slots]
                 if stray:
                     bad.append(f"cp{cp} sample {i}: tiles {stray} not uploaded for room {c[72]}")
-            if 0x68 in ids:             # CV3's death flame (kill_enemy, bank_88 tbl_B6A1)
-                killed_any = True
-        notes.append(f"cp{cp} (room {room}): enemy sprites in {drawn}/36 samples")
+        notes.append(f"cp{cp} (room {room}): enemy sprites in {drawn}/{samples} samples")
         if drawn == 0:
             bad.append(f"cp{cp}: no CV3 enemy sprite drawn while walking room {room}")
     if not killed_any:

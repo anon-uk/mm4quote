@@ -72,6 +72,20 @@ c = title(0x97)
 check("PRESS START: new game, save kept", (c.ram[0xA1], c.ram[0xA9], c.sram[0x10]) == (2, 0, 1))
 c = title(0xA7)
 check("PASS WORD: nothing loaded", (c.ram[0xA1], c.ram[0xA9], c.ram[0x200]) == (2, 0, 0xA7))
+c = cpu()
+c.ram[0xB7], c.sram[0x3C] = 0x81, 3
+c.sram[0xE7] = 3
+c.a = 2; c.call(SYM["Quote_FarCall"])
+c.ram[0xB7], c.sram[0x3C], c.ram[0x200] = 0, 0, 0xB7
+c.sram[0xE7] = 0
+c.a = 3; c.call(SYM["Quote_FarCall"])
+check("CONTINUE restores a partial Vampire Killer energy unit", (c.ram[0xB7], c.sram[0x3C]) == (0x81, 3))
+check("CONTINUE restores three spent Wire uses", c.sram[0xE7] == 3)
+check("old saves restore an unused Vampire Killer energy unit", title(0xB7).sram[0x3C] == 0)
+c.ram[0x200] = 0x97
+c.a = 3; c.call(SYM["Quote_FarCall"])
+check("PRESS START resets spent cracks for a new game", c.sram[0x3C] == 0)
+check("PRESS START resets Wire uses", c.sram[0xE7] == 0)
 check("title cursor has 3 positions (wraps at $C7)", ROM[0x39 * B + 0x68] == 0xC7)
 t31 = lambda a: ROM[0x31 * B + (a - 0xA000)]
 text = []

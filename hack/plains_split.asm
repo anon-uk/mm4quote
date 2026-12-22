@@ -23,6 +23,9 @@ org $C0E1                       ; NMI: LDX $5D / LDA $C318,x / STA $9C / LDA $C3
   JSR $7F20                     ; Split_Nmi (save RAM copy of the code below)
   JMP $C0ED                     ; (was 9 NOPs; $C0E7-$C0EC: weapons_mm.asm Wpn_MarioTramp)
 
+org $D000                       ; replaces LDA $05 / LSR before the attribute branch
+  JSR $7F00+Plains_ColumnPalette-Split_Irq
+
 bank $49
 org $881E                       ; Quote49_Table entry 10
   JMP Quote_Reset49
@@ -110,6 +113,29 @@ Split_ScreenOff:                ; $7F00 + (Split_ScreenOff - Split_Irq)
 +
   LDA #0
   JMP $C36D                     ; STA $FE / STA $2001 / RTS
+; Native scrolling uploads attributes with odd tile columns only. In the
+; horizontal cave, upload them with the first half of each metatile too so
+; the visible right edge does not use a stale quadrant's palette.
+Plains_ColumnPalette:
+  LDA $05
+  LSR
+  BCS .done
+  LDA $22
+  CMP #2
+  BNE .native
+  LDA $2B
+  AND #15
+  CMP #4
+  BNE .native
+  LDA $05
+  LSR
+  SEC
+.done:
+  RTS
+.native:
+  LDA $05
+  LSR
+  RTS
 Split_RamEnd:
   warnpc $9AC0
 
@@ -134,11 +160,32 @@ Quote_Reset49:
   BNE -
   LDA #$FF
   STA {SPLIT_CUR}
+  STA {W_SLOT}
+  LDX #20
+-
+  LDA Wire_Render,x
+  STA $7FDB,x
+  DEX
+  BPL -
   LDA #0
+  STA {W_STATE}
   STA {SPLIT_LIVE}
   STA {SPLIT_LOCK}
   STA {RAIN_LIVE}
+  STA {VK_CRACKS}
   RTS
+; Both OAM orders can draw from arbitrary banks. This 21-byte trampoline
+; follows the live Wire fields in PRG RAM, ending just before SPLIT_CUR.
+Wire_Render:
+  CPX {W_SLOT}
+  BEQ +
+  JMP $DB72
++
+  LDY $97
+  STY {W_TMP}
+  JSR $DB72
+  LDA #10
+  JMP Quote_FarCall
 Quote_Reset49End:
   warnpc $9C00
 

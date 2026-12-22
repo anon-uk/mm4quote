@@ -54,8 +54,8 @@ org $8373
   ; vanished without the victory. Restart the animation when HP reaches 0.
   LDA $0450,x
   BNE +
-  STA $0540,x
-  STA $0570,x
+  LDA #8                       ; Core_BossDefeat handles the midpoint separately
+  JSR Quote_FarCall
 +
-  fill $0004,$EA
+  fill $0005,$EA
   warnpc $8383

@@ -26,9 +26,10 @@ define DOC_RNG  $6035           ; Doc Robot's random weapon picker
 define WCH_W    $6036           ; the weapon DOC_CH counts for
 define WCH_PAL  $6037           ; ($6037-$6039) Mega Man's colours before the charge flash
 define PD_LV    $603A           ; pile drive: charge level 0-2 of the current launch
+define VK_CRACKS $603C          ; Vampire Killer: cracks since the last whole energy unit
 
 define SAVE_MARK $C5            ; $6000 once initialised ($C4 was Quote's save layout)
-define SAVE_OK   $6010          ; 1 = a saved game exists
+define SAVE_OK   $6010          ; bit 0 = a saved game exists, bits 1-2 = saved VK_CRACKS
 define SAVE      $6011          ; +0 lives, +1 E-tanks, +2 bosses beaten, +3 fortress,
                                 ; +4..+19 weapon energy/ownership $B0-$BF
 
@@ -152,9 +153,9 @@ Core_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Core_FarLo:
-  db Core_HUD, Core_HUDRev, Core_Save, Core_Title, Shovel_SelectTramp, Quote_BossBegin, Core_ResetTramp, Core_Guard
+  db Core_HUD, Core_HUDRev, Core_Save, Core_Title, Shovel_SelectTramp, Quote_BossBegin, Core_ResetTramp, Core_Guard, Core_BossDefeat, Wire_Update, Wire_Tumble
 Core_FarHi:
-  db Core_HUD>>8, Core_HUDRev>>8, Core_Save>>8, Core_Title>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8, Core_ResetTramp>>8, Core_Guard>>8
+  db Core_HUD>>8, Core_HUDRev>>8, Core_Save>>8, Core_Title>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8, Core_ResetTramp>>8, Core_Guard>>8, Core_BossDefeat>>8, Wire_Update>>8, Wire_Tumble>>8
 
 ; Run routine A of the $8800 JMP table in bank Y (mapped at $8000), the caller's
 ; $8000 bank back after. X is preserved.
@@ -221,6 +222,12 @@ Core_Hooks:
   RTS
 
 Core_Rain:
+  LDA $7FC0
+  BEQ +
+  LDA #2
+  LDY #$46
+  JSR Quote_BankY
++
   LDX $97
   BEQ +                         ; OAM full
   LDA #0
@@ -356,6 +363,28 @@ Quote_CopyMusic:
   PLA
   STA $F5
   JMP Bank_Apply
+; Enemy_TakeDamage has applied the shot multiplier and checked invulnerability.
+; Only the midpoint must keep its object alive through the zero-HP check at $8382.
+Core_BossDefeat:
+  LDA $22
+  CMP #7
+  BNE .normal
+  LDA $F9
+  CMP #15
+  BNE .normal
+  LDA $0300,x
+  CMP #$71
+  BNE .normal
+  INC $0450,x
+  LDA #2
+  STA $60DE                    ; Doc_Main enters Mid_Break on the next tick
+  RTS
+.normal:
+  LDA #0
+  STA $0540,x
+  STA $0570,x
+  RTS
+incsrc ../hack/wire.asm
 Core27End:
   warnpc $C000
 
@@ -365,6 +394,9 @@ Core27End:
 bank $46
 org $8800
   JMP Wpn_DamageMod             ; weapons_mm.asm, then Doc_HealGuard -> Mario_Guard
+  JMP Wire_Tick
+  JMP Wire_Draw
+  JMP Doc_HealGuard
 Core46End:
 
 ; ---------------------------------------------------------------------------
@@ -401,7 +433,11 @@ Core_Save49:
   STA {SAVE}+4,x
   DEX
   BPL -
-  LDA #$01
+  LDA $60E7
+  STA $60E8
+  LDA {VK_CRACKS}
+  ASL
+  ORA #$01
   STA {SAVE_OK}
   PLA
   TAX
@@ -419,14 +455,24 @@ Core_Title49:
   PHA
   LDA #$2A
   JSR Sound_Play
+  LDA #0
+  STA {VK_CRACKS}
+  STA $60E7
+  STA $7FC0
   LDA $0200
   CMP #$B7
   BNE .done
   LDA #$97                      ; continue -> stage select
   STA $0200
   LDA {SAVE_OK}
-  CMP #$01
-  BNE .done
+  LSR
+  BCC .done
+  CMP #4
+  BCS .done
+  STA {VK_CRACKS}
+  LDA $60E8
+  AND #3
+  STA $60E7
   LDA {SAVE}+0
   STA $A1
   LDA {SAVE}+1

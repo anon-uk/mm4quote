@@ -50,9 +50,8 @@ facts below were read from the vanilla ROM / disassembly in this session.
 
 ## Status (2026-11-06)
 Implemented for MM4's eight: native code copy (bank $5F), random pattern order, Drill's
-burrow drawn blank underground, and paired weapons (option a): below half HP each time the
-pattern's own code fires (Toad Man: a hop or his Rain Flush starting), a second weapon fires
-too, at most once per 20 frames.
+burrow drawn blank underground, and paired weapons below half HP. The original simultaneous
+shots have been replaced by separate turns as described below.
 
 The paired weapon is a Mega Man 3 Robot Master's (user, 2026-11-06), replacing the earlier MM4
 partners: type $CF (hack/docrobot_mm3.asm, bank $5F; contact damage 4, not shootable),
@@ -79,7 +78,7 @@ explosion are not used; Hard Knuckle uses one frame.
 
 ### MM3 move turns (user, 2026-11-07: "adapt and combine the patterns", option "mix in MM3 movement")
 Below half HP every MM4 turn is followed by a turn of its paired MM3 Robot Master (scheduler
-state 4, Doc_MM3Turn; at most 768 frames), then the next random pattern. Each MM3 turn is a
+state 4, Doc_MM3Turn, at most 768 active frames after recovery), then the next random pattern. Each MM3 turn is a
 script (hack/docrobot_mm3.asm M3_Script) of jumps (MM4 gravity/floor, Obj_MoveVertical probe 8;
 Obj_MoveHorizontal probe $14, as Skull Man's code), runs and volleys, after the recorded MM3
 fights (tools/mm3_boss_probe.py):
@@ -95,7 +94,10 @@ fights (tools/mm3_boss_probe.py):
 | Shadow (Bright)  | jump (blades at the apex), slide toward Quote, twice | 2 blades above/below the aim |
 | Hard (Skull)     | 2 knuckles, then a jump landing on Quote | 2 knuckles, 28 f apart |
 
-During MM4 turns the paired weapon still fires one shot with the pattern's own shots.
+The MM4 pattern fires alone. At the handoff, remaining boss shots clear and Doc Robot
+rests for 36 grounded frames before the MM3 script begins. Needle pauses 18 frames
+between jumps. Gemini and Shadow pause 18 frames before and after their first rush
+and before their second rush.
 Not copied: Gemini's clone, Magnet's pull, Hard's screen shake/stun, Needle's head spike;
 Top's spin uses the jump pose (Doc Robot has no spin frames). The MM3 half (weapons and turns)
 lives in bank $50 $9200-$9FFF, reached through Doc_Far (bank $5F) mapping it at $8000.

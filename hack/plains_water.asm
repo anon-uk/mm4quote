@@ -35,7 +35,8 @@ Plains_WaterTick:
   CMP #5
   BCS .early
   STA $04
-  LDA $19
+  LDA $19                       ; both PPU writers use $0780 (rows and columns)
+  ORA $1A
   BNE .early
   INC $60B0
   LDA $60B0

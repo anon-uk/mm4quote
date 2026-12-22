@@ -210,15 +210,87 @@ def live(rom):
           len({v[0] for v in rows if v}) > 3, rows)
 
 
+def underground_scroll(rom):
+    # Start in the lower cave and line up the first horizontal spike jump.
+    # After positioning Mega Man, controller input drives the camera through
+    # the screen 7/8 seam. Enemy spawning and waterfall updates are live.
+    data = bytearray(rom)
+    for bank in (0x3E, 0x7E):
+        p = 16 + bank * 8192 + 0x8BB
+        data[p:p + 4] = bytes([7, 4, 0x43, 1])
+    with tempfile.TemporaryDirectory(prefix='plains-cave-scroll-') as tmp:
+        path = Path(tmp) / 'cave-scroll.nes'
+        path.write_bytes(data)
+        q = Run(path, zero_ram=True).start_stage('drill', checkpoint=1)
+        q.prefix.append("""
+local function read(a) return emu.read(a, emu.memType.nesDebug) end
+emu.addMemoryCallback(function(a, v)
+  if v == 0 or read(0x22) ~= 2 or (read(0x2B) & 15) ~= 4 then return end
+  local otherFlag = (a == 0x19) and 0x1A or 0x19
+  print(string.format("READ caveQueue%d_%d %d,%d,%d",
+    wframe, a, a, read(otherFlag), read(0x0780)))
+end, emu.callbackType.write, 0x19, 0x1A)
+""")
+        slots = range(8, 24)
+        q.read('arrival', 0x2B, 0xF9, *(0x300 + s for s in slots), *(0x510 + s for s in slots))
+        q.write(0x330, 0xAC).write(0x378, 0xB4).write(0x3C, 0x7F)
+        for i in range(34):
+            buttons = ('right', 'a') if 8 <= i < 16 else ('right',)
+            q.hold(4, *buttons).read(f'cavePos{i}', 0x66, 0x348, 0x30, 0xB0)
+            q.chr(f'caveAttrs{i}', 0x3C0, 0x3FF, 'nesNametableRam')
+            if i in (0, 10, 15, 20, 25, 33):
+                q.snap(f'caveScroll{i}')
+        z = q.go()
+    positions = [z.reads[f'cavePos{i}'] for i in range(34) if f'cavePos{i}' in z.reads]
+    check('controller drives the lower cave camera across a screen seam',
+          z.code == 0 and not z.timeout and len(positions) == 34 and positions[-1][0] > 128
+          and positions[-1][1] == 8 and positions[-1][2] < 7 and (positions[-1][3] & 31) > 0,
+          z.timeout or positions[-1:] or z.code)
+    arrival = z.reads.get('arrival', [])
+    actors = [species for kind, species in zip(arrival[2:18], arrival[18:34]) if kind == 0x7A]
+    check('sole Boneclang spawns naturally on the lower cave approach',
+          len(arrival) == 34 and arrival[:2] == [0x24, 7] and actors == [2], actors)
+    writes = [v for k, v in z.reads.items() if k.startswith('caveQueue')]
+    waterfalls = [v for v in writes if v[0] == 0x19 and v[2] < 0x10]
+    columns = [v for v in writes if v[0] == 0x1A]
+    collisions = sum(bool(v[1]) for v in writes)
+    check('cave waterfall and scroll columns both update without sharing a frame',
+          len(columns) > 5 and len(waterfalls) > 5 and not collisions,
+          f'{len(columns)} columns, {len(waterfalls)} waterfall uploads, {collisions} conflicts')
+    # The incoming page in this fixture is nametable 0. Check every visible
+    # palette quadrant against screen 8, even when only its first pixels show.
+    bank = rom[16 + 0x68 * 8192:16 + 0x69 * 8192]
+    layout = 0x900 + bank[0x1508] * 64
+    palette_errors = 0
+    sampled_partial_column = False
+    for i, (scroll, *_) in enumerate(positions):
+        attrs = z.chr[f'caveAttrs{i}']
+        sampled_partial_column |= 0 < scroll % 16 <= 8
+        for y in range(15):
+            for x in range((scroll + 15) // 16):
+                block = bank[layout + (y // 2) * 8 + x // 2]
+                mt = bank[0x500 + block * 4 + (y % 2) * 2 + x % 2]
+                attr = attrs[(y // 2) * 8 + x // 2] >> ((y % 2) * 4 + (x % 2) * 2)
+                palette_errors += (attr & 3) != (bank[0x400 + mt] & 3)
+    check('incoming cave tiles have the right palette from their first visible pixels',
+          sampled_partial_column and palette_errors == 0, f'{palette_errors} stale quadrants')
+    if z.shots:
+        z.save_grid(str(OUT / 'underground-scroll.png'), cols=3)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--static-only', action='store_true')
+    parser.add_argument('--underground-scroll-only', action='store_true')
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     rom = ROM.read_bytes()
     print('ROM SHA1 ' + hashlib.sha1(rom).hexdigest(), flush=True)
-    static(rom)
+    if not args.underground_scroll_only:
+        static(rom)
+        if not args.static_only:
+            live(rom)
     if not args.static_only:
-        live(rom)
+        underground_scroll(rom)
     print('all passed' if not fails else f'{fails} FAILED', flush=True)
     raise SystemExit(bool(fails))

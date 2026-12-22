@@ -846,6 +846,12 @@ MarioProj_Tick:
   ; Activate collision when wind-up completes
   LDA $04E0,x
   BNE .wu_ret
+  LDA {W_STATE}
+  CMP #3
+  BNE +
+  CPX {W_CHILD}
+  BEQ .wu_ret
++
   LDA #$8F                        ; unshootable, hurts Mega Man
   STA $0408,x
 .wu_ret:
@@ -994,8 +1000,7 @@ MarioProj_Tick:
   CMP #16
   BCS .ret
 .bm_kill:
-  LDA #0
-  STA $0300,x
+  JMP $DC00                      ; clear AI pointer too before MM4 reuses this slot
 .ret:
   RTS
 

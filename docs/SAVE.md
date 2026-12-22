@@ -1,5 +1,17 @@
 # Battery save
 
+The current Mega Man build saves from `hack/core.asm`. Stage selection stores weapon
+energy and the number of Vampire Killer cracks already used toward the next energy
+unit. The save flag at `$6010` uses bit 0 for presence and bits 1–2 for the crack
+count. An existing Mega Man save with flag 1 loads with a fresh energy unit.
+
+Wire stores the successful use count (0–3) in `$60E7` and saves it at `$60E8`. The fourth
+successful use deducts one whole unit from `$B5`. The tether and carried actor
+use transient `$7FC0-$7FDA`. The renderer trampoline at `$7FDB-$7FEF` is
+installed on reset. Neither is restored by Continue.
+
+The rest of this page describes the earlier Quote build.
+
 Source: `hack/save.asm`, relocated bodies in `hack/rewards.asm`, `Quote_Reset` in `hack/exp.asm`, header flag in `tools/expand.py`. Tests: `python3 -I tools/test_save.py` and `python3 -I tools/test_rewards.py`.
 
 ## How it plays

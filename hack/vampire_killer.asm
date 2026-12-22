@@ -1,9 +1,9 @@
 ; =============================================================================
 ; Vampire Killer (Stage 6 Boss Weapon, Slot 7 / $B7) — Bank $4A + Bank $78 hook
 ; =============================================================================
-; Tap B:   CV3 chain whip (frames $2C/$2E/$30, 5/7/9 frames, 1 ammo)
+; Tap B:   chain whip.
 ; Hold B:  Charge with Mega Buster sound/flash (Wpn_ChargeFx); release at full
-;          charge for the morning star (frames $2C/$2E/$32, 2 ammo).
+;          charge for the longer morning star. Both cost one energy per four cracks.
 ; Type $07 (Dive Missile's) objects at the whip's middle: slot 2 draws the whip (not
 ; hit-tested: $FAC5 = 1); on the extended frame it puts a hidden hitter in slot 1 for 9
 ; frames, so only that frame hurts and a hit never cuts the drawn whip short ($0528 bit 7
@@ -24,7 +24,7 @@ bank $3F
 org $FAC5
   db $01                        ; only slot 1 (the hidden hitter) is hit-tested; slot 2 draws
 org $FD95
-  db $01                        ; 1 ammo per whip crack (charged spends 1 extra = 2)
+  db $01                        ; VK_Fire spends one unit every four successful cracks
 
 ; --- Runtime object tables (bank $3A: type $07 -> bank $4A VK_WhipInit) ---
 bank $3A

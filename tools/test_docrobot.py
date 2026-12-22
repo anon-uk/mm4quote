@@ -147,13 +147,17 @@ print('PASS fixed code following reclaimed unused sprite entries is intact')
 
 
 
-# Native patterns: bank DOC_AI holds bank $38's $A800-$BFFF as assembled, except the ten
-# spawn immediates of reused types; each remapped type's table entries are its original's.
+# Native patterns: bank DOC_AI holds bank $38's $A800-$BFFF as assembled, with remapped
+# spawns, corrected landing probes and Skull muzzle offsets; each remapped type's table entries are its original's.
 ai,b38=POST.DOC_AI*B,0x38*B
 diff=[a for a in range(0x0800,0x2000) if ROM[ai+a]!=ROM[b38+a]]
-assert sorted(0xA000+a-1 for a in diff)==sorted(POST.PATCHES),[hex(0xA000+a) for a in diff]
+offsets = {0xA9AC: 0x3D}
+for addr in (0xAAEB, 0xAB3D, 0xADA6, 0xB137, 0xB18B, 0xB266, 0xB3FB, 0xB5BE, 0xB7BA):
+    offsets[addr+1] = 8
+assert all(ROM[ai+(a&8191)] == v for a,v in offsets.items())
+assert {0xA000+a for a in diff} == {a+1 for a in POST.PATCHES} | set(offsets)
 assert all(ROM[ai+(a&8191)+1]==POST.TYPE_MAP[ROM[b38+(a&8191)+1]] for a in POST.PATCHES)
-print('PASS native boss code copied exactly, only the reused projectile types remapped')
+print('PASS native boss code copied exactly, projectile, landing and muzzle patches verified')
 def tb(bank,addr):return ROM[bank*B+(addr&8191)]
 def vb(bank,addr):return VANILLA[bank*B+(addr&8191)]
 def dffa(r,t):a=0xDFFA+t;return r[(0x3E if a<0xE000 else 0x3F)*B+(a&8191)]
@@ -197,6 +201,22 @@ for k in range(8):
     assert p<SYM['M3_End'] and len(ops)>2,(k,ops)
 assert 0xCF in [tb(POST.DOC_AI,SYM['Doc_ProjTypes']+i) for i in range(SYM['Doc_ProjTypesEnd']-SYM['Doc_ProjTypes'])]
 print('PASS paired MM3 weapons and move turns: type $CF tables, pattern kinds, bank $50 jump tables and scripts')
+
+# Rain Flush uses the same native routine in both rooms. The hit that
+# spends half an armour point must still interrupt before damage.
+for room in (15, 22):
+    for timer, cancel in ((0, True), (0x78, True), (0x77, False)):
+        c = CPU(banks=(0x46, 0x27))
+        c.x = 23
+        c.sram[0xB4:0xB9] = bytes([2, 0, 1, 0xDA, 0xB7])
+        c.sram[0xDE] = 1
+        for a, value in [(0x22, 7), (0x317, 0x71), (0xF9, room), (0x467, 31),
+                         (0x12, 1), (0x497, timer), (0x145, 23), (0x13A, timer)]:
+            c.ram[a] = value
+        c.call(SYM['Doc_HealGuard'])
+        assert c.sram[0xB7] == (0x47 if cancel else 0xDA)
+        assert c.ram[0x13A] == c.ram[0x497] == (0 if cancel else timer)
+print("PASS midpoint and final Rain Flush interrupt timing")
 
 for hp,used,state,damage,want in ((3,0,2,12,2),(10,0,2,12,6),(3,1,2,12,6),(20,1,3,8,0)):   # after armour: half
     c=CPU(banks=(0x46,0x27));c.x=23;c.ram[0x22]=7;c.ram[0x317]=0x71

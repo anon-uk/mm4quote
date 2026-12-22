@@ -69,10 +69,10 @@ for t in GIVEN_BACK:
 check("map IDs $37-$3A/$45 are stage 6's own (vanilla: only Dive Man's stage)",
       not ({0x37, 0x38, 0x39, 0x3A, 0x45} & other_maps))
 
-dmg = lambda w, t: ROM[(0x20 + w) * B + 0x1700 + t]
 for name, t in sorted(OWN.items(), key=lambda kv: kv[1]):
     if name in ("MF_T_BONE", "TR_SUB_TYPE"): continue
-    check(f"{name} ${t:02X}: buster and Vampire Killer hurt it", dmg(0, t) > 0 and dmg(7, t) > 0, (dmg(0, t), dmg(7, t)))
+    buster, whip = rd(ROM, 0x20, 0xB700 + t), rd(ROM, 0x44, 0xB700 + t)
+    check(f"{name} ${t:02X}: whip matches a charged buster", buster > 0 and whip == 3 * buster, (buster, whip))
 for m in (0x37, 0x38, 0x39, 0x3A, 0x45):          # map descriptor: bit 7 hurts, bit 6 shootable
     check(f"map ${m:02X}: shootable and harmful", rd(ROM, 0x38, 0x829F + m) & 0xC0 == 0xC0, hex(rd(ROM, 0x38, 0x829F + m)))
 check("Trevor: boss death response $77", rd(ROM, 0x3A, 0x84E3 + TR["TR_TYPE"]) == 0x77)
