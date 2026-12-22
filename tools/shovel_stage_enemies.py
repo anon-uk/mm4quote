@@ -4,32 +4,11 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from shovel_enemy_sprites import convert,PALETTES
 from misery2chr import chr_tile
-import drill_reskin as D
+import plains_layout as PL
+import meadow_tiles as MT
 import numpy as np
 OUT=Path('hack/gen/shovel_enemies.asm')
 IDS={'beeto':0x8A,'blorb':0x8B,'divedrake':0x8C,'boneclang':0x8E}
-# Map IDs, not runtime object types. Only real C1 pickups and the B8 boss
-# entrance survive. 5C/6B/72 are hostile objects8E/A1/B0, not pickups.
-PRESERVED_MAP_IDS=frozenset((0x56,0x5A,0x7C,0x79))
-# Screen, X, Y, actor. One main encounter per screen gives separate
-# approaches to the enemies and the terrain. Keep the ladder rooms, cave
-# entrance, narrow spike jumps, and first dirt ascent clear.
-PLACEMENT_PLAN = (
- (1, 0x58, 0xB8, 'beeto'),
- (3, 0xA8, 0x78, 'beeto'),
- (4, 0x58, 0x78, 'beeto'),
- (6, 0x60, 0x88, 'blorb'),       # First cave encounter on the central shelf.
- (7, 0xA8, 0xB0, 'boneclang'),   # Below the shelf, before the spike jump.
- (9, 0x50, 0x78, 'blorb'),       # Low landing well before the exit ladder.
- (12, 0x48, 0xB8, 'beeto'),
- (12, 0xA9, 0x48, 'divedrake'),  # X & 3 = 1: vertical patrol over the steps.
- (13, 0xA8, 0x98, 'beeto'),
- (14, 0x6A, 0x68, 'divedrake'),  # X & 3 = 2: follower in open air.
- (15, 0x88, 0xB8, 'beeto'),
- (17, 0xA8, 0x48, 'divedrake'),  # X & 3 = 0: horizontal patrol above dirt.
- (20, 0x60, 0xB8, 'beeto'),      # Leave open space before the boss door.
-)
-
 def pack_frame(tiles,frame,patterns,cache,shift=(0,0)):
  """Reuse exact patterns across shifted grids without increasing row pressure."""
  pixels={}
@@ -58,23 +37,8 @@ def pack_frame(tiles,frame,patterns,cache,shift=(0,0)):
  return packed
 
 def placements():
- b=D.vanilla();records=[]
- for i in range(128):
-  e=tuple(b[a+i] for a in (0x1100,0x1180,0x1200,0x1280))
-  if e[0]==255:break
-  if e[3] in PRESERVED_MAP_IDS:records.append(e)
- for screen, x, y, name in PLACEMENT_PLAN:
-  ground = D.classify(*D.vanilla_grid(b, screen), D.screen_room(screen) not in D.CAVE_ROOMS)
-  # Check each starting footprint and the ledge beneath it. Boneclang is taller
-  # than the other ground actors and starts a metatile above the floor.
-  foot = 16 if name == 'boneclang' else 8
-  cols = slice((x - 16) // 16, (x + 15) // 16 + 1)
-  rows = slice((y - 16) // 16, (y + foot - 1) // 16 + 1)
-  assert (ground[rows, cols] == '.').all(), (screen, x, y, name)
-  if name != 'divedrake':
-   assert (ground[(y + foot) // 16, cols] == '#').all(), (screen, x, y, name)
-  records.append((screen, x, y, IDS[name]))
- return sorted(records)
+ """Ours alone (user, 2026-12-22: a layout of our own): enemies, pickups and boss entrance come from tools/plains_layout.py."""
+ return PL.spawns(IDS)
 
 def placement_asm():
  """Independent of source art: replace all four arrays and every spawn index."""
@@ -87,6 +51,9 @@ def placement_asm():
  for k in range(4):db([e[k] for e in records]+[255]*(128-len(records)))
  lines.append('org $B300')
  db([sum(e[0]<sc for e in records) for sc in range(48)])
+ lines.append('org $B560')
+ # sprite set by room: outdoor (beeto, blorb, divedrake), cave (blorb, boneclang), arena (MM4's own)
+ db([0x2B if r==9 else 0x5E if r<len(PL.ROOMS) and PL.tileset(r)=='cave' else 0x5D for r in range(16)])
  return '\n'.join(lines)+'\n'
 
 def refresh_placements():
@@ -141,7 +108,7 @@ def build(source):
  red=[15,*PALETTES['beeto'],15,*PALETTES['blorb']];bone=[15,*PALETTES['boneclang'],15,*PALETTES['blorb']]
  L+=['bank $29','org $B85D','  db $E0,$F0','org $B8BD','  db $B7,$B7','org $B7E0'];db(red+[0x60,96,0x80,0x1A,255]);L+=['org $B7F0'];db(bone+[0x60,96,0x90,0x1A,255])
  L+=['bank $28','org $B922'];db(red);L+=['org $B932'];db([4,1,0x93,0x19,0x60,6,0x80,0x1A,255]);L+=['org $BC55'];db(red+[0x60,6,0x80,0x1A,255])
- L+=['bank $22','org $B560'];db([0x5E if r in D.CAVE_ROOMS else D.vanilla()[0x1560+r] if r==9 else 0x5D for r in range(16)])
+ L+=['bank $22']
  OUT.write_text('\n'.join(L)+'\n'+placement_asm());print(len(placements()),'stage records')
 
 EXTRA=Path('hack/gen/shovel_enemies_extra.asm')

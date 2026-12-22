@@ -1,5 +1,5 @@
-; Plains of Passage: Shovel Knight's first stage as Drill Man's stage (docs/PLAINS_STAGE.md).
-; tools/plains_runtime_art.py packs each native room into data banks $64-$6D
+; Shovel Knight's stage in Drill Man's slot: a layout and tiles of our own (docs/PLAINS_STAGE.md).
+; tools/plains_stage.py packs each native room into data banks $64-$6D
 ; and CHR $6E-$72. tools/plains_post.py preserves native shared routing/spawn tables.
 ; Map logical stage bank $22 to the current room. Upload 4 KB with rendering off;
 ; keep the background dark during room pans, then restore the target palette.
@@ -138,12 +138,15 @@ Plains_Horizontal:
   LDA $22
   CMP #2
   BNE .done
-  LDA $2B                       ; the new room's patterns already loaded (rooms 8/9 share
+  LDA $2B                       ; the new room's patterns already loaded (rooms 4/5 and 7-9 share
   AND #15                       ; one set): an ordinary pan, no blackout
   TAX
   LDA Plains_ChrGroup,x
   CMP $60DC
-  BEQ .done
+  BNE .load
+.done:
+  RTS
+.load:
   LDX #15
   LDA #$0F
 -
@@ -160,9 +163,9 @@ Plains_Horizontal:
   JSR {Screen_Off}
   JSR Plains_LoadRoomCHR
   PLA
-  BNE .done
+  BNE +
   JSR {Screen_On}
-.done:
++
   RTS
 Plains_Start:
   LDA #0                        ; every stage (re)start: weapon effects off (weapons_mm.asm)
@@ -212,8 +215,8 @@ Plains_Start:
   STA $60B2
 .native:
   JMP {Stage_Init2}
-Plains_ChrGroup:                ; Plains room -> pattern set (tools/plains_runtime_art.py SHARED)
-  db 0,1,2,3,4,5,6,7,8,8,10,11,12,13,14,15
+Plains_ChrGroup:                ; Plains room -> pattern set (tools/plains_stage.py GROUPS)
+  db 0,1,2,3,4,4,6,7,7,7,10,11,12,13,14,15
 Plains_OwnRooms:                ; Plains (2), the Doc Robot chain (0, 4, 5, 7)
   db 1,0,1,0,1,1,0,1
 Plains_InitialGfx:
@@ -243,6 +246,12 @@ Plains_Trans:
   LDA $22
   CMP #2
   BNE .rts
+  LDA $2B                       ; a step inside a room: its patterns are in, scroll in view
+  AND #15
+  TAX
+  LDA Plains_ChrGroup,x
+  CMP $60DC
+  BEQ .rts
   LDX #15
   LDA #$0F
 -

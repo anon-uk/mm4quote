@@ -23,15 +23,12 @@ else
   python3 -I tools/misery2chr.py >/dev/null   # Misery sprites (CSE2, in the repo)
   python3 -I tools/weapon_gfx.py   # boss weapons: Misery rings/bats (hand-drawn), Doc (MM4 tiles)
   python3 -I tools/menu_icons.py >/dev/null   # pause-menu icons of the four new weapons
-  python3 -I tools/drill_reskin.py emit   # regenerates hack/gen/plains_data.asm (Drill Man reskin)
+  python3 -I tools/plains_stage.py > /dev/null   # stage 2: tools/plains_layout.py drawn with tools/meadow_tiles.py
   python3 -I tools/grasstown_enemies.py
   python3 -I tools/grasstown_reskin.py emit
   python3 -I tools/doctor_stages.py
   python3 -I tools/mario_desert_reskin.py emit   # SMB3_DIR (build/references/smb3) optional; committed data otherwise
   python3 -I tools/shovel_stage_enemies.py
-  python3 -I tools/plains_art_preview.py > /dev/null
-  python3 -I tools/plains_waterfalls.py > /dev/null
-  python3 -I tools/plains_runtime_art.py
   python3 -I tools/doc_mm3_stages.py   # Doc Shadow plus inactive legacy stage data (needs build/mm3/mm3.nes; else committed)
   python3 -I tools/shadow_enemies.py
   python3 -I tools/docrobot_mm3weapons.py   # paired MM3 weapon art (needs build/mm3 recordings; else committed)

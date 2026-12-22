@@ -1,6 +1,5 @@
 ; Plains sky/ground pattern split (2026-12-17; user: "the clouds do not match").
-; Outdoor Plains rooms show the kit's 256-px cloud layer behind 128-px pines: more than the
-; 256 background patterns MM4 has. tools/plains_runtime_art.py packs each outdoor room into
+; Outdoor rooms show more than the 256 background patterns MM4 has. tools/plains_stage.py packs each outdoor room into
 ; a sky set (metatile rows above Plains_SplitRow; CHR banks $73-$77) and a ground set (rows
 ; below; banks $6E-$72); the split row's patterns are the same IDs in both.
 ; CHR-RAM is 32 KB (NES 2.0 header, tools/expand.py): ground in 1 KB banks 0-3 (MM4's own
@@ -14,6 +13,13 @@ define SPLIT_LIVE $7FF1         ; frames the split stays on without Plains_Split
 define SPLIT_LOCK $7FF2         ; nonzero: Plains_LoadRoomCHR owns R0/R1
 define RAIN_BANK  $7FF3         ; Grasstown: R0 bank of the current rain step (grasstown_fx.asm)
 define RAIN_LIVE  $7FF4         ; Grasstown: NMIs left that map it
+; The arena's windmill (rooms 7-9): the moving patterns are $00-$7F of the sky set, so a step is one R0 change in the NMI, with
+; no upload. Frame 0 is the sky set itself (units 8-9), frames 1 and 2 are units 16-19, which nothing else uses.
+define MILL_ON    $7FF5         ; nonzero in rooms with the windmill's sets
+define MILL_STEP  $7FF6         ; 0-2
+define MILL_T     $7FF7         ; NMIs until the next step
+define MILL_TIME  10            ; NMIs a step
+define Mill_Ram   $7EA0         ; RAM copy of Mill_Nmi
 define SPLIT_IDX  90            ; $F0 value meaning "split on"
 
 bank $3E
@@ -59,8 +65,7 @@ Split_Nmi:                      ; $7F20
   STA $9C
   LDA #$7F
   STA $9D
-  LDA #8
-  LDX #10
+  JSR {Mill_Ram}                ; A, X = the sky set's two banks
   BNE .map
 .lapsed:
   LDX #0                        ; MM4's handler 0: IRQ off
@@ -95,26 +100,13 @@ Split_Nmi:                      ; $7F20
   RTS
 ; Screen_Off ($3E:C369) comes here first: on Grasstown the NMI may have left R0 on a rain
 ; copy, and with the screen off the NMI no longer maps (MM4 skips PPU work while $EA != 0),
-; so a menu or loader writing patterns $00-$7F would write the copy (grasstown_fx.asm)
+; so a menu or loader writing patterns $00-$7F would write the copy (grasstown_fx.asm). Stage 2 the same with its sky set.
 Split_ScreenOff:                ; $7F00 + (Split_ScreenOff - Split_Irq)
   INC $EA
-  LDA $22
-  CMP #1
-  BNE +
-  LDA {SPLIT_LOCK}
-  BNE +
-  LDA #0
-  STA {RAIN_LIVE}
-  STA {SPLIT_CUR}
-  STA $8000
-  STA $8001                     ; R0 = the stage's own patterns
-  LDA $F2
-  STA $8000
-+
+  JSR {Mill_Ram}+Split_Base-Mill_Nmi
   LDA #0
   JMP $C36D                     ; STA $FE / STA $2001 / RTS
-; Native scrolling uploads attributes with odd tile columns only. In the
-; horizontal cave, upload them with the first half of each metatile too so
+; Native scrolling uploads attributes with odd tile columns only. On stage 2 upload them with the first half of each metatile too so
 ; the visible right edge does not use a stale quadrant's palette.
 Plains_ColumnPalette:
   LDA $05
@@ -123,10 +115,8 @@ Plains_ColumnPalette:
   LDA $22
   CMP #2
   BNE .native
-  LDA $2B
-  AND #15
-  CMP #4
-  BNE .native
+  LDA $24                       ; not with a screen's first column: at a room's end that is the
+  BEQ .native                   ; next screen's, and it would recolour the visible left edge
   LDA $05
   LSR
   SEC
@@ -138,6 +128,55 @@ Plains_ColumnPalette:
   RTS
 Split_RamEnd:
   warnpc $9AC0
+; --- copied to Mill_Ram; NMI only ---
+Mill_Nmi:
+  LDA {MILL_ON}
+  BEQ .still
+  DEC {MILL_T}
+  BNE .same
+  LDA #{MILL_TIME}
+  STA {MILL_T}
+  LDX {MILL_STEP}
+  INX
+  CPX #3
+  BCC +
+  LDX #0
++
+  STX {MILL_STEP}
+.same:
+  LDA {MILL_STEP}
+  BEQ .still
+  ASL
+  ADC #14                       ; 16, 18 (carry clear)
+  LDX #10
+  RTS
+.still:
+  LDA #8
+  LDX #10
+  RTS
+; screen off: stages 1 and 2 back to their own patterns, the split and the rain off until the next tick
+Split_Base:
+  LDA {SPLIT_LOCK}
+  BNE .rts
+  LDA $22
+  BEQ .rts
+  CMP #3
+  BCS .rts
+  LDA #0
+  STA {RAIN_LIVE}
+  STA {SPLIT_LIVE}
+  STA {SPLIT_CUR}
+  STA $8000
+  STA $8001                     ; R0
+  LDA #1
+  STA $8000
+  LDA #2
+  STA $8001                     ; R1
+  LDA $F2
+  STA $8000
+.rts:
+  RTS
+Mill_NmiEnd:
 
 ; RESET (exp.asm Quote_Reset): save RAM on, Quote's save cleared on first boot, split code in
 Quote_Reset49:
@@ -158,6 +197,12 @@ Quote_Reset49:
   INX
   CPX #$C0
   BNE -
+  LDX #Mill_NmiEnd-Mill_Nmi-1
+-
+  LDA Mill_Nmi,x
+  STA {Mill_Ram},x
+  DEX
+  BPL -
   LDA #$FF
   STA {SPLIT_CUR}
   STA {W_SLOT}
@@ -172,6 +217,7 @@ Quote_Reset49:
   STA {SPLIT_LIVE}
   STA {SPLIT_LOCK}
   STA {RAIN_LIVE}
+  STA {MILL_ON}
   STA {VK_CRACKS}
   RTS
 ; Both OAM orders can draw from arbitrary banks. This 21-byte trampoline
@@ -212,7 +258,7 @@ Plains_SplitTick:
   STA $F1
   LDA #{SPLIT_IDX}
   STA $F0
-  LDA #3
+  LDA #30                       ; a gate opens or closes for 14 frames without this tick
   STA {SPLIT_LIVE}
   LDA $FC                       ; MM4's NMI scrolls by $69/$6A, not the camera $FC/$FD,
   STA $69                       ; for IRQ handlers 3, 6, 7 and 9 up ($3E:C03C), and
@@ -234,6 +280,9 @@ Plains_SplitTick:
 Plains_SkyLoad:
   TXA
   PHA
+  LDA #0
+  STA {MILL_ON}
+  STA {MILL_STEP}
   LDA #1
   STA {SPLIT_LOCK}
   LDA $2B
@@ -241,6 +290,8 @@ Plains_SkyLoad:
   TAX
   LDA Plains_SplitRow,x
   BEQ .ground
+  LDA Plains_SkyOf,x            ; half bank from $73: rooms of one group share one sky set
+  TAX
   LDA #8
   LDY #10
   JSR Plains_MapBG
@@ -252,13 +303,37 @@ Plains_SkyLoad:
   ADC #$73
   STA $F6
   JSR {Bank_Apply}
-  LDA $2002
-  LDA #0
-  STA $2006
-  STA $2006
-  STA $00
   TXA
   AND #1
+  JSR Plains_SkyPage
+  LDA $2B
+  AND #15
+  CMP #7
+  BCC +
+  LDA #16                       ; the windmill's other frames: 2 KB each, units 16-19
+  LDY #18
+  JSR Plains_MapBG
+  LDA #{MILL_BANK}
+  STA $F6
+  JSR {Bank_Apply}
+  LDA #{MILL_HALF}
+  JSR Plains_SkyPage
+  LDA #{MILL_TIME}
+  STA {MILL_T}
+  STA {MILL_ON}
++
+  PLA
+  STA $F6
+  JSR {Bank_Apply}
+.ground:
+  LDA #0
+  LDY #2
+  JSR Plains_MapBG
+  PLA
+  TAX
+  RTS
+; 4 KB from half A of the bank at $A000 to PPU $0000
+Plains_SkyPage:
   ASL
   ASL
   ASL
@@ -266,6 +341,11 @@ Plains_SkyLoad:
   CLC
   ADC #$A0
   STA $01
+  LDA $2002
+  LDA #0
+  STA $2006
+  STA $2006
+  STA $00
   LDX #16
   LDY #0
 -
@@ -276,15 +356,6 @@ Plains_SkyLoad:
   INC $01
   DEX
   BNE -
-  PLA
-  STA $F6
-  JSR {Bank_Apply}
-.ground:
-  LDA #0
-  LDY #2
-  JSR Plains_MapBG
-  PLA
-  TAX
   RTS
 Plains_SplitUnlock:
   LDA #0
