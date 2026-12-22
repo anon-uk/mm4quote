@@ -2318,3 +2318,10 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 - User: turn the supplied MIDI into a NES track; then "Don't put the track yet into the game, it's just so I can have the nsf file and mp3". `tools/straight_ahead.py` (STRAIGHT_AHEAD_MID = the MIDI, not committed) writes `build/audio/straight_ahead.nsf`: MM4's own driver + a 3,644-byte song in MM4's format, 160 BPM, 48-bar loop (72 s). No ROM code, data or build step changed.
 - Drums use instruments whose release reaches silence ($07 kick, $1A snare, $03 crash, $09/$17 hats); $01/$12 never close on noise between hits.
 - Checks: every arranged note of six or more ticks at its pitch on both loop passes (pulse 1 122, pulse 2 567, triangle 384); Mesen plays the NSF with the same APU writes as the interpreter (12,142 in 1,500 frames).
+
+## 2026-12-22 (Claude) — Straight Ahead, second arrangement (NSF and MP3 only)
+
+- User: "Refine it further to have more, it just sounds too flat". `tools/straight_ahead.py` rewritten: chorus melody an octave up with the driver's slides ($0D) and vibrato on tied notes; strummed guitar chords; full verse chords; echoes, answers and arpeggios in the gaps; thirds in chorus 2; triangle pitch drops under kick/snare; toms, fills, ghost hats, two-part snare. The docstring lists what is not in the MIDI.
+- Song 8,053 bytes: needs the whole 8 KB `$E000-$FFFF` window of an expansion bank if it goes into the game. Still not in the game.
+- Driver facts measured: `$0D v` slides about v/90 semitones per frame; vibrato width instruments $0C/$10/$1A +-25 cents, $06 +-55, $22/$03 +-70, $13 +-84 (less above MIDI 72). A channel volume v is subtracted from the envelope, so notes at volume 5 or less die within about 3 frames on instrument $11.
+- Checks: all notes of four or more ticks at pitch on both passes (pulse 1 240, pulse 2 637, triangle 436); Mesen's APU writes equal the interpreter's (12,645 in 1,500 frames).
