@@ -2337,3 +2337,9 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 
 - User: "I like the v2 but also v3, can we meet somewhere in the middle?". Each section (intro, verse, chorus) starts as version 3 and its second half adds version 2's extras: chugs (bars 9-16), arpeggios and the riff answer (25-32), melody an octave up with thirds and 16th-note bass octaves (41-48), fills ending bars 16/32/48, crashes on bars 9/33. `tools/straight_ahead.py`; song 10,404 bytes (two banks or trimming if it goes into the game). Not in the game.
 - Checks: 3,748 pulse notes over both passes and 818 of 818 bass notes at pitch; pulse notes outside the MIDI only in bars 25-32 (92) and 41-48 (58) besides the raised melody's bends; Mesen's APU writes equal the interpreter's (12,991 in 1,500 frames).
+
+## 2026-12-22 (Claude) — Straight Ahead, fifth arrangement (NSF and MP3 only)
+
+- User on the fourth: "No I mean mix v2 and v3 fully", "No not layered", "It shouldn't sound flat". One arrangement with each part from one version throughout: lead, bass and drums from version 2, chords and backing (pulse 2) from version 3. `tools/straight_ahead.py`; song 13,656 bytes (two banks if it goes into the game). Not in the game.
+- Flatness, measured: sections were within 0.4 dB, long lead notes held one level, and ffmpeg's loudnorm levelled the MP3. Now `dynamics()` (intro < verse < chorus, crescendos, brass accents), swells and duty changes in long chorus notes, staccato bass before the chorus, and no loudnorm. Intro to chorus 2.0 dB; MP3 loudness range 1.2 -> 3.8 LU.
+- Checks: 3,766 pulse notes over both passes and 872 of 872 bass notes at pitch; Mesen's APU writes equal the interpreter's (12,382 in 1,500 frames).

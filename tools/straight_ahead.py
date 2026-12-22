@@ -2,23 +2,25 @@
 Meteor; 13 parts, 160 BPM) -> build/audio/straight_ahead.nsf. Not in the game (user, 2026-12-22:
 NSF and MP3 only for now); the encoded song is in MM4's format, so it can be added later.
 The MIDI plays a 48-bar song (72 s) twice and fades; the arrangement loops those 48 bars.
-Fourth version (user, 2026-12-22: "I like the v2 but also v3, can we meet somewhere in the
-middle?"): each section starts with only the MIDI's notes, many of its parts at once (version 3),
-and its second half adds version 2's extras (not in the MIDI):
-  bars 9-16   the guitar chugs 3+3+2+3+3+2 in every other bar instead of ringing on
-  bars 25-32  16th arpeggios of the harmony instead of the low drone; the brass riff answers in bar 28
-  bars 41-48  the melody an octave up with wider vibrato, a third under it, 16th-note octaves in the bass
-  a drum fill with toms ends bars 16, 32 and 48; crashes on bars 9 and 33
-The rest, as in version 3:
-A channel alternates between the notes of a chord every 3 ticks (inside one tied note) and between parts every sixteenth. The MIDI's echo parts are all
-one sixteenth late at about a third of the level.
-  pulse 1   intro: the guitar chords' top two notes; verse: charang/clav top line, its echo, and the brass
-            drone's echo while it rests; chorus: saw/guitar melody at its written pitch, its bends as slides
-  pulse 2   intro: both brass notes, then both notes of their echo; verse: the rest of the
-            charang chord, then the low brass drone; chorus: brass riff and
-            echo, then the fifth of the electric bass's chords alternating with the melody's echo
-  triangle  synth bass an octave up (31-78 Hz as written); kick and snare start with a pitch drop
-  noise     every step the MIDI has; on a kick step the hat or ride bell follows the kick
+Fifth version (user, 2026-12-22: "mix v2 and v3 fully", "not layered", after a fourth that went
+from version 3 to version 2 inside each section): one arrangement, each part from one version all
+the way through. Lead and rhythm are version 2's, chords and backing version 3's.
+  pulse 1   (v2) guitar chords, chugging 3+3+2+3+3+2 in every other bar of bars 9-16; the verse's
+            top line with dotted-eighth echoes and the brass riff answering in bars 20/28; the
+            chorus melody an octave up, with the MIDI's bends as slides, and vibrato
+  pulse 2   (v3) only the MIDI's parts: both brass notes, then both notes of their echo (the MIDI's
+            echoes are one sixteenth late at about a third of the level); the rest of each charang
+            chord, then the low brass drone; in the chorus the brass, then the fifth of the electric
+            bass's chords alternating with the melody's echo (up an octave with the melody)
+  triangle  (v2) bass an octave up (31-78 Hz as written), 16th-note octaves in the chorus, a pitch
+            drop under every kick and snare, toms in the fills
+  noise     (v2) two-part snare, ghosted hats, a crash per section, a fill every 8 bars; on a kick
+            step the hat or ride bell follows the kick (v3)
+Dynamics (user: "It shouldn't sound flat"; before, all sections were within 0.4 dB): dynamics()
+raises the level from intro to verse to chorus with a crescendo into each, accents the brass 3+3+2
+style and eases passing notes; long chorus notes swell and change duty; the bass is staccato until
+the chorus. Two-note chords alternate every 3 ticks inside one tied note.
+Not in the MIDI: the chugs, answers, dotted echoes, 16th bass octaves, fills, ghost hats, some crashes.
     STRAIGHT_AHEAD_MID=song.mid python3 -I tools/straight_ahead.py
 """
 import os, struct, sys
@@ -66,29 +68,22 @@ def chords(notes):
 
 def pulse(i, v, d, g=0xF0, slide=0): return (8, i, 7, v, 0x18, d << 6, 6, g, 0x0D, slide, 0x0C, 0)
 # name + "~" = tied into the next event (no new attack): vibrato, swells and duty changes in a note
-PULSE = {"gtr": pulse(0x1A, 15, 2), "gtr2": pulse(0x1A, 13, 2), "gtr3": pulse(0x1A, 11, 2), "cha": pulse(0x1A, 15, 1), "chavib": pulse(0x0C, 15, 1), "chaecho": pulse(0x00, 5, 1),
-         "scoop": pulse(0x1A, 14, 1), "slide": pulse(0x1A, 15, 1, 0xF0, 40), "saw": pulse(0x1A, 15, 1), "sawvib": pulse(0x0C, 15, 1),
+PULSE = {"gtr": pulse(0x1A, 15, 2), "gtr2": pulse(0x1A, 13, 2), "gtr3": pulse(0x1A, 11, 2), "cha": pulse(0x1A, 15, 1), "chavib": pulse(0x0C, 15, 1), "echo1": pulse(0x00, 6, 1), "echo2": pulse(0x00, 3, 1),
+         "scoop": pulse(0x3A, 13, 1), "slide": pulse(0x3A, 15, 1, 0xF0, 40), "saw": pulse(0x1A, 15, 1), "sawlong": pulse(0x3A, 15, 1), "sawvib": pulse(0x29, 13, 2), "swell": pulse(0x29, 15, 1), "tail": pulse(0x29, 12, 2),
          "brass": pulse(0x1A, 12, 1), "brecho": pulse(0x00, 4, 1),
          "comp": pulse(0x1A, 13, 2), "comp2": pulse(0x1A, 11, 2), "comp3": pulse(0x1A, 9, 2),
-         "drone": pulse(0x00, 6, 1), "drecho": pulse(0x00, 3, 1), "ebass": pulse(0x1A, 11, 2), "sawecho": pulse(0x00, 6, 1),
+         "drone": pulse(0x00, 6, 1), "ebass": pulse(0x1A, 11, 2), "sawecho": pulse(0x00, 6, 1),
          # version 2's extras
-         "chug": pulse(0x1A, 13, 1, 0xC0), "answer": pulse(0x1A, 12, 0), "answer-echo": pulse(0x00, 5, 0),
-         "arp": pulse(0x1A, 9, 0, 0xD0), "sawwide": pulse(0x22, 15, 1), "harm": pulse(0x0C, 12, 2)}
-TRI = {"bass": (6, 0xE0), "drum": (6, 0xE0)}
+         "chug": pulse(0x1A, 13, 1, 0xC0), "answer": pulse(0x1A, 12, 0), "answer-echo": pulse(0x00, 5, 0),}
+TRI = {"bass": (6, 0xE0), "drum": (6, 0xE0), "bass-short": (6, 0x90), "bass-mid": (6, 0xB0)}
 # drum instruments whose release reaches silence (others hiss on between hits): $07 6 frames, $1A 9, $03 22, $09 11, $17 5
 NOISE = {k: (8, i, 7, v, 6, 0x50) for k, i, v in (("kick", 0x17, 15), ("snap", 0x1A, 15), ("snare", 0x1A, 13), ("crash", 0x03, 12),
-         ("open", 0x09, 8), ("hat", 0x17, 7), ("bell", 0x09, 9),
+         ("open", 0x09, 8), ("hat", 0x17, 7), ("bell", 0x09, 9), ("openc", 0x09, 10), ("ghost", 0x17, 4),
          ("fill0", 0x1A, 9), ("fill1", 0x1A, 11), ("fill2", 0x1A, 13), ("fill3", 0x1A, 15))}
 DRUM = {57: ("crash", 13), 49: ("crash", 12), 55: ("crash", 14), 38: ("snare", 10), 36: ("kick", 2), 46: ("open", 13),
         51: ("open", 14), 53: ("open", 14), 42: ("hat", 15), 44: ("hat", 15)}      # driver pitch = 16 - noise period
 INTRO2, VERSE, VERSE2, CHORUS, CHORUS2 = 128, 256, 384, 512, 640
-FILLS = {15, 31, 47}                                    # bars (from 0) whose last beat is a fill
-SCALE = {1, 3, 5, 6, 8, 10, 11}                         # E flat minor / G flat major
-
-def third_below(k):
-    """a third under k in the scale; G and D natural (E flat and B flat chords) take the chord's note"""
-    if k % 12 in (7, 2): return k - 4
-    return [n for n in range(k - 1, k - 6, -1) if n % 12 in SCALE][1]
+FILLS = {15, 23, 31, 39, 47}                                    # bars (from 0) whose last beat is a fill
 
 def arrange(N, B):
     gtr, brass, cha, saw, ebs = (chords(N[i]) for i in (GTR, BRASS, CHARANG, SAW, EBASS))
@@ -133,32 +128,35 @@ def arrange(N, B):
         if len(c) > 1:
             n = max(l, 4) if len(c) == 3 and c[-1] == 63 and s % 16 == 0 else l
             cycle(p2, s * T, n * T, [c[-2], c[-3]] if len(c) > 2 else [c[0]], "comp"); take(use2, s, n)
-    for i, (s, l, c) in enumerate(cha):                 # the echo is what is left of each note a sixteenth later
-        e = s + (min(l, cha[i + 1][0] - s) if i + 1 < len(cha) else l)
-        if e < CHORUS and not use1[e]: fill(p1, use1, e, 1, c[-1], "chaecho")
     # brass: riff (two notes), its echo; the verse's low drone and its echo
     for s, l, c in brass:
         if l == 1:
             cycle(p2, s * T, T, [c[-1], c[0]], "brass"); cycle(p2, (s + 1) * T, T, [c[-1], c[0]], "brecho"); take(use2, s, 2)
     riff = {s: c for s, l, c in brass if 16 <= s < 32}
-    for s, c in riff.items():                           # the answer in bar 28, where the lead rests
-        e = 27 * 16 + s - 16
-        cycle(p1, e * T, T, [c[-1], c[0]], "answer"); cycle(p1, (e + 1) * T, T, [c[-1], c[0]], "answer-echo"); take(use1, e, 2)
-    root = {int(s): k for s, l, k in N[BASS] if s < STEPS}
-    for j in range(VERSE2, CHORUS):
-        h = {3: (63, 66, 70, 75), 1: (61, 65, 68, 73)}[min(root[j // 4 * 4], root[j // 4 * 4 + 2]) % 12]
-        fill(p2, use2, j, 1, h[(3, 2, 1, 2)[j % 4]], "arp")
+    for bar in (19, 27):                                # the riff answers where the lead rests
+        for s, c in riff.items():
+            e = bar * 16 + s - 16
+            cycle(p1, e * T, T, [c[-1], c[0]], "answer"); cycle(p1, (e + 1) * T, T, [c[-1], c[0]], "answer-echo"); take(use1, e, 2)
+    for s, l, c in cha:                                 # dotted-eighth echoes where the lead is silent
+        for d, st in ((3, "echo1"), (6, "echo2")):
+            e = s + l - 1 + d
+            if e < CHORUS and not any(use1[s + l:e + 1]): p1.append((e * T, T, c[-1], st))
     for s, l, c in brass:
-        if l > 1: fill(p2, use2, s, l, c[-1], "drone"); fill(p1, use1, s + 1, l - 1, c[-1], "drecho")
+        if l > 1: fill(p2, use2, s, l, c[-1], "drone")
     # chorus melody
     scoops = {round(t) for t, v in B[GTR] if v == -8192}; tune = {}
     for s, l, c in saw:
-        k = c[-1] + 12 * (s >= CHORUS2); l = min(l, STEPS - s); vib = "sawwide" if s >= CHORUS2 else "sawvib"
-        if s >= CHORUS2: a = max(s, s // 16 * 16 + 8); fill(p2, use2, a, s + l - a, third_below(k), "harm")
+        k = c[-1] + 12; l = min(l, STEPS - s)
         for j in range(s, s + l): tune[j + 1] = k
+        at0 = 0
         if s in scoops and l >= 6:                      # the MIDI bends up two semitones into it
-            p1 += [(s * T, 3, k - 2, "scoop"), (s * T + 3, 4 * T - 3, k, "slide~"), ((s + 4) * T, (l - 4) * T, k, vib)]
-        else: held(p1, s, l, k, "saw", vib)
+            p1 += [(s * T, 3, k - 2, "scoop"), (s * T + 3, 4 * T - 3, k, "slide~")]; at0 = 4
+        # long notes: straight, then vibrato, a swell, a tail (joins never on a bar line)
+        marks = [(at0, "sawvib" if at0 else "sawlong" if l > 3 else "saw")] + [(m, st) for m, st in ((3, "sawvib"), (6, "swell"), (l - 2, "tail"))
+                 if m > at0 and m < l - 1 and (m != l - 2 or l >= 10)]
+        marks = sorted({m + ((s + m) % 16 == 0): st for m, st in marks}.items()) if not (s % 16 == 0 and at0 == 0) else marks
+        for (m, st), e in zip(marks, [m for m, _ in marks[1:]] + [l]):
+            p1.append(((s + m) * T, (e - m) * T, k, st + ("~" if e < l else "")))
     for s, l, c in ebs:                                 # where the brass rests: the bass chord's fifth (its root is the triangle's), melody echo
         if not use2[s]: fill(p2, use2, s, 1, c[0], "ebass")
         if not use2[s + 1]: fill(p2, use2, s + 1, 1, tune[s + 1], "sawecho")
@@ -167,19 +165,20 @@ def arrange(N, B):
     at = {}
     for s, l, k in N[DRUMS]:
         if s < STEPS: at.setdefault(int(s), set()).add(k)
-    for s in (INTRO2, CHORUS): at[s].add(57)
+    for s in (0, INTRO2, VERSE, VERSE2, CHORUS, CHORUS2): at[s].add(57)
     fills = {b * 16 + 12 + i: i for b in FILLS for i in range(4)}
     tri = []
     for s, l, k in N[BASS]:
         if s >= STEPS: continue
         s = int(s)
-        for q, n in [(s, 1), (s + 1, 1)] if s in fills or s >= CHORUS2 and s % 4 == 2 else [(s, int(l))]:
+        for q, n in [(s, 1), (s + 1, 1)] if s in fills or s >= CHORUS and s % 4 == 2 else [(s, int(l))]:
             d = [(69, 62), (65, 58), (62, 53), (57, 50)][fills[q]] if q in fills else \
                 (67, 57) if 38 in at.get(q, ()) else (60, 48) if 36 in at.get(q, ()) else ()
             tri += [(q * T + 2 * i, 2, m, "drum") for i, m in enumerate(d)]
-            tri.append((q * T + 2 * len(d), n * T - 2 * len(d), k + 12, "bass"))
+            tri.append((q * T + 2 * len(d), n * T - 2 * len(d), k + 12,
+                        "bass" if s >= CHORUS else "bass-mid" if s >= VERSE and s % 4 == 0 else "bass-short"))
     noise = []; ring = 0
-    for s in fills: at.setdefault(s, set())
+    for s in range(STEPS): at.setdefault(s, set())
     for s, ks in sorted(at.items()):
         if s in fills: noise.append((s * T, T, 10 + fills[s] % 2, f"fill{fills[s]}")); continue
         crash = [DRUM[k] for k in ks if DRUM[k][0] == "crash"]
@@ -187,10 +186,25 @@ def arrange(N, B):
         if 38 in ks: noise += [(s * T, 2, 13, "snap"), (s * T + 2, 4, 10, "snare")]
         elif 36 in ks: noise += [(s * T, 3, 2, "kick"), (s * T + 3, 3, 15, "bell" if 53 in ks else "hat")]
         elif s < ring: continue                         # a crash rings over the next hats
-        elif 46 in ks: noise.append((s * T, T, 14 if 51 in ks else 13, "open"))
-        else: noise.append((s * T, T, 15, "hat"))
+        elif 46 in ks: noise.append((s * T, T, 14 if 51 in ks else 13, "openc" if s >= CHORUS else "open"))
+        else: noise.append((s * T, T, 15, "hat" if ks else "ghost"))
     noise = [(t, min(n, noise[i + 1][0] - t) if i + 1 < len(noise) else n, p, st) for i, (t, n, p, st) in enumerate(noise)]
-    return dict(p1=p1, p2=p2, tri=tri, noise=noise)
+    return dict(p1=dynamics(p1), p2=dynamics(p2), tri=tri, noise=dynamics(noise))
+
+def dynamics(ev):
+    """volume offsets written into the style names: name^offset[@heard note@detune][~]"""
+    out = []
+    for t, n, k, st in ev:
+        s = t // T; name = st.rstrip("~").split("@")[0]
+        d = -4 if s < INTRO2 else -3 if s < VERSE else -2 if s < CHORUS else 0
+        for end, up in ((INTRO2, 1), (VERSE, 3), (VERSE2, 1), (CHORUS, 3), (STEPS, 0)):
+            if end - 16 <= s < end: d = min(1, d + up * (s % 16 // 4 + 1) // 4)     # crescendo over the last bar
+        if name in ("brass", "answer"): d += 2 if s % 16 in (0, 6, 12) else -1
+        if name == "saw" and n <= 2 * T: d -= 1 + (s % 4 != 0)
+        if name in ("brecho", "drone", "sawecho", "echo1", "echo2", "answer-echo", "ghost"): d = -(-d // 3) if d > 0 else -(-d // 3)
+        if name.startswith("fill"): d = min(0, d + 2)
+        out.append((t, n, k, st.replace(name, f"{name}^{d}", 1)))
+    return out
 
 class Channel(music.Channel):
     """adds ties between events (style name ending in ~) and lengths of 2, 4, 8 and 16 ticks (triplets)"""
@@ -209,7 +223,9 @@ class Channel(music.Channel):
 def encode(parts):
     styles = {**PULSE, **TRI, **NOISE}
     for st in {e[3] for ev in parts.values() for e in ev}:              # name[@heard note@detune][~]
-        n = st.rstrip("~").split("@"); v = styles[n[0]]
+        n = st.rstrip("~").split("@"); name, _, dv = n[0].partition("^"); v = list(styles[name])
+        if dv: i = v.index(7, 2); v[i + 1] = max(2, min(15, v[i + 1] + int(dv)))
+        v = tuple(v)
         styles[st] = v[:-1] + (int(n[2]) & 255,) if len(n) > 1 else v
     music.DIFF_STYLES = True; old = music.Channel; music.Channel = Channel; blob = []; starts = []
     for name, kind in (("p1", "pulse"), ("p2", "pulse"), ("tri", "tri"), ("noise", "noise")):
