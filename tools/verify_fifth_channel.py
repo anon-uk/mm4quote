@@ -31,7 +31,8 @@ def notes():
     for f, a, v in w[first:]:
         reg[a] = v; struck |= a == 0x4010
         if a == 0x4015 and v & 16 and struck: new.append((f, reg[0x4010] & 15, reg[0x4012], reg[0x4013])); struck = False
-    n = min(len(new), len(want)); [print("    first difference", i, a, b) for i, (a, b) in enumerate(zip(new, want)) if a[1:] != b[1:]][:1]; check(not q.timeout and n > 45, f"{n} bass notes compared in the stage")
+    due = sum(b[0] - want[0][0] <= w[-1][0] - new[0][0] - 3 for b in want)       # the notes the song has for the time played (less lag frames)
+    n = min(len(new), len(want)); [print("    first difference", i, a, b) for i, (a, b) in enumerate(zip(new, want)) if a[1:] != b[1:]][:1]; check(not q.timeout and due > 30 and n >= due - 1, f"{n} notes on the sample channel in the stage, {due} due")
     check([x[1:] for x in new[:n]] == [x[1:] for x in want[:n]], "the notes are the song's, in order")
     lag = [(a[0] - new[0][0]) - (b[0] - want[0][0]) for a, b in zip(new[:n], want[:n])]
     check(all(0 <= b - a <= 2 for a, b in zip(lag, lag[1:])), f"on time (lost to lag frames over the whole run: {lag[-1]})")
