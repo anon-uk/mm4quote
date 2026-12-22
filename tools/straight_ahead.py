@@ -222,7 +222,11 @@ class Channel(music.Channel):
     """adds ties between events (style name ending in ~) and lengths of 2, 4, 8 and 16 ticks (triplets)"""
     def __init__(self, kind): super().__init__(kind); self.tied = False
     def note(self, pitch, ticks):
-        parts = music.split_ticks(ticks) if ticks % 3 == 0 else [({2: 1, 4: 2, 8: 3, 16: 4}[ticks], None)]
+        parts = []
+        if ticks % 3:                                   # one triplet length, the rest in ordinary ones
+            t = next(t for t in ((ticks,) if ticks in (2, 4, 8, 16) else (2, 4, 8, 16)) if t <= ticks and (ticks - t) % 3 == 0)
+            parts = [({2: 1, 4: 2, 8: 3, 16: 4}[t], None)]; ticks -= t
+        parts += music.split_ticks(ticks)
         on = bool(pitch) and str(self.style).endswith("~")
         for i, (code, dot) in enumerate(parts):
             want = on or bool(pitch) and i < len(parts) - 1
@@ -232,8 +236,9 @@ class Channel(music.Channel):
                 if dot: self.cmd(2)
                 self.cmd(code << 5 | pitch)
 
-def encode(parts):
-    styles = {**PULSE, **TRI, **NOISE}
+def encode(parts, pulse_=None, tri_=None, noise_=None, tempo=TEMPO, intro=0, loop_=STEPS, label="Straight Ahead"):
+    """-> (song bytes, channel starts); also used by tools/last_cave.py with its own styles"""
+    styles = {**(pulse_ or PULSE), **(tri_ or TRI), **(noise_ or NOISE)}
     for st in {e[3] for ev in parts.values() for e in ev}:              # name[@heard note@detune][~]
         n = st.rstrip("~").split("@"); name, _, dv = n[0].partition("^"); v = list(styles[name])
         if dv: i = v.index(7, 2); v[i + 1] = max(2, min(15, v[i + 1] + int(dv)))
@@ -244,19 +249,19 @@ def encode(parts):
         ev = parts[name]
         assert all(a[0] + a[1] <= b[0] for a, b in zip(ev, ev[1:])), name
         assert not any(e[3].endswith("~") and (e[0] + e[1]) % (16 * T) == 0 for e in ev), "tie on a bar line"
-        setup = [4, 0] + ([5, TEMPO >> 8, TEMPO & 255, 10, 0] if name == "p1" else [8, 0] if name == "tri" else [])
-        raw, loop = encode_channel(kind, setup, ev, styles, intro=0, loop=STEPS)
+        setup = [4, 0] + ([5, tempo >> 8, tempo & 255, 10, 0] if name == "p1" else [8, 0] if name == "tri" else [])
+        raw, loop = encode_channel(kind, setup, ev, styles, intro=intro, loop=loop_)
         start = BASE + len(blob); starts.append(start); skip = False
         for x in list(raw) + [0x16, ("J", loop), 0]:
             if skip: skip = False
             elif isinstance(x, tuple): blob += [(start + x[1]) >> 8, (start + x[1]) & 255]; skip = True
             else: blob.append(x)
-        print(f"Straight Ahead {name}: {len(ev)} notes, {BASE + len(blob) - start} bytes")
+        print(f"{label} {name}: {len(ev)} notes, {BASE + len(blob) - start} bytes")
     music.DIFF_STYLES = False; music.Channel = old
     assert len(blob) <= ROOM, len(blob)
     return blob, starts
 
-def nsf(blob, starts):
+def nsf(blob, starts, title="Straight Ahead (NES)", artist="MIDI: King Meteor", rights="Mega Man Zero 4, Capcom"):
     """Standalone NSF: MM4's sound driver (vanilla banks $1E/$1F at $8000-$BFFF), its song reader
     patched to read $C000+ straight from memory, and the song at BASE."""
     rom = Path("build/vanilla.nes").read_bytes()[16:]
@@ -268,8 +273,8 @@ def nsf(blob, starts):
     init = BASE + len(blob)
     put(init, [0xA9, 0x0F, 0x8D, 0x15, 0x40, 0xA9, TRACK, 0x4C, 0x03, 0x80])
     text = lambda t: t.encode().ljust(32, b"\0")
-    head = b"NESM\x1a\x01\x01\x01" + struct.pack("<HHH", 0x8000, init, 0x8000) + text("Straight Ahead (NES)") + \
-        text("MIDI: King Meteor") + text("Mega Man Zero 4, Capcom") + struct.pack("<H", 16639) + bytes(8) + \
+    head = b"NESM\x1a\x01\x01\x01" + struct.pack("<HHH", 0x8000, init, 0x8000) + text(title) + \
+        text(artist) + text(rights) + struct.pack("<H", 16639) + bytes(8) + \
         struct.pack("<H", 19997) + bytes(6)
     assert len(head) == 128
     return head + bytes(img[:init + 10 - 0x8000])
