@@ -43,3 +43,13 @@ def main(out):
     m = Image.new("RGB", (3 * 256 + 16, 2 * 240 + 8), (40, 40, 48))
     for i, im in enumerate(ims): m.paste(im, (i % 3 * 264, i // 3 * 248))
     m.resize((m.width * 3, m.height * 3), 0).save(f"{out}/tiles_mock.png")
+
+ARENA = ["R..............R"] * 12 + ["RRRRRRRRRRRRRRRR"] * 3
+CORRIDOR = ["R..............R"] * 8 + ["R..............D"] * 4 + ["RRRRRRRRRRRRRRRR"] * 3
+def arena_gif(out, scale=3):
+    """the arena at its real speed: 10 game frames a step (10 / 60 s; a GIF counts in 1 / 100 s)"""
+    ims = []
+    for k in range(M.STEPS):
+        im = Image.fromarray(M.rgb(*M.compose(ARENA, "out", "arena", 22, k), "out")).crop((0, 0, 256, 240)); hero(im, 52, 192); ims.append(im.resize((256 * scale, 240 * scale), 0))
+    ref = ims[0].quantize(64, dither=0); ims = [i.quantize(palette=ref, dither=0) for i in ims]
+    ims[0].save(f"{out}/arena_mill.gif", save_all=True, append_images=ims[1:], duration=170, loop=0); return ims

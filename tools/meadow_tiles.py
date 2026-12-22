@@ -650,11 +650,28 @@ def far_top(x):
         else: y = min(y, top + d * 30 / hw - (d % 4) * 1.6)
     return round(y)
 
+def bushes(cv):
+    for x in range(W):                                  # bushes at the wood's foot
+        top = min(150 - m * math.sqrt(max(0, 1 - (((x - c + 32) % 64 - 32) / w) ** 2)) for c, w, m in ((6, 13, 5), (25, 11, 3), (42, 12, 6), (57, 9, 2)))
+        for y in range(144, FIELD0):
+            X = x % 64; d = y - top - .8 * (X % 3 == 0)
+            cv.put(x, y, FOLIAGE, 3 if d < 0 else 2 if d < 1.6 and X % 7 else 3 if d < 7 + 3 * noise(X // 2, 0) else 0)
+
+def floor(cv):
+    """the canvas with the forest floor under it -> img, pal; floor.lost: cells that needed two palettes"""
+    q, p, lost = cv.cells()
+    for y in range(FIELD0, 256):
+        for x in range(W): q[y, x] = FIELD[min(y - FIELD0, 48 + y % 16), x % 64]
+    p[FIELD0 // 16:] = FOLIAGE
+    floor.lost = lost
+    return q, p
+
 TRUNKS = [(4, 5), (17, 3), (31, 6), (46, 4), (58, 3)]
 GAPS = [(24, 4), (52, 3)]                               # daylight between the far trunks
-def backdrop(landmark="trees"):
+def backdrop(landmark="trees", frame=0):
     """landmark: 'trees' (forest edge), 'mill' (over the treetops), 'stones' (in a glade) or 'plain' (the far wood only).
-    All share the edges, clouds and forest floor, so a room can mix them."""
+    All share the edges, clouds and forest floor, so a room can mix them. 'arena' is the boss room's, frame 0-2."""
+    if landmark == "arena": return arena(frame)
     cv = Canvas()
     cloud(cv, 44, 56, [(-34, 9), (-16, 19), (6, 25), (28, 14)])
     cloud(cv, 200, 30, [(-14, 8), (2, 16), (20, 9)])
@@ -681,20 +698,74 @@ def backdrop(landmark="trees"):
                 if cv.p[95 - i, x] == STONE: cv.put(x, 95 - i, STONE, 0)
     # the mid layer's trees stand whole periods of the far wood apart, so equal trees share their patterns
     for t in {"trees": [(oak, 30, 154, 24), (fir, 74, 154, 88, 18), (fir, 138, 154, 88, 18), (oak, 222, 154, 24)], "plain": []}.get(landmark, [(oak, 30, 154, 24), (fir, 74, 154, 88, 18), (oak, 222, 154, 24)]): t[0](cv, *t[1:])
-    for x in range(W):                                  # bushes at the wood's foot
-        top = min(150 - m * math.sqrt(max(0, 1 - (((x - c + 32) % 64 - 32) / w) ** 2)) for c, w, m in ((6, 13, 5), (25, 11, 3), (42, 12, 6), (57, 9, 2)))
-        for y in range(144, FIELD0):
-            X = x % 64; d = y - top - .8 * (X % 3 == 0)
-            cv.put(x, y, FOLIAGE, 3 if d < 0 else 2 if d < 1.6 and X % 7 else 3 if d < 7 + 3 * noise(X // 2, 0) else 0)
+    bushes(cv)
     if landmark == "stones":
         trilithon(cv, 152, MEADOW)
         for x, w, h, lean in ((105, 14, 38, 1), (123, 10, 22, -1), (184, 11, 27, -1)): standing_stone(cv, x, MEADOW, w, h, lean)
-    q, p, lost = cv.cells()
-    for y in range(FIELD0, 256):
-        for x in range(W): q[y, x] = FIELD[min(y - FIELD0, 48 + y % 16), x % 64]
-    p[FIELD0 // 16:] = FOLIAGE
-    backdrop.lost = lost
-    return q, p
+    return floor(cv)
+
+# ---------------------------------------------------------------- the boss arena: a big windmill whose sails turn
+HUB, SAIL, STEPS = (128, 60), 48, 3                     # sail length; 3 steps of 30 degrees: four equal sails repeat every 90
+def _sail(x, y, a):
+    """the colour of the sails turned by a degrees at a point relative to the hub, or None: a spar and a cloth on a lattice"""
+    for k in range(4):
+        r = math.radians(a + 90 * k); t = x * math.cos(r) + y * math.sin(r); w = -x * math.sin(r) + y * math.cos(r)
+        if not 0 <= t < SAIL - .5: continue
+        if abs(w) < 2: return 0 if abs(w) >= 1.2 and t > 5 or t > SAIL - 2 else 2
+        if 13 < t and 0 < w < 13:
+            if w > 11.6 or t < 14.6 or t > SAIL - 2: return 0
+            u = (t - 14.6) % 8
+            return 0 if u > 6.8 else 3 if w < 3.6 or 7 < w < 8 else 2
+    return None
+
+def big_mill(cv, turn):
+    """foot hidden behind the treetops at y = 112; sails turned by turn degrees, in front of the tower"""
+    X, Y = HUB
+    for y in range(58, 112):                            # the tower: tapered, lit from the right, rough courses
+        hw = 17 + (y - 58) * .19
+        for x in range(round(X - hw), round(X + hw) + 1):
+            u = (x - X + hw) / (2 * hw); row = (y - 58) // 9; joint = (x - X + row % 2 * 9) % 18 == 0 and (row * 5 + (x - X) // 18) % 3 == 0
+            c = 3 if u < .5 or u < .62 and (x + y) % 2 == 0 else 2      # mostly in shade, so that the pale sails stand out
+            if (y - 58) % 9 == 8 and (x // 5 + row * 3) % 4 == 0 or joint and (y - 58) % 9 > 3: c = 3 if u > .62 else 0
+            cv.put(x, y, STONE, 0 if x in (round(X - hw), round(X + hw)) else c)
+    for y in range(36, 60):                             # the cap: a rounded wooden hood
+        t = (y - 36) / 24; hw = 21 * math.sin(math.pi / 2 * min(1, t * 1.25 + .1)) ** .7
+        for x in range(round(X - hw), round(X + hw) + 1):
+            edge = x in (round(X - hw), round(X + hw)) or y in (36, 59); u = (x - X + hw) / (2 * hw + .01)
+            cv.put(x, y, STONE, 0 if edge or (y - 36) % 6 == 5 and (x + y // 6 * 5) % 11 > 2 else 2 if u > .74 and y > 38 else 3)
+    for y in range(92, 98):                             # a gallery round the tower
+        for x in range(X - 32, X + 33): cv.put(x, y, STONE, 0 if y in (92, 97) or abs(x - X) == 32 or (x - X) % 8 == 0 else 2 if x > X - 12 else 3)
+    for x0 in range(X - 32, X + 33, 8):                 # its rail
+        for y in range(84, 92): cv.put(x0, y, STONE, 0)
+    for x in range(X - 32, X + 33): cv.put(x, 84, STONE, 0)
+    for y in range(74, 84):                             # a window
+        for x in range(-4, 5):
+            if y > 75 or abs(x) < 3: cv.put(X + x, y, STONE, 0 if abs(x) < 4 and y < 83 else 2)
+    for y in range(Y - SAIL, Y + SAIL):
+        for x in range(X - SAIL, X + SAIL):
+            c = _sail(x + .5 - X, y + .5 - Y, turn)
+            if c is not None: cv.put(x, y, STONE, c)
+    for y in range(-5, 5):                              # the hub
+        for x in range(-5, 5):
+            d = math.hypot(x + .5, y + .5)
+            if d < 5: cv.put(X + x, Y + y, STONE, 0 if d > 3.8 or d < 1 else 2 if x > -2 else 3)
+
+def arena(frame=0):
+    cv = Canvas(); X0, X1 = HUB[0] - SAIL, HUB[0] + SAIL
+    cloud(cv, 40, 46, [(-14, 8), (2, 16), (20, 9)]); cloud(cv, 200, 30, [(-14, 8), (2, 16), (20, 9)])
+    for x in range(W):                                  # the wood: dark, calm, without daylight between the trunks
+        top = max(far_top(x), 96); d = X0 - 1 - x if x < X0 else x - X1 if x >= X1 else -1
+        if d < 0: top = 112
+        elif d < 14: top = max(top, round(112 - math.sqrt(max(0, 196 - (14 - d) ** 2))))
+        for y in range(top, FIELD0): cv.put(x, y, FOLIAGE, 0 if y > 116 + x % 64 // 9 and any(0 <= (x - tx) % 64 < w for tx, w in TRUNKS) else 3)
+    big_mill(cv, 30 * (frame % STEPS))
+    for x in range(X0, X1):                             # leaf tips in front of its foot
+        for i in range(round(2 + 5 * abs(math.sin(x * math.pi / 16)) + 1.5 * abs(math.sin(x * .9)))):
+            cv.put(x, 111 - i, STONE, 0)
+    for t in ((30, 154, 24), (222, 154, 24)): oak(cv, *t)
+    bushes(cv); img, pal = floor(cv)
+    pal[:7, X0 // 16:X1 // 16] = STONE                  # cells that a sail leaves empty in one frame keep the same palette
+    return img, pal
 
 def fern(q, x0, y0, size, c, period=64):
     """fronds arching from one root, leaflets on both sides"""
@@ -871,10 +942,10 @@ def soil_name(g, r, c, x0):
     if v < .7 and all(inner(y, x) and low(y, x) < 3 for y in (R, R + 1) for x in (C, C + 1)): return f"soil_{'a' if v < .35 else 'b'}{k}"
     return f"soil_{int(noise(c + 16 * x0, r) * 4)}"
 
-def compose(rows, tset="out", landmark="trees", x0=0):
+def compose(rows, tset="out", landmark="trees", x0=0, frame=0):
     """rows: 16 strings of 16 cells (15 are enough). Beyond the screen's edge the terrain goes on. x0: screen number, varies the soil"""
     g = [list(r) for r in rows]; g += [list(g[-1])] * (16 - len(g)); T = TILES[tset]
-    img, pal = (backdrop(landmark) if tset == "out" else cave_backdrop()); img = img.copy(); pal = pal.copy()
+    img, pal = (backdrop(landmark, frame) if tset == "out" else cave_backdrop()); img = img.copy(); pal = pal.copy()
     at = lambda r, c: g[min(max(r, 0), 15)][min(max(c, 0), 15)]
     same = lambda r, c: at(r, c) in "#RD"; hole = holes(g)
     for r in range(16):
@@ -922,6 +993,39 @@ def compose(rows, tset="out", landmark="trees", x0=0):
 def patterns(img, rows=(0, 16)):
     return {img[y:y + 8, x:x + 8].tobytes() for y in range(rows[0] * 16, rows[1] * 16, 8) for x in range(0, W, 8)}
 
+def pack_arena(frames, others=(), split=None):
+    """frames: compose(..., "arena", frame=0..2) images; others: images that share the sets, such as the corridor's.
+    -> dict: split; ids, other_ids: 32 x 32 pattern numbers (rows above split and the split row itself: sky set, below: ground set);
+    sky: three lists of 256 patterns (bytes, 64 a pattern) that differ only in $00-$7F; ground: 256 patterns.
+    The split row's patterns have the same number, from $81 up, in both sets; 0 is blank."""
+    cut = lambda q: [[q[y:y + 8, x:x + 8].tobytes() for x in range(0, W, 8)] for y in range(0, 256, 8)]; F = [cut(q) for q in frames]; O = [cut(q) for q in others]; blank = bytes(64)
+    move = {tuple(f[y][x] for f in F) for y in range(32) for x in range(32)}; move = sorted(t for t in move if len(set(t)) > 1)
+    low = max(y for y in range(32) for x in range(32) if len({f[y][x] for f in F}) > 1) // 2 + 1; still = [F[0]] + O; used = lambda a, b: {k for f in still for r in f[a:b] for k in r} - {blank}
+    def fit(k):
+        both = used(2 * k, 2 * k + 2); sky = {q for f in O for r in f[:2 * k] for q in r} | {F[0][y][x] for y in range(2 * k) for x in range(32) if len({f[y][x] for f in F}) == 1}
+        return both, sky - both - {blank}, used(2 * k + 2, 32) - both
+    if split is None: split = min(range(low, 13), key=lambda k: max(len(fit(k)[0]) + 1 + len(fit(k)[1]), len(fit(k)[0]) + 1 + len(fit(k)[2])))
+    both, sky, ground = (sorted(v) for v in fit(split)); assert split >= low and len(move) < 128, (split, low, len(move))
+    room_up = 127 - len(both); assert room_up >= 0 and len(sky) <= room_up + 127 - len(move) and len(both) + len(ground) <= 255, ("sky", len(move), len(both), len(sky), "ground", len(ground))
+    S = [[blank] * 256 for _ in F]; G = [blank] * 256; sid, gid = {blank: 0}, {blank: 0}; mid = {}
+    for i, t in enumerate(move): mid[t] = i + 1
+    for i, q in enumerate(both): sid[q] = gid[q] = 129 + i
+    free = list(range(129 + len(both), 256)) + list(range(1 + len(move), 128))
+    for i, q in zip(free, sky): sid[q] = i
+    for i, q in zip(list(range(1, 129)) + list(range(129 + len(both), 256)), ground): gid[q] = i
+    for t, i in mid.items():
+        for f, q in enumerate(t): S[f][i] = q
+    for q, i in sid.items():
+        for f in S: f[i] = q
+    for q, i in gid.items(): G[i] = q
+    name = lambda f, y, x: sid[f[y][x]] if y < 2 * split + 2 else gid[f[y][x]]
+    ids = np.array([[mid.get(tuple(f[y][x] for f in F)) or name(F[0], y, x) for x in range(32)] for y in range(32)], np.uint8)
+    out = dict(split=split, ids=ids, other_ids=[np.array([[name(f, y, x) for x in range(32)] for y in range(32)], np.uint8) for f in O], sky=S, ground=G,
+               count=dict(moving=len(move), split_row=len(both), sky=len(sky), ground=len(ground)))
+    for f, chr_, src in [(ids, S[k], F[k]) for k in range(len(F))] + [(i, S[k], o) for i, o in zip(out["other_ids"], O) for k in range(len(F))]:           # read it back
+        assert all((G if y >= 2 * split + 2 else chr_)[f[y, x]] == src[y][x] for y in range(32) for x in range(32))
+    return out
+
 NES = None
 def rgb(img, pal, tset):
     global NES
@@ -959,7 +1063,7 @@ def check():
         if n in "0123" or n[1] in "13": assert q[3, 15] == 3 and q[11, 15] == 3, n
     for k in ("plain", "trees", "mill", "stones"):
         b, pb = backdrop("plain"); a, pa = backdrop(k)
-        assert not backdrop.lost, (k, backdrop.lost)     # no cell needed two palettes
+        assert not floor.lost, (k, floor.lost)     # no cell needed two palettes
         assert (a[:, [0, 255]] == b[:, [0, 255]]).all(), k; assert (pa[10:] == pb[10:]).all() and (a[160:] == b[160:]).all()
 
 if __name__ == "__main__":

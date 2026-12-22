@@ -77,3 +77,19 @@ one room with ruin + trees -> sky set, ground set, split row: (241, 235, 8)
 Do not mix `mill` and `stones` in one room. A windmill screen with a full ruin screen is also over the limit.
 Every outdoor tile together is 230 patterns, on top of 57 for the forest floor, so no room can use them all.
 Not run in an emulator: the counts and pictures come from the drawing code.
+
+## The boss arena's windmill (three frames, one tilemap)
+
+`compose(rows, "out", "arena", x0, frame=0|1|2) -> (img, pal)`: the sails turn 30 degrees a frame, and four equal sails look the
+same after 90, so frame 2 is followed by frame 0. Suggested speed: 10 game frames each. `pal` is the same in all three frames.
+Everything that moves is above y = 112. Put nothing in front of rows 0-6, columns 5-10.
+
+`pack_arena(frames, others=[]) -> dict`, where `frames` are the three images and `others` images that share the sets:
+- `split`: the split row (7 for the empty arena). The sky set draws the rows down to and including it, the ground set the rows below.
+- `ids`: 32 x 32 pattern numbers, one tilemap for all frames; `other_ids`: the same for each of `others`.
+- `sky`: three lists of 256 patterns of 64 bytes (one colour index a byte). They differ only in $00-$7F.
+- `ground`: 256 patterns.
+
+To animate, switch only the 2 KB bank behind the sky set's $00-$7F: three banks, no tilemap, attribute or palette writes. The split
+row's patterns have equal numbers in both sets, from $81 up, because $00-$7F belongs to the mill; $00 is blank. The function reads
+its own result back and compares it with every picture. 127 patterns move, so the mill cannot take more.
