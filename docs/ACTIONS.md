@@ -2312,3 +2312,9 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 - Docs: ACTIONS describes Codex's Mario desert redesign (beetles, hoppers, lizards; tools/mario_desert_enemies.py, hack/mario_desert_enemies.asm, verify_mario_desert_enemies.py). None of those files exist. Stage 3 runs Antigravity's SMB3 enemies (hack/mario_enemies.asm).
 - Vampire Killer: VK_Fire counts every crack, hit or miss. The docs say "successful cracks". Damage is 3 × the buster table (max 3), the same for tap and full charge.
 - No code changes.
+
+## 2026-12-22 (Claude) — Straight Ahead NES arrangement (NSF and MP3 only, not in the game)
+
+- User: turn the supplied MIDI into a NES track; then "Don't put the track yet into the game, it's just so I can have the nsf file and mp3". `tools/straight_ahead.py` (STRAIGHT_AHEAD_MID = the MIDI, not committed) writes `build/audio/straight_ahead.nsf`: MM4's own driver + a 3,644-byte song in MM4's format, 160 BPM, 48-bar loop (72 s). No ROM code, data or build step changed.
+- Drums use instruments whose release reaches silence ($07 kick, $1A snare, $03 crash, $09/$17 hats); $01/$12 never close on noise between hits.
+- Checks: every arranged note of six or more ticks at its pitch on both loop passes (pulse 1 122, pulse 2 567, triangle 384); Mesen plays the NSF with the same APU writes as the interpreter (12,142 in 1,500 frames).
