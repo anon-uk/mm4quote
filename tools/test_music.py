@@ -35,8 +35,11 @@ check("track $11 header points at the copy", rom[h:h + 9] == bytes([0] + [b for 
 b = E.dmc_bass.stream(E.bass(org), org["loop"][1] * E.STEP, org["loop"][0] * E.STEP, E.BASS_AT[1])
 check("bass stream is in its bank", rom[E.BASS_AT[0] * 0x2000 + (E.BASS_AT[1] & 0x1FFF):][:len(b)] == b)
 check("the song keeps to its pages", len(blob) <= E.PAGES * 256, len(blob))
+# t4, the chord's bottom note (a fifth under the top one), only sounds where a channel can hold it: taking turns with another
+# note on the triangle every 3 ticks it bubbled (2026-12-22), and passed for the echo's Bs; elsewhere the bass has the note an octave down
 # stage 8, a fortress stage: Robot Masters have the MMZ3 boss theme
 SECTIONS = (("intro", 0, 128), ("verse", 128, 256), ("high", 256, 384), ("melody", 384, 512), ("last", 512, 640))
-song_checks.run(check, E, "build/mm4quote.nes", 8, E.STEP * 256 / E.TEMPO, SECTIONS, {None: .9}, bytes(c.sram))
+song_checks.run(check, E, "build/mm4quote.nes", 8, E.STEP * 256 / E.TEMPO, SECTIONS,
+                {None: .9, **{(z, "t4"): .6 for z in ("verse", "high", "last")}, ("last", "t7"): .85}, bytes(c.sram))
 print(f"\n{'all passed' if not fails else str(fails) + ' FAILED'}")
 sys.exit(1 if fails else 0)

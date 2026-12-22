@@ -6,7 +6,8 @@ before, the triangle was busy with the bass, so the chords, the long line and th
   samples   the bass on the fifth channel (tools/dmc_bass.py)
   pulse 1   chord top in the intro, the lead, the melody at 384-511; the echo and the second guitar in their rests
   pulse 2   chord bottom in the intro, chord top, the lead's echo between the chords
-  triangle  the second guitar in the intro, then the long line (track 5), taking turns with the chord bottom
+  triangle  the second guitar in the intro, the chord bottom at 384-511, else the long line (track 5), held: never two notes in
+            quick turns, which bubble on a channel without volume; the chord top where pulse 2 has the echo
   noise     kick, snare, hats; two at once share the sixteenth
 """
 import os, sys
@@ -57,8 +58,8 @@ def arrangement(org):
         L = over(lead); X = over(long); used = set(); chord = []
         hidden = lambda s, l: all(s + i in L and L[s + i][0] != L.get(s - 1, (0,))[0] for i in range(l))       # nothing of this echo sounds on pulse 1
         for s, l, k, v in high:
-            if sum(hidden(e, m) for e, m, *_ in echo if s <= e < s + l) >= 2: V.turns("tri", s * STEP, l * STEP, (k, low[s])); chord += range(s, s + l)
-            elif any(s <= x < s + l and m <= 2 for x, m, *_ in long): V.turns("p2", s * STEP, l * STEP, (k, low[s]), 12, "p3"); used |= set(range(s, s + l))
+            if sum(hidden(e, m) for e, m, *_ in echo if s <= e < s + l) >= 2: put("tri", s, l, k, "t"); chord += range(s, s + l)
+            elif any(s <= x < s + l and m <= 2 for x, m, *_ in long): put("p2", s, l, k, "p3", 12); used |= set(range(s, s + l))
             else: put("p2", s, l, k, "p3", 12); used |= set(range(s, s + l)); chord += [] if X.get(s, (0,))[0] == low[s] else [(s, l)]
         # the echo: on pulse 1 where the lead rests, else on pulse 2 between the chords; a lead note still held is its own echo
         for s, l, k, v in echo:
@@ -70,17 +71,13 @@ def arrangement(org):
                     while i + m < l and t + m < b and (t + m not in L if ch == "p1" else t + m not in used and t + m in L): m += 1
                     V.sing(ch, t * STEP, m * STEP, k, 9, (1, 1))
                 i += m
-        # the triangle: the long line, with the chord's bottom note taking turns
+        # the triangle: the long line, and the chord's bottom note where that rests
         both = {s: l for s, l in (c for c in chord if isinstance(c, tuple))}; gone = {c for c in chord if not isinstance(c, tuple)}
         for s, l, k, v in long:
             t = s; e = s + l
             while t < e:
                 if t in gone: t += 1; continue
-                c = next((c for c in both if c <= t < c + both[c]), None)
-                stop = min([e] + [x for x in [*both, *gone] if x > t] + ([c + both[c]] if c is not None else []))
-                if c is None: put("tri", t, stop - t, k, "t")
-                else: V.turns("tri", t * STEP, (stop - t) * STEP, (low[c], k, low[c], low[c]) if both[c] < 3 else (low[c], k))
-                t = stop
+                stop = min([e] + [x for x in gone if x > t]); put("tri", t, stop - t, k, "t"); t = stop
         for s in both:
             if s not in X: put("tri", s, both[s], low[s], "t")
     hits = {}

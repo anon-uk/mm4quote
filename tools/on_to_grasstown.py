@@ -5,7 +5,7 @@ played (2026-12-22; before, the two chord parts were mostly missing because the 
   samples   the bass on the fifth channel (tools/dmc_bass.py)
   pulse 1   melody (0-511), answer (512-767), high pad (768-891), last melody (892-1023)
   pulse 2   ostinato in the intro, chord part 1, both chord parts at 512-639, the arpeggio and its echo from 768
-  triangle  ostinato with pulse 2, chord part 2, the counter line at 512-639, the low pad (both pads from 896)
+  triangle  ostinato with pulse 2, chord part 2, the counter line at 512-639, the low pad; from 896 half of each note of the high pad, then of the low one
   noise     kick, snare, hats; two at once share the sixteenth
 """
 import os,sys
@@ -53,7 +53,8 @@ def arrangement(org):
  melody('p1',sel(5,768,892),13,(2,2)); tri(sel(1,768,896)); melody('p1',sel(7,892,end),14,(1,1))
  for s,l,k,v in sel(3,768,end): V.put('p2',s*STEP,STEP,k,'g1',10); V.put('p2',(s+1)*STEP,STEP,k,'g0',7)
  high={s:k for s,l,k,v in sel(5,896,end)}
- for s,l,k,v in sel(1,896,end): V.turns('tri',s*STEP,l*STEP,(high[s],k))
+ # one held note after the other, never two in quick turns: the triangle has no volume, so a trill on it bubbles
+ for s,l,k,v in sel(1,896,end): tri([(s,l//2,high[s],v),(s+l//2,l-l//2,k,v)])
  hits={}
  for t,rank,pitch,style in ((8,0,2,'kick'),(9,1,9,'snare'),(11,2,14,'open'),(10,3,15,'hat')):
   for s,l,k,v in N[t]:
