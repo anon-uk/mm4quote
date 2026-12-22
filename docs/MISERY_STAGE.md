@@ -36,11 +36,21 @@ Rain and water (2026-12-18, `hack/grasstown_fx.asm`; the twelve rain sprites are
   the streaks fall and drift left with the wind. RAIN_LIVE (`$7FF4`) lasts 3 frames
   (lag), and Screen_Off (`$3E:C369` -> RAM `Split_ScreenOff`) puts R0 back before any
   menu or loader writes patterns. No rain underground.
-- Water: MM4's current cells (`$C0` waterfall, `$80`/`$A0` flows) are drawn with patterns
-  `$FA-$FF`, which step 2 px every 4 frames. Two patterns go per frame through MM4's
-  `$0780` queue, only when neither `$19` (queue) nor `$1A` (scroll column, `$3E:D04B`)
-  is set. Writing over a scroll column left stale columns: the green strips and broken
-  stones the user saw in a first build.
+- Water (redone 2026-12-22; user: "in certain areas ... it's just the same water stacked on top
+  of itself"). Before: every cell showed one 16x16 picture for its collision code, surface line
+  included. The canal (`$60`, screens 22-25) was Cave Story's still wave tile three rows deep;
+  flow cells (`$80`/`$A0`) where water spills over a ledge (screens 11-13, 19-21) stacked a second
+  surface; five flow cells MM4 leaves empty (screen 11, column 3) were painted as water; the falls
+  repeated every 8 px. Now `water_kind` in `tools/grasstown_reskin.py` picks by place:
+  one surface row, then calmer and darker rows in the canal; a flow with its surface only at the
+  top; a fall for `$C0` and for flow cells under water; nothing in the empty ones. The spikes on
+  the canal's bed stand in the dark water. Collision codes and currents are unchanged.
+- Patterns `$F2-$FF` move: the canal's three pairs a step every 10 frames, on screens 22-25 only;
+  elsewhere the falls (16 px period, 3 px a step) and the flows (2 px) a step every 5. Data and
+  tables: bank `$50` `$8C40-$8F3F`. One pair a frame goes through MM4's `$0780` queue, only when
+  neither `$19` (queue) nor `$1A` (scroll column, `$3E:D04B`) is set. Writing over a scroll column
+  left stale columns: the green strips and broken stones the user saw in a first build.
+- Check: `tools/verify_grasstown_water.py` (static, CPU and all 17 water screens in Mesen).
 - 64 bytes in one frame overran vblank while scrolling (blank frames in Mesen); 32 do not.
 - Palette 3 is `$0C,$01,$21` (light-blue streaks and water highlights).
 
@@ -69,7 +79,7 @@ deviations. MM4 supplies terrain collision, weapon hits, death and drops.
 Types `$7A/$7B` reuse cut Dust projectiles. Empty map IDs `$89/$8D/$8F` select the
 three enemies. Code/weather is bank `$5C`, sprite tables `$5D`, tiles `$5E`.
 Sprite set `$5F` loads palettes 2/3 and tiles `$A0-$FF`; the arena reloads Misery's
-own set `$2E`. Tile `$FF` of the sprite sets (the old sprite rain) is now unused. RAM: `$7FF3/$7FF4` (rain), `$6050/$6051` (water).
+own set `$2E`. Tile `$FF` of the sprite sets (the old sprite rain) is now unused. RAM: `$7FF3/$7FF4` (rain), `$6050/$6051` (water: frame and step).
 
 Adding a later bank exposed an xkas gap-fill issue: the unused tail of Misery's sprite
 animation table became zero instead of the previous expansion fill `$FF`. That could
