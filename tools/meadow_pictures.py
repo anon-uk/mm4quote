@@ -1,0 +1,43 @@
+"""Pictures of tools/meadow_tiles.py's art: tiles_sheet.png (every tile, labelled) and tiles_mock.png (meadow, cave and ruin screens).
+MEGAMAN_SHEET=<the user's sheet> puts Mega Man in the mock.   python3 -I tools/meadow_tiles.py <directory>"""
+import os
+import numpy as np
+from PIL import Image, ImageDraw
+import meadow_tiles as M
+
+MOCK = {
+ "meadow": ("out", "mill", ["................"] * 7 + [
+    "...........====.", "................", "................", ".............H..", "...##........H..", ",..............,", "####..######^^##", "####..##########", "####WW##########"]),
+ "stones": ("out", "stones", ["................"] * 6 + [
+    ".###............", "................", "......====......", "................", "............##..", "...........###..", ".,.r,.,..,.###.,", "##WW##########H#", "##WW##########H#", "##WW##########H#"]),
+ "ruin": ("out", "plain", ["................", "................", "RR............RR", "ROR..........ROR", "RRR(......)RRRRR", "IRRP......P..III", "I.RP......P....I", "..RP..==..P.....",
+    "..RP......P.....", "....H.....P..R..", "....H.....P.RR..", "R...H..RRRRRRR..", "RR,.H.,RRRRRRR,.", "################", "################", "################"]),
+ "cave": ("cave", None, ["################", "######..FF..####", "####....FF....##", "#.......FF.....#", "#..,....FF..==.#", "####....FF......", "#.......FF......", "#....#..FF..###H",
+    "#.......FF....#H", "#..==...FF....#H", "#.......FF.,..#H", "##...##WWWW####H", "##...##WWWW####.", "##^^^###########", "################", "################"]),
+ "cave2": ("cave", None, ["################", "################", "RRRRR#vvvv######", "R...R......#####", "R...R.........##", "(.........==...#", "P..............#", "P...###........#",
+    "P..........,...#", "P.........###..#", "P...,.....###...", "RRRRRR...####...", "##########^^####", "################", "################", "################"]),
+}
+
+def hero(im, x, foot, scale=1):
+    path = os.environ.get("MEGAMAN_SHEET")
+    if path:
+        f = Image.open(path).convert("RGBA").crop((58, 8, 77, 32)); im.paste(f, (x, foot - 24), f)
+
+HERO = {"meadow": (40, 176 + 32), "stones": (100, 208), "ruin": (150, 176), "cave": (190, 176), "cave2": (64, 176)}
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    cells = [(t, n, p, q) for t in ("out", "cave") for n, (p, q) in M.TILES[t].items()]; cols = 12; rows = -(-len(cells) // cols)
+    sheet = Image.new("RGB", (cols * 100, rows * 68), (40, 40, 48)); d = ImageDraw.Draw(sheet)
+    for i, (t, n, p, q) in enumerate(cells):
+        x, y = i % cols * 100, i // cols * 68; im = Image.fromarray(M.rgb(q, np.full((1, 1), p, np.uint8), t)).resize((48, 48), 0)
+        sheet.paste(im, (x + 26, y + 2)); d.text((x + 2, y + 52), ("c:" if t == "cave" else "") + n, fill=(255, 255, 255))
+    sheet.save(f"{out}/tiles_sheet.png")
+    ims = []
+    for k, (t, l, r) in MOCK.items():
+        img, pal = M.compose(r, t, l or "trees"); im = Image.fromarray(M.rgb(img, pal, t)).crop((0, 0, 256, 240)); hero(im, *HERO[k]); ims.append(im)
+        print(k, "patterns", len(M.patterns(img)))
+    m = Image.new("RGB", (3 * 256 + 16, 2 * 240 + 8), (40, 40, 48))
+    for i, im in enumerate(ims): m.paste(im, (i % 3 * 264, i // 3 * 248))
+    pal_im = Image.fromarray(M.rgb(*M.backdrop("trees"), "out")).crop((0, 0, 256, 240)); m.paste(pal_im, (2 * 264, 248))
+    m.resize((m.width * 3, m.height * 3), 0).save(f"{out}/tiles_mock.png")
