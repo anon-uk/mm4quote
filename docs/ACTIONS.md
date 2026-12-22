@@ -2299,3 +2299,16 @@ Both route tests and all three depth checks passed in Mesen. Weapon damage again
 ### GitHub handoff for the next agent
 
 See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exact setup, next encounter, remaining implementation and section tests. Regenerated boss entrance metadata in a clean index export and aligned the debug inventory check with the Wire pickup. Vanilla, normal, debug and both preview builds succeeded. Mesen passed verify_debug_rom.py, verify_into_the_turf.py and verify_turf_depth.py in the export with the local toolchain. No full-game playthrough.
+
+## 2026-12-22 (Claude) — review of main at 0ec0345
+
+- Built main: SHA-1 acbac5b3bf47bb25d37914cae05dc3fbd30d6208, the same as INTO_THE_TURF_HANDOFF.md. check.sh identical. CPU tests pass except the known test_boss_health "Misery native intro padding".
+- Mesen PASS: test_mesen, verify_debug_rom, verify_vk_whip, verify_ladders, verify_madforest_tiles, verify_weapon_get.
+- Mesen FAIL (repeatable):
+  - verify_trevor, respawn case. Mega Man lands at checkpoint 2 with $B0 = $9A, not $9C. On his landing frame, a whip skeleton's $EE whip (CV3 slot 1, proxy slot 23, 45 px to his right) hits him through CB_WhipContact. The checkpoint puts him inside a CV3 whip's reach; CV3 itself has no checkpoint in R9.
+  - verify_madforest_enemies: no death flame $68 in any of the three walks. A separate probe without the pause menu did see a kill in R3. In R9, the skeleton in CV3 slot 1 (id $57) reached C_HP 0 and kept its id, with no death flame.
+  - verify_menu_names, Skull stage only: BG palette 1 comes back as 0F 26 16 06 instead of 0F 06 26 16. Likely the lava palette cycle (MM3 $8A) moving on during the pause, so the test should exclude that palette. Not confirmed.
+- verify_madforest_route --protect can't generate its inputs: the cynes walker stops at room 2 X $5E4, short of $5E8, while holding right in state 0. The script is unchanged since it passed on 6c980a1, so this is a likely regression. Not checked in Mesen; cause unknown.
+- Docs: ACTIONS describes Codex's Mario desert redesign (beetles, hoppers, lizards; tools/mario_desert_enemies.py, hack/mario_desert_enemies.asm, verify_mario_desert_enemies.py). None of those files exist. Stage 3 runs Antigravity's SMB3 enemies (hack/mario_enemies.asm).
+- Vampire Killer: VK_Fire counts every crack, hit or miss. The docs say "successful cracks". Damage is 3 × the buster table (max 3), the same for tap and full charge.
+- No code changes.
