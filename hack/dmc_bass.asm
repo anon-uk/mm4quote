@@ -191,7 +191,7 @@ Bass_Sound:
   RTS
   warnpc $9A01
 
-org $9AC0                       ; (free: track $03's old data, after Boss_Check)
+org $9AC0                       ; (free: track $03's old data, after Running_Read)
 Bass_Keep:                      ; the driver turns the channels on after a song's start, a pause and every sound effect
   LDA $4015
   AND #$10
@@ -213,7 +213,7 @@ org $C37D
   JSR Pad_Read
   JMP $C3A9
 
-incsrc ../hack/gen/dmc_bass.asm ; samples and note tables ($3F:$E840-$EEEB)
+incsrc ../hack/gen/dmc_bass.asm ; samples ($3F:$E840-$EEBF), note tables ($1E:$9600), then on at $3F:$EEC0
 Bass_Songs:                     ; header address, stream bank, stream address (tools/dmc_bass.py emit)
   db {BASS_GRASS_HL},{BASS_GRASS_HH},{BASS_GRASS_BANK},{BASS_GRASS_LO},{BASS_GRASS_HI}
   db {BASS_EYES_HL},{BASS_EYES_HH},{BASS_EYES_BANK},{BASS_EYES_LO},{BASS_EYES_HI}

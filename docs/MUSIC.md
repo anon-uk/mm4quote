@@ -41,13 +41,19 @@ heard notes missing from: that MIDI has more than three pitches above the bass 5
 - The song is not notes for MM4's driver but the sound chip's registers, frame by frame, so vibrato, volume curves and duty
   changes are the original's. The NSF has eight voices (the NES's four and three of the VRC6). Five NES channels only, no add-on
   chip (user: "extra compatability").
-- Pulse 1: the lead, exact in all 4,574 frames where its volume is over 2; in its near-silences the pad's top note. Pulse 2: the
-  arpeggio, exact. Noise: exact. Triangle: the first 5 frames of every kick, exact, else the three VRC6 voices, which always form
-  one chord, one note a frame. Samples (fifth channel): the bass line.
-- Heard in Mesen's own recording (share of notes less than 6 dB over the spectrum around them; the NSF itself: 0-1%): lead 0%,
-  arpeggio 2%, bass 0%, pad 7-9%. The last MIDI version had 6%, 14%, 11% and 15-25%.
+- Pulse 1: the lead, exact in all 4,574 frames where its volume is over 2. Pulse 2: the arpeggio, exact in all 4,150. In their rests
+  of 8 frames or more they play other notes of the pad, at a 12.5% duty. Triangle: the bass line and its kicks, exact. Noise: exact.
+  Samples (fifth channel): the pad, which is the three VRC6 voices and always one chord: one held note of it, on soft looped samples
+  in two sizes that follow the original's volume (loud from 7 up, silent under 1.5).
+- History: the pad was first on the triangle, one note a frame (user: "a bubble machine is in the background"), then one held note
+  (v7; user: "a loud pulsing in the background, I think it's the triangle"). The original pad is a 1/16-duty pulse that fades from
+  volume 10 to 2; the triangle has no volume, so it droned at full level and every kick cut it. Never put the pad on the triangle.
+- Measured against the NSF (level of a band, and its movement 1-12 times a second as a share of the whole song):
+  350-700 Hz -10.6 dB / 10.5%, v7 -7.1 / 13.2, v8 -8.8 / 11.6; 40-160 Hz movement 21.1%, v7 25.8, v8 23.1. Fast movement (the bubble,
+  14-32 a second, 400-900 Hz): 7.3%, v6 14.2, v8 7.7. Notes less than 6 dB over the spectrum around them: lead, arpeggio and bass 0%,
+  the pad's voices 21, 7 and 26% (v7: 22, 5, 24): one of its three notes at a time is what five channels leave.
 - `tools/register_song.py`: format, packing (repeats inside repeats, 4 deep) and the decoder that checks it. 750-frame intro, then
-  a 5,120-frame loop; about 10.8 KB in banks $53, $54, $5E, $60.
+  a 5,120-frame loop; 8,309 bytes in banks $54, $5E, $60.
 - `hack/register_song.asm` (bank $1E:$9080-$9777, Toad Man's unread song data; state at $7000-$7070): MM4's driver plays a silent
   song ($9778) and keeps doing effects, fades, pauses and stops; the player writes the channels that no effect uses ($CF) and
   writes everything again after an effect or a pause ($7001).
@@ -57,8 +63,10 @@ heard notes missing from: that MIDI has more than three pitches above the bass 5
 # The fifth channel (samples) as a bass
 
 User, 2026-12-22: "allow the fifth channel from now on for all tracks". `hack/dmc_bass.asm` plays a bass line on the sample channel
-beside MM4's driver; `tools/dmc_bass.py` makes the looped samples ($3F:$E840-$EDFF, D1-E4 within 12 cents) and encodes a line
-(`emit`). A song is recognised by its header in the `Bass_Songs` table. The samples disturb controller reading, so `Pad_Read`
+beside MM4's driver; `tools/dmc_bass.py` makes the looped samples and encodes a line (`emit`). Samples: $3F:$E840-$EEBF, the bass
+drum $EF40; note tables $1E:$9600 (behind the register player). Bass: six loops, E1-E4 within 13.5 cents, except F1, C#4 and D#4,
+which no song uses (`emit` refuses them). Pad (`pad()`, Strike the Earth only): seven loops in two sizes, 22 notes within 22 cents.
+The channel has no volume; a sample's size is its loudness. A song is recognised by its header in the `Bass_Songs` table. The samples disturb controller reading, so `Pad_Read`
 ($3E:$C37D) reads twice. `tools/heard.py` measures how much of each part is audible; `tools/verify_fifth_channel.py` (Mesen) checks
 the notes in play and 1,400 controller readings.
 
