@@ -2378,3 +2378,9 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
   - Tightly aligned combat frames (`<= 3` sprites wide on torso) + `16×16` scythes (`2` sprites wide) to stay `<= 7` sprites/scanline (eliminating NES 8-sprite scanline dropout), globally packed into `96/124` CHR tiles (`$55:$9100`, `788` metadata bytes in `$5D`) with true crimson (`$06/$16/$27`) and Cave Story teal (`$0B/$1B/$30`) palettes via bank 41 overlay `$40` (`$BD27`).
 - **Verification:** `./tools/check.sh` (`OK: identical to MM4 (U)`), `test_egg_corridor.py`, `verify_debug_rom.py`, and `test_doctor_fortress.py` (including live Mesen 2 Red Ogre combat & visual screenshot inspection) all PASS.
 - **SHA1s:** `build/mm4quote.nes` `1c4bf5be7f8c184af9b219004a569632f89e7d18`, `build/mm4quote_debug.nes` `2d02ae58f2191cfb7260fd8950a7969ad3403dd4`.
+
+## 2026-12-22 (Claude) — MMZ3 boss theme, third arrangement (NSF and MP3 only)
+
+- User on version 2: "It sounds flat". Two causes measured: volume barely moved (6.1 dB spread at 250 Hz-1 kHz; Straight Ahead 7.8, the MIDI's render 8.5), and the driver's high notes are up to 20 cents flat (it halves its lowest octave and drops the remainder; the table is `LOWEST` in `tools/mmz3_boss.py`). Now notes attack and decay, chords are struck again with each bass note, build/breakdown/solo rise, the lead is tuned by `$0C` detune around its vibrato, hats fill the sixteenths from step 114, and the riff's off-key notes are pushed up into place. Spread 7.9 dB; 14,349 bytes (limit 16,128).
+- Checks: 2,342 + 2,422 + 1,880 notes at pitch over the intro and two passes, none wrong; every MIDI note sounds; Mesen's APU writes equal the interpreter's (11,227). Tool only; the ROM build does not use it.
+- Straight Ahead and Last Cave use the same driver, so their highest notes have the same rounding; not changed.

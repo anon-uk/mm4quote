@@ -9,13 +9,14 @@ Sixteenths 0-72 are the intro; 72-618 loop (the MIDI plays them twice, identical
   pulse 2   the guitar's root, and its fifth where the second guitar covers that; 246-310 the bottom of
             the chords, 310-502 both notes alternating
   triangle  the bass at its written pitch (41-124 Hz); 246-502 the first half of longer notes an octave up
-            (no guitar doubles them there); kicks and loud snares as pitch drops
-  noise     kick, soft kicks, ride and snare at their MIDI velocities, 32nd-note snare rolls
-Version 2 (user: "Make it sound more like the midi but keep your own creative decisions") set the
-levels and registers against a FluidR3 render of the MIDI.
+            (no guitar doubles them there); kicks and snares as pitch drops
+  noise     kick, soft kicks, ride and snare at their MIDI velocities, 32nd-note snare rolls; hats
+Version 3 (user on 2: "It sounds flat"; 2 followed "more like the midi but keep your own creative
+decisions"): notes attack and decay, chords are struck again with every bass note, the build, breakdown
+and solo rise, and the lead is in tune (the driver's own high notes are up to 20 cents flat).
 Not in the MIDI: pulses on the bass line at 14-72 and 310-366, octaves and noise under the
-opening orchestra hits, crashes at 72, 246, 366 and 502, vibrato on the longest notes, tone
-changes, the swell of the chords, the build's crescendo, echoes in the riff's stops.
+opening orchestra hits, crashes at section starts, hats, vibrato, the push up into the riff's off-key
+notes, tone and level changes, echoes in the riff's stops.
     MMZ3_BOSS_MID=song.mid python3 -I tools/mmz3_boss.py
 """
 import math, os, struct, sys
@@ -52,102 +53,130 @@ def midi_notes(path):
         N[i].sort(); p = end
     return N, B
 
-PULSE = {"bite": pulse(0x3A, 14, 2), "root": pulse(0x3A, 13, 1), "rootv": pulse(0x29, 13, 1), "fifth": pulse(0x3A, 13, 0), "fifthv": pulse(0x29, 13, 0),
-         "stab": pulse(0x3A, 14, 0), "echo": pulse(0x00, 5, 1), "hit": pulse(0x1A, 15, 2), "growl": pulse(0x1A, 14, 2, 0xD0), "mute": pulse(0x1A, 11, 0, 0xC0),
-         **{f"pad{d}": pulse(0x3A, 11, d) for d in (0, 1, 2)}, "chord": pulse(0x3A, 13, 1), "chordhi": pulse(0x3A, 12, 0), "warble": pulse(0x3A, 15, 1),
-         "rise": pulse(0x3A, 15, 1, 0xF0, 92), "lead": pulse(0x3A, 15, 1), "leadv": pulse(0x29, 15, 2)}
-TRI = {"bass": (6, 0xD0), "pop": (6, 0xF0), "drum": (6, 0xE0)}
-NOISE = {k: (8, i, 7, v, 6, 0x50) for k, i, v in (("kick", 0x17, 15), ("snap", 0x1A, 15), ("snare", 0x1A, 13), ("soft", 0x17, 7),
-         ("ride", 0x09, 7), ("crash", 0x03, 13))}
+PULSE = {"g0": pulse(0x3A, 15, 0), "g1": pulse(0x3A, 15, 1), "g2": pulse(0x3A, 15, 2), "scoop": pulse(0x3A, 13, 2), "bend": pulse(0x3A, 15, 2, 0xF0, 60),
+         "v1": pulse(0x29, 15, 1), "echo": pulse(0x00, 5, 1), "hit": pulse(0x1A, 15, 2),
+         **{f"b{d}": pulse(0x1A, 15, d, 0xD0) for d in (0, 1, 2)}, "rise": pulse(0x3A, 15, 0, 0xF0, 92)}
+TRI = {"bass": (6, 0xB0), "pop": (6, 0xF0), "drum": (6, 0xE0)}
+NOISE = {k: (8, i, 7, v, 6, 0x50) for k, i, v in (("kick", 0x17, 15), ("snap", 0x1A, 15), ("snare", 0x1A, 14), ("soft", 0x17, 8),
+         ("ride", 0x09, 9), ("hat", 0x17, 7), ("open", 0x09, 11), ("crash", 0x03, 14))}
 per = lambda k: 1789773 / (16 * 440 * 2 ** ((k - 69) / 12))
+LOWEST = (1523, 1438, 1357, 1281, 1209, 1141, 1077, 1016, 960, 906, 855, 807)     # the driver's periods for 38-49
+reg = lambda k: LOWEST[(k - 38) % 12] >> (k - 38) // 12         # ... halved per octave, rounded down: up to 20 cents flat high up
+ramp = lambda s, a, b, x, y: x + (y - x) * min(1, max(0, (s - a) / (b - a)))
 
-def level(s):
-    for end, v in ((14, 0), (28, -4), (42, -3), (56, -2), (72, 0), (114, -1), (130, 0), (246, 0), (278, -3), (310, -2), (342, -1), (358, 0), (366, 1), (502, 0), (560, 1)):
-        if s < end: return v
-    return 0
+def top(s):
+    """peak volume of the backing: the build, the breakdown and the solo rise to what follows"""
+    return ramp(s, 14, 70, 10, 15) if s < INTRO else 13 if s < 114 else 14 if s < 130 else 15 if s < MID else ramp(s, MID, SOLO - 8, 8, 15) if s < SOLO \
+        else ramp(s, SOLO + 96, KEYUP, 11, 14) if s < KEYUP else 15
 
 def arrange(N, B):
     N = {i: [n for n in v if n[0] < STEPS] for i, v in N.items()}; P = [[], []]
-    def put(q, t, n, k, st, off=0, heard=None, tie=False):
-        """heard: a pitch reached by detuning the note written as k"""
-        P[q].append((round(t), n, k, f"{st}^{off}" + (f"@{heard}@{max(-127, min(127, (math.floor if heard >= k + 12 else round)(per(heard) - per(k))))}" if heard is not None else "") + ("~" if tie else "")))
-    def two(q, t, n, keys, st, off, tie=False):
-        """two notes alternating every 2 ticks inside one tied note -> the note written; off may depend on the tick"""
+    def put(q, t, n, k, st, vol=15, heard=None, tie=False, d=None):
+        """heard: a pitch reached by detuning the note written as k (d: by exactly that much)"""
+        if heard is not None and d is None: d = max(-127, min(127, round(per(heard) - 1 - reg(k)) if k > 70 else round(per(heard) - per(k))))
+        P[q].append((round(t), n, k, f"{st}^{max(2, min(15, round(vol))) - PULSE[st][3]}" + (f"@{heard}@{d}" if heard is not None else "") + ("~" if tie else "")))
+    def shape(q, t, n, k, v, duty=(2, 1, 1), floor=7, heard=None, end=False, vib=False):
+        """a plucked note: bright attack, then a step quieter every 3 ticks (6 after the first 12), vibrato from tick 12"""
+        t = round(t); i = 0
+        while i < n:
+            m = min(3 if i < 12 else 6, n - i)
+            if n - i - m == 1: m += 1 if m in (2, 3) else -1
+            u = v - (0, 1, 2, 3)[i // 3] if i < 12 else v - 4 - (i - 12) // 6
+            put(q, t + i, m, k, "v1" if vib and i >= 12 else f"g{duty[0 if i < 3 else 1 if i < 12 else 2]}", max(floor, u), heard, tie=end or i + m < n); i += m
+    def two(q, t, n, keys, duty, vol, tie=False):
+        """two notes alternating every 2 ticks inside one tied note -> the note written; vol(tick)"""
         root = min(range(min(keys), max(keys) + 1), key=lambda m: max(abs(per(k) - per(m)) for k in keys))
         assert n % 2 == 0 and max(abs(per(k) - per(root)) for k in keys) < 130, keys   # detune reaches 127; at most 5 cents short
-        for i in range(n // 2): put(q, t + 2 * i, 2, root, st, off(2 * i) if callable(off) else off, keys[i % 2], tie or i < n // 2 - 1)
+        for i in range(n // 2): put(q, t + 2 * i, 2, root, f"g{duty}", vol(2 * i), keys[i % 2], tie or i < n // 2 - 1)
         return root
     pairs = lambda i: {s: (l, k, k2) for (s, l, k, _), (s2, l2, k2, _) in zip(N[i][::2], N[i][1::2]) if s == s2}
     gtr, stab = pairs(GTR), pairs(STAB)
     # opening hits: the MIDI's line, an octave below on pulse 2
     run = [(0, 2), (2, 2), (4, 2), (6, 6)] + [(6 * s, 12) for s in (2, 5, 7, 10)]
     for (t, n), (s, l, k, v) in zip(run, N[HITS]): put(0, t, n, k, "hit"); put(1, t, n, k - 12, "hit")
-    bass = [(int(s), min(math.ceil(l), int(nx[0] - s)), k ) for (s, l, k, v), nx in zip(N[BASS], N[BASS][1:] + [(STEPS,)])]
+    bass = [(int(s), min(math.ceil(l), int(nx[0] - s)), k) for (s, l, k, v), nx in zip(N[BASS], N[BASS][1:] + [(STEPS,)])]
+    onsets = sorted(s for s, l, k in bass)
     for s, l, k in bass:
-        if s < INTRO: 
-            put(1, s * T, l * T, k + 12, "growl", level(s))
-            if s >= 42: put(0, s * T, l * T, k + 24, "mute", level(s))
-        elif MID2 <= s < SOLO: put(0, s * T, min(l, SOLO - s) * T, k + 12, "growl", level(s))
-    def held(q, s, l, k, st, f):
-        """bright attack, then the plain tone, vibrato from the third sixteenth"""
-        n = round(max(1, l) * T); a = 3
-        put(q, s * T, a, k, "bite", f if q else f - 1, tie=True)
-        if l >= 3: put(q, s * T + a, 12 - a, k, st, f, tie=True); put(q, s * T + 12, n - 12, k, st + "v", f)
-        else: put(q, s * T + a, n - a, k, st, f)
+        if s < INTRO:                                   # the build: louder, brighter, then a second octave
+            put(1, s * T, l * T, k + 12, f"b{0 if s < 28 else 1 if s < 56 else 2}", top(s))
+            if s >= 28: put(0, s * T, l * T, k + 24, f"b{0 if s < 56 else 1}", top(s) - 3)
+        elif MID2 <= s < SOLO: shape(0, s * T, min(l, SOLO - s) * T, k + 12, top(s), (2, 2, 1), 6, vib=l > 2)
+    def beat(s0, s1, v):
+        """volume(tick) for a chord from s0: struck again, louder, with every bass note, then fading"""
+        on = [x for x in onsets if s0 <= x < s1] or [s0]
+        def f(t):
+            j = t - max([(x - s0) * T for x in on if (x - s0) * T <= t] or [0])
+            return v - min(6, j // 3) if j < 21 else v - 6 + min(2, (j - 18) // 6)
+        return f
+    def guitar(q, s, l, k, v, vib=True, **kw):
+        n = round(max(1, l) * T); d = (2, 1, 1) if q else (1, 0, 0)
+        if l == 3 and k % 12 in (10, 5) and q:           # the riff's off-key note is pushed up into place
+            put(q, s * T, 2, k - 2, "scoop", v - 1, tie=True); put(q, s * T + 2, 4, k, "bend", v, tie=True); shape(q, s * T + 6, n - 6, k, v - 1, (1, 1, 1), vib=vib)
+        else: shape(q, s * T, n, k, v, d, vib=vib and l >= 3)
     for s, (l, lo, hi) in sorted(gtr.items()):
-        f = level(s)
-        if MID <= s < KEYUP:                            # chords swell, thin tone to full over the four bars
-            d = (0, 1, 2, 1)[int(s - MID) // 16 % 4]
-            if s < MID2:                                # one note a channel, each quarter louder
-                for q, k in ((1, lo), (0, hi)):
-                    for i in range(4): put(q, s * T + 24 * i, 24, k, "chord" if q else "chordhi", f - 1 + i, tie=i < 3)
-            else: two(1, s * T, round(l * T), (lo, hi), f"pad{d}", lambda t: f - 2 + min(3, t // 24) if s < SOLO else 1 if t < 12 or t > 84 else 0)
+        if MID <= s < KEYUP:
+            f = beat(int(s), int(s + l), top(s)); d = (0, 1, 2, 1)[int(s - MID) // 16 % 4]
+            if s < MID2:                                # one note a channel
+                for q, k, dq in ((1, lo, 1), (0, hi, d)):
+                    for i in range(0, 96, 3): put(q, s * T + i, 3, k, f"g{dq}", f(i) + ramp(i, 0, 96, 0, 1.4), tie=i < 93)
+            else: two(1, s * T, round(l * T), (lo, hi), d, lambda t: f(t) + ramp(t, 0, 96, 0, 1))
             continue
+        v = top(s) - (0 if l >= 2 else 1 if s + 1 in gtr else 0)
         inside = [x for x in stab if s <= x < s + l]
         if inside and stab[inside[0]][1] != hi or len(inside) > 1:   # the stabs cover the fifth: it follows the root here
             cut = T // 2 if l <= 1 else round(l * T) - T
-            put(1, s * T, cut, lo, "bite", f); put(1, s * T + cut, round(l * T) - cut, hi, "root", f)
-        else: held(1, s, l, lo, "root", f)
-        if not inside: held(0, s, l, hi, "fifth", f); continue
+            shape(1, s * T, cut, lo, v, floor=8); shape(1, s * T + cut, round(l * T) - cut, hi, v - 1)
+        else: guitar(1, s, l, lo, v)
+        if not inside: guitar(0, s, l, hi, v - 1); continue
         assert inside[0] == s
         for x, nx in zip(inside, inside[1:] + [s + l]):
             sl, a, b = stab[x]; n = 8 if sl > 1 else 6; rest = round((nx - x) * T) - n
-            root = two(0, x * T, n, (a, b), "stab", f, tie=rest > 0 and a == hi)
-            if rest > 0: put(0, x * T + n, rest, root if a == hi else hi, "fifth", f, hi if a == hi else None)
+            root = two(0, x * T, n, (a, b), 1, lambda t: 15 - t // 4, tie=rest > 0 and a == hi)
+            if rest > 0: shape(0, x * T + n, rest, root if a == hi else hi, 11, (0, 0, 0), 6, hi if a == hi else None)
     for x, (sl, a, b) in stab.items():                  # stabs in the first guitar's gaps
-        if not any(s <= x < s + l for s, (l, _, _) in gtr.items()): two(0, x * T, 6, (a, b), "stab", level(x))
+        if not any(s <= x < s + l for s, (l, _, _) in gtr.items()): two(0, x * T, 6, (a, b), 1, lambda t: 15 - t // 3)
     # the lead: notes of one or two sixteenths warble an octave up and down, long ones follow the bends
     def bend(t): return ([0] + [b for a, b in B[LEAD] if a <= t + .001])[-1]
+    strikes = {s for s, l, k, v in N[LEAD]}
     for s, l, k, v in N[LEAD]:
         if l <= 2:
-            for i in range(3 * int(l)): put(0, s * T + 2 * i, 2, k, "warble", 0, (k + 12, k, k - 12)[i % 3], i < 3 * l - 1)
+            for i in range(3 * int(l)): put(0, s * T + 2 * i, 2, k, "g1", 15 - (i >= 3), (k + 12, k, k - 12)[i % 3], i < 3 * l - 1)
             continue
         marks = [(j, bend(s + j)) for j in range(int(l)) if bend(s + j) < -5 and (j == 0 or bend(s + j) < bend(s + j - .1) - 3)
                  or bend(s + j) > -.5 and -1.5 < bend(s + j + .25) < -.9]
-        t0 = s * T; pos = 0; cells = []
+        t0 = s * T; pos = 0; cells = []; err = 0        # cells: tick, length, note, style, volume, heard, detune
+        def hold(a, b):
+            """in tune: detune picks the period around a vibrato that widens to 35 cents, the rounding error carried on"""
+            nonlocal err
+            i = a
+            while i < b:
+                m = 2 if b - i != 3 else 3
+                want = per(k + min(.35, .1 + (i - a) / 60) * math.sin(2 * math.pi * (i - a) / 10)) - 1 - reg(k); d = round(want + err); err += want - d
+                last = max(x for x in [0] + [j * T for j, _ in marks] if x <= i)
+                cells.append((i, m, k, "g1" if i - last < 30 else "g2", 15 - min(4, (i - last) // 8), k, d)); i += m
         if marks and marks[0][0] == 0 and marks[0][1] < -5:
             up = 12 if marks[0][1] < -11 else 6; marks.pop(0)
-            cells += [(0, 2, k - up, "lead", None), (2, up + 4, k, "rise", None)]; pos = up + 6
+            cells += [(0, 2, k - up, "g0", 15, None, None), (2, up + 4, k, "rise", 15, None, None)]; pos = up + 6
         for j, b in marks + [(int(l), 0)]:
             t = j * T
-            if t - pos > 18: cells += [(pos, 6, k, "lead", None), (pos + 6, t - pos - 6, k, "leadv", None)]
-            elif t > pos: cells.append((pos, t - pos, k, "lead", None))
-            if j < l and b > -5: cells.append((t, 3, k, "lead", k - 1)); pos = t + 3; continue
-            if j < l: cells += [(t + 2 * i, 2, k, "lead", h) for i, h in enumerate((k - 6, k - 4, k - 2))]; pos = t + 6
-        for i, (t, n, m, st, h) in enumerate(cells): put(0, t0 + t, n, m, st, 0, h, i < len(cells) - 1)
-    # echoes of the last stab in the stops
-    for q in (0,):
+            if t > pos: hold(pos, t)
+            if j < l and b > -5: cells.append((t, 3, k, "g1", 15, k - 1, None)); pos = t + 3; continue
+            if j < l: cells += [(t + 2 * i, 2, k, "g0", 15, h, None) for i, h in enumerate((k - 6, k - 4, k - 2))]; pos = t + 6
+        for i, (t, n, m, st, v2, h, d) in enumerate(cells): put(0, t0 + t, n, m, st, v2, h, i < len(cells) - 1, d)
+    # echoes of the last note in the riff's stops
+    for q in (0, 1):
         ev = sorted(P[q])
         for a, b in zip(ev, ev[1:] + [(STEPS * T, 0, 0, "")]):
             t = a[0] + a[1]
             if INTRO * T <= t < STEPS * T and b[0] - t >= 18:
                 k = int(a[3].split("@")[1]) if "@" in a[3] else a[2]
-                put(q, t + 6, 6, k, "echo", 1); put(q, t + 12, 6, k, "echo", -1)
+                for i, v in enumerate((8, 6, 4) if q else (7, 5, 3)):
+                    if t + 6 * i + 9 <= b[0]: put(q, t + 6 * i + 3, 6, k, "echo", v)
     # triangle: the bass, cut by the drums' pitch drops
     drop = {}
     for s, l, k, v in N[KICK]: drop[s] = (57, 45, 38)
     for s, l, k, v in N[SNARE]:
-        if v >= 85 and s % 1 == 0: drop[s] = (62,)
+        if s % 1 == 0: drop[s] = (64, 57) if v >= 85 else (66 - int(s) % 4 * 4,)
     for s, l, k, v in N[HITS]:
         if s >= 2: drop[s] = (k - 12, k - 24, k - 24, k - 24, k - 24)
     note = {}
@@ -164,21 +193,24 @@ def arrange(N, B):
             if MID <= s < KEYUP and n >= 6: h = (n + 2) // 4 * 2; tri.append((t, h, own[0] + 12, "pop")); t += h; n -= h
             tri.append((t, n, own[0], "bass"))
         s = e
-    # noise
+    # noise: the MIDI's drums; from 114 hats on the sixteenths between them, accented with the bass
     noise = []; at = {i: {s: v for s, l, k, v in N[i]} for i in (RIDE, SNARE, KICK, SOFT)}
     def hit(t, n, p, st, vol): noise.append((round(t), n, p, f"{st}^{max(2, min(15, round(vol))) - NOISE[st][3]}"))
-    ring = 0
+    ring = 0; crash = (0, INTRO, 130, 188, MID, MID2, SOLO, 438, KEYUP, 560)
     for h in range(2 * STEPS):
-        s = h / 2; t = s * T; f = min(0, level(s) + 1); sn = at[SNARE].get(s, 0); roll = s % 1 or s + .5 in at[SNARE]
-        if s in (0, INTRO, MID, SOLO, KEYUP): hit(t, 4 * T, 13, "crash", 13); ring = s + 4
-        elif s in (2, 5, 7, 10): hit(t, 3, 13, "snap", 13); hit(t + 3, 9, 11, "snare", 11)
-        elif sn and roll: hit(t, 3, 11, "snare", 14 * sn / 100)
-        elif sn: hit(t, 2, 13, "snap", 15 * sn / 100); hit(t + 2, 4 if s + 1 in at[SNARE] else 10, 10, "snare", 13 * sn / 100)
+        s = h / 2; t = s * T; f = min(0, round(top(s) - 15) // 2) if s >= 14 else 0; sn = at[SNARE].get(s, 0); roll = s % 1 or s + .5 in at[SNARE]
+        hat = (8 if s in onsets else 5) + f
+        if s in crash: hit(t, 2, 2, "kick", 15); hit(t + 2, 4 * T - 2, 13, "crash", 14); ring = s + 4
+        elif s in (2, 5, 7, 10): hit(t, 3, 13, "snap", 14); hit(t + 3, 9, 11, "snare", 12)
+        elif sn and roll: hit(t, 3, 11 + (s % 2 >= 1), "snare", 15 * sn / 100)
+        elif sn: hit(t, 2, 13, "snap", 15 * sn / 100); hit(t + 2, 4 if s + 1 in at[SNARE] else 10, 10, "snare", 14 * sn / 100)
         elif s % 1 or s < ring and s not in at[KICK]: continue
-        elif s in at[KICK]: hit(t, 3, 2, "kick", 15); hit(t + 3, 9, 14, "ride", 7 + f)
-        elif s in at[SOFT]: hit(t, 6, 5, "soft", 3 + 7 * at[SOFT][s] / 52 + f)
-        elif s in at[RIDE]: hit(t, 12, 14, "ride", 7 + f)
-    noise = [(t, min(n, noise[i + 1][0] - t) if i + 1 < len(noise) else min(n, STEPS * T - t), p, st) for i, (t, n, p, st) in enumerate(noise)]
+        elif s in at[KICK]: hit(t, 3, 2, "kick", 15); hit(t + 3, 3, 14, "ride", 8 + f)
+        elif s in at[SOFT]: hit(t, 3 if s >= 114 else 6, 5, "soft", 4 + 6 * at[SOFT][s] / 52 + f); s >= 114 and hit(t + 3, 3, 15, "hat", hat)
+        elif s in at[RIDE]: hit(t, 6, 14, "ride", 9 + f)
+        elif s >= INTRO and s + 1 not in at[SNARE] and (s + 1 in at[KICK] or s in gtr and s >= KEYUP): hit(t, 6, 13, "open", 10 + f)
+        elif s >= INTRO and not s < 130 and not MID <= s < MID2: hit(t, 6, 15, "hat", hat)
+    noise.sort(); noise = [(t, min(n, noise[i + 1][0] - t) if i + 1 < len(noise) else min(n, STEPS * T - t), p, st) for i, (t, n, p, st) in enumerate(noise)]
     return dict(p1=sorted(P[0]), p2=sorted(P[1]), tri=tri, noise=noise)
 
 def main():
