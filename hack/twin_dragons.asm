@@ -19,6 +19,11 @@ org $E0A0
 bank $56
 org $A800
 Twins_Init:
+  LDA $22
+  CMP #13
+  BNE +
+  JMP RedOgre_Init
++
   LDA #$90
   STA $0528,x
   JSR $FD9C

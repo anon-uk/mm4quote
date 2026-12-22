@@ -111,7 +111,7 @@ org $A000                       ; object AI, $A000 mapping
 Weed_Init:
   LDA $22
   CMP #12
-  BNE +
+  BCC +
   JMP Egg_Actor
 +
   CMP #2

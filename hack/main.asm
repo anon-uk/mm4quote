@@ -55,3 +55,4 @@ incsrc ../hack/balloon.asm
 incsrc ../hack/gen/doctor_stages.asm
 incsrc ../hack/egg_corridor.asm
 incsrc ../hack/twin_dragons.asm
+incsrc ../hack/red_ogre.asm

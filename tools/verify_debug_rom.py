@@ -11,7 +11,7 @@ from mesen import Run
 fails = []
 for rom, want in (("build/mm4quote.nes", [0x9C] + [0] * 12),
                   ("build/mm4quote_debug.nes",
-                   [0 if 0xB1 + i in (0xB5, 0xB8, 0xBA, 0xBC) else 0x9C for i in range(13)])):
+                   [0 if 0xB1 + i in (0xB8, 0xBA, 0xBC) else 0x9C for i in range(13)])):
     r = Run(rom, fresh_save=True).start_stage("pharaoh")
     r.read("energy", *range(0xB1, 0xBE)).snap("stage")
     r.hold(6, "start").wait(40).snap("menu")

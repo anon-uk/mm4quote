@@ -32,8 +32,8 @@ sound = bank[jsr + 1] | bank[jsr + 2] << 8
 assert sound >= 0xC000, f"Sound_Play ${sound:04X} isn't in the fixed banks"
 code = bytes([
     0xA2, 0x0C,                     # LDX #$0C
-    0xA9, 0x9C,                     # LDA #$9C      (owned, full)
-    0xE0, 0xFF if args.with_wire else 4,  # CPX skip index, $FF never matches
+    0xA9, 0x9C,                     # LDA #$9C      (owned, full, including Wire)
+    0xE0, 0xFF,                     # CPX #$FF      (never skip Wire)
     0xF0, 0x02,                     #   BEQ +
     0x95, 0xB1,                     #   STA $B1,X
     0xCA,                           #   DEX

@@ -2345,3 +2345,36 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 
 - User: "Make it sound more like the midi but keep your own creative decisions". Compared version 1 with a FluidR3 render of the MIDI, section by section, and changed what was furthest off: bass at its written pitch (was an octave up), guitars brighter, breakdown chords held on two pulses, every lead bend followed (the one-semitone dips were missing), all 264 rhythm-guitar notes (was 254), kick stronger, ride and soft kicks quieter, build quieter. `tools/mmz3_boss.py`; 8,528 bytes. Still short of the render at 2-4 kHz in the riffs (guitar distortion the pulses cannot make).
 - Checks as for version 1: every MIDI note sounds; every note at pitch over the intro and two passes except the same 2-frame warble peak; Mesen's APU writes equal the interpreter's. Tool only; the ROM build does not use it.
+
+## 2026-12-22 (Antigravity) — Doctor 1 Fixes & Doctor 2–4 CSE2 Layouts/Encounters
+
+- **Doctor 1 polish (`tools/egg_corridor.py`, `hack/egg_corridor.asm`):**
+  - Replaced detached `NEAREST`-downscaled Twin Dragons body with 1:1 composited `NpcTwinD.pbm` head+body on a `40×48` grid at exact `BossTwinD.cpp` `(-4, -4)` offset, zero overlapping OAM tiles, deduplicated sprite metadata (`84` tiles, `923` bytes <= `$4C0`), upgraded palettes `[$0F,$07,$17,$27]` / `[$0F,$16,$27,$37]`.
+  - Restored missing cracked-egg dome top row (`grid[7, 325:330] = $5A..$5E`) in the Twin Dragons arena.
+  - Upgraded corridor enemy sprite palettes (`40:$BA6C` = `[$0F,$0C,$1C,$30, $0F,$17,$27,$38]`) + nearest-RGB quantization.
+  - Fixed `Egg_Fire` rightward fireball velocity in `hack/egg_corridor.asm` (`#$02` instead of `#$08`).
+- **Doctor 2–4 CSE2 layouts & Cave Story enemies (`tools/doctor_fortress.py`, `tools/doctor_stages.py`, `hack/grasstown.asm`):**
+  - Enabled `Egg_Actor` (`$89` / type `$7A`) for all four Doctor stages (`CMP #12; BCC +` in `Weed_Init`, `hack/grasstown.asm`).
+  - **Doctor 2 (Stage 13, bank `$2D`):** `Priso2.pxm` (Last Cave Hidden) across 20 screens (3 horizontal rooms `$25, $25, $37`), checkpoint 1 at screen 6 (`$3E:$C8A5=6`, `$3E:$C913=[6,1,0,0]`), `Priso2.pxe` Critters/Presses/Lava Drips/Bats, preserving native Wily 2 boss corridor/arena (screens `20–21`), overlay `$40`, and Takkuer spawns (`177/247` CHR, `256/256` blocks).
+  - **Doctor 3 (Stage 14, bank `$2E`):** `Blcny1.pxm` + `bkFog.pbm` (Balcony) across 5 horizontal screens (`$B530[0..4] = [$20,$20,$20,$20,$30]`) with Cave Story encounters, preserving native Boss Rush hub & Wily Machine (rooms/screens `5–14`), overlays (`$43`), and all boss/teleporter spawns (`198/235` CHR, `140/256` blocks).
+  - **Doctor 4 (Stage 15, bank `$2F`):** `Hell2.pxm` (3 screens, `$22`) + `Hell3.pxm` (3 screens, `$32` climbing to row-8 shutter) with Falling Blocks, Butes, Deleets, and Mesas, preserving native Wily Capsule arena (screens `6–7`), overlay `$03`, and Wily Capsule spawn (`101/251` CHR, `57/256` blocks).
+  - Patched bank `$28` graphics sets `$0D`, `$0E`, `$0F` (`$A8D0`) with shared Cave Story enemy CHR (`$42:$9800`) and palettes, and pause-menu BG CHR restore sets `$2C..$2F` in-place at `$BBBA..$BBCE`.
+- **Verification:**
+  - `./tools/check.sh`: `OK: identical to MM4 (U)`.
+  - `python3 tools/test_egg_corridor.py` & `python3 tools/test_egg_pause.py` & `python3 -I tools/verify_mario_enemies.py` & `python3 -I tools/verify_debug_rom.py`: all PASS.
+  - `python3 tools/test_doctor_fortress.py` (Mesen 2 live): PASS across Doctor 2, 3, and 4 (safe spawn, screen `0->1` scroll, active `Egg_Actor $7A`, 8KB pause/resume CHR exact match, and boss shutter transitions into native Wily 2 / Boss Rush / Wily Capsule arenas, plus visual screenshot inspection).
+  - SHA1s: `build/mm4quote.nes` `846a555fbbfd868b7dc0a52d0c407f672ad6143a`, `build/mm4quote_debug.nes` `4d02a8bae920f6a46f181e2f85824bfbe33c8dbf`, `build/mm4quote_wire.nes` `d025fc1193f6a090146e52486b0a7520a0f7634e`.
+
+## 2026-12-22 (Antigravity) — Doctor 2 Faithful Priso2 Rebuild, 1-to-1 Red Ogre Boss, Wire Debug & Spike Clearance
+
+- **Debug ROM Wire (`tools/debug_rom.py`, `tools/verify_debug_rom.py`):** Enabled Wire (`$B5 = $9C`) by default in `build/mm4quote_debug.nes`.
+- **Doctor stage ceiling-spike clearance (`hack/egg_corridor.asm`, `$3E:$D5F2`):** In Doctor stages (`$22 >= 12`), ignore the bottom 6 pixels (`10..15`) of spike tiles (`$30`) so Mega Man can slide cleanly under low ceiling spikes without clipping his head while preserving floor/ceiling spike lethality.
+- **Doctor 2 faithful `Priso2.pxm` rebuild (`tools/doctor_fortress.py`, `tools/doctor_stages.py`):**
+  - Replaced flattened horizontal layout with `Priso2.pxm`'s 4-tier vertical-climbing cavern structure using native MM4 vertical ladder rooms (`$25 -> $A4 -> $A3 -> $B4 -> $30 -> $30`), checkpoint 1 at screen 11 (`$3E:$C8A5=11`, `$3E:$C913=[11,2,0,0]`), creative stone pillars over Booster-wide lava pits, and the actual `Priso2[0:15, 70:86]` Red Ogre arena on screen 21.
+  - Upgraded `PrtJail` palettes to authentic midnight-indigo rock + glowing crimson/red lava (`('020111','001020','010C02','061627')`) and Red Critter sprite palettes (`[$0F,$06,$16,$30, $0F,$16,$27,$38]`).
+  - Added `snap_ground_y()` so all Doctor 2–4 ground enemy feet sit pixel-exact on the floor, and cleared non-solid black-background sky tiles in Balcony so `bkFog` renders seamlessly.
+- **Doctor 2 Boss — 1-to-1 Red Ogre (`hack/red_ogre.asm`, `hack/twin_dragons.asm`, `tools/doctor_fortress.py`):**
+  - Ported CSE2 `ActNpc276` (Red Demon / Red Ogre) & `ActNpc277` (spinning scythe projectile) 1-to-1: 20f idle breathing (`0 <-> 1`), 3-shot aimed standing burst (`act_wait` 30/40/50, 2.0 px/f), 20f crouch, leap (`-3.0 px/f`, `±0.5 px/f`, gravity `+0.0625 px/f²`), 3-shot mid-air burst at `y - 10`, falling pose (`>53`), landing thud & 22f recovery, and 1f scythe spin (`0 -> 1 -> 2`).
+  - Tightly aligned combat frames (`<= 3` sprites wide on torso) + `16×16` scythes (`2` sprites wide) to stay `<= 7` sprites/scanline (eliminating NES 8-sprite scanline dropout), globally packed into `96/124` CHR tiles (`$55:$9100`, `788` metadata bytes in `$5D`) with true crimson (`$06/$16/$27`) and Cave Story teal (`$0B/$1B/$30`) palettes via bank 41 overlay `$40` (`$BD27`).
+- **Verification:** `./tools/check.sh` (`OK: identical to MM4 (U)`), `test_egg_corridor.py`, `verify_debug_rom.py`, and `test_doctor_fortress.py` (including live Mesen 2 Red Ogre combat & visual screenshot inspection) all PASS.
+- **SHA1s:** `build/mm4quote.nes` `1c4bf5be7f8c184af9b219004a569632f89e7d18`, `build/mm4quote_debug.nes` `2d02ae58f2191cfb7260fd8950a7969ad3403dd4`.

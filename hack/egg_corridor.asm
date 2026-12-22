@@ -12,6 +12,25 @@ Egg_Init:
 +
   JMP Obj_SetAnim
   warnpc $C92C
+
+; In Doctor stages ($22 >= 12), ignore the bottom 6 pixels (10..15) of spike tiles
+; ($30) so sliding under low ceiling spikes is possible without clipping Mega Man's head.
+org $D5F2
+  CPY #12
+  BCC .keep
+  CMP #$30
+  BNE .keep
+  LDA $11
+  AND #$0F
+  CMP #$0A
+  BCS .safe
+  LDA #$30
+  RTS
+.safe:
+  LDA #$00
+.keep:
+  RTS
+  warnpc $D60E
 bank $2C
 org $B330
 Egg_Length:
@@ -377,9 +396,12 @@ Egg_Fire:
   LDA #90
   STA {CS_C1},y
   LDA {CS_DIR},x
-  BNE +
+  BEQ .fire_l
+  LDA #$02
+  BNE .fire_x
+.fire_l:
   LDA #$FE
-+
+.fire_x:
   STA {CS_XH},y
   LDA $0378
   SEC

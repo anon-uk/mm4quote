@@ -7,11 +7,12 @@ from PIL import Image
 from misery_stage import encode, vanilla
 from nes_palette import NES
 from egg_corridor import build_corridor, encounters, twin_dragons
+from doctor_fortress import build_last_cave, build_balcony, build_sanctuary, red_ogre, ENEMY_PALS, JAIL_ENEMY_PALS
 
 # Tileset, screen count, CHR bank and offset, palettes (terrain, detail, background, hazards).
 STAGES = [
     ('Eggs', 22, 0x47, 0x800, ('071737','001020','0C1C10','061627')),
-    ('Jail', 22, 0x4A, 0x800, ('011121','051626','010C11','001030')),
+    ('Jail', 22, 0x4A, 0x800, ('020111','001020','010C02','061627')),
     ('White',15, 0x75, 0, ('001020','081928','010C31','001030')),
     ('Hell', 8, 0x7D, 0, ('061627','071737','060716','001030')),
 ]
@@ -106,6 +107,15 @@ def build(stage, name, screens, bank, offset, colors):
     if stage == 12:
         build_corridor(emit, s, chrdata, palettes)
         screens = 0
+    elif stage == 13:
+        build_last_cave(emit, s, chrdata, palettes)
+        screens = 0
+    elif stage == 14:
+        build_balcony(emit, s, chrdata, palettes)
+        screens = 0
+    elif stage == 15:
+        build_sanctuary(emit, s, chrdata, palettes)
+        screens = 0
     for page in range(screens):
         grid=np.zeros((16,16),int)
         for i in range(64):
@@ -135,7 +145,16 @@ def build(stage, name, screens, bank, offset, colors):
     emit(32+stage,0xB590,(b''.join(palettes)+bytes(4))*(2 if stage in (12,15) else 3))
     emit(bank,0x8000+offset,chrdata)
     end=rom.index(255,pos)
-    data=rom[record:record+8]+bytes([bank,16,128+offset//256,0])+rom[pos:end+1]
+    if stage in (13, 14, 15):
+        # Load custom BG CHR + Mega Man + weapons + shared Cave Story enemy CHR ($42:$9800).
+        sp_pals = JAIL_ENEMY_PALS if stage == 13 else ENEMY_PALS
+        data = (bytes(sp_pals)
+                + bytes([bank, 16, 128 + offset // 256, 0])
+                + bytes([0x00, 0x0A, 0x80, 0x10])
+                + bytes([0x04, 0x01, 0x93, 0x19])
+                + bytes([0x42, 0x06, 0x98, 0x1A, 0xFF]))
+    else:
+        data=rom[record:record+8]+bytes([bank,16,128+offset//256,0])+rom[pos:end+1]
     if stage==15:
         # Mario uses graphics set 15 for interiors. Give Sanctuary a separate record.
         emit(40,0xB86F,[0xD0])
@@ -149,6 +168,12 @@ for i,config in enumerate(STAGES,12):
     build(i,*config)
 encounters(emit)
 twin_dragons(emit)
-# Menu close loads graphics set stage | $20. Only restore background CHR.
-emit(40,0xBBBA,[255,0x47,16,0x88,0,255])
+red_ogre(emit)
+# Menu close loads graphics set stage | $20 ($2C..$2F at $BBBA..$BBCE). Restore BG CHR.
+emit(40,0xBBBA,[
+    255, 0x47, 16, 0x88, 0,
+    255, 0x4A, 16, 0x88, 0,
+    255, 0x75, 16, 0x80, 0,
+    255, 0x7D, 16, 0x80, 0,
+    255])
 Path('hack/gen/doctor_stages.asm').write_text('\n'.join(lines)+'\n')
