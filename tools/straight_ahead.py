@@ -236,7 +236,7 @@ class Channel(music.Channel):
                 if dot: self.cmd(2)
                 self.cmd(code << 5 | pitch)
 
-def encode(parts, pulse_=None, tri_=None, noise_=None, tempo=TEMPO, intro=0, loop_=STEPS, label="Straight Ahead"):
+def encode(parts, pulse_=None, tri_=None, noise_=None, tempo=TEMPO, intro=0, loop_=STEPS, label="Straight Ahead", **kw):
     """-> (song bytes, channel starts); also used by tools/last_cave.py with its own styles"""
     styles = {**(pulse_ or PULSE), **(tri_ or TRI), **(noise_ or NOISE)}
     for st in {e[3] for ev in parts.values() for e in ev}:              # name[@heard note@detune][~]
@@ -248,9 +248,9 @@ def encode(parts, pulse_=None, tri_=None, noise_=None, tempo=TEMPO, intro=0, loo
     for name, kind in (("p1", "pulse"), ("p2", "pulse"), ("tri", "tri"), ("noise", "noise")):
         ev = parts[name]
         assert all(a[0] + a[1] <= b[0] for a, b in zip(ev, ev[1:])), name
-        assert not any(e[3].endswith("~") and (e[0] + e[1]) % (16 * T) == 0 for e in ev), "tie on a bar line"
+        assert not any(e[3].endswith("~") and e[0] + e[1] in (intro * T, (intro + loop_) * T) for e in ev), "tie at a loop point"
         setup = [4, 0] + ([5, tempo >> 8, tempo & 255, 10, 0] if name == "p1" else [8, 0] if name == "tri" else [])
-        raw, loop = encode_channel(kind, setup, ev, styles, intro=intro, loop=loop_)
+        raw, loop = encode_channel(kind, setup, ev, styles, intro=intro, loop=loop_, **kw)
         start = BASE + len(blob); starts.append(start); skip = False
         for x in list(raw) + [0x16, ("J", loop), 0]:
             if skip: skip = False
