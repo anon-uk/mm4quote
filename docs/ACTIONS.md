@@ -2403,3 +2403,8 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 - `hack/dmc_bass.asm`, `tools/dmc_bass.py`: sample bass beside MM4's driver, controller read twice. On to Grasstown and Eyes of Flame rearranged with it (every part 97-100% heard; `tools/voices.py`, `tools/song_checks.py`, `tools/heard.py`).
 - Passed: test_register_song (also against the NSF), test_music, test_grasstown_music, test_mad_forest_music, test_save; Mesen: verify_register_song (play, effects, menu, death, boss fight), verify_fifth_channel (notes on time, 1,469 controller readings, 0 wrong). test_boss_health fails one line, "Misery native intro padding"; it failed before this work.
 - Still to do: the other custom songs (MMZ3 boss, Straight Ahead, Last Cave, Mad Forest) and Mega Man's new sprites. Running Sky waits for the user's NSF.
+
+## 2026-12-22 (Claude): work stopped by the user; saved on wip branches; test ROM sent
+
+- Seven helpers stopped at the user's request. State, open faults and next steps: `docs/HANDOFF_2026-12-22.md`. Branches: `wip/combined` and `wip/h-*`.
+- Sent on request, before the Mesen suite had finished: `build/mm4quote.nes` e1500bab6a933c296c807205cf28fe16018057f1, `build/mm4quote_debug.nes` ee61ae926066afb710e4872f6fb66f97b1e29080. New: Strike the Earth v8, Grasstown and Eyes of Flame without trills, Grasstown water, Mega Man's sprites and shots, the idle freeze fixed. Stage 2 unchanged.

@@ -14,13 +14,15 @@ define SPLIT_LIVE $7FF1         ; frames the split stays on without Plains_Split
 define SPLIT_LOCK $7FF2         ; nonzero: Plains_LoadRoomCHR owns R0/R1
 define RAIN_BANK  $7FF3         ; Grasstown: R0 bank of the current rain step (grasstown_fx.asm)
 define RAIN_LIVE  $7FF4         ; Grasstown: NMIs left that map it
+define SHOT_NMI   $7300         ; shot_tiles.asm's save RAM code: the NMI's part,
+define SHOT_OFF   $7303         ; Screen_Off's
 define SPLIT_IDX  90            ; $F0 value meaning "split on"
 
 bank $3E
 org $C369                       ; Screen_Off: INC $EA / LDA #0 / STA $FE ... -> Split_ScreenOff
   JMP $7F00+Split_ScreenOff-Split_Irq
 org $C0E1                       ; NMI: LDX $5D / LDA $C318,x / STA $9C / LDA $C324,x / STA $9D
-  JSR $7F20                     ; Split_Nmi (save RAM copy of the code below)
+  JSR {SHOT_NMI}                ; shot_tiles.asm: first $7F20, Split_Nmi (save RAM copy of the code below)
   JMP $C0ED                     ; (was 9 NOPs; $C0E7-$C0EC: weapons_mm.asm Wpn_MarioTramp)
 
 org $D000                       ; replaces LDA $05 / LSR before the attribute branch
@@ -111,8 +113,7 @@ Split_ScreenOff:                ; $7F00 + (Split_ScreenOff - Split_Irq)
   LDA $F2
   STA $8000
 +
-  LDA #0
-  JMP $C36D                     ; STA $FE / STA $2001 / RTS
+  JMP {SHOT_OFF}                ; shot_tiles.asm, then LDA #0 / JMP $C36D (STA $FE / STA $2001 / RTS)
 ; Native scrolling uploads attributes with odd tile columns only. In the
 ; horizontal cave, upload them with the first half of each metatile too so
 ; the visible right edge does not use a stale quadrant's palette.
@@ -173,7 +174,7 @@ Quote_Reset49:
   STA {SPLIT_LOCK}
   STA {RAIN_LIVE}
   STA {VK_CRACKS}
-  RTS
+  JMP Shot_Reset                ; shot_tiles.asm
 ; Both OAM orders can draw from arbitrary banks. This 21-byte trampoline
 ; follows the live Wire fields in PRG RAM, ending just before SPLIT_CUR.
 Wire_Render:

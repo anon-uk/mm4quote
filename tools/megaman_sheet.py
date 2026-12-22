@@ -1,4 +1,4 @@
-# Mega Man's sprites from the user's sprite sheet -> hack/gen/megaman_gfx.asm
+# Mega Man's sprites from the user's sprite sheet -> hack/gen/megaman_gfx.asm, megaman_shots.asm
 #
 #   MEGAMAN_SHEET=/path/to/sheet.png python3 -I tools/megaman_sheet.py [preview.png]
 #
@@ -9,7 +9,9 @@
 # What it writes (docs/MEGAMAN_SPRITES.md):
 #   bank $00        the player's tiles, only in slots that nothing but the replaced poses uses
 #   bank $0D $AAA0  new sprite and offset lists for the same MM4 sprite ids (over filler bytes).
-#                   Animation ids, lengths and timings stay MM4's, so no game code changes
+#                   Animation ids stay MM4's. The game swaps an animation for its shooting or
+#                   throwing twin (+1, +2) without starting it again: twins have equal lengths
+#   bank $54 $B600  the shots' tiles that share the player's slots (hack/shot_tiles.asm)
 #   bank $0B, $37   the same teleport beam for the cutscenes and MM4's other users of its tiles
 #   bank $06 $8F00  the ending's Mega Man without his helmet (sheet frames with the hair)
 # tools/megaman_layout.txt says which 8x8 pieces make up each frame. It holds coordinates into the
@@ -48,10 +50,28 @@ POSE = {0x01: ("01", "0A", -9, -11), 0x02: ("02", "0A", -8, -11), 0x03: ("03", "
         0xA8: ("0A", "HB", -11, -12)}                       # new id: the half-shut eyes
 ALIAS = {0x5B: 0x0A, 0x5C: 0x0A, 0x5D: 0x0F, 0x5E: 0x11}    # MM4's own Wire poses (no longer reached)
 # Tile slots of bank $00 that only these poses use. Kept: $28/$29 (bubbles), $39/$49/$65 (charge
-# shot), $48/$58/$67-$69 (hit burst), $60-$66 (explosions), $6F (blank), $6C/$78/$79 (dust, already
-# the sheet's), $7D (the buster's shot), $7E-$8F (items, energy bars). $00 stays the face: Rush Marine's Mega Man uses it.
+# shot; the first two are the new pellet's), $48/$58/$67-$69 (hit burst), $60-$66 (explosions), $6F (blank),
+# $6C/$78/$79 (dust, already the sheet's), $7D (MM4's pellet: another sprite uses it), $7E-$8F (items, energy bars).
+# $00 stays the face: Rush Marine's Mega Man uses it.
 SLOTS = [t for t in range(0x01, 0x78) if t not in
          (0x28, 0x29, 0x39, 0x48, 0x49, 0x58, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6C, 0x6F)]
+# The buster's shots. Sheet rectangles; colours as on the sheet but for one stray skin pixel inside F1's blue.
+SHOT = {"P1": (171, 171, 5, 4), "P2": (180, 171, 6, 4), "P3": (189, 171, 7, 4), "H1": (169, 193, 19, 9), "H2": (190, 193, 23, 9),
+        "E": (172, 214, 9, 17), "R": (200, 213, 20, 20), "D": (227, 210, 28, 24),
+        "F1": (164, 239, 30, 22), "F2": (197, 240, 32, 20), "F3": (234, 238, 32, 24)}
+# MM4 sprite id -> (frame, left edge): x against the shot's own position, which its hit box is centred on.
+# A shot starts at Mega Man's muzzle and only then lets its tail grow back over its position.
+SHOT_POSE = {0xA9: ("P1", 0), 0xAA: ("P2", -2), 0x20: ("P3", -4),
+             0xAB: ("H1", -2), 0xAC: ("H1", -7), 0x32: ("H1", -11), 0x33: ("H2", -15),
+             0x31: ("E", 2), 0xAD: ("R", 2), 0xAE: ("D", 2), 0x34: ("F1", -12), 0x35: ("F2", -20),
+             0x36: ("F3", -24), 0x37: ("F1", -22), 0xB0: ("F2", -24)}
+PELLET_SLOTS = (0x39, 0x49)                                 # and one of SLOTS
+# There is no room for all of it next to the player's tiles, so sprite tiles $40-$7F have copies in CHR-RAM
+# (1 KB units 16-22) with shots over tiles that cannot be on the screen then: the half charge over the throwing
+# arms (other weapons only), a full charge's frame over the teleport beam. hack/shot_tiles.asm picks the copy.
+THROW, BEAMS = {"18", "19", "1F"}, {"B0", "B1", "B2"}
+COPIES = (None, "E", "R", "D", "F1", "F2", "F3")
+COPY_DATA, COPY_END = 0xB600, 0xBE00                        # bank $54
 FACE_SLOT, SWEAT_SLOTS = 0x00, (0x7A, 0x7B, 0x7C)
 SWEAT = ((285, 69), (310, 69), (334, 69))                   # three stages of one drop, 6x6
 HAIR = {"70": (289, 8, 19, 24), "71": (315, 8, 19, 24)}     # the ending: standing without the helmet
@@ -123,13 +143,14 @@ def flip(px, f):
 
 
 def read_layout():
-    pieces, frames = [], {}
+    pieces, frames, cover = [], {}, {}
     for line in open(LAYOUT):
         w = line.split()
         if not w or w[0] == "#": continue
         if w[0] == "T": pieces.append((w[1], int(w[2]), int(w[3]), int(w[4], 16)))
+        elif w[0] == "S": cover.setdefault(w[1], []).append((int(w[2]), [tuple(map(int, e.split(","))) for e in w[3:]]))
         else: frames[w[1]] = [tuple(map(int, e.split(","))) for e in w[2:]]
-    return pieces, frames
+    return pieces, frames, cover
 
 
 def main():
@@ -139,7 +160,7 @@ def main():
         print("megaman_sheet: MEGAMAN_SHEET not set, committed data kept"); return
     s = Sheet(sheet)
     van = open(os.path.join(ROOT, "build", "vanilla.nes"), "rb").read()[16:]
-    pieces, frames = read_layout()
+    pieces, frames, cover = read_layout()
     art = {}                                                # frame -> body pixels as palette values
     faces = {}
     for name in BOX:
@@ -154,11 +175,15 @@ def main():
         assert set(faces["0A"][2]) <= set(faces[name][2]), name
     # --- tiles
     tiles, chr_ = [], {}
-    slot = iter(SLOTS)
-    for name, x, y, mask in pieces:
+    users = [{n for n, l in frames.items() if any(e[0] == i for e in l)} for i in range(len(pieces))]
+    throw = [i for i, u in enumerate(users) if u <= THROW]; beam = [i for i, u in enumerate(users) if u <= BEAMS]
+    window = [t for t in SLOTS if t >= 0x40]                # the slots that have copies
+    own = {i: window.pop() for i in beam + throw}; spare = window.pop()
+    slot = iter([t for t in SLOTS if t not in own.values() and t != spare])
+    for i, (name, x, y, mask) in enumerate(pieces):
         px = {(i, j): v for j in range(8) for i in range(8)
               if mask >> (j * 8 + i) & 1 and (v := art[name].get((x + i, y + j)))}
-        t = next(slot); tiles.append((t, px)); chr_[t] = planes(px, {1: 1, 2: 2, 3: 3})
+        t = own[i] if i in own else next(slot); tiles.append((t, px)); chr_[t] = planes(px, {1: 1, 2: 2, 3: 3})
     fslot = {}
     for name in ("0A", "0B", "HB", "0D", "0F", "1A"):
         t = FACE_SLOT if name == "0A" else next(slot)
@@ -169,6 +194,7 @@ def main():
         ox, oy = 7 - max(i for i, _ in old), min(j for _, j in old)
         n = s.crop(x, y, 6, 6); ny = min(j for _, j in n)
         chr_[t] = planes({(min(i + ox, 7), j - ny + oy): c for (i, j), c in n.items()}, FACE)
+    shots, copies = shot_tiles(s, cover, chr_, (*PELLET_SLOTS, next(slot)), [own[i] for i in throw] + [spare], [own[i] for i in beam])
     left = len(list(slot))
     # --- sprite lists: [(tile, attribute, x, y)] facing right
     comp = {}
@@ -192,13 +218,26 @@ def main():
         want = {p: BEAM[c] for p, c in full.items()} if body[0] == "B" else full
         assert shown == want, (hex(sid), {p: (shown.get(p), want.get(p)) for p in set(shown) | set(want) if shown.get(p) != want.get(p)})
     marine(van, chr_, faces, fslot, s)
-    lists = {0x0D: Lists(van, 0x0D, DATA, DATA_END), 0x0B: Lists(van, 0x0B, 0xB39E, 0xB800),
+    lists = {0x0D: Lists(van, 0x0D, DATA, DATA_END, {*POSE, *SHOT_POSE, *ALIAS}), 0x0B: Lists(van, 0x0B, 0xB39E, 0xB800),
              0x37: Lists(van, 0x37, 0xB537, 0xB7F8)}
     p = lists[0x0D]
     for sid, l in comp.items(): p.sprite(sid, l)
     for sid, src in ALIAS.items(): p.alias(sid, src)
-    # standing: MM4's 99-frame cycle (90 open, 9 shut) with the eyes going through half shut
+    # standing: MM4's 99-frame cycle (90 open, 9 shut) with the eyes going through half shut. Its
+    # twins get as many steps: the game keeps the step when it swaps them
     p.anim((0x00, 0x01), 2, [0x0A] * 30 + [0xA8, 0x0B, 0xA8])
+    p.anim((0x02,), 2, [0x10] * 33); p.anim((0x03,), 2, [0x18] * 33)
+    for sid, (name, x0) in SHOT_POSE.items(): p.sprite(sid, [(t, a, x + x0, y - (SHOT[name][3] + 1) // 2) for t, a, x, y in shots[name]])
+    # shots: 128 frames, longer than any flight, so the start is not seen again
+    p.anim((0x18,), 1, [0xA9, 0xAA] + [0x20] * 62)
+    p.anim((0x21,), 1, [0xAB, 0xAC] + [0x33, 0x32] * 31)
+    p.anim((0x22,), 1, [0x32, 0x33])                        # also a shot that bounced off
+    # its six steps set the shot's speed ($3A:88BD). Steps 64 on, while somebody beams in or out (the beam
+    # needs its tiles): the half charge
+    p.anim((0x20,), 1, FULL_START + [0x32] * 58 + [0xAB, 0xAB, 0xAB, 0xAC, 0x32, 0x33], last=5)
+    # flying; steps 64 on as above
+    p.anim((0x23,), 1, (FULL_FLY * 22)[:64] + [0x32, 0x33] * 32)
+    twins(p, van)
     for sid, src in ((0x73, 0x12), (0x74, 0x13), (0x75, 0x14)): lists[0x0B].sprite(sid, comp[src])
     # bank $37 has no free offset sets, but its three beam sprites can be served by theirs plus the
     # tail of set $2F, whose other sprites use only its first entry. Entries other sprites share stay:
@@ -211,7 +250,61 @@ def main():
         look = lambda l: {q: v[1] for q, v in pixels(chr_, van, l).items()}
         assert look(lists[0x37].made[sid]) == look(comp[src]), hex(sid)
     ending(van, s, chr_, comp[0x0A], frames["0A"], lists[0x0B])
-    emit(chr_, lists, left, len(comp))
+    emit(chr_, lists, left, len(comp), copies, van)
+
+
+FULL_START, FULL_FLY = [0x31, 0xAD, 0xAD, 0xAE, 0x34, 0x35], [0x36, 0x37, 0xB0]
+
+
+def shot_tiles(s, cover, chr_, pellet, half, full):
+    """-> {frame: [(tile, attribute, x, y)]} from its top left corner, and {copy: {slot: 16 bytes}}.
+    White is a layer of its own in front where blue is drawn: body palette 0, face palette 1."""
+    def flips(t, f): return tuple(r[::-1] if f & 1 else r for r in (t[::-1] if f & 2 else t))
+    def merge(a, b):                                        # None = covered by the layer in front: any colour
+        o = tuple(tuple(v if u is None else u for u, v in zip(p, q)) for p, q in zip(a, b))
+        return o if all(v is None or u == v for p, q in zip(o, b) for u, v in zip(p, q)) else None
+    def bits(t): return planes({(x, y): v for y, r in enumerate(t) for x, v in enumerate(r) if v}, {1: 1, 2: 2, 3: 3})
+    made, out = {}, {}                                      # group -> tiles, frame -> [(group, tile, attr, x, y)]
+    for name, box in SHOT.items():
+        n = s.crop(*box); blue = any(c in (CYAN, BLUE) for c in n.values())
+        if blue: n = {p: BLUE if c == SKIN else c for p, c in n.items()}
+        group = name[0] if name[0] in "PH" else name; pool = made.setdefault(group, []); l = []
+        for pal, at in sorted(cover[name], reverse=True):
+            tone = FACE if pal else BODY
+            for x, y in at:
+                t = tuple(tuple((c := n.get((x + i, y + j))) and (tone[c] if c in tone else None if not pal else 0) or (None if c and not pal and c not in tone else 0)
+                                for i in range(8)) for j in range(8))
+                for k, f in ((k, f) for k in range(len(pool)) for f in range(4)):
+                    if m := merge(pool[k], flips(t, f)): pool[k] = m; break
+                else: pool.append(t); k, f = len(pool) - 1, 0
+                l.append((group, k, pal | f << 6, x, y))
+        # Front first (white before the blue under it), the half charge's lower row last: on lines with more
+        # than 8 sprites the PPU then drops the tail, or nothing that shows, not pieces from the middle
+        l.sort(key=lambda e: (e[4] == 4 and group == "H", -e[3] - (7.5 if blue and e[2] & 3 else 0)))
+        out[name] = (l, n)
+    room = {"P": pellet, "H": half}
+    for g, pool in made.items(): assert len(pool) <= len(room.get(g, full)), (g, len(pool))
+    where = lambda g, k: room.get(g, full)[k]
+    for k, t in enumerate(made["P"]): chr_[pellet[k]] = bits(t)
+    copies = {c: {where(g, k): bits(t) for g in ("H", c) if g for k, t in enumerate(made[g])} for c in COPIES}
+    shots = {}
+    for name, (l, n) in out.items():
+        shots[name] = [(where(g, k), a, x, y) for g, k, a, x, y in l]
+        look = {**chr_, **copies[name if name in copies else None]}
+        tone = {(0, 2): CYAN, (0, 3): BLUE, (1, 2): WHITE, (1, 3): SKIN}
+        shown = {p: tone[v[:2]] for p, v in pixels(look, None, shots[name]).items()}
+        assert shown == n, (name, {p: (shown.get(p), n.get(p)) for p in set(shown) | set(n) if shown.get(p) != n.get(p)})
+    print("  shots: " + ", ".join(f"{n} {len(l)} sprites" for n, l in shots.items()) + "; tiles " + ", ".join(f"{g} {len(t)}" for g, t in made.items()))
+    return shots, copies
+
+
+def twins(p, van):
+    """The game swaps animation n for n+1 (shooting) and n+2 (throwing) and back with $33 and keeps the
+    step it is at ($0540, checked for equality only): a shorter twin would run past its end."""
+    def steps(i):
+        a = p.ptr.get(0xBE00 + i, p.rd(0xBE00 + i)) | p.ptr.get(0xBF00 + i, p.rd(0xBF00 + i)) << 8
+        return (p.data[a - p.at] if a >= p.at else p.rd(a)) & 0x7F
+    for a in (0x01, 0x04, 0x07, 0x0A, 0x0D, 0x14): assert steps(a) == steps(a + 1), (hex(a), steps(a), steps(a + 1))
 
 
 def pixels(chr_, van, l, where=lambda t: t):
@@ -312,15 +405,16 @@ def ending(van, s, chr_, stand, stand_layout, p):
 
 class Lists:
     """sprite, offset and animation lists added to a bank's filler bytes, with their table entries"""
-    def __init__(self, van, bank, at, end):
+    def __init__(self, van, bank, at, end, replaced=()):
         self.bank, self.at, self.end, self.data, self.ptr, self.sets, self.made = bank, at, end, bytearray(), {}, {}, {}
         self.rd = rd = lambda a: van[(bank - (a < 0xA000)) * 0x2000 + (a & 0x1FFF)]
-        used = set()                                        # offset sets of every sprite the tables list
+        used = set()                                        # offset sets of every sprite the tables list and keep
         for i in range(1, 256):
             for lo in (0xB800, 0xB900):
+                if lo == 0xB800 and i in replaced: continue
                 a = rd(lo + i) | rd(lo + 0x200 + i) << 8
                 if 0x8000 <= a < at: used |= {rd(a + 1), rd(a + 1) + 1}
-        self.free = iter([k for k in range(0x60, 0xFE, 2) if not used & {k, k + 1}])
+        self.free = iter([k for k in (*range(0x60, 0xFE, 2), *(range(2, 0x60, 2) if replaced else ())) if not used & {k, k + 1}])
 
     def put(self, b):
         a = self.at + len(self.data); self.data += bytes(b)
@@ -344,12 +438,12 @@ class Lists:
     def alias(self, sid, src):
         for t in (0xB800, 0xBA00): self.ptr[t + sid] = self.ptr[t + src]
 
-    def anim(self, ids, dur, frames):
-        a = self.put([len(frames) - 1, dur] + frames)
+    def anim(self, ids, dur, frames, last=None):            # last: the step it starts again after, if not the final one
+        a = self.put([len(frames) - 1 if last is None else last, dur] + frames)
         for i in ids: self.entry(0xBE00, i, a)
 
 
-def emit(chr_, lists, left, poses):
+def emit(chr_, lists, left, poses, copies, van):
     db = lambda b: "  db " + ",".join(f"${v:02X}" for v in b)
     o = ["; generated by tools/megaman_sheet.py from the user's Mega Man sprite sheet - do not edit"]
     last = bank = None
@@ -365,6 +459,15 @@ def emit(chr_, lists, left, poses):
             if a != last: o.append(f"org ${a:04X}")
             o.append(f"  db ${p.ptr[a]:02X}"); last = a + 1
     with open(OUT, "w") as f: f.write("\n".join(o) + "\n")
+    # included by hack/shot_tiles.asm: for each copy a count, then slot (from $40) and tile
+    b = b"".join(bytes([len(c)]) + b"".join(bytes([t - 0x40]) + v for t, v in c.items()) for c in copies.values())
+    assert COPY_DATA + len(b) <= COPY_END and all(0x40 <= t < 0x80 for c in copies.values() for t in c)
+    q = ["; generated by tools/megaman_sheet.py from the user's Mega Man sprite sheet - do not edit", "bank $54", f"org ${COPY_DATA:04X}", "Shot_Copies:"] + [db(b[i:i + 16]) for i in range(0, len(b), 16)]
+    units = {sid: 16 + COPIES.index(SHOT_POSE[sid][0]) for sid in FULL_START + FULL_FLY}
+    assert len(COPIES) == 7                                 # shot_tiles.asm
+    q += ["Shot_StartUnits:", db(bytes(units[i] for i in FULL_START)),
+          "Shot_FlyUnits:", db(bytes(units[i] for i in (FULL_FLY * 22)[:64]))]
+    with open(OUT.replace("megaman_gfx", "megaman_shots"), "w") as f: f.write("\n".join(q) + "\n")
     print(f"megaman_sheet: {len(chr_)} tiles ({left} player slots left), {poses} poses, lists: "
           + ", ".join(f"bank ${b:02X} {len(p.data)} bytes" for b, p in lists.items()))
 
