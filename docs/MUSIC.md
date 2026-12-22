@@ -74,12 +74,16 @@ the notes in play and 1,400 controller readings.
 
 Both from CSE2's .org files (`tools/on_to_grasstown.py`, `tools/eyes_of_flame.py`); `tools/voices.py` places the parts and writes
 repeats once with the driver's four loop counters. Bass streams $5C:$B633 and $5B:$A8ED.
-- Grasstown ($59:$8000, 4,005 of 4,096 bytes): pulse 1 melody, answer, high pad, last melody; pulse 2 ostinato, chord 1, arpeggio
-  and echo; triangle ostinato, chord 2, counter line, low pad. Chords alternate every 3 ticks on pulse 2 at 512-639, pads on the
-  triangle from 896. Track 3 heard 63 -> 100%, track 4 52 -> 99%.
-- Eyes of Flame (bank $42 -> $6100, 3,620 bytes): pulse 1 chord top, lead, track 5's melody at 384-511, echo and second guitar in
-  the rests; pulse 2 chords and echo; triangle second guitar, then track 5's long line in turns with the chord bottom. The second
-  guitar has its own channel for 102 of 358 notes, otherwise it doubles the bass. Tracks 3, 4, 5, 7: 59, 61, 81, 65 -> 98-100%.
+- No two notes in quick turns on the triangle (2026-12-22, after the user heard "a bubble machine" and "a loud pulsing" in Strike the
+  Earth): it has no volume, so a trill on it bubbles at full level. Movement of 9-32 a second in the 400-900 Hz band, source / before /
+  now: Grasstown 896-1023 5 / 40 / 2%; Eyes of Flame 128-255 8 / 17 / 4%, 256-383 7 / 29 / 4%, 512-639 6 / 18 / 6%.
+- Grasstown ($59:$8000, 3,631 of 4,096 bytes): pulse 1 melody, answer, high pad, last melody; pulse 2 ostinato, chord 1, arpeggio
+  and echo; triangle ostinato, chord 2, counter line, low pad; from 896 half of each note of the high pad, then of the low one. Chords alternate every 3 ticks on
+  pulse 2 at 512-639. Track 3 heard 63 -> 100%, track 4 52 -> 99%.
+- Eyes of Flame (bank $42 -> $6100, 2,919 bytes): pulse 1 chord top, lead, track 5's melody at 384-511, echo and second guitar in
+  the rests; pulse 2 chords and echo; triangle second guitar, the chord bottom at 384-511, else track 5's long line, held. The second
+  guitar has its own channel for 102 of 358 notes, otherwise it doubles the bass. Tracks 3, 5, 7: 59, 81, 65 -> 94-100%. Track 4, the chord bottom (B, which the bass
+  also has an octave down): 61 -> 60%, 81% counting the bass; it was 98% while it took turns with the long line.
 - Checks: `tools/test_grasstown_music.py`, `tools/test_music.py` (CPU, every note), `tools/verify_song_channels.py` (Mesen).
 
 # On to Grasstown (Misery/Toad stage, track $01): the first version (2026-10-30, history)
@@ -100,12 +104,54 @@ driver output. `tools/verify_misery_stage.py` checks the live stage track at all
 checkpoints and the switch back to the shared Eyes of Flame boss theme.
 
 
+# The songs arranged from the user's MIDIs (2026-12-22): common points
+
+MMZ3 boss, Straight Ahead and Last Cave: one tool each, the MIDI in an environment variable, otherwise the committed
+`hack/gen` file is kept. All three have the bass on the sample channel (`tools/dmc_bass.py`), so the drums no longer cut it
+and the triangle carries a part that had no channel. `Fortress_Read` (`hack/music_ste.asm`) maps the song's $C000-$FFFF
+pages to its banks by `$60B3`, which `Running_Init` sets from the song's header.
+- `python3 -I tools/test_custom_music.py` with the MIDIs set: every source note in the driver's own output. Heard: MMZ3
+  gtr 98%, stab 98%, lead and bass 100% (75% of the 8 opening hits: a run of notes under two frames); Straight Ahead 95-100%;
+  Last Cave 99-100%.
+- `python3 -I tools/verify_custom_music.py [ahead cave mmz3 madf]` (Mesen, ~3 min): the sample notes in order and on time while
+  the stage or fight runs, the triangle's notes for the two fortress songs.
+- The triangle and the samples have no volume, so a quiet part put there comes out loud (Strike the Earth, 2026-12-22: "a loud
+  pulsing"). Compared by ear-weighted level with each MIDI on a General MIDI sound set, against everything sounding at the
+  time: MMZ3's triangle is 2-5 dB over its bass part and under the guitars; Last Cave's is within 3 dB of the square bass and of
+  the counter-melody; Straight Ahead's within 3 dB of the chords, 4-6 dB over the brass's lower note (5-frame stabs, level
+  with the upper note on pulse 2). Held triangle notes cut by a drum's thump: under one in two seconds in all three.
+
 # MMZ3 boss theme (the eight stage bosses, track $11 on stages 0-7)
 
-User, 2026-12-22: "Use this track for all normal boss fights". `tools/mmz3_boss.py` (`MMZ3_BOSS_MID`; committed data
-otherwise) -> `hack/gen/music_mmz3_boss.asm`, 14,349 bytes, `$60B3 = 6`: $C100 bank $4C:$B100, $D000/$E000 $43, $F000 $48:$B600.
-`Running_Init` swaps track $11's header on stages 0-7; the fortress bosses keep Eyes of Flame. The MM11 section below is
-history: its tool and data are no longer built.
+User, 2026-12-22: "Use this track for all normal boss fights". `tools/mmz3_boss.py` (`MMZ3_BOSS_MID`) ->
+`hack/gen/music_mmz3_boss.asm`, 13,306 bytes, header $9B8C, `$60B3 = 6`: $C100 bank $4C:$B100, $D000/$E000 bank $43, $F000
+$48:$B600; bass $4D:$B600. `Running_Init` swaps track $11's header on stages 0-7; the fortress bosses keep Eyes of Flame.
+- 150 BPM, 72 sixteenths of intro, then a loop of 546.
+- Pulse 1: the guitar's fifth, the second guitar's stabs (struck from the lower note up), the lead with its bends. Pulse 2: the
+  guitar's root; at 310-502 root and fifth alternate every 2 ticks. Triangle: the stabs' lower note and the guitar's fifth, else the
+  bass an octave up; kicks and snares as two-tick thumps. Samples: the bass as written.
+- Not in the MIDI: listed at the top of the tool.
+
+# Straight Ahead (Dr. Cossack's stages 8-11, track $08)
+
+`tools/straight_ahead.py` (`STRAIGHT_AHEAD_MID`) -> `hack/gen/straight_ahead.asm`, 14,586 bytes, header $9B70, `$60B3 = 4`: banks
+$56, $58, $5B, $79 (each at $B000); bass $49:$AFF6. Version 6: the fifth version (lead and rhythm of 2, chords and
+backing of 3: "mix v2 and v3 fully", "not layered") with the fifth channel.
+- 160 BPM, 48 bars, the whole song loops.
+- Pulse 1: guitar chords and chugs, the verse's top line with echoes, the chorus melody an octave up. Pulse 2: the brass's upper note
+  and its echo, the second note of the charang chords, the drone, the bass chord's root. Triangle: the brass's lower note, the lowest
+  note of the charang chords, the fifth of the bass chords, thumps, toms in the fills. Samples: the bass an octave up (31-78 Hz as
+  written is below what the samples do well).
+
+# Last Cave (Dr. Wily's stages 12-15, track $09)
+
+`tools/last_cave.py` (`LAST_CAVE_MID`) -> `hack/gen/last_cave.asm`, 8,649 bytes, header $9B80, `$60B3 = 5`: banks $40, $59, $74
+(each at $B000); bass $48:$A600.
+- 129 BPM, 8 bars of intro, then a loop of 40.
+- Pulse 1: the square bass line in the intro, then the melody, with the square bass or the counter-melody in its rests. Pulse 2: the
+  sawtooth sixteenths, with the counter-melody softly between them at bars 25-40. Triangle: the square bass an octave up (bars 9-24),
+  then the lower part of the counter-melody (two parts an octave apart). Samples: the bass as written. The MIDI's volume
+  changes become volume steps.
 
 # MM11 boss theme (the eight Robot Master fights)
 
@@ -135,17 +181,17 @@ history: its tool and data are no longer built.
   (`python3 -I tools/apu_render.py 11 75 build/audio/mm11_boss_theme.wav build/mm4quote.nes`).
 
 # Mad Forest (Castlevania stage, track $05)
-`tools/mad_forest_music.py` reads Castlevania III's own song data (the disassembly's
-bank_8A channels `off_ch_00/01/02/05_*_50_mad_forest`) by interpreting the bytecode as
-CV3's driver (`bank___8001_875D.asm`) does: note = pitch nibble + length nibble
-(length = speed x (n + 1) frames), C = rest, D = speed/instrument, E0-E5 octave (E5 lowest),
-EA transpose, FB/FE repeat, FD call/return, FE FF jump; the noise channel's nibbles are
-drums. All four channels loop after 2688 frames (384 sixteenths of 7 frames). MM4
-plays it at 6 ticks per sixteenth with tempo $00DB (7.014 frames per sixteenth, 0.2%
-slow). Pitches are exact. Approximated: CV3's volume envelopes, release and vibrato
-(MM4 instrument $11, gate $E0, CV3 volumes 7/8/9 -> 12/14/15, CV3 duty kept), the drums
-(CV3's noise effects $02/$03/$05 as MM4 noise notes; its DPCM kick becomes a low noise
-hit). Storage: bank $4B, read as $E000+ when `$60B3 = 3`, which `Running_Init`
-(hack/music_ste.asm, moved to $1E:$9808) sets when track $05's header ($1E:$9FAB) starts.
-Checks: `tools/test_mad_forest_music.py` (CPU: every CV3 note against MM4's driver, two
-passes; CV3_DIR for the source part) and `tools/verify_mad_forest_music.py` (Mesen).
+`tools/mad_forest_music.py` (`CV3_DIR` = the disassembly's "Castlevania 3" folder, not committed) -> `hack/gen/music_mad_forest.asm`,
+3,414 bytes in bank $74:$B200 after Last Cave, read as $C200+ with `$60B3 = 7`; kicks $4E:$A151.
+- It interprets Castlevania III's own song data (bank_8A channels `off_ch_00/01/02/05_*_50_mad_forest`) as CV3's driver
+  (`bank___8001_875D.asm`) does: note = pitch nibble + length nibble (length = speed x (n + 1) frames), C = rest, D =
+  speed/instrument, E0-E5 octave (E5 lowest), EA transpose, FB/FE repeat, FD call/return, FE FF jump. All channels loop after
+  2688 frames (384 sixteenths of 7 frames); MM4 plays 7.014 frames a sixteenth. Pitches are exact.
+- Pulses follow CV3 frame by frame: attack, one volume step a frame, sustain, the low release with its echo of an earlier
+  note, vibrato after its delay. Two instruments of our own sit in empty slots of MM4's table. CV3's volumes of 1-4 disappear
+  under MM4's effects, so the pulses are 4.5 dB up; the triangle, which has no volume, is therefore 4.5 dB lower against them than in
+  CV3, never louder.
+- Triangle: CV3's linear counter lengths. Noise: CV3's drum effects. CV3's DPCM kick: an own bass drum sample ($3F:$EF40).
+- Not carried over: the 12.5% duty of each note's first frame, releases under 2 ticks.
+- Checks: `tools/test_mad_forest_music.py` (CPU: every CV3 note against MM4's driver, two passes; `CV3_DIR` for the source part),
+  `tools/verify_mad_forest_music.py` and `tools/verify_custom_music.py madf` (Mesen).
