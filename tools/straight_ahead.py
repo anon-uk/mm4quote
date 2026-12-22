@@ -2,8 +2,15 @@
 Meteor; 13 parts, 160 BPM) -> build/audio/straight_ahead.nsf. Not in the game (user, 2026-12-22:
 NSF and MP3 only for now); the encoded song is in MM4's format, so it can be added later.
 The MIDI plays a 48-bar song (72 s) twice and fades; the arrangement loops those 48 bars.
-Third version (user, 2026-12-22: "more voice, more faithful to the midi"): only the MIDI's notes,
-more of its parts at once. A channel alternates between the notes of a chord every 3 ticks (inside one tied note) and between parts every sixteenth. The MIDI's echo parts are all
+Fourth version (user, 2026-12-22: "I like the v2 but also v3, can we meet somewhere in the
+middle?"): each section starts with only the MIDI's notes, many of its parts at once (version 3),
+and its second half adds version 2's extras (not in the MIDI):
+  bars 9-16   the guitar chugs 3+3+2+3+3+2 in every other bar instead of ringing on
+  bars 25-32  16th arpeggios of the harmony instead of the low drone; the brass riff answers in bar 28
+  bars 41-48  the melody an octave up with wider vibrato, a third under it, 16th-note octaves in the bass
+  a drum fill with toms ends bars 16, 32 and 48; crashes on bars 9 and 33
+The rest, as in version 3:
+A channel alternates between the notes of a chord every 3 ticks (inside one tied note) and between parts every sixteenth. The MIDI's echo parts are all
 one sixteenth late at about a third of the level.
   pulse 1   intro: the guitar chords' top two notes; verse: charang/clav top line, its echo, and the brass
             drone's echo while it rests; chorus: saw/guitar melody at its written pitch, its bends as slides
@@ -63,14 +70,25 @@ PULSE = {"gtr": pulse(0x1A, 15, 2), "gtr2": pulse(0x1A, 13, 2), "gtr3": pulse(0x
          "scoop": pulse(0x1A, 14, 1), "slide": pulse(0x1A, 15, 1, 0xF0, 40), "saw": pulse(0x1A, 15, 1), "sawvib": pulse(0x0C, 15, 1),
          "brass": pulse(0x1A, 12, 1), "brecho": pulse(0x00, 4, 1),
          "comp": pulse(0x1A, 13, 2), "comp2": pulse(0x1A, 11, 2), "comp3": pulse(0x1A, 9, 2),
-         "drone": pulse(0x00, 6, 1), "drecho": pulse(0x00, 3, 1), "ebass": pulse(0x1A, 11, 2), "sawecho": pulse(0x00, 6, 1)}
+         "drone": pulse(0x00, 6, 1), "drecho": pulse(0x00, 3, 1), "ebass": pulse(0x1A, 11, 2), "sawecho": pulse(0x00, 6, 1),
+         # version 2's extras
+         "chug": pulse(0x1A, 13, 1, 0xC0), "answer": pulse(0x1A, 12, 0), "answer-echo": pulse(0x00, 5, 0),
+         "arp": pulse(0x1A, 9, 0, 0xD0), "sawwide": pulse(0x22, 15, 1), "harm": pulse(0x0C, 12, 2)}
 TRI = {"bass": (6, 0xE0), "drum": (6, 0xE0)}
 # drum instruments whose release reaches silence (others hiss on between hits): $07 6 frames, $1A 9, $03 22, $09 11, $17 5
 NOISE = {k: (8, i, 7, v, 6, 0x50) for k, i, v in (("kick", 0x17, 15), ("snap", 0x1A, 15), ("snare", 0x1A, 13), ("crash", 0x03, 12),
-         ("open", 0x09, 8), ("hat", 0x17, 7), ("bell", 0x09, 9))}
+         ("open", 0x09, 8), ("hat", 0x17, 7), ("bell", 0x09, 9),
+         ("fill0", 0x1A, 9), ("fill1", 0x1A, 11), ("fill2", 0x1A, 13), ("fill3", 0x1A, 15))}
 DRUM = {57: ("crash", 13), 49: ("crash", 12), 55: ("crash", 14), 38: ("snare", 10), 36: ("kick", 2), 46: ("open", 13),
         51: ("open", 14), 53: ("open", 14), 42: ("hat", 15), 44: ("hat", 15)}      # driver pitch = 16 - noise period
-VERSE, CHORUS = 256, 512
+INTRO2, VERSE, VERSE2, CHORUS, CHORUS2 = 128, 256, 384, 512, 640
+FILLS = {15, 31, 47}                                    # bars (from 0) whose last beat is a fill
+SCALE = {1, 3, 5, 6, 8, 10, 11}                         # E flat minor / G flat major
+
+def third_below(k):
+    """a third under k in the scale; G and D natural (E flat and B flat chords) take the chord's note"""
+    if k % 12 in (7, 2): return k - 4
+    return [n for n in range(k - 1, k - 6, -1) if n % 12 in SCALE][1]
 
 def arrange(N, B):
     gtr, brass, cha, saw, ebs = (chords(N[i]) for i in (GTR, BRASS, CHARANG, SAW, EBASS))
@@ -103,7 +121,11 @@ def arrange(N, B):
             out.append((j * T, (e - j) * T, k, st)); take(use, j, e - j); j = e
     # intro: guitar chords, top note first; their low E flat is the bass's
     for s, l, c in gtr:
-        if s < VERSE: cycle(p1, s * T, min(l, VERSE - s) * T, [c[-1], c[-2]], "gtr"); take(use1, s, l)
+        if s >= VERSE: break
+        hold = min(l, 16 - s % 16) if s >= INTRO2 else l
+        cycle(p1, s * T, hold * T, [c[-1], c[-2]], "gtr"); take(use1, s, l)
+        for j in (0, 3, 6, 8, 11, 14) if hold < l else ():
+            cycle(p1, (s + hold + j) * T, T, [c[-1], c[-2]], "chug")
     # verse: top line on pulse 1; the next two notes of the chord on pulse 2 (the triangle has its E flats)
     for i, (s, l, c) in enumerate(cha):
         if i + 1 < len(cha): l = min(l, cha[i + 1][0] - s)
@@ -118,16 +140,25 @@ def arrange(N, B):
     for s, l, c in brass:
         if l == 1:
             cycle(p2, s * T, T, [c[-1], c[0]], "brass"); cycle(p2, (s + 1) * T, T, [c[-1], c[0]], "brecho"); take(use2, s, 2)
+    riff = {s: c for s, l, c in brass if 16 <= s < 32}
+    for s, c in riff.items():                           # the answer in bar 28, where the lead rests
+        e = 27 * 16 + s - 16
+        cycle(p1, e * T, T, [c[-1], c[0]], "answer"); cycle(p1, (e + 1) * T, T, [c[-1], c[0]], "answer-echo"); take(use1, e, 2)
+    root = {int(s): k for s, l, k in N[BASS] if s < STEPS}
+    for j in range(VERSE2, CHORUS):
+        h = {3: (63, 66, 70, 75), 1: (61, 65, 68, 73)}[min(root[j // 4 * 4], root[j // 4 * 4 + 2]) % 12]
+        fill(p2, use2, j, 1, h[(3, 2, 1, 2)[j % 4]], "arp")
     for s, l, c in brass:
         if l > 1: fill(p2, use2, s, l, c[-1], "drone"); fill(p1, use1, s + 1, l - 1, c[-1], "drecho")
     # chorus melody
     scoops = {round(t) for t, v in B[GTR] if v == -8192}; tune = {}
     for s, l, c in saw:
-        k = c[-1]; l = min(l, STEPS - s)
+        k = c[-1] + 12 * (s >= CHORUS2); l = min(l, STEPS - s); vib = "sawwide" if s >= CHORUS2 else "sawvib"
+        if s >= CHORUS2: a = max(s, s // 16 * 16 + 8); fill(p2, use2, a, s + l - a, third_below(k), "harm")
         for j in range(s, s + l): tune[j + 1] = k
         if s in scoops and l >= 6:                      # the MIDI bends up two semitones into it
-            p1 += [(s * T, 3, k - 2, "scoop"), (s * T + 3, 4 * T - 3, k, "slide~"), ((s + 4) * T, (l - 4) * T, k, "sawvib")]
-        else: held(p1, s, l, k, "saw", "sawvib")
+            p1 += [(s * T, 3, k - 2, "scoop"), (s * T + 3, 4 * T - 3, k, "slide~"), ((s + 4) * T, (l - 4) * T, k, vib)]
+        else: held(p1, s, l, k, "saw", vib)
     for s, l, c in ebs:                                 # where the brass rests: the bass chord's fifth (its root is the triangle's), melody echo
         if not use2[s]: fill(p2, use2, s, 1, c[0], "ebass")
         if not use2[s + 1]: fill(p2, use2, s + 1, 1, tune[s + 1], "sawecho")
@@ -136,14 +167,21 @@ def arrange(N, B):
     at = {}
     for s, l, k in N[DRUMS]:
         if s < STEPS: at.setdefault(int(s), set()).add(k)
+    for s in (INTRO2, CHORUS): at[s].add(57)
+    fills = {b * 16 + 12 + i: i for b in FILLS for i in range(4)}
     tri = []
     for s, l, k in N[BASS]:
         if s >= STEPS: continue
-        s = int(s); d = (67, 57) if 38 in at.get(s, ()) else (60, 48) if 36 in at.get(s, ()) else ()
-        tri += [(s * T + 2 * i, 2, m, "drum") for i, m in enumerate(d)]
-        tri.append((s * T + 2 * len(d), int(l) * T - 2 * len(d), k + 12, "bass"))
+        s = int(s)
+        for q, n in [(s, 1), (s + 1, 1)] if s in fills or s >= CHORUS2 and s % 4 == 2 else [(s, int(l))]:
+            d = [(69, 62), (65, 58), (62, 53), (57, 50)][fills[q]] if q in fills else \
+                (67, 57) if 38 in at.get(q, ()) else (60, 48) if 36 in at.get(q, ()) else ()
+            tri += [(q * T + 2 * i, 2, m, "drum") for i, m in enumerate(d)]
+            tri.append((q * T + 2 * len(d), n * T - 2 * len(d), k + 12, "bass"))
     noise = []; ring = 0
+    for s in fills: at.setdefault(s, set())
     for s, ks in sorted(at.items()):
+        if s in fills: noise.append((s * T, T, 10 + fills[s] % 2, f"fill{fills[s]}")); continue
         crash = [DRUM[k] for k in ks if DRUM[k][0] == "crash"]
         if crash: noise.append((s * T, 4 * T, crash[0][1], "crash")); ring = s + 3; continue
         if 38 in ks: noise += [(s * T, 2, 13, "snap"), (s * T + 2, 4, 10, "snare")]

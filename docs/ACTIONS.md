@@ -2332,3 +2332,8 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 - Driver facts: every struck note has one silent frame first, so fast arpeggios of struck notes buzz; a tied note keeps its old pitch unless it slides. Two-note chords therefore sit in one tied note moved by `$0C` detune (period units, +-127).
 - Song 9,952 bytes: more than one 8 KB window, so in the game it would need two banks or trimming. Not in the game.
 - Checks: 3,840 pulse notes over both passes all sound at pitch, 768 of 768 bass notes; no pulse note outside the MIDI's notes at that moment except the 3-tick starts of the bends; Mesen's APU writes equal the interpreter's (13,181 in 1,500 frames).
+
+## 2026-12-22 (Claude) — Straight Ahead, fourth arrangement (NSF and MP3 only)
+
+- User: "I like the v2 but also v3, can we meet somewhere in the middle?". Each section (intro, verse, chorus) starts as version 3 and its second half adds version 2's extras: chugs (bars 9-16), arpeggios and the riff answer (25-32), melody an octave up with thirds and 16th-note bass octaves (41-48), fills ending bars 16/32/48, crashes on bars 9/33. `tools/straight_ahead.py`; song 10,404 bytes (two banks or trimming if it goes into the game). Not in the game.
+- Checks: 3,748 pulse notes over both passes and 818 of 818 bass notes at pitch; pulse notes outside the MIDI only in bars 25-32 (92) and 41-48 (58) besides the raised melody's bends; Mesen's APU writes equal the interpreter's (12,991 in 1,500 frames).
