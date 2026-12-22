@@ -1,13 +1,12 @@
-; Strike the Earth! (Shovel Knight) as the music of Drill Man's stage (track $03).
-; Song data: hack/gen/music_ste.asm (tools/strike_the_earth.py), in expansion bank
-; {STE_BANK}. MM4's driver reads song bytes through code_1E803A: below $C000 directly,
-; $C000-$DFFF from bank $1D mapped at $A000. Here $E000-$FFFF reads bank {STE_BANK}
-; the same way. The code sits in track $03's old song data, unused now.
+; Strike the Earth! (Shovel Knight), Drill Man's stage (track $03): a register song (tools/strike_nsf.py,
+; hack/register_song.asm; user's NSF, 2026-12-22). The code here sits in track $03's old song data: MM4's driver reads song
+; bytes through code_1E803A, below $C000 directly, $C000-$DFFF from bank $1D mapped at $A000;
+; $E000-$FFFF is added for On to Grasstown (bank {GRASS_MUSIC_BANK}) and Running Sky.
 incsrc ../hack/gen/music_ste.asm
 incsrc ../hack/gen/music_mmz3_boss.asm ; the stage bosses' theme (MMZ3; user, 2026-12-22): $60B3 = 6, Fortress_Read
 define BOSS_HEADER_HI $BB               ; track $11's own header: Eyes of Flame, the fortress bosses
 define BOSS_HEADER_LO $85
-incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF, separate from STE’s $E000-$EFFF
+incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF
 incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $E000+ in bank {MADF_BANK}, $60B3 = 3
 
 bank $1E
@@ -44,29 +43,7 @@ Ste_Read:
   PLA
   JMP Running_Read
 +
-  PLA
-  CMP #$F0
-  BCS .grass
-  SEC                           ; $E000-$FFFF in bank {STE_BANK}
-  SBC #$40
-  STA $C2
-  LDA #$07
-  STA $8000
-  LDA #{STE_BANK}
-  STA $8001
-  LDA ($C1),y
-  PHA
-  LDA #$07
-  STA $8000
-  LDA #$1F
-  STA $8001
-  LDA #$40
-  CLC
-  ADC $C2
-  STA $C2
-  PLA
-  RTS
-.grass:
+  PLA                           ; $F000-$FFFF: On to Grasstown
   SEC                           ; $F000-$FFFF in Grasstown’s separate song bank
   SBC #$50
   STA $C2
@@ -148,11 +125,28 @@ Running_Init:
   LDX #6
 .store:
   STX $60B3
+  LDA $C1                       ; the fifth channel looks the song up by its header (hack/dmc_bass.asm)
+  STA $60EA
+  LDA $C2
+  STA $60EB
+  LDA #$80
+  STA $60E9
   LDX #1
   STX $C9
   LDA #0
   RTS
-  warnpc $9A00
+; Fortress_Read's pages: bank and $A000-$BFFF window page by 4 * song + the address's high digit (28 = song 4, $Cxxx)
+Fortress_Banks:
+  db $56,$58,$5B,$79            ; 4 Straight Ahead
+  db $40,$59,$74,$74            ; 5 Last Cave
+  db $4C,$43,$43,$48            ; 6 tools/mmz3_boss.py PAGES ($C100 up; $Fxxx at $B600)
+Fortress_Pages:
+  db $B0,$B0,$B0,$B0
+  db $B0,$B0,$B0,$B0
+  db $B0,$A0,$B0,$B6
+incsrc ../hack/dmc_bass.asm
+incsrc ../hack/register_song.asm
+bank $1E
 org $9A40
 Running_Read:
   SEC
@@ -209,8 +203,8 @@ Boss_Check:
   RTS
   warnpc $9B98
 
-; Straight Ahead ($60B3 = 4), Last Cave (5) and the MMZ3 boss theme (6) use the MM4 driver,
-; each in 4 KB pages (song address $C/$D/$E/$Fxxx). Route only music fetches so
+; Straight Ahead ($60B3 = 4), Last Cave (5) and the MMZ3 boss theme (6)
+; use the MM4 driver, each in 4 KB pages (song address $C/$D/$E/$Fxxx). Route only music fetches so
 ; sound effects can keep using their native $C000 pointers in bank $1D.
 bank $1E
 org $8A53
@@ -271,14 +265,6 @@ Fortress_Read:
   LDY #0
   ORA #0
   RTS
-Fortress_Banks:
-  db $56,$58,$5B,$79
-  db $40,$59,$74,$74
-  db $4C,$43,$43,$48            ; tools/mmz3_boss.py PAGES ($C100 up; $Fxxx at $B600)
-Fortress_Pages:
-  db $B0,$B0,$B0,$B0
-  db $B0,$B0,$B0,$B0
-  db $B0,$A0,$B0,$B6
   warnpc $9B70
 incsrc ../hack/gen/straight_ahead.asm
 incsrc ../hack/gen/last_cave.asm

@@ -32,17 +32,49 @@ Source: `tools/eyes_of_flame.py` (arrangement), `tools/music.py` (Organya reader
 
 Pitch: squares play MIDI = 12 × octave + p + 23, the triangle an octave lower, and the noise period index is 16 − p. The per-channel timer is one byte, so no single note piece may exceed 255 ticks. The first render caught this: a dotted whole note wrapped around and cut the intro short.
 
-# Strike the Earth! (Drill Man's stage, track $03)
+# Strike the Earth! (Shovel Knight's stage, Drill Man's slot, track $03): a register song
 
-Source: `tools/strike_the_earth.py` (transcription + encoder) from the user's Shovel Knight NSF, track 4 (not committed; `SHOVEL_NSF=<nsf> python3 -I tools/strike_the_earth.py` regenerates `hack/gen/music_ste.asm`, otherwise the committed file is kept). Listen: `python3 -I tools/apu_render.py 03 100 build/audio/strike_the_earth.wav build/mm4quote.nes` (the ROM argument matters: the default is vanilla) (MM4's driver on the 6502 interpreter, rough mixer).
+From the user's Shovel Knight NSF, track 4 (2026-12-22; not committed). `STRIKE_NSF=<nsf> python3 -I tools/strike_nsf.py` writes
+`hack/gen/music_ste.asm`; without it the committed data is kept. It replaces five arrangements of a MIDI, all of which the user
+heard notes missing from: that MIDI has more than three pitches above the bass 57% of the time.
 
-- The NSF's 2A03 parts map one-to-one: pulse 1 lead, pulse 2 harmony, triangle bass, noise drums. VRC6 folded in (user, 2026-11-08): pulse 2 rests 46% of the song while the VRC6 voices (countermelody/chord lines, MIDI medians 64-69) play; in each rest pulse 2 takes the VRC6 voice with the most notes that don't double the lead (one voice per rest), at volume 9, duty 2 (510 of 1152 sixteenths). Storage grew past the 4 KB `$E000-$EFFF` window: the triangle channel (548 bytes) lives at `$FD90` (bank `$59`, after On to Grasstown, which `tools/on_to_grasstown.py` now caps at `$FD8F`). Grid: a 16th = 5 frames (180 BPM) = 6 driver ticks, tempo `$01.33`. 8-bar intro once, then the 64-bar loop (measured: the NSF repeats after 5120 frames).
-- Pulses and triangle are read per frame: a note's pitch is one the channel settles on (in tune for 3+ frames); the NSF's slides and vibrato between those do not make notes (user, 2026-10-30: the per-step reading warbled from 22 s, the lead's bend 79->83->81 and its vibrato). Echo/decay extends a note; a volume jump re-strikes; never-settling triangle sweeps (the NSF's triangle kicks) are dropped. Noise is read per 16th. Two pulse volumes (15/9), NSF duty kept, instrument `$11` (no vibrato, gentle decay; `$10` warbled, user 2026-10-30). Instrument survey: steady pitch `$00 $01 $02 $05 $07 $08 $09 $0D $11 $12 $16 $17 $19 $1B-$1F`; built-in vibrato/pitch swing in the rest.
-- Repeated bar groups use the driver's `$0E` loop (n more times): 13.7 KB raw -> 3,988 bytes.
-- Storage: expansion bank `$53`. The driver reads song bytes through code_1E803A, which maps bank `$1D` for addresses `$C000+`; `hack/music_ste.asm` adds `$E000-$FFFF` -> bank `$53`, the routine sitting in track `$03`'s old, now unused song data. No RAM is used, so the boss theme's battery-RAM copy is untouched.
-- Checked: the driver render plays every transcribed note in order on pulse 1/2 and triangle, channels in sync (tempo drift about 3 frames over 75 s). Mesen: in the stage and the corridor the channel pointers ($754-$757) are in `$E000+`; in the boss room the boss theme plays from `$61xx-$6Exx`. `test_music.py`, `verify_bossmusic.py` pass.
+- The song is not notes for MM4's driver but the sound chip's registers, frame by frame, so vibrato, volume curves and duty
+  changes are the original's. The NSF has eight voices (the NES's four and three of the VRC6). Five NES channels only, no add-on
+  chip (user: "extra compatability").
+- Pulse 1: the lead, exact in all 4,574 frames where its volume is over 2; in its near-silences the pad's top note. Pulse 2: the
+  arpeggio, exact. Noise: exact. Triangle: the first 5 frames of every kick, exact, else the three VRC6 voices, which always form
+  one chord, one note a frame. Samples (fifth channel): the bass line.
+- Heard in Mesen's own recording (share of notes less than 6 dB over the spectrum around them; the NSF itself: 0-1%): lead 0%,
+  arpeggio 2%, bass 0%, pad 7-9%. The last MIDI version had 6%, 14%, 11% and 15-25%.
+- `tools/register_song.py`: format, packing (repeats inside repeats, 4 deep) and the decoder that checks it. 750-frame intro, then
+  a 5,120-frame loop; about 10.8 KB in banks $53, $54, $5E, $60.
+- `hack/register_song.asm` (bank $1E:$9080-$9777, Toad Man's unread song data; state at $7000-$7070): MM4's driver plays a silent
+  song ($9778) and keeps doing effects, fades, pauses and stops; the player writes the channels that no effect uses ($CF) and
+  writes everything again after an effect or a pause ($7001).
+- Checks: `tools/test_register_song.py` (CPU: every frame of the intro and two passes, pause, fades, stop, restart, next song;
+  `STRIKE_NSF` also compares with the NSF), `tools/verify_register_song.py` (Mesen: in play, menu, death, boss fight).
 
-# On to Grasstown (Misery/Toad stage, track $01)
+# The fifth channel (samples) as a bass
+
+User, 2026-12-22: "allow the fifth channel from now on for all tracks". `hack/dmc_bass.asm` plays a bass line on the sample channel
+beside MM4's driver; `tools/dmc_bass.py` makes the looped samples ($3F:$E840-$EDFF, D1-E4 within 12 cents) and encodes a line
+(`emit`). A song is recognised by its header in the `Bass_Songs` table. The samples disturb controller reading, so `Pad_Read`
+($3E:$C37D) reads twice. `tools/heard.py` measures how much of each part is audible; `tools/verify_fifth_channel.py` (Mesen) checks
+the notes in play and 1,400 controller readings.
+
+# On to Grasstown and Eyes of Flame: all parts, bass on the fifth channel (2026-12-22)
+
+Both from CSE2's .org files (`tools/on_to_grasstown.py`, `tools/eyes_of_flame.py`); `tools/voices.py` places the parts and writes
+repeats once with the driver's four loop counters. Bass streams $5C:$B633 and $5B:$A8ED.
+- Grasstown ($59:$8000, 4,005 of 4,096 bytes): pulse 1 melody, answer, high pad, last melody; pulse 2 ostinato, chord 1, arpeggio
+  and echo; triangle ostinato, chord 2, counter line, low pad. Chords alternate every 3 ticks on pulse 2 at 512-639, pads on the
+  triangle from 896. Track 3 heard 63 -> 100%, track 4 52 -> 99%.
+- Eyes of Flame (bank $42 -> $6100, 3,620 bytes): pulse 1 chord top, lead, track 5's melody at 384-511, echo and second guitar in
+  the rests; pulse 2 chords and echo; triangle second guitar, then track 5's long line in turns with the chord bottom. The second
+  guitar has its own channel for 102 of 358 notes, otherwise it doubles the bass. Tracks 3, 4, 5, 7: 59, 61, 81, 65 -> 98-100%.
+- Checks: `tools/test_grasstown_music.py`, `tools/test_music.py` (CPU, every note), `tools/verify_song_channels.py` (Mesen).
+
+# On to Grasstown (Misery/Toad stage, track $01): the first version (2026-10-30, history)
 
 `tools/on_to_grasstown.py` arranges CSE2 `Weed.org` into two pulse channels, triangle
 bass and noise percussion. The melody/octave answer and harmonic movement come from
@@ -51,8 +83,7 @@ approved `build/audio/on_to_grasstown.wav` after listening (2026-10-30).
 
 The compressed 3,463-byte song is in bank $59, virtual $F000-$FFFF. The stage uses
 track $01 (native header $1E:$9073); track $02 was an initial assignment error caught
-by the live checkpoint checks. `hack/music_ste.asm` distinguishes this window from
-Strike the Earth's $E000-$EFFF window in bank $53. No extra battery RAM is used.
+by the live checkpoint checks. No extra battery RAM is used.
 
 `tools/test_grasstown_music.py` checks actual MM4 driver pitches (263 lead, 461
 harmony/countermelody, 328 bass note midpoints), tempo, loop repeat and noise. An
@@ -60,6 +91,13 @@ optional baseline comparison confirms Strike the Earth still produces identical
 driver output. `tools/verify_misery_stage.py` checks the live stage track at all three
 checkpoints and the switch back to the shared Eyes of Flame boss theme.
 
+
+# MMZ3 boss theme (the eight stage bosses, track $11 on stages 0-7)
+
+User, 2026-12-22: "Use this track for all normal boss fights". `tools/mmz3_boss.py` (`MMZ3_BOSS_MID`; committed data
+otherwise) -> `hack/gen/music_mmz3_boss.asm`, 14,349 bytes, `$60B3 = 6`: $C100 bank $4C:$B100, $D000/$E000 $43, $F000 $48:$B600.
+`Running_Init` swaps track $11's header on stages 0-7; the fortress bosses keep Eyes of Flame. The MM11 section below is
+history: its tool and data are no longer built.
 
 # MM11 boss theme (the eight Robot Master fights)
 

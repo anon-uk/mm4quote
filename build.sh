@@ -15,7 +15,7 @@ else
   OUT=build/mm4quote.nes
   python3 -I tools/eyes_of_flame.py >/dev/null   # regenerates hack/gen/music.asm
   python3 -I tools/on_to_grasstown.py >/dev/null
-  python3 -I tools/strike_the_earth.py >/dev/null   # SHOVEL_NSF optional; committed data otherwise
+  python3 -I tools/strike_nsf.py        # Strike the Earth! (STRIKE_NSF optional; committed data otherwise)
   python3 -I tools/shovel2chr.py >/dev/null   # SHOVEL_SHEET optional; committed data otherwise
   python3 -I tools/stage_select.py >/dev/null   # SHOVEL_PORTRAIT/SMB3_DIR/METROID_SRC optional; committed data otherwise
   python3 -I tools/shovel_intro.py >/dev/null   # SHOVEL_POSE optional; committed data otherwise
@@ -43,6 +43,7 @@ else
   python3 -I tools/boss_arena_intro.py   # after docrobot2chr & madforest_gfx: arena entrances ($4A/$4B)
   python3 -I tools/docrobot_presentation.py
   python3 -I tools/docrobot_native.py   # native pattern tables + tiles (needs build/vanilla.nes)
+  python3 -I tools/dmc_bass.py        # the fifth channel: bass samples and note tables
   python3 -I tools/running_sky.py
   python3 -I tools/mmz3_boss.py       # stage bosses' theme (MMZ3_BOSS_MID optional; committed data otherwise)
   python3 -I tools/mad_forest_music.py   # Mad Forest music (CV3_DIR optional; committed data otherwise)

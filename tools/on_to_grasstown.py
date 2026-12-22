@@ -1,103 +1,74 @@
-"""CSE2 Weed.org (On to Grasstown) arranged for MM4's two pulses, triangle and noise.
+"""CSE2 Weed.org (On to Grasstown) for MM4's sound driver -> hack/gen/music_grasstown.asm (track $01, Toad's stage slot).
 
-CSE2's Grasstown script selects CMU0005, gMusicTable[5] = WEED. Preserve its
-256-step intro and 768-step loop; retain the melody, octave-answer, bass, and
-harmonic motion while reducing eight melodic/drum parts to four NES channels.
-No invented transcription or external uploads are needed.
+CSE2's Grasstown script selects CMU0005, gMusicTable[5] = WEED. 256 steps of intro, then a loop of 768. All eight parts are
+played (2026-12-22; before, the two chord parts were mostly missing because the triangle was busy with the bass):
+  samples   the bass on the fifth channel (tools/dmc_bass.py)
+  pulse 1   melody (0-511), answer (512-767), high pad (768-891), last melody (892-1023)
+  pulse 2   ostinato in the intro, chord part 1, both chord parts at 512-639, the arpeggio and its echo from 768
+  triangle  ostinato with pulse 2, chord part 2, the counter line at 512-639, the low pad (both pads from 896)
+  noise     kick, snare, hats; two at once share the sixteenth
 """
 import os,sys
 sys.path.insert(0,os.path.dirname(__file__))
 from pathlib import Path
-import music
-from strike_the_earth import encode_channel
+import dmc_bass, music, voices
 
 ORG='CSE2/assets/resources/ORG/Weed.org'
 BANK,ADDRESS,TRACK,HEADER=0x59,0xF000,0x01,0x9073
+BASS_AT=(0x5C,0xB633)                                   # the bass stream: bank, address
 STEP=6
-STYLES={
- 'lead':(0x08,0x11,0x07,0x0D,0x18,0x40,0x06,0xD0),
- 'answer':(0x08,0x11,0x07,0x0C,0x18,0x80,0x06,0xD0),
- 'harmony':(0x08,0x11,0x07,0x07,0x18,0x80,0x06,0xB0),
- 'counter':(0x08,0x11,0x07,0x08,0x18,0x40,0x06,0xD0),
- 'bass':(0x06,0xE0),
- 'kick':(0x08,0x12,0x07,0x0D,0x06,0x70),
- 'snare':(0x08,0x01,0x07,0x0B,0x06,0x80),
- 'hat':(0x08,0x01,0x07,0x05,0x06,0x40),
- 'open':(0x08,0x01,0x07,0x07,0x06,0x90),
-}
+NOISE={k:(8,i,7,v,6,0xF0) for k,i,v in (('kick',0x12,14),('snare',0x01,14),('hat',0x01,7),('open',0x12,8),('crash',0x03,14))}
+soft=lambda v: 0 if v>=190 else -2 if v>=140 else -4    # Organya's volume (200 = full) as levels
+
+def parts(org):
+ """the source's parts: {track: [(step, length, key, volume)]}, bass and melodies at key+24"""
+ end=org['loop'][1]
+ return {i:[(s,min(l,end-s),k+24,v) for s,l,k,v in music.org_notes(org['tracks'][i]) if s<end] for i in range(1,12) if i!=8} | \
+        {8:[n for n in music.org_notes(org['tracks'][8]) if n[0]<end]}
+
+def bass(org):
+ N=parts(org); loop=org['loop'][0]
+ return sorted((s*STEP,l*STEP,k) for t,a,b in ((2,0,loop),(6,loop,org['loop'][1])) for s,l,k,v in N[t] if a<=s<b)
 
 def arrangement(org):
- n=lambda i:music.org_notes(org['tracks'][i])
- end=org['loop'][1]
- def score(track):
-  cells=[None]*end
-  for start,length,key,vol in n(track):
-   for t in range(start,min(start+length,end)):cells[t]=(key+24,t==start)
-  return cells
- tracks={i:score(i) for i in range(1,8)}
- def selected(options):
-  out=[];last=None
-  for t in range(end):
-   item=next(((tracks[i][t],style) for i,style in options if tracks[i][t]),None)
-   if item:
-    (pitch,new),style=item
-    if last==(pitch,style) and not new:
-     out[-1][1]+=STEP
-    else:out.append([t*STEP,STEP,pitch,style])
-    last=(pitch,style)
-   else:last=None
-  return out
- lead=selected([(5,'answer'),(1,'lead')])
- harmony=[]
- # Intro's picked ostinato; later the two chord voices become an arpeggio.
- for s,l,k,v in n(2):
-  if s<org['loop'][0]:harmony.append([s*STEP,l*STEP,k+36,'harmony'])
- for t in range(org['loop'][0],end):
-  counter=tracks[7][t]
-  if counter:
-   pitch,new=counter;style='counter'
-  else:
-   part=3 if t%2==0 else 4
-   note=tracks[part][t]
-   if not note:continue
-   pitch,new=note;style='harmony'
-   new=True
-  if harmony and not new and harmony[-1][0]+harmony[-1][1]==t*STEP and harmony[-1][2:]==[pitch,style]:
-   harmony[-1][1]+=STEP
-  else:harmony.append([t*STEP,STEP,pitch,style])
- bass=[]
- for part,a,b in ((2,0,org['loop'][0]),(6,org['loop'][0],end)):
-  for s,l,k,v in n(part):
-   if a<=s<b:bass.append([s*STEP,min(l,b-s)*STEP,k+24,'bass'])
+ """-> {channel: [(tick, ticks, key, style)]}"""
+ N=parts(org); V=voices.Voices(); end=org['loop'][1]
+ def sel(t,a,b): return [(s,min(l,b-s),k,v) for s,l,k,v in N[t] if a<=s<b]
+ def melody(ch,notes,level,duty):
+  for s,l,k,v in notes: V.sing(ch,s*STEP,l*STEP,k,level+soft(v),duty)
+ def tri(notes,style='t'):
+  for s,l,k,v in notes: V.put('tri',s*STEP,l*STEP,k,style)
+ def pluck(notes,level,duty,up=0):
+  for s,l,k,v in notes: V.put('p2',s*STEP,l*STEP,k+up,f'p{duty}',max(8,level+soft(v)))
+ # intro: the ostinato also an octave up, as it always was here
+ melody('p1',sel(1,0,512),15,(2,1)); pluck(sel(2,0,256),9,2,12); tri([(s,l,k+12,v) for s,l,k,v in sel(2,0,256)],'ts')
+ for a in (256,640):                                    # chords off the beat, then two moving lines
+  b=min(a+256,768); pluck(sel(3,a,b),11,1); tri(sel(4,a,b))
+ melody('p2',sel(1,766,768),13,(2,1))
+ melody('p1',sel(5,512,768),14,(2,2))
+ low={s:k for s,l,k,v in sel(4,512,640)}
+ for s,l,k,v in sel(3,512,640): V.turns('p2',s*STEP,l*STEP,(k,low[s]),12,'g1')
+ tri(sel(7,512,640))
+ # pads, arpeggio and its echo one sixteenth later, the last melody
+ melody('p1',sel(5,768,892),13,(2,2)); tri(sel(1,768,896)); melody('p1',sel(7,892,end),14,(1,1))
+ for s,l,k,v in sel(3,768,end): V.put('p2',s*STEP,STEP,k,'g1',10); V.put('p2',(s+1)*STEP,STEP,k,'g0',7)
+ high={s:k for s,l,k,v in sel(5,896,end)}
+ for s,l,k,v in sel(1,896,end): V.turns('tri',s*STEP,l*STEP,(high[s],k))
  hits={}
- for part,priority,pitch,style in ((8,0,2,'kick'),(9,1,9,'snare'),(11,2,14,'open'),(10,3,15,'hat')):
-  for s,l,k,v in n(part):
-   if s not in hits or priority<hits[s][0]:hits[s]=(priority,pitch,style)
- times=sorted(hits)
- drums=[[s*STEP,((times[i+1] if i+1<len(times) else end)-s)*STEP,hits[s][1],hits[s][2]] for i,s in enumerate(times)]
- tempo=round(STEP*256/(org['wait']*60/1000))
- return [dict(kind='pulse',setup=[0x04,0,0x05,tempo>>8,tempo&255,0x0A,0],events=lead),
-         dict(kind='pulse',setup=[0x04,0],events=harmony),
-         dict(kind='tri',setup=[0x04,0,0x08,0],events=bass),
-         dict(kind='noise',setup=[0x04,0],events=drums)]
+ for t,rank,pitch,style in ((8,0,2,'kick'),(9,1,9,'snare'),(11,2,14,'open'),(10,3,15,'hat')):
+  for s,l,k,v in N[t]:
+   k-=0 if t==8 else 24
+   if t==11 and k<30: st,p,r='crash',8,-1
+   else: st,p,r=style,pitch+(t==9 and k>28),rank
+   hits.setdefault(s,[]).append((r,p,st,soft(v)))
+ return dict(V.parts(end*STEP),noise=voices.drums(hits,end))
 
+def tempo(org): return round(STEP*256/(org['wait']*60/1000))
 
 def build():
- org=music.read_org(ORG)
- ls,le=org['loop'];blob=[];starts=[]
- for spec in arrangement(org):
-  raw,loop_off=encode_channel(spec['kind'],spec['setup'],spec['events'],STYLES,intro=ls,loop=le-ls)
-  start=ADDRESS+len(blob);starts.append(start)
-  encoded=[];skip=False
-  for item in raw+[0x16,('J',loop_off),0]:
-   if skip:skip=False;continue
-   if isinstance(item,tuple):
-    target=start+item[1];encoded.extend((target>>8,target&255));skip=True
-   else:encoded.append(item)
-  blob.extend(encoded)
- assert len(blob)<=0xD90,f'Grasstown song exceeds $F000-$FD8F (Strike the Earth triangle follows at $FD90): {len(blob)} bytes'
+ org=music.read_org(ORG); ls,le=org['loop']
+ blob,starts=voices.encode('On to Grasstown',arrangement(org),NOISE,ADDRESS,4096,tempo(org),ls,le-ls)
  return org,bytes(blob),starts
-
 
 def emit():
  org,blob,starts=build()
@@ -106,6 +77,7 @@ def emit():
         f'define GRASS_MUSIC_BANK ${BANK:02X}',f'bank ${BANK:02X}','org $8000','Grasstown_MusicData:']
  for i in range(0,len(blob),16):lines.append('  db '+','.join(f'${b:02X}' for b in blob[i:i+16]))
  lines.extend(['bank $1E',f'org ${HEADER:04X}','  db $00,'+','.join(f'${v:02X}' for a in starts for v in (a>>8,a&255))])
+ lines+=dmc_bass.emit('GRASS',HEADER,*BASS_AT,bass(org),org['loop'][1]*STEP,org['loop'][0]*STEP)
  Path('hack/gen/music_grasstown.asm').write_text('\n'.join(lines)+'\n')
  print(f'On to Grasstown: {len(blob)} bytes; channels '+','.join(f'${v:04X}' for v in starts))
 

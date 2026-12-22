@@ -2395,3 +2395,11 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 - **Found, not fixed:** weapon 9's damage table ($29:$B700+type) is overwritten from type $C1 up by graphics records (grasstown_enemies, shovel_enemies), so Shovel Drop reads 128 against the Wily Capsule ($C4; MM4: 0). Boss weapons other than the Vampire Killer and Doc's do 0 to every Cave Story enemy (type $7A, also in Grasstown). Dragon zombies have 51 HP against 3 for a charged shot.
 - Not reviewed yet: Doctor 3's boss rush and Wily Machine, the Wily Capsule fight, respawns, pause menu in the arenas, tile glitches. The full test suite has not been run on this ROM.
 - SHA-1: `build/mm4quote.nes` cb8e69181b505bba738b1991af5e4306d7ed697f, `build/mm4quote_debug.nes` 027eca402e58550afbb254debf89155d45725bb7; both sent to the user on request.
+
+## 2026-12-22 (Claude) — Strike the Earth from the user's NSF; samples as a fifth channel; Grasstown and Eyes of Flame
+
+- User: "fix all the custom tracks"; "allow the fifth channel from now on for all tracks"; Strike the Earth still missing notes (five versions from a MIDI); then sent the Shovel Knight NSF ("strike the earth should be in here") and "Skip doing the FM voice stuff for extra compatability". The ROM header is unchanged.
+- Strike the Earth is now a register song (`tools/strike_nsf.py`, `tools/register_song.py`, `hack/register_song.asm`): lead, arpeggio and drums are the NSF's own register values; the three VRC6 voices are a one-frame arpeggio on the triangle; the bass is on the sample channel. Details and measurements: docs/MUSIC.md.
+- `hack/dmc_bass.asm`, `tools/dmc_bass.py`: sample bass beside MM4's driver, controller read twice. On to Grasstown and Eyes of Flame rearranged with it (every part 97-100% heard; `tools/voices.py`, `tools/song_checks.py`, `tools/heard.py`).
+- Passed: test_register_song (also against the NSF), test_music, test_grasstown_music, test_mad_forest_music, test_save; Mesen: verify_register_song (play, effects, menu, death, boss fight), verify_fifth_channel (notes on time, 1,469 controller readings, 0 wrong). test_boss_health fails one line, "Misery native intro padding"; it failed before this work.
+- Still to do: the other custom songs (MMZ3 boss, Straight Ahead, Last Cave, Mad Forest) and Mega Man's new sprites. Running Sky waits for the user's NSF.

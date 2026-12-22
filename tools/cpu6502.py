@@ -31,6 +31,7 @@ class CPU:
         a &= 0xFFFF
         if a < 0x2000: return self.ram[a & 0x7FF]
         if 0x6000 <= a < 0x8000: return self.sram[a - 0x6000]
+        if a == 0x4015: return next((v & 0x1F for _, r, v in reversed(self.apu) if r == 0x4015), 0)     # looping channels stay on
         if a < 0x8000: return 0
         b = {0x8000: self.banks[0], 0xA000: self.banks[1], 0xC000: 0x3E, 0xE000: 0x3F}[a & 0xE000]
         return self.rom[b * 0x2000 + (a & 0x1FFF)]

@@ -236,14 +236,16 @@ class Channel(music.Channel):
                 if dot: self.cmd(2)
                 self.cmd(code << 5 | pitch)
 
+def style(styles, st):
+    """name[^volume offset][@heard note@detune][~] -> the driver commands"""
+    n = st.rstrip("~").split("@"); name, _, dv = n[0].partition("^"); v = list(styles[name])
+    if dv: i = v.index(7, 2); v[i + 1] = max(2, min(15, v[i + 1] + int(dv)))
+    return tuple(v[:-1]) + (int(n[2]) & 255,) if len(n) > 1 else tuple(v)
+
 def encode(parts, pulse_=None, tri_=None, noise_=None, tempo=TEMPO, intro=0, loop_=STEPS, label="Straight Ahead", **kw):
     """-> (song bytes, channel starts); also used by tools/last_cave.py with its own styles"""
     styles = {**(pulse_ or PULSE), **(tri_ or TRI), **(noise_ or NOISE)}
-    for st in {e[3] for ev in parts.values() for e in ev}:              # name[@heard note@detune][~]
-        n = st.rstrip("~").split("@"); name, _, dv = n[0].partition("^"); v = list(styles[name])
-        if dv: i = v.index(7, 2); v[i + 1] = max(2, min(15, v[i + 1] + int(dv)))
-        v = tuple(v)
-        styles[st] = v[:-1] + (int(n[2]) & 255,) if len(n) > 1 else v
+    for st in {e[3] for ev in parts.values() for e in ev}: styles[st] = style(styles, st)
     music.DIFF_STYLES = True; old = music.Channel; music.Channel = Channel; blob = []; starts = []
     for name, kind in (("p1", "pulse"), ("p2", "pulse"), ("tri", "tri"), ("noise", "noise")):
         ev = parts[name]

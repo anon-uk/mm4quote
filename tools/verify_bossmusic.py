@@ -1,5 +1,5 @@
-# Mesen verification that the boss theme's copy in battery RAM ($6100-$7522, made at the
-# title: tools/eyes_of_flame.py) stays intact through play: a boss fight with the menu,
+# Mesen verification that the boss theme's copy in battery RAM ($6100 on, made at
+# RESET: tools/eyes_of_flame.py) stays intact through play: a boss fight with the menu,
 # the Booster, weapon switching and firing. (2026-10-29: game state and the menu's tile
 # buffer had been placed inside it, so the theme played wrong.)
 # Also: the Robot Master fights (Mario's, Doc Robot's) play the MMZ3 boss theme

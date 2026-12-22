@@ -1,3 +1,5 @@
+# HISTORY: the stage's music is tools/strike_nsf.py since 2026-12-22; build.sh no longer runs this file, but its
+# encode_channel is shared by the other arrangers. Running it would overwrite hack/gen/music_ste.asm.
 # Strike the Earth! (Shovel Knight, Plains of Passage) for MM4's sound driver, as the
 # music of Drill Man's stage (track $03). Transcribed from the user's Shovel Knight NSF
 # (track 4, VRC6): its 2A03 parts map one-to-one onto MM4's channels (pulse 1 lead,
