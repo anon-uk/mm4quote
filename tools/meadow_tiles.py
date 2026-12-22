@@ -212,8 +212,8 @@ GATE = art("""
     0322232003222320
     0322232003222320
     0322222003222220
-    1111111111111111
-    1111111111111111
+    3333333333333333
+    2222222222222222
     0000000000000000
     0322222003222220""")
 
@@ -270,17 +270,26 @@ def window():
     q[14, 2:14] = 2
     return q
 
-def ivy(bottom=False, k=0):
-    """hanging ivy (palette FOLIAGE): leaves, dark between them; the bottom one ends in tips"""
-    q = np.zeros((16, 16), np.uint8); leaf = ["22.", "223", "233", ".3."]
-    P = [(1, 0), (6, 1), (11, 0), (3, 4), (8, 5), (13, 4), (0, 8), (5, 9), (10, 8), (2, 12), (7, 13), (12, 12)]
-    for n, (x, y) in enumerate(P):
-        for j, r in enumerate(leaf):
+LEAFSHAPE = [".22.", "2223", "2233", ".33."]
+def ivy(kind="wall"):
+    """ivy (palette FOLIAGE). wall: thick leaves, a little dark between them; hang: strands with the sky (colour 1) round them"""
+    q = np.full((16, 16), 0 if kind == "wall" else 1, np.uint8)
+    P = [(0, 0), (5, 1), (10, 0), (13, 3), (3, 4), (8, 4), (0, 7), (5, 8), (11, 7), (14, 10), (2, 11), (8, 11), (5, 13), (12, 13)]
+    if kind == "hang": P = [(0, 0), (4, 0), (8, 0), (12, 0), (2, 2), (10, 2), (0, 4), (6, 3), (11, 5), (13, 3), (1, 7), (12, 8), (6, 6), (0, 10), (13, 11)]
+    for x, y in P:
+        for j, r in enumerate(LEAFSHAPE):
             for i, c in enumerate(r):
-                if c != ".": q[(y + j) % 16, (x + i) % 16] = int(c)
-    if bottom:
-        tip = [9, 11, 12, 12, 10, 8, 7, 9, 12, 14, 15, 13, 10, 7, 6, 8]
-        for x in range(16): q[tip[x]:, x] = 0
+                if c != "." and (kind == "wall" or y + j < 16): q[(y + j) % 16, (x + i) % 16] = int(c)
+        if kind == "wall": q[(y + 4) % 16, (x + 1) % 16] = 0
+    return q
+
+def pit(k):
+    """a drop: the far wall's soil sinking into the dark (0: its top cell, 1: the next)"""
+    q = np.zeros((16, 16), np.uint8)
+    for y in range(16):
+        for x in range(16):
+            if (y + 16 * k) / 26 < BAYER[y % 4][x % 4] / 16 + .04: q[y, x] = 2
+    if k == 0: q[0] = 0; q[1] = 0
     return q
 
 # ---------------------------------------------------------------- water
@@ -311,8 +320,13 @@ def pool(k=0):
     else: q[4, 8:12] = 1; q[10, 1:5] = 1
     return q
 
-def pool_cave(k):
-    return pool(k)
+def foam():
+    """where the fall meets the pool"""
+    q = pool(0); top = [2, 1, 0, 0, 1, 3, 2, 1, 0, 1, 2, 3, 1, 0, 0, 1]; low = [7, 8, 8, 9, 8, 6, 7, 8, 9, 9, 7, 5, 7, 9, 8, 8]
+    for x in range(16):
+        q[:top[x], x] = 3; q[top[x]:low[x], x] = 1; q[low[x], x] = 2
+        if x % 5 == 2: q[top[x] + 3, x] = 3; q[top[x] + 4, x] = 2
+    return q
 
 REEDS = art("""
     1111111111111111
@@ -410,23 +424,24 @@ def cave_deep(k):
     if k: q = np.where(np.add.outer(np.arange(16), np.arange(16)) % 2 == 1, q, 0).astype(np.uint8)
     return q
 
-CRYSTAL = art("""
+# low, round river stones: nothing tall or pointed that would look like a hazard (its name stays "crystal", also "pebbles")
+PEBBLES = art("""
     ................
-    .......1........
-    ......112.......
-    ......112.......
-    .1....1122......
-    .12...1122......
-    112...1122...1..
-    112...1122..112.
-    1122..11222.112.
-    1122.111222.1122
-    1122.111222.1122
-    1122.111222.1122
-    1122111222211122
-    1222111222211222
-    3322311222231223
-    .33333333333333.""")
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    .....2222.......
+    ....221122......
+    ...22111223.222.
+    .22322222332112.
+    2212322233322223
+    2222333333322233""")
 
 # ---------------------------------------------------------------- the outdoor scenery: a canvas of (palette, colour) pixels
 class Canvas:
@@ -452,7 +467,7 @@ def cloud(cv, x0, y0, bumps):
         top = max((math.sqrt(max(0, r * r - (x - bx) ** 2)) * .8 for bx, r in bumps), default=0)
         for i in range(int(top)):
             y = y0 - i
-            cv.put(x0 + x, y, AIR, 3 if i < 2 + (x // 3 % 2) and top > 4 else 2)
+            cv.put(x0 + x, y, AIR, 3 if i < min(top - 1, 2.6 + 1.2 * math.sin(x * .33)) else 2)
         # shade at the left foot of each heap (the sun is low on the right)
     for bx, r in bumps[1:]:
         for t in range(6, 16):
@@ -528,64 +543,78 @@ def windmill(cv, x0, foot, turn=20):
                 cv.put(x, y, STONE, 0 if bar else 2)
     for x, y in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)): cv.put(hx + x, hy + y, STONE, 2)
 
-MEADOW = 160                                            # the near meadow's rows start here: cells below are all FOLIAGE
+FOOT = 143                                              # the far downs end behind the near rise, which starts at this row
+# (centre, half width, height, sharpness)
+WIDE = [(112, 34, 20, 2), (150, 40, 36, 1.9), (180, 24, 14, 2)]
+DOWNS = {"trees": WIDE, "plain": WIDE, "mill": [(97, 18, 13, 2.2), (218, 26, 17, 2.2)], "stones": [(96, 15, 11, 2.2)]}
+def dome(x, cx, hw, h, k):
+    t = abs(x - cx) / hw
+    return 0 if t >= 1 else h * (1 - t ** k) ** 1.1 + (1.2 * math.sin(x * .37) if t < .8 else 0)
+
+MEADOW = 144                                            # the near meadow's rows start here: cells below are all FOLIAGE
 def backdrop(landmark="trees"):
     """landmark: 'trees', 'mill', 'stones' or 'plain'. All share the edges, clouds and meadow, so a room can mix them."""
     cv = Canvas()
-    cloud(cv, 34, 45, [(-22, 9), (-8, 17), (12, 13), (27, 8)])
-    cloud(cv, 152, 28, [(-18, 8), (-2, 14), (15, 9)])
-    cloud(cv, 226, 61, [(-20, 7), (-6, 12), (9, 16), (25, 9)])
-    cloud(cv, 104, 76, [(-14, 6), (0, 9), (13, 6)])
-    for x in range(W):                                  # far downs: haze blue, dissolving at the foot
-        top = ridge(x, [(9, 1, .6), (6, 3, 2.1), (2.5, 5, .4)], 116)
-        for y in range(int(top), MEADOW - 6):
-            f = (y - 124) / 24
-            c = 2 if y < top + 1.5 and noise(x // 3, 1) > .35 else 3
-            if f > BAYER[y % 4][x % 4] / 16: c = 1
+    cloud(cv, 44, 56, [(-34, 9), (-16, 19), (8, 26), (32, 17), (50, 9)])
+    cloud(cv, 168, 30, [(-22, 8), (-4, 16), (18, 11), (31, 8)])
+    cloud(cv, 217, 78, [(-32, 8), (-14, 15), (8, 20), (28, 11)])
+    for x in range(W):                                  # far downs in the gaps between trees and landmarks, so no cell needs two palettes
+        h = max((dome(x, *d) for d in DOWNS[landmark]), default=0)
+        for i in range(int(h)):
+            y = FOOT - i; lit = i > h - 3 and dome(x + 2, *max(DOWNS[landmark], key=lambda d: dome(x, *d))) < h
+            c = 2 if lit else 3
             cv.put(x, y, AIR, c)
     for x in range(W):                                  # the near rise
-        top = ridge(x, [(3, 1, 3.6), (2.2, 2, .9)], MEADOW - 6)
+        top = MEADOW + max(0, 5 * math.sin(2 * math.pi * (x - 84) / W + math.pi) + 2.2 * math.sin(4 * math.pi * (x - 84) / W))
         for y in range(int(top), 256):
-            d = y - top; band = math.sin((y * .42 + 3 * math.sin(2 * math.pi * x / 64 + y * .05)))
-            c = 2 if d < 3 else 3 if d < 5 and (x + int(d)) % 2 else 2
+            c = 3 if y - top < 1 or (y - top < 5 and noise(x // 2, int(y - top), 3) < .25) else 2
             cv.put(x, y, FOLIAGE, c)
     if landmark != "plain":
-        trees = {"trees": [(20, 160, 21), (62, 164, 16), (150, 160, 24), (196, 164, 17), (232, 160, 14)],
-                 "mill": [(20, 160, 21), (62, 164, 16), (232, 160, 14)], "stones": [(20, 160, 21), (232, 160, 14)]}[landmark]
+        trees = {"trees": [(24, 152, 23), (56, 152, 15), (232, 152, 23)], "mill": [(24, 152, 23), (56, 152, 15)], "stones": [(24, 152, 23), (232, 152, 15)]}[landmark]
         for t in trees: tree(cv, *t)
-        if landmark == "mill": windmill(cv, 152, 160)
-        if landmark == "stones": trilithon(cv, 168, 160); standing_stone(cv, 118, 160, 13, 34, 2); standing_stone(cv, 86, 160, 11, 24, -2)
+        if landmark == "mill": windmill(cv, 152, MEADOW)
+        if landmark == "stones":
+            trilithon(cv, 168, MEADOW)
+            for x, w, h, lean in ((121, 14, 38, 1), (139, 10, 22, -1), (200, 11, 27, -1)): standing_stone(cv, x, MEADOW, w, h, lean)
     q, p, lost = cv.cells()
     field = FIELD
-    for y in range(MEADOW + 8, 256):                    # the field: two tiles of grass strokes
-        for x in range(W): q[y, x] = field[(y - 168) % 32, x % 32]
-    p[MEADOW // 16 + 1:] = FOLIAGE
+    for y in range(FIELD0, 256):                    # the field
+        for x in range(W): q[y, x] = field[y - FIELD0, x % 128]
+    p[FIELD0 // 16:] = FOLIAGE
     backdrop.lost = lost
     return q, p
 
+FIELD0 = 160
 def _field():
-    q = np.full((32, 32), 2, np.uint8)
-    for n, (x, y) in enumerate(((3, 4), (19, 2), (11, 11), (27, 13), (5, 20), (21, 22), (13, 28), (30, 29))):
-        for i, j in ((0, 0), (1, 1), (2, 1), (3, 0), (4, -1) if n % 2 else (0, -1)): q[(y + j) % 32, (x + i) % 32] = 3
+    """128 x 96: soft folds in the land, a few grass strokes, small patches of pale blue flowers"""
+    q = np.full((96, 128), 2, np.uint8)
+    for y0, a, f, n, x0, x1 in ((12, 5, 0, 6, 0, 128), (46, 6, 2.4, 7, 16, 100)):
+        for x in range(x0, x1):
+            top = y0 + a * math.sin(2 * math.pi * x / 128 + f); fade = min(1, (x - x0) / 24, (x1 - x) / 24) if x1 - x0 < 128 else 1
+            for i in range(n):
+                if BAYER[int(top + i) % 4][x % 4] / 16 > (i + 1.5) / n + 1 - fade: q[int(top) + i, x] = 3
+    for x, y in ((9, 32), (100, 30), (62, 72), (112, 60)):  # strokes
+        for i, j in ((0, 0), (0, 1), (2, -1), (2, 0), (2, 1), (4, 1)): q[y + j, (x + i) % 128] = 3
+    for x, y in ((36, 34), (41, 37), (33, 39), (82, 70), (88, 68), (86, 74)):        # flowers
+        q[y, x] = q[y, x + 1] = q[y + 1, x] = q[y + 1, x + 1] = 1; q[y + 2, x] = 3; q[y + 3, x + 1] = 3
     return q
 FIELD = _field()
 
 def cave_backdrop():
     """darkness, with an old colonnade standing back in it"""
     q = np.zeros((256, W), np.uint8); p = np.full((16, 16), CDEEP, np.uint8)
-    for a in range(2):
-        cx = 64 + 128 * a
-        for y in range(48, 208):
-            for x in range(cx - 44, cx + 44):
-                d = math.hypot(x - cx + .5, y - 112) if y < 112 else abs(x - cx + .5)
-                if 28 <= d < 40:
-                    joint = (y % 16 == 15) if y >= 112 else (math.degrees(math.atan2(112 - y, x - cx + .5)) % 22.5 < 2.2)
-                    c = 0 if joint else 2 if d < 30 and x > cx or (d > 37 and x < cx) else 3
-                    if y > 168 and (y - 168) / 40 > BAYER[y % 4][x % 4] / 16: c = 0
-                    q[y, x] = c
+    cx = 128
+    for y in range(64, 200):
+        for x in range(cx - 40, cx + 40):
+            d = math.hypot(x - cx + .5, y - 112) if y < 112 else abs(x - cx + .5)
+            if 28 <= d < 40:
+                joint = (y % 16 == 15) if y >= 112 else (math.degrees(math.atan2(112 - y, x - cx + .5)) % 22.5 < 2.2)
+                if joint or (y > 136 and (y - 136) / 56 > BAYER[y % 4][x % 4] / 16): continue
+                if d < 30 or (x + y) % 2 == 0 and d < 39: q[y, x] = 2      # every other pixel: far off and dim
     return q, p
 
 # ---------------------------------------------------------------- the named tiles
+BEAM = {}                                               # with colour 4 for "pale blue, not see-through"
 def _sets():
     o, s = {}, soil
     def add(n, p, q): o[n] = (p, q)
@@ -599,16 +628,17 @@ def _sets():
     add("ledge_left", EARTH, ledge(1, 0)); add("ledge_mid", EARTH, ledge(0, 0)); add("ledge_right", EARTH, ledge(0, 1)); add("ledge_single", EARTH, ledge(1, 1))
     add("ladder", EARTH, LADDER); add("ladder_top", EARTH, LADDER_TOP)
     sky = lambda q: np.where(q == 0, 1, q).astype(np.uint8)
-    def onsky(q):                                       # wood against the sky: cream and grey, outlined, the open part sky
-        r = q.copy(); r[(q == 0)] = 1; r[q == 3] = 2; r[q == 2] = 3; return r
-    add("plank", STONE, plank_sky()); add("ladder_sky", STONE, onsky(LADDER)); add("ladder_sky_top", STONE, onsky(LADDER_TOP))
+    def beam(q):                                        # wood in front of the scenery: black and the shared pale blue only
+        return np.where(q == 3, 4, np.where(q == 2, 0, 1)).astype(np.uint8)
+    for n, q in (("plank", plank_sky()), ("ladder_sky", beam(LADDER)), ("ladder_sky_top", beam(LADDER_TOP))):
+        BEAM[n] = q; add(n, STONE, np.where(q == 4, 1, q).astype(np.uint8))
     add("spikes", STONE, SPIKES); add("spikes_down", STONE, SPIKES[::-1])
     for k in range(3): add(f"ruin_wall_{k}", STONE, ruin_wall(k))
     add("ruin_top", STONE, ruin_top())
     for k in ("top", "mid", "base"): add(f"ruin_pillar_{k}", STONE, pillar(k))
     add("ruin_arch_left", STONE, arch()); add("ruin_arch_right", STONE, arch(True)); add("ruin_window", STONE, window())
-    add("ivy", FOLIAGE, ivy()); add("ivy_end", FOLIAGE, ivy(True))
-    add("water_top", AIR, pool(0)); add("water", AIR, pool(1)); add("reeds", FOLIAGE, REEDS); add("tuft", FOLIAGE, TUFT)
+    add("ivy", FOLIAGE, ivy()); add("ivy_hang", FOLIAGE, ivy("hang")); add("ivy_end", FOLIAGE, ivy("hang")); add("pit_0", EARTH, pit(0)); add("pit_1", EARTH, pit(1)); add("pit", EARTH, np.zeros((16, 16), np.uint8))
+    add("water_top", AIR, pool(0)); add("water", AIR, pool(1)); add("foam", AIR, foam()); add("reeds", FOLIAGE, REEDS); add("tuft", FOLIAGE, TUFT)
     for k in range(4): add(f"waterfall_{k}", AIR, flow(2 * k))
     add("gate", EARTH, GATE)
     c = {}
@@ -623,9 +653,9 @@ def _sets():
     cadd("plank", CROCK, wood(PLANK)); cadd("ladder", CROCK, wood(LADDER)); cadd("ladder_top", CROCK, wood(LADDER_TOP))
     cadd("spikes", CSTONE, SPIKES); cadd("spikes_down", CSTONE, SPIKES[::-1])
     for n in ("ruin_wall_0", "ruin_wall_1", "ruin_wall_2", "ruin_top", "ruin_pillar_top", "ruin_pillar_mid", "ruin_pillar_base", "ruin_arch_left", "ruin_arch_right", "ruin_window"): cadd(n, CSTONE, dark(o[n][1]))
-    cadd("water_top", CWATER, pool(0)); cadd("water", CWATER, pool(1))
+    cadd("water_top", CWATER, pool(0)); cadd("water", CWATER, pool(1)); cadd("foam", CWATER, foam())
     for k in range(4): cadd(f"waterfall_{k}", CWATER, flow(2 * k))
-    cadd("crystal", CWATER, CRYSTAL); cadd("gate", CROCK, wood(GATE))
+    cadd("crystal", CWATER, PEBBLES); cadd("pebbles", CWATER, PEBBLES); cadd("gate", CROCK, wood(GATE))
     return {"out": o, "cave": c}
 
 def wood(q):                                            # the earth palette's wood in the cave's clay palette
@@ -633,10 +663,8 @@ def wood(q):                                            # the earth palette's wo
 
 def plank_sky():
     q = np.ones((16, 16), np.uint8)
-    q[0] = 0; q[1] = 2; q[2] = 2; q[3] = 3; q[4] = 0; q[1:4, 7] = 0; q[1:4, 15] = 0
-    for i in range(4):
-        q[5 + i, 1 + i] = 0; q[5 + i, 2 + i] = 3; q[5 + i, 3 + i] = 0
-        q[5 + i, 14 - i] = 0; q[5 + i, 13 - i] = 3; q[5 + i, 12 - i] = 0
+    q[0] = 0; q[1] = 4; q[2:5] = 0; q[1, 7] = q[1, 15] = 0; q[3, 2:6] = q[3, 10:14] = 4
+    for i in range(4): q[5 + i, 1 + i:4 + i] = 0; q[5 + i, 12 - i:15 - i] = 0
     return q
 
 def slab(left, right):
@@ -654,20 +682,41 @@ TILES = _sets()
 
 # ---------------------------------------------------------------- screens
 CELLS = """'.' air  '#' solid (grass and clay, or rock)  'R' ruin wall  'H' ladder  '=' plank  '^' spikes  'v' spikes hanging
-'W' water  'F' waterfall  'D' gate  ',' tuft or crystal  'r' reeds  'I' ivy  'P' pillar  '(' ')' arch  'O' window"""
-SOLID = set("#RD^vO")
+'p' a drop (found by itself when it is walled in)  'W' water  'F' waterfall  'D' gate  ',' tuft or crystal  'r' reeds  'I' ivy  'P' pillar  '(' ')' arch  'O' window"""
+OPEN = {"plank", "ladder_sky", "ladder_sky_top", "tuft", "reeds", "ivy_hang"}      # colour 1 is see-through
+
+def holes(g):
+    """depth (1 = top) of every air cell in a drop: walled in on both sides, nothing but air or spikes down to the bottom.
+    A drop that runs over the screen's edge has to be marked with p"""
+    d = [[0] * 16 for _ in range(16)]; wall = lambda r, c: g[r][c] in "#R^"
+    for r in range(8, 16):
+        for c in range(16):
+            if g[r][c] not in ".p": continue
+            l = next((g[r][x] for x in range(c - 1, -1, -1) if g[r][x] not in ".p^"), ""); q = next((g[r][x] for x in range(c + 1, 16) if g[r][x] not in ".p^"), "")
+            shut = l in ("#", "R") and q in ("#", "R")
+            down = next((g[y][c] for y in range(r + 1, 16) if g[y][c] not in ".p"), "bottom")
+            if g[r][c] == "p" or shut and down in ("bottom", "^"): d[r][c] = d[r - 1][c] + 1
+    return d
+
+def landmark_cells(landmark):
+    """cells of the scenery that hold a windmill or standing stones: put nothing in them but solid ground or ruin wall from below"""
+    p = backdrop(landmark)[1]; return {(r, c) for r in range(MEADOW // 16) for c in range(16) if p[r, c] == STONE}
+
+def clashes(rows, landmark):
+    """cells of a screen that would cut into its landmark"""
+    g = [list(r) for r in rows]; return sorted((r, c) for r, c in landmark_cells(landmark) if g[r][c] != "." and not all(g[y][c] in "#R" for y in range(r, len(g))))
 
 def compose(rows, tset="out", landmark="trees", x0=0):
     """rows: 16 strings of 16 cells (15 are enough). Beyond the screen's edge the terrain goes on. x0: screen number, varies the soil"""
     g = [list(r) for r in rows]; g += [list(g[-1])] * (16 - len(g)); T = TILES[tset]
     img, pal = (backdrop(landmark) if tset == "out" else cave_backdrop()); img = img.copy(); pal = pal.copy()
     at = lambda r, c: g[min(max(r, 0), 15)][min(max(c, 0), 15)]
-    same = lambda r, c: at(r, c) in "#RD"
+    same = lambda r, c: at(r, c) in "#RD"; hole = holes(g)
     for r in range(16):
         for c in range(16):
             ch = g[r][c]; n = None; v = noise(c + 16 * x0, r)
             if ch == "#":
-                u, d, l, q = same(r - 1, c) or at(r - 1, c) in "Hv" and at(r - 1, c) == "v", same(r + 1, c) or at(r + 1, c) == "v", same(r, c - 1), same(r, c + 1)
+                u, d, l, q = same(r - 1, c) or at(r - 1, c) in "^W", same(r + 1, c) or at(r + 1, c) in "vH", same(r, c - 1), same(r, c + 1)
                 if r and at(r - 1, c) == "H" and l and q: u = False
                 end = {(1, 1): "", (0, 1): "_left", (1, 0): "_right", (0, 0): "_single"}[int(l), int(q)]
                 if tset == "out":
@@ -683,10 +732,17 @@ def compose(rows, tset="out", landmark="trees", x0=0):
                 top = at(r - 1, c) != "H" and r; inside = at(r, c - 1) in "#R" or at(r, c + 1) in "#R" or tset == "cave"
                 n = ("ladder" if inside else "ladder_sky") + ("_top" if top else "")
             elif ch == "P": n = "ruin_pillar_" + ("top" if at(r - 1, c) != "P" else "base" if at(r + 1, c) != "P" else "mid")
-            elif ch == "I": n = ("ivy" if at(r + 1, c) == "I" else "ivy_end") if tset == "out" else "ruin_wall_0"
+            elif ch == "I": n = "ruin_wall_0" if tset == "cave" else "ivy" if "R" in (at(r, c - 1), at(r, c + 1), at(r + 1, c)) else "ivy_hang"
             elif ch == "W": n = "water" if at(r - 1, c) == "W" else "water_top"
             else: n = {"=": "plank", "^": "spikes", "v": "spikes_down", "F": "waterfall_0", "D": "gate", ",": "tuft" if tset == "out" else "crystal", "r": "reeds" if tset == "out" else "crystal", "(": "ruin_arch_left", ")": "ruin_arch_right", "O": "ruin_window"}.get(ch)
-            if n: pal[r, c], img[r * 16:r * 16 + 16, c * 16:c * 16 + 16] = T[n]
+            if ch == "W" and at(r - 1, c) == "F": n = "foam"
+            if n is None and tset == "out" and hole[r][c]: n = {1: "pit_0", 2: "pit_1"}.get(hole[r][c], "pit")
+            if not n: continue
+            sl = (slice(r * 16, r * 16 + 16), slice(c * 16, c * 16 + 16))
+            if tset == "out" and n in OPEN and pal[r, c] in (AIR, FOLIAGE):     # what is behind shows through colour 1
+                q = BEAM.get(n, T[n][1])
+                if n in BEAM or T[n][0] == pal[r, c]: img[sl] = np.where(q == 1, img[sl], np.where(q == 4, 1, q)); continue
+            pal[r, c], img[sl] = T[n]
     return img, pal
 
 # ---------------------------------------------------------------- counts, checks and pictures
@@ -707,8 +763,11 @@ def report():
     for t in ("out", "cave"): print(f"{t}: {len(TILES[t])} metatiles, {len(tile_patterns(t))} patterns with every tile used")
     B = {k: backdrop(k)[0] for k in ("trees", "mill", "stones", "plain")}
     for k in B: print(f"scenery {k}: whole {len(patterns(B[k]))}, rows 0-8 {len(patterns(B[k], (0, 9)))}, rows 9-15 {len(patterns(B[k], (9, 16)))}")
-    every = set().union(*(patterns(b, (0, 9)) for b in B.values())); print("sky set, all four in one room:", len(every))
-    low = set().union(*(patterns(b, (8, 16)) for b in B.values())); print("ground set, all four plus every outdoor tile:", len(low | tile_patterns("out")))
+    use = {n: q for n, (p, q) in TILES["out"].items() if not n.startswith("ruin")}; ground = {q[y:y + 8, x:x + 8].tobytes() for q in use.values() for y in (0, 8) for x in (0, 8)}
+    for a, b in (("trees", "mill"), ("trees", "stones"), ("mill", "stones"), ("plain", "mill")):
+        for r in (8, 9):
+            k = [set().union(*(patterns(B[l], q) for l in (a, b))) for q in ((0, r + 1), (r, 16))]
+            print(f"a room with {a} + {b}, split at row {r}: sky set {len(k[0])}, ground set with every tile but the ruin's {len(k[1] | ground)}, with those too {len(k[1] | tile_patterns('out'))}")
     print("cave set, scenery plus every cave tile:", len(patterns(cave_backdrop()[0]) | tile_patterns("cave")))
 
 def check():
@@ -717,9 +776,10 @@ def check():
     for n in ("grass_mid", "grass_mid_b", "grass_left", "grass_right", "grass_single", "ledge_mid"):       # no black inside the grass
         q = TILES["out"][n][1]
         for x in range(3, 13): assert (q[:TURF[x], x] != 0).all(), (n, x)
-    for k in ("trees", "mill", "stones"):
-        a, pa = backdrop(k); b, pb = backdrop("plain")
-        assert (pa[11:] == pb[11:]).all() and (a[176:] == b[176:]).all()
+    for k in ("plain", "trees", "mill", "stones"):
+        b, pb = backdrop("plain"); a, pa = backdrop(k)
+        assert not backdrop.lost, (k, backdrop.lost)     # no cell needed two palettes
+        assert (pa[10:] == pb[10:]).all() and (a[160:] == b[160:]).all()
 
 if __name__ == "__main__":
     check(); report()
