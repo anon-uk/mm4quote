@@ -607,102 +607,210 @@ def trilithon(cv, x0, foot):
             if (y == foot - 47 and x in (x0 - 23, x0 + 22)): continue
             cv.put(x, y, STONE, 0 if edge else 3 if y > foot - 41 else 2)
 
-def windmill(cv, x0, foot, turn=20):
-    """a white tower mill with a rounded cap and lattice sails"""
-    H = 62
-    for i in range(H):
-        hw = 12 - 5 * i / H
-        for x in range(round(x0 - hw), round(x0 + hw) + 1):
-            e = (x - x0 + hw) / (2 * hw); c = 3 if e < .3 or (i % 16 == 15 and e < .75) else 2
-            if x in (round(x0 - hw), round(x0 + hw)): c = 0
-            cv.put(x, foot - 1 - i, STONE, c)
-    for y in range(9):                                  # cap
-        hw = math.sqrt(max(0, 81 - (y + .5) ** 2))
-        for x in range(round(-hw), round(hw) + 1): cv.put(x0 + x, foot - H - 1 - y, STONE, 0 if abs(x) >= round(hw) or y == 0 else 3)
-    for y in range(12):                                 # door
-        for x in range(-3, 4):
-            if y < 9 or abs(x) < 3 - (y - 9): cv.put(x0 + x, foot - 1 - y, STONE, 0)
-    for y in range(4):
-        for x in (-1, 0, 1): cv.put(x0 + x, foot - 34 - y, STONE, 0)
-    hx, hy = x0, foot - H + 1
-    for s in range(4):
-        a = math.radians(turn + 90 * s); ux, uy = math.cos(a), math.sin(a); nx, ny = -uy, ux
-        for t2 in range(0, 2 * 36):
-            t = t2 / 2
-            for w2 in range(-1, 15):
-                w = w2 / 2
-                if t < 9 and w > 0: continue
-                x, y = round(hx + ux * t + nx * w), round(hy + uy * t + ny * w)
-                bar = w2 <= 0 or w2 >= 13 or int(t - 9) % 6 == 0 or t > 35
-                cv.put(x, y, STONE, 0 if bar else 2)
-    for x, y in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)): cv.put(hx + x, hy + y, STONE, 2)
-
 MEADOW = 144                                            # landmarks stand above this row; from here down every cell is FOLIAGE
 FIELD0 = 160                                            # from here down it is the forest floor, the same in every backdrop
-# the far tree line, 64 px long: (centre, top, half width, kind): f = spire, r = round crown
-FAR = [(7, 101, 12, "r"), (22, 90, 8, "f"), (36, 99, 12, "r"), (50, 95, 7, "f")]
-def far_top(x):
-    y = 116.
-    for cx, top, hw, kind in FAR:
-        d = abs((x - cx + 32) % 64 - 32)
-        if kind == "r":
-            if d <= hw: y = min(y, top + 16 - 16 * math.sqrt(1 - (d / hw) ** 2) + 1.3 * abs(math.sin(x % 64 * .7)))
-        else: y = min(y, top + d * 30 / hw - (d % 4) * 1.6)
-    return round(y)
+def fern(q, x0, y0, size, c, period=64):
+    """fronds arching from one root, leaflets on both sides"""
+    for s in (-1, 1):
+        for k, a in enumerate((78, 52, 28)):
+            n = size * (1, 1, .8)[k]
+            for t in range(int(n)):
+                u = t / n; x = x0 + s * (math.cos(math.radians(a)) * t + u * u * size * .35); y = y0 - math.sin(math.radians(a)) * t + u * u * size * .55
+                L = round((1 - u) * 2.6) if t % 2 else 0
+                for d in range(-L, L + 1):
+                    Y = round(y + abs(d) * .7 + d * .3 * s)
+                    if 0 <= Y < q.shape[0]: q[Y, round(x + d * .55) % period] = c
 
-def bushes(cv):
-    for x in range(W):                                  # bushes at the wood's foot
-        top = min(150 - m * math.sqrt(max(0, 1 - (((x - c + 32) % 64 - 32) / w) ** 2)) for c, w, m in ((6, 13, 5), (25, 11, 3), (42, 12, 6), (57, 9, 2)))
-        for y in range(144, FIELD0):
-            X = x % 64; d = y - top - .8 * (X % 3 == 0)
-            cv.put(x, y, FOLIAGE, 3 if d < 0 else 2 if d < 1.6 and X % 7 else 3 if d < 7 + 3 * noise(X // 2, 0) else 0)
+# ---------------------------------------------------------------- the far wood and the forest floor, in modules
+# Each module is drawn once, on whole 8 x 8 patterns and with equal borders, so any order joins and a screen of ten to twelve
+# modules has no visible repeat, for the patterns of a few.
+def clump(q, X, Y, R, squash=.85, light=.5, dark=-.5):
+    """a round mass of leaves with a scalloped edge, lit from the upper right (colours of FOLIAGE)"""
+    h, w = q.shape
+    for y in range(max(0, int(Y - R) - 1), min(h, int(Y + R) + 2)):
+        for x in range(max(0, int(X - R) - 1), min(w, int(X + R) + 2)):
+            u, v = (x + .5 - X) / R, (y + .5 - Y) / (R * squash); d = math.hypot(u, v); a = math.atan2(v, u)
+            if d > 1 + .13 * abs(math.sin(a * 3.5 + X)) - .06: continue
+            l = u * .5 - v * .8 + .2 * math.sin(x * 1.9 + y * 1.1) * math.cos(y * 1.7 - x * .6)
+            q[y, x] = 0 if l < dark else 2 if l > light else 3
 
-def floor(cv):
+def bole(q, pts, rim=True, dim=False, flare=0):
+    """a trunk along pts = (y, middle, width), top first: bark, a dark left side, broken light down the right one"""
+    ys, xs, ws = zip(*pts); h, w = q.shape
+    for y in range(max(0, ys[0]), min(h, ys[-1])):
+        m, k = np.interp(y, ys, xs), np.interp(y, ys, ws); f = max(0, flare - (ys[-1] - y) / 2); a, b = round(m - k / 2 - f), round(m + k / 2 + f)
+        for x in range(a, b):
+            if not 0 <= x < w: continue
+            bark = (x * 3 + y // 5 * 2 + (y // 3) % 2) % 7 == 0 and k > 4
+            q[y, x] = 0 if x == a and not dim or bark else 2 if rim and x == b - 1 and (y * 5 // 7 + int(xs[0])) % 5 else 3
+        if not dim and b < w and q[y, b] == 3: q[y, b] = 0                       # apart from what is behind
+
+def limb(q, x0, y0, x1, y1, k=2, c=3):
+    n = max(abs(x1 - x0), abs(y1 - y0))
+    for i in range(n + 1):
+        t = i / n; x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 2 * math.sin(t * math.pi)
+        for j in range(max(1, round(k * (1 - t * .5)))):
+            if 0 <= round(y) + j < q.shape[0] and 0 <= round(x) < q.shape[1]: q[round(y) + j, round(x)] = c
+
+def _trunks():
+    """y = 120 to 159, below the crowns: trunks in the dark, some in front and some far behind, and the hedge that hides their feet"""
+    M = {}
+    def start(w, low, back=()):
+        q = np.zeros((40, w), np.uint8)
+        for pts in back: bole(q, pts, False, True)
+        for x in range(w):                              # the crowns' ragged lower edge
+            for y in range(4 + round(low * abs(math.sin(math.pi * x / w * (w // 8 + 1))) + (x % 3 == 1))): q[y, x] = 3
+        for x in range(3, w - 3, 5): q[2 + x % 3, x:x + 2] = 0
+        return q
+    def hedge(q, tops):
+        """tops: (middle, half width, top) of its mounds; at the module's borders it is 30 from the top"""
+        w = q.shape[1]
+        for x in range(w):
+            t = min([30.] + [top + (30 - top) * min(1, ((x + .5 - m) / hw) ** 2) for m, hw, top in tops])
+            t = round(t + (x % 4 == 2) * .8)
+            for y in range(t, 40): q[y, x] = 3 if y < 36 + noise(x // 2, 3) * 3 else 0
+            q[t - 1, x] = 0
+        for m, hw, top in tops:                         # leaves on the mounds: light on the right shoulder, dark gaps below
+            for i in range(-round(hw) + 1, round(hw), 3):
+                y = round(top + (30 - top) * (i / hw) ** 2)
+                for a, b, c in ((0, 0, 2), (1, 0, 2), (1, 1, 2), (-1, 2, 0), (0, 3, 0), (2, 4, 0)) if i > -hw * .5 else ((0, 1, 2), (1, 3, 0)):
+                    if 0 <= m + i + a < w and y + b < 38: q[y + b, int(m + i + a)] = c
+        return q
+    q = start(24, 3, [((0, 21, 2), (34, 20, 2))])       # a: an old forked trunk
+    bole(q, [(8, 10, 8), (20, 9, 7), (34, 10, 9)], flare=3); limb(q, 8, 10, 2, 1, 4); limb(q, 13, 10, 19, 1, 3); limb(q, 14, 9, 20, 0, 1, 2)
+    M["a"] = hedge(q, [(5, 5, 27), (17, 7, 25)])
+    q = start(16, 4, [((0, 12, 2), (34, 13, 3))])       # b: a young tree in a curve
+    bole(q, [(0, 8, 3), (10, 5, 3), (20, 4, 4), (34, 6, 4)], flare=1); limb(q, 6, 12, 12, 4, 2)
+    M["b"] = hedge(q, [(9, 7, 27)])
+    q = start(16, 6, [((0, 3, 1), (34, 4, 2)), ((0, 9, 2), (34, 8, 2)), ((0, 13, 1), (34, 14, 1))])          # c: a gap with daylight far behind
+    for x, y0, y1 in ((6, 9, 15), (7, 8, 17), (11, 10, 14), (12, 9, 16), (1, 11, 14)): q[y0:y1, x] = 1
+    M["c"] = hedge(q, [(4, 4, 28), (12, 4, 29)])
+    q = start(24, 4, [((0, 3, 2), (34, 2, 2))])         # d: one trunk half behind another
+    bole(q, [(0, 16, 4), (34, 14, 5)], False, True); bole(q, [(0, 9, 5), (14, 11, 5), (34, 10, 6)], flare=2); limb(q, 17, 14, 22, 8, 2); clump(q, 20, 7, 3.4, 1, .7)
+    M["d"] = hedge(q, [(5, 5, 26), (18, 6, 28)])
+    q = start(8, 2); clump(q, 4, 23, 3.6, 1.3, .7)      # e: a holly in the undergrowth
+    q[24:32, 3:5] = 3
+    M["e"] = hedge(q, [(4, 4, 25)])
+    M["g"] = hedge(np.ones((40, 16), np.uint8), [(5, 5, 27), (12, 4, 26)]); M["g"][25:30][M["g"][25:30] == 1] = 0   # a glade: only the hedge
+    q = start(8, 1); bole(q, [(0, 5, 3), (34, 5, 4)]); q[:32, 7] = 1; M["h"] = hedge(q, [(4, 4, 27)])     # the wood ends, at its right ...
+    q = start(8, 1); bole(q, [(0, 3, 4), (34, 3, 4)]); q[:32, 0] = 1; M["i"] = hedge(q, [(4, 4, 27)])     # ... and at its left
+    for k, q in M.items():
+        for x in (0, q.shape[1] - 1):
+            if k != "g" and (k, x) not in (("h", 7), ("i", 0)): q[:4, x] = 3; q[4:30, x] = 0
+            q[30:36, x] = 3; q[36:, x] = 0
+    return M
+
+def _crowns():
+    """y = 80 to 119: treetops, each on its own; the leaves run on below them"""
+    M = {}
+    def start(w): q = np.ones((40, w), np.uint8); q[24:] = 3; return q
+    def under(q, spots):
+        for x, y, r in spots: clump(q, x, y, r, .8, .62, -.45)
+        return q
+    q = start(32); q[25:28, 1:31] = 3
+    for x, y, r in ((7, 23, 6.4), (25, 23, 6.2), (12, 17, 7), (21, 17, 7.4), (16, 13, 5.6), (17, 22, 7)): clump(q, x, y, r, .85, .55, -.55)
+    M["r"] = under(q, [(5, 33, 4.4), (14, 32, 5), (24, 33, 5.4)])
+    q = start(24)
+    for x, y, r in ((6, 25, 5.4), (18, 25, 5.4), (12, 21, 6.4)): clump(q, x, y, r, .85, .55, -.55)
+    M["m"] = under(q, [(7, 34, 4.8), (17, 33, 5.2)])
+    q = start(16)                                       # a spruce among them
+    for y in range(1, 30):
+        for x in range(16):
+            u = x + .5 - 8; t = (y + abs(u) * .55 - 1) % 6; hw = .7 + (y - 1) * .2 + t * .42 - .8
+            if abs(u) <= max(.6, hw): q[y, x] = 0 if t < 1.1 and abs(u) > .8 and y > 6 and u < hw * .5 else 2 if u > hw * .3 and 2 < t < 4.2 else 3
+    M["s"] = under(q, [(8, 34, 4.6)])
+    q = start(16)
+    for x, y, r in ((5, 26, 4.6), (11, 25, 4.8)): clump(q, x, y, r, .85, .6, -.55)
+    M["l"] = under(q, [(5, 35, 3.8), (11, 33, 4)])
+    q = start(16); q[:32] = 1; q[32:] = 3; M["f"] = under(q, [(4, 36, 3), (12, 36, 3.2)])               # low: behind it something stands
+    for k in "pq":                                      # the wood falls away to the right, to the left
+        q = start(16); q[:32] = 1; q[32:] = 3
+        for x, y, r in ((5, 27, 5.6), (10, 32, 5.4), (4, 34, 4)): clump(q, x if k == "p" else 16 - x, y, r, .85, .55, -.55)
+        q[32:36, 15 if k == "p" else 0] = 3; M[k] = q
+    for k, q in M.items():                              # equal borders
+        for x in (0, q.shape[1] - 1): t = 32 if (k, x) in (("p", 15), ("q", 0)) or k == "f" else 24; q[:t, x] = 1; q[t:, x] = 3
+    M["."] = np.ones((40, 8), np.uint8)
+    return M
+
+def _floors():
+    """32 x 48: the forest floor below the hedge: dark, black between, with a few things to find in it"""
+    M = {}
+    def start(rise, cut):
+        q = np.zeros((48, 32), np.uint8)
+        for x in range(32):
+            t = 36 - rise * math.sin(math.pi * (x + .5) / 32) + (x % 4 == 1)
+            for y in range(round(t), 48):
+                if y < t + 4 + 2 * math.sin(x * cut) or (x * 5 + y * 3) % 11 == 0 and y < 46: q[y, x] = 3
+        return q
+    edge = start(0, 1)[:, 0]
+    q = start(6, .8)                                    # a: a great trunk on spread roots
+    bole(q, [(0, 13, 8), (24, 12, 8), (43, 12, 10)], False, flare=5)
+    for x0, y0, x1, y1 in ((7, 39, 1, 44), (17, 39, 25, 45), (13, 42, 15, 46)): limb(q, x0, y0, x1, y1, 3)
+    for y in range(3, 40):
+        if y // 4 % 3: q[y, 16 - (y > 14)] = 2          # light down one side
+    clump(q, 10, 20, 2.6, 1, .1); fern(q, 25, 46, 9, 2, 32)
+    M["a"] = q
+    q = start(3, .5)                                    # b: a fallen trunk with moss and shelf fungus, saplings behind it
+    bole(q, [(0, 7, 3), (32, 8, 3)], False, True); bole(q, [(0, 24, 2), (32, 22, 3)], False, True); fern(q, 15, 30, 12, 3, 32)
+    q[30:42, 3:29] = 0
+    for x in range(3, 29):
+        t = 32 + (x > 14) + (x > 23)
+        for y in range(t, t + 8): q[y, x] = 2 if y == t and x % 7 != 3 or y == t + 1 and x % 5 < 2 else 0 if y == t + 5 and x % 8 < 5 or y == t + 3 and x % 9 > 5 else 3
+    for y in range(8):
+        for x in range(6):
+            d = math.hypot((x - 2.5) * 1.3, y - 3.5)
+            if d < 4.2: q[34 + y, 24 + x] = 3 if d > 3 or 1 < d < 2 else 0
+    for x in (9, 18): q[30, x:x + 3] = 2; q[31, x + 1] = 3
+    M["b"] = q
+    q = start(8, 1.1)                                   # c: slim trunks, one leaning, over a stone and big ferns
+    bole(q, [(0, 24, 5), (38, 21, 5)], False, flare=2); bole(q, [(0, 7, 3), (36, 10, 3)], False, True); limb(q, 22, 16, 29, 7, 2); clump(q, 28, 7, 2.8, 1, .3)
+    fern(q, 9, 40, 15, 3, 32); clump(q, 25, 43, 6, .7, .9); fern(q, 12, 46, 9, 2, 32)
+    M["c"] = q
+    for q in M.values(): q[:, 0] = q[:, 31] = edge
+    return M
+
+TRUNK, CROWN, FLOOR = _trunks(), _crowns(), _floors()
+# the order of the modules from left to right: crowns, trunks, floor. "trees", "arena" and "grove" begin and end with the same
+# 64 pixels, so that the big oaks there share their patterns
+ROWS = {
+ "plain": ("mrlsmrlsmr", "daceabdcebade", "bacbcabc"),
+ "trees": ("rslmsrlmlrsl", "abdceabedcbabd", "acbacbac"),
+ "stones": ("rslmp......qrsl", "abdbehggggggiabd", "acbacbac"),
+ "arena": ("mlmpffffffqmml", "abdceabedcbabd", "acbcabac"),
+ "grove": ("mlmlmfmlmmmml", "abdceabedcbabd", "acbacbac"),
+}
+def row(cv, mods, order, y0):
+    x = 0
+    for k in order:
+        q = mods[k]
+        for j in range(q.shape[0]):
+            for i in range(q.shape[1]):
+                if q[j, i] != 1: cv.put(x + i, y0 + j, FOLIAGE, int(q[j, i]))
+                elif mods is TRUNK and k not in "ghi": cv.q[y0 + j, x + i] = 1          # daylight
+        x += q.shape[1]
+    assert x == W, (order, x)
+
+def far_wood(cv, name): row(cv, CROWN, ROWS[name][0], 80); row(cv, TRUNK, ROWS[name][1], 120)
+def floor(cv, name):
     """the canvas with the forest floor under it -> img, pal; floor.lost: cells that needed two palettes"""
-    q, p, lost = cv.cells()
-    for y in range(FIELD0, 256):
-        for x in range(W): q[y, x] = FIELD[min(y - FIELD0, 48 + y % 16), x % 64]
-    p[FIELD0 // 16:] = FOLIAGE
-    floor.lost = lost
+    row(cv, FLOOR, ROWS[name][2], FIELD0); q, p, lost = cv.cells(); q[FIELD0 + 48:] = 0; p[FIELD0 // 16:] = FOLIAGE; floor.lost = lost
     return q, p
 
-TRUNKS = [(4, 5), (17, 3), (31, 6), (46, 4), (58, 3)]
-GAPS = [(24, 4), (52, 3)]                               # daylight between the far trunks
 def backdrop(landmark="trees", frame=0):
-    """landmark: 'trees' (forest edge), 'mill' (over the treetops), 'stones' (in a glade) or 'plain' (the far wood only).
-    All share the edges, clouds and forest floor, so a room can mix them. 'arena' is the boss room's, frame 0-2."""
+    """landmark: 'trees' (forest edge), 'stones' (in a glade), 'plain' (the far wood only), 'grove' and 'arena' (the boss room's;
+    frame 0-2). Any other name gives 'trees'. All share the edges, so a room can mix them."""
     if landmark in ("arena", "grove"): return arena(frame if landmark == "arena" else None)
+    if landmark not in ROWS: landmark = "trees"
     cv = Canvas()
     cloud(cv, 44, 56, [(-34, 9), (-16, 19), (6, 25), (28, 14)])
     cloud(cv, 200, 30, [(-14, 8), (2, 16), (20, 9)])
     cloud(cv, 224, 78, [(-14, 8), (2, 16), (20, 9)])         # the same shape again saves patterns
-    glade = (96, 192) if landmark == "stones" else (0, 0); mill = (112, 192) if landmark == "mill" else (0, 0)
-    for x in range(W):                                  # the far wood: one deep green, trunks and daylight under it
-        top = far_top(x)
-        if mill[0] <= x < mill[1]: top = max(top, 96)
-        if mill[0] and 132 <= x < 156: top = 96
-        if glade[0] <= x < glade[1]: continue
-        d = min(abs(x - glade[0] + 1), abs(x - glade[1])) if glade[1] else 99      # the glade's edge is a crown's side
-        if d < 12: top = max(top, round(118 - 14 * math.sqrt(1 - ((12 - d) / 12.5) ** 2)))
-        for y in range(top, FIELD0):
-            c = 3
-            for tx, w in TRUNKS:
-                if 0 <= (x - tx) % 64 < w and y > 112 + tx % 5 * 2: c = 0
-            for gx, w in GAPS:
-                if c == 3 and 0 <= (x - gx) % 64 < w and 122 + (x - gx) % 64 % 3 < y < 142 - (x + gx) % 4: c = 1
-            if not (d < 5 - (y - 128) / 4 and y > 126): cv.put(x, y, FOLIAGE, c)
-    if landmark == "mill":
-        windmill(cv, 144, 96)
-        for x in range(128, 160):                       # black leaf tips stand up in front of its foot
-            for i in range(round(1.5 + 2.2 * abs(math.sin(x * .45)))):
-                if cv.p[95 - i, x] == STONE: cv.put(x, 95 - i, STONE, 0)
-    # the mid layer's trees stand whole periods of the far wood apart, so equal trees share their patterns
-    for t in {"trees": [(oak, 30, 154, 24), (fir, 74, 154, 88, 18), (fir, 138, 154, 88, 18), (oak, 222, 154, 24)], "plain": []}.get(landmark, [(oak, 30, 154, 24), (fir, 74, 154, 88, 18), (oak, 222, 154, 24)]): t[0](cv, *t[1:])
-    bushes(cv)
+    far_wood(cv, landmark)
+    for t in {"trees": [(oak, 30, 154, 24), (fir, 74, 154, 88, 18), (fir, 138, 154, 88, 18), (oak, 222, 154, 24)], "stones": [(oak, 30, 154, 24), (fir, 74, 154, 88, 18), (oak, 222, 154, 24)]}.get(landmark, []): t[0](cv, *t[1:])
     if landmark == "stones":
         trilithon(cv, 152, MEADOW)
-        for x, w, h, lean in ((105, 14, 38, 1), (123, 10, 22, -1), (184, 11, 27, -1)): standing_stone(cv, x, MEADOW, w, h, lean)
-    return floor(cv)
+        for x, w, h, lean in ((117, 13, 34, 1), (187, 10, 22, -1)): standing_stone(cv, x, MEADOW, w, h, lean)
+    return floor(cv, landmark)
 
 # ---------------------------------------------------------------- the boss arena: a big windmill whose sails turn
 HUB, SAIL, STEPS = (128, 60), 48, 3                     # sail length; 3 steps of 30 degrees: four equal sails repeat every 90
@@ -753,52 +861,17 @@ def big_mill(cv, turn):
 def arena(frame=0):
     """frame None: the same wood and clouds without the mill, for the screens before the arena; almost every pattern is shared"""
     cv = Canvas(); X0, X1 = HUB[0] - SAIL, HUB[0] + SAIL
-    if frame is None: X0 = X1 = -99
     cloud(cv, 40, 46, [(-14, 8), (2, 16), (20, 9)]); cloud(cv, 200, 30, [(-14, 8), (2, 16), (20, 9)])
-    for x in range(W):                                  # the wood: dark, calm, without daylight between the trunks
-        top = max(far_top(x), 96); d = 99 if frame is None else X0 - 1 - x if x < X0 else x - X1 if x >= X1 else -1
-        if d < 0: top = 112
-        elif d < 14: top = max(top, round(112 - math.sqrt(max(0, 196 - (14 - d) ** 2))))
-        for y in range(top, FIELD0): cv.put(x, y, FOLIAGE, 0 if y > 116 + x % 64 // 9 and any(0 <= (x - tx) % 64 < w for tx, w in TRUNKS) else 3)
+    name = "grove" if frame is None else "arena"; far_wood(cv, name)
     if frame is not None: big_mill(cv, 30 * (frame % STEPS))
-    for x in range(X0, X1):                             # leaf tips in front of its foot
+    for x in range(X0, X1) if frame is not None else ():        # leaf tips in front of its foot
         for i in range(round(2 + 5 * abs(math.sin(x * math.pi / 16)) + 1.5 * abs(math.sin(x * .9)))):
             cv.put(x, 111 - i, STONE, 0)
     for t in ((30, 154, 24), (222, 154, 24)): oak(cv, *t)
-    bushes(cv); img, pal = floor(cv)
+    img, pal = floor(cv, name)
     if frame is None: return img, pal
     pal[:7, X0 // 16:X1 // 16] = STONE                  # cells that a sail leaves empty in one frame keep the same palette
     return img, pal
-
-def fern(q, x0, y0, size, c, period=64):
-    """fronds arching from one root, leaflets on both sides"""
-    for s in (-1, 1):
-        for k, a in enumerate((78, 52, 28)):
-            n = size * (1, 1, .8)[k]
-            for t in range(int(n)):
-                u = t / n; x = x0 + s * (math.cos(math.radians(a)) * t + u * u * size * .35); y = y0 - math.sin(math.radians(a)) * t + u * u * size * .55
-                L = round((1 - u) * 2.6) if t % 2 else 0
-                for d in range(-L, L + 1):
-                    Y = round(y + abs(d) * .7 + d * .3 * s)
-                    if 0 <= Y < q.shape[0]: q[Y, round(x + d * .55) % period] = c
-
-def _field():
-    """64 x 64: the forest floor: trunks coming down through ferns of all sizes, over dark green undergrowth"""
-    q = np.zeros((64, 64), np.uint8)
-    for x in range(64):                                 # undergrowth: low mounds of the darkest green, open black between
-        top = 30 + 9 * math.sin(2 * math.pi * x / 64 + .6) + 4 * math.sin(6 * math.pi * x / 64)
-        for y in range(round(top), 48):
-            if y < top + 5 + 3 * math.sin(x * .8) or (x * 5 + y * 3) % 7 == 0: q[y, x] = 3
-    for x0, w, y1 in ((17, 7, 44), (37, 4, 32), (51, 6, 38)):                      # trunks, dim, with darker bark on the left
-        for y in range(y1):
-            flare = max(0, 3 - (y1 - y) // 2)
-            q[y, [(x) % 64 for x in range(x0 - flare - 2, x0 + w + flare + 2)]] = 0
-            for x in range(x0 - flare, x0 + w + flare): q[y, x % 64] = 0 if x < x0 + w * .45 and (x + y // 3) % 3 or (x * 7 + y // 4 * 5) % 11 == 0 else 3
-    for x, y, n in ((6, 24, 17), (30, 40, 19), (47, 47, 12), (60, 45, 16)): fern(q, x, y, n, 3)
-    for x, y, n in ((27, 21, 8), (10, 46, 13), (43, 36, 11), (57, 30, 7), (32, 47, 8)): fern(q, x, y, n, 2)
-    q[48:] = 0
-    return q
-FIELD = _field()
 
 def cave_backdrop():
     """darkness, with an old colonnade standing back in it"""
@@ -1045,10 +1118,10 @@ def room(screens):
 
 def report():
     for t in ("out", "cave"): print(f"{t}: {len(TILES[t])} metatiles, {len(tile_patterns(t))} patterns with every tile used")
-    B = {k: backdrop(k)[0] for k in ("trees", "mill", "stones", "plain")}
+    B = {k: backdrop(k)[0] for k in ("trees", "stones", "plain", "grove", "arena")}
     for k in B: print(f"scenery {k}: whole {len(patterns(B[k]))}, rows 0-8 {len(patterns(B[k], (0, 9)))}, rows 9-15 {len(patterns(B[k], (9, 16)))}")
     use = {n: q for n, (p, q) in TILES["out"].items() if not n.startswith("ruin")}; ground = {q[y:y + 8, x:x + 8].tobytes() for q in use.values() for y in (0, 8) for x in (0, 8)}
-    for a, b in (("trees", "mill"), ("trees", "stones"), ("mill", "stones"), ("plain", "mill")):
+    for a, b in (("trees", "stones"), ("trees", "plain")):
         for r in (7, 8, 9):
             k = [set().union(*(patterns(B[l], q) for l in (a, b))) for q in ((0, r + 1), (r, 16))]
             print(f"a room with {a} + {b}, split at row {r}: sky set {len(k[0])}, ground set with every tile but the ruin's {len(k[1] | ground)}, with those too {len(k[1] | tile_patterns('out'))}")
@@ -1064,10 +1137,10 @@ def check():
         q = TILES["out"]["soil_" + n][1]
         if n in "0123" or n[1] in "02": assert q[3, 0] == 3 and q[11, 0] == 3, n
         if n in "0123" or n[1] in "13": assert q[3, 15] == 3 and q[11, 15] == 3, n
-    for k in ("plain", "trees", "mill", "stones"):
+    for k in ("plain", "trees", "stones", "grove"):
         b, pb = backdrop("plain"); a, pa = backdrop(k)
         assert not floor.lost, (k, floor.lost)     # no cell needed two palettes
-        assert (a[:, [0, 255]] == b[:, [0, 255]]).all(), k; assert (pa[10:] == pb[10:]).all() and (a[160:] == b[160:]).all()
+        assert (a[:, [0, 255]] == b[:, [0, 255]]).all(), k; assert (pa[10:] == pb[10:]).all()
 
 if __name__ == "__main__":
     if "-n" not in sys.argv: check()
