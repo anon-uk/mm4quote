@@ -44,7 +44,10 @@ check(all(b <= a + 1 for a, b in zip(v, v[1:])) and v[-1] == 0 and quiet(lv[-1])
 cmd(0xF6, 0); f += 260; follow(200, "volume back: the song as in the stream")
 cmd(0xF1); follow(10, "sound effects stopped: the song goes on"); cmd(0xF2); q = [regs(0) for _ in range(30)]; check(all(quiet(x) for x in q), "stop: silent")
 cmd(3); f = 0; follow(700, "started again: from the top"); cmd(0x11); c.ram[0x22] = 2; q = [regs(0) for _ in range(300)]; check(c.sram[0x1000] == 0 and any(x[0x15] & 16 for x in q) and any(x[0] & 15 for x in q), "the boss's song after it: the driver plays, with its own bass")
-cmd(3); f = 0; follow(300, "and back"); cmd(0xF5, 0x40); lv = [regs(0) for _ in range(260)]; v = [max(x[0] & 15 for x in lv[i:i + 20]) for i in range(0, 260, 20)]; f += 260; check(v[0] < v[4] < 16 and v[-1] >= 10, f"fade in: {v}"); follow(100, "and the song as in the stream after it")
+cmd(3); f = 0; follow(300, "and back")
+cmd(0xF5, 0x40); lv = [regs(0)[0] & 15 for _ in range(120)]; full = [want["p1"][f + i][0] & 15 for i in range(120)]; f += 120
+check(all(a <= b for a, b in zip(lv, full)) and sum(lv[:15]) < sum(full[:15]) / 2 and lv[-40:] == full[-40:], f"fade in: from {sum(lv[:15])} of {sum(full[:15])} in the first 15 frames to the song's own volume")
+follow(100, "and the song as in the stream after it")
 if os.environ.get("STRIKE_NSF"):
     ch = S.arrange(*S.load(os.environ["STRIKE_NSF"])); E = S.END; fr, st = S.load(os.environ["STRIKE_NSF"]); q = [0] * 24; src = []
     for apu, _ in fr[:E]:

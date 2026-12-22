@@ -12,6 +12,7 @@ CPU = 1789773
 RATES = [428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54]
 LOOPS = [(1, 1), (7, 9), (9, 13), (9, 17), (10, 9), (10, 15), (12, 19), (15, 17)]       # (L, m): 16L+1 bytes hold m periods
 LOW, HIGH = 26, 64
+KICK, KICK_AT = 65, 0xEF40                              # a drum in the note table: an own bass drum, played once
 BASE, LIMIT, LEVEL, FUND = 0xE840, 0xEE00, 52, 24       # sample space, output level at rest, target size of the fundamental
 hz = lambda k: 440 * 2 ** ((k - 69) / 12)
 
@@ -66,7 +67,7 @@ def stream(line, end, loop, base, gap=2):
         if n: tokens.append((k, n))
     line = [x for x in line if x[0] < end]
     for i, (s, n, k) in enumerate(line):
-        assert LOW <= k <= HIGH and s >= t, (s, n, k, t)
+        assert LOW <= k <= KICK and s >= t, (s, n, k, t)
         nxt = line[i + 1] if i + 1 < len(line) else (end, 0, None); n = min(n, nxt[0] - s)
         if s < loop < s + n: line[i:i + 1] = [(s, loop - s, k), (loop, s + n - loop, k)]; nxt = line[i + 1]; n = loop - s
         if nxt[2] == k and s + n == nxt[0] and n > gap + 2: n -= gap
@@ -101,6 +102,17 @@ def decode(b, base, count):
             p = t; continue
         yield b[p], b[p + 1]; p += 2; count -= 1
 
+def kick():
+    """177 bytes at the fastest rate (43 ms): a sine falling from 190 to 48 Hz that fades out, ending where it starts"""
+    n = 8 * 177; x = lv = 0; bits = []
+    for i in range(n):
+        q = i / n; x += 2 * math.pi * (48 + 142 * math.exp(-6 * q)) / (CPU / RATES[15]); t = 48 * (1 - q) ** 1.3 * math.sin(x)
+        b = 1 if t > lv else 0
+        if abs(lv + (2 if b else -2)) > 2 * (n - i - 1): b = 0 if lv > 0 else 1
+        lv += 2 if b else -2; bits.append(b); assert 1 < LEVEL + lv < 126
+    assert lv == 0
+    return bytes(sum(bits[i + j] << j for j in range(8)) for i in range(0, n, 8))
+
 def emit(name, header, bank, base, line, end, loop, gap=2):
     """-> asm lines: the stream, and defines BASS_<NAME>_{HL,HH,BANK,LO,HI} for its row in Bass_Songs (hack/dmc_bass.asm).
     header: the song's header address (what Running_Init sees in $C1/$C2)."""
@@ -117,7 +129,8 @@ def main():
     for c in LOOPS:
         w, f = sample(*c); size.append(round(f, 1)); at[c] = a; w += bytes(-len(w) % 64); db(w); a += len(w)
     assert a <= LIMIT, hex(a)
-    L += [f"org ${LIMIT:04X}", "Bass_Rate:"]; db([0x40 | N[k][1] for k in N]); L.append("Bass_Addr:"); db([(at[N[k][2]] - 0xC000) // 64 for k in N]); L.append("Bass_Len:"); db([N[k][2][0] for k in N])
+    L.append(f"org ${KICK_AT:04X}"); db(kick())
+    L += [f"org ${LIMIT:04X}", "Bass_Rate:"]; db([0x40 | N[k][1] for k in N] + [15]); L.append("Bass_Addr:"); db([(at[N[k][2]] - 0xC000) // 64 for k in N] + [(KICK_AT - 0xC000) // 64]); L.append("Bass_Len:"); db([N[k][2][0] for k in N] + [11])
     OUT.write_text("\n".join(L) + "\n"); print(f"{OUT}: samples ${BASE:04X}-${a - 1:04X}, sizes {size}, worst note {max(abs(v[0]) for v in N.values()):.1f} cents")
 
 if __name__ == "__main__": main()
