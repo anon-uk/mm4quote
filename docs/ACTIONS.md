@@ -2343,3 +2343,9 @@ See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exa
 - User on the fourth: "No I mean mix v2 and v3 fully", "No not layered", "It shouldn't sound flat". One arrangement with each part from one version throughout: lead, bass and drums from version 2, chords and backing (pulse 2) from version 3. `tools/straight_ahead.py`; song 13,656 bytes (two banks if it goes into the game). Not in the game.
 - Flatness, measured: sections were within 0.4 dB, long lead notes held one level, and ffmpeg's loudnorm levelled the MP3. Now `dynamics()` (intro < verse < chorus, crescendos, brass accents), swells and duty changes in long chorus notes, staccato bass before the chorus, and no loudnorm. Intro to chorus 2.0 dB; MP3 loudness range 1.2 -> 3.8 LU.
 - Checks: 3,766 pulse notes over both passes and 872 of 872 bass notes at pitch; Mesen's APU writes equal the interpreter's (12,382 in 1,500 frames).
+
+## 2026-12-22 (Claude) — Straight Ahead, sixth: the intro (NSF and MP3 only)
+
+- User: "The intro (the first 24 seconds) sounds" flat. Version 5's dynamics had cut it most (guitar down to level 4). Now: guitar at full level, sliding into each long chord, its top note sung with vibrato in bars 2 and 6, chugs in the other even bars and at the ends of bars 9/11/13/15; the brass riff changes duty every two bars (12.5 -> 25 -> 50%) and is louder; full-length bass, 16th octaves in bars 13-16; fill ending bar 8. Verse and chorus arrangement unchanged. Not in the game.
+- Intro loudness -19.2 -> -16.1 LUFS. Song 15,750 bytes of the 16,128 the NSF layout allows.
+- Checks: 3,490 pulse notes over both passes and 898 of 898 bass notes at pitch; Mesen's APU writes equal the interpreter's (12,900 in 1,500 frames, which covers the intro).
