@@ -1,5 +1,7 @@
 # Meadow tiles: original art for stage 2
 
+**2026-12-22: now a forest edge** (user: less pastel, "more like a forest"). The outdoor palettes and scenery below are being rewritten; `PAL` and `report()` in the code are right where this file differs.
+
 `tools/meadow_tiles.py` draws a new tileset for Shovel Knight's stage: a late-afternoon meadow with standing stones,
 a windmill, ivy-grown limestone ruins and clay caves. Every pixel comes from that file (text or code). Nothing is taken,
 traced or recoloured from `assets/plains/`, the earlier Plains art or another game, and the earlier motifs
@@ -23,8 +25,6 @@ traced or recoloured from `assets/plains/`, the earlier Plains art or another ga
 - `landmark_cells(landmark)`, `clashes(rows, landmark)`: see "Landmarks".
 
 ## Palettes
-Approved by the user (2026-12-22): do not change them.
-
 | | outdoor | cave |
 |---|---|---|
 | 0 | air: sky `$31`, cream `$37`, haze `$22` (clouds, downs, water) | water `$31 $21 $11` |
