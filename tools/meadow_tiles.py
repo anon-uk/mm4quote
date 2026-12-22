@@ -671,7 +671,7 @@ GAPS = [(24, 4), (52, 3)]                               # daylight between the f
 def backdrop(landmark="trees", frame=0):
     """landmark: 'trees' (forest edge), 'mill' (over the treetops), 'stones' (in a glade) or 'plain' (the far wood only).
     All share the edges, clouds and forest floor, so a room can mix them. 'arena' is the boss room's, frame 0-2."""
-    if landmark == "arena": return arena(frame)
+    if landmark in ("arena", "grove"): return arena(frame if landmark == "arena" else None)
     cv = Canvas()
     cloud(cv, 44, 56, [(-34, 9), (-16, 19), (6, 25), (28, 14)])
     cloud(cv, 200, 30, [(-14, 8), (2, 16), (20, 9)])
@@ -751,19 +751,22 @@ def big_mill(cv, turn):
             if d < 5: cv.put(X + x, Y + y, STONE, 0 if d > 3.8 or d < 1 else 2 if x > -2 else 3)
 
 def arena(frame=0):
+    """frame None: the same wood and clouds without the mill, for the screens before the arena; almost every pattern is shared"""
     cv = Canvas(); X0, X1 = HUB[0] - SAIL, HUB[0] + SAIL
+    if frame is None: X0 = X1 = -99
     cloud(cv, 40, 46, [(-14, 8), (2, 16), (20, 9)]); cloud(cv, 200, 30, [(-14, 8), (2, 16), (20, 9)])
     for x in range(W):                                  # the wood: dark, calm, without daylight between the trunks
-        top = max(far_top(x), 96); d = X0 - 1 - x if x < X0 else x - X1 if x >= X1 else -1
+        top = max(far_top(x), 96); d = 99 if frame is None else X0 - 1 - x if x < X0 else x - X1 if x >= X1 else -1
         if d < 0: top = 112
         elif d < 14: top = max(top, round(112 - math.sqrt(max(0, 196 - (14 - d) ** 2))))
         for y in range(top, FIELD0): cv.put(x, y, FOLIAGE, 0 if y > 116 + x % 64 // 9 and any(0 <= (x - tx) % 64 < w for tx, w in TRUNKS) else 3)
-    big_mill(cv, 30 * (frame % STEPS))
+    if frame is not None: big_mill(cv, 30 * (frame % STEPS))
     for x in range(X0, X1):                             # leaf tips in front of its foot
         for i in range(round(2 + 5 * abs(math.sin(x * math.pi / 16)) + 1.5 * abs(math.sin(x * .9)))):
             cv.put(x, 111 - i, STONE, 0)
     for t in ((30, 154, 24), (222, 154, 24)): oak(cv, *t)
     bushes(cv); img, pal = floor(cv)
+    if frame is None: return img, pal
     pal[:7, X0 // 16:X1 // 16] = STONE                  # cells that a sail leaves empty in one frame keep the same palette
     return img, pal
 

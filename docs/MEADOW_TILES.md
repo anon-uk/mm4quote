@@ -93,3 +93,7 @@ Everything that moves is above y = 112. Put nothing in front of rows 0-6, column
 To animate, switch only the 2 KB bank behind the sky set's $00-$7F: three banks, no tilemap, attribute or palette writes. The split
 row's patterns have equal numbers in both sets, from $81 up, because $00-$7F belongs to the mill; $00 is blank. The function reads
 its own result back and compares it with every picture. 127 patterns move, so the mill cannot take more.
+
+`grove` is the arena's own wood and clouds without the mill, for the screens before it. `pack_arena` takes it: the arena with
+screens 18-21 on `grove` as `others` needs 127 moving, 49 split-row, 78 sky and 69 ground patterns, so one sky set serves
+all of them and nothing has to be changed at the arena's gate.
