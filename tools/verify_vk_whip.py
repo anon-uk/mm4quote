@@ -9,8 +9,9 @@ had the wind-up/swing-back removed (2026-12-19), so only the 9-frame extended ch
    no wind-up ($90-$93) or swing ($94-$96) frames.
    Chain from Mega Man's hand: nearest link 20 px in front of him, knot 36-44 px.
 3. full charge: morning star, five pieces, knot 52-60 px in front.
-4. Trevor (stage 6 boss, held 28 px in front): damaged by the chain within its first 2
-   frames, once per crack.
+4. A mixed set of four taps and charges spends one unit. Empty energy blocks the next crack.
+5. Trevor (held 28 px in front): takes the damage of a charged buster from either whip
+   form, once per crack.
     python3 -I tools/verify_vk_whip.py
 """
 import re, sys
@@ -69,25 +70,33 @@ def reach(fr, right):
     return None
 
 
-# 0: the whip's own damage table (bank $44 $B700, tools/vk_damage_post.py): everything the
-# buster hurts, the whip hurts (user, 2026-12-19: "the vampire killer seems to deal no damage")
-_rom = open("build/mm4quote.nes", "rb").read()
-_tab = lambda b: _rom[16 + b * 0x2000 + 0x1700:16 + b * 0x2000 + 0x1800]
-_miss = [hex(t) for t in range(256) if _tab(0x20)[t] & 0x7F and not _tab(0x44)[t]]
-check("whip damage table: every type the buster hurts", not _miss, _miss)
-check("whip damage table: Grasstown $7A/$7B, Trevor $57", all(_tab(0x44)[t] for t in (0x7A, 0x7B, 0x57)))
+def damage_table(bank):
+    start = 16 + bank * 0x2000 + 0x1700
+    return ROM[start:start + 256]
+
+
+miss = [hex(t) for t, (buster, whip) in enumerate(zip(damage_table(0x20), damage_table(0x44)))
+        if 3 * buster != whip]
+check("whip damage table: same damage as a charged buster for every type", not miss, miss)
 
 # 1-3: Pharaoh's stage opening (no enemies in reach)
 r = Run(fresh_save=True).start_stage("pharaoh").wait(120)
 select_vk(r).read("sel", 0xA0, 0x611, 0x612, 0x613).chr("page", 0x1900, 0x1A00)
+r.write(0xB7, 0x81)
 r.hold(2, "right").wait(10).hold(1, "b")
 trace(r, "tr")
+r.read("energy1", 0xB7)
 r.wait(20).hold(2, "left").wait(10).hold(1, "b")
 trace(r, "tl")
+r.read("energy2", 0xB7)
 r.wait(20).hold(2, "right").wait(10).hold(70, "b")
 trace(r, "sr")
+r.read("energy3", 0xB7)
 r.wait(20).hold(2, "left").wait(10).hold(70, "b")
 trace(r, "sl")
+r.read("energy4", 0xB7)
+r.wait(20).hold(70, "b")
+trace(r, "empty")
 z = r.go(timeout=300)
 if z.timeout: sys.exit(f"timed out: {z.timeout}")
 sel = z.reads.get("sel")
@@ -103,6 +112,9 @@ for tag, right, name, near, far in (("tr", True, "tap right", 20, (36, 44)), ("t
     rc = reach(fr, right)
     check(f"{name}: reach from the hand, knot {far[0]}-{far[1]} px", rc and abs(rc[0] - near) <= 2 and far[0] <= rc[1] <= far[1],
           f"near {rc[0]} far {rc[1]} pieces {rc[2]}" if rc else None)
+energy = [z.reads[f"energy{i}"][0] & 0x7F for i in range(1, 5)]
+check("four mixed cracks spend exactly one energy", energy == [1, 1, 1, 0], energy)
+check("empty energy blocks another crack", all(t == hit == 0 for t, hit, _, _ in frames(z, "empty")))
 z.save_grid("build/shots/verify_vk_whip.png", cols=4)
 
 # 4: Trevor held 28 px in front of Mega Man, at his height (first run: where Mega Man stands)
@@ -122,26 +134,24 @@ def hold_trevor(r):
 
 r = Run(fresh_save=True).goto_boss("dive")
 select_vk(r).hold(2, "right").wait(4)
-for k in range(3):
+for mode, charge_frames in (("tap", 1), ("star", 70), ("buster", 110)):
+    if mode == "buster":
+        r.write(0xA0, 0)
+    for _ in range(charge_frames):
+        hold_trevor(r).hold(1, "b")
+    r.read(f"{mode}_before", 0x450 + SLOT)
     for f in range(22):
-        hold_trevor(r)
-        if f == 0: r.hold(1, "b")
-        else: r.wait(1)
-        r.read(f"t{k}_{f}", 0x300 + SLOT, 0x450 + SLOT, 0x302, 0x301)
-    for _ in range(50): hold_trevor(r).wait(1)
+        hold_trevor(r).wait(1).read(f"{mode}_{f}", 0x450 + SLOT)
+    for _ in range(50):
+        hold_trevor(r).wait(1)
 z2 = r.go(timeout=300)
 if z2.timeout: sys.exit(f"timed out: {z2.timeout}")
-pre, post, alive = [], [], []
-for k in range(3):
-    rows = [z2.reads.get(f"t{k}_{f}") for f in range(22)]
-    if not all(rows): continue
-    hp = [x[1] for x in rows]
-    pre.append(hp[7] - hp[0])       # unfurled after 5 frames: the chain hits then
-    post.append(hp[21] - hp[7])     # rest of the crack: no second hit
-    alive.append(sum(1 for x in rows[1:21] if x[2] == 7))
-for k in range(3): print(f"crack {k} rows (type, hp, whip, hitter)", [z2.reads.get(f"t{k}_{f}") for f in range(22)])
-check("Trevor: damaged by every crack once it unfurls (no wind-up)", len(pre) == 3 and all(d < 0 for d in pre), pre)
-check("Trevor: one hit per crack", len(post) == 3 and all(d == 0 for d in post), post)
-print("info: frames the whip stays out per crack (of 20):", alive)
+damage = {}
+for mode in ("tap", "star", "buster"):
+    hp = [z2.reads[f"{mode}_before"][0]] + [z2.reads[f"{mode}_{f}"][0] for f in range(22)]
+    hits = [before - after for before, after in zip(hp, hp[1:]) if before != after]
+    check(f"Trevor: {mode} hits once on release", len(hits) == 1 and hits[0] > 0, hits)
+    damage[mode] = hp[0] - hp[-1]
+check("tap and charged whip both match the charged buster", damage["tap"] == damage["star"] == damage["buster"] == 3, damage)
 print("FAIL" if fails else "PASS", f"({len(fails)} failed)" if fails else "")
 sys.exit(1 if fails else 0)

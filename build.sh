@@ -31,7 +31,8 @@ else
   python3 -I tools/plains_art_preview.py > /dev/null
   python3 -I tools/plains_waterfalls.py > /dev/null
   python3 -I tools/plains_runtime_art.py
-  python3 -I tools/doc_mm3_stages.py   # Doc Robot's stage chain: MM3's four Doc Robot stages (needs build/mm3/mm3.nes; else committed)
+  python3 -I tools/doc_mm3_stages.py   # Doc Shadow plus inactive legacy stage data (needs build/mm3/mm3.nes; else committed)
+  python3 -I tools/shadow_enemies.py
   python3 -I tools/docrobot_mm3weapons.py   # paired MM3 weapon art (needs build/mm3 recordings; else committed)
   python3 -I tools/docrobot2chr.py   # needs build/mm3/mm3.nes (tools/mm3_rom.sh); else committed data
   python3 -I tools/mario2chr.py   # Fire Mario (SMB3_DIR optional; committed data otherwise)

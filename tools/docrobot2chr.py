@@ -18,8 +18,8 @@ WEAPONS = Path("hack/gen/docrobot_mm3_weapons.json")
 PAL_BODY = (0x0F, 0x0F, 0x27, 0x15)
 PAL_FACE = (0x0F, 0x0F, 0x30, 0x37)
 # MM3 frames end 16 px below the object (feet of the idle frame: dy +8, 8 rows); MM4 objects
-# stand with their feet 12 px below (Mega Man's idle frame: dy +4): every frame 4 px up
-FLOOR_DY = -4
+# stand 12 px above the floor. Account for the NES OAM one-line display delay.
+FLOOR_DY = -5
 # Doc Robot's own poses (MM3 frame ids, bank $15) and animations ($70+: the native MM4 ids
 # $00-$6F belong to the copied Robot Master patterns, below)
 POSES = {"idle": [0x03, 0x08], "walk": [0x09, 0x0A, 0x0B, 0x0A], "jump": [0x06], "shoot": [0x05, 0x04]}
@@ -78,12 +78,18 @@ def build():
             sids[key] = sid; state["sid"] += 1; state["oset"] += 2
             return sid
         f, tank_too = (0x03, True) if key == "tank" else (key, False)
+        if key == "skull_fire":
+            f = 4
         conv, offs = [], [bytearray(), bytearray()]
         for flip in (0, 1):
             for t, at, dy, dx in mm3.frame(f, flip):
                 if flip == 0:
                     assert at & 3 in (1, 2), (hex(f), at)      # face / body palettes only
                     conv += [T(mm3.tile(t)), (at & 0xE0) | (3 if at & 3 == 1 else 2)]
+                if key == "skull_fire" and t == 189:
+                    # Align the barrel with the copied Skull pattern's ±20,-8 socket.
+                    dx += -2 if flip else 2
+                    dy -= 6
                 offs[flip] += bytes([(dy + FLOOR_DY) & 255, dx & 255])
         if tank_too:
             conv += [tank[0], 3, tank[1], 3]
@@ -111,6 +117,10 @@ def build():
         native = list(m0f.rd(p + 2, max(len(native), min(nxt - p - 2, 32))))
         pose = seq([NATIVE_POSE.get(aid, "idle")])
         fr = [0 if n == 0 else frame_sid(pose[i % len(pose)]) for i, n in enumerate(native)]
+        if aid == 5:
+            # $A990 increments the frame when each shot fires (2->3, 5->6, 8->9).
+            fr = [frame_sid("skull_fire" if i in (2,3,5,6,8,9) else 5)
+                  for i in range(len(native))]
         count = (hdr & 0x7F)                      # the native count (frames past it stay reachable)
         put(0xBE00, 0xBF00, aid, bytes([count, dur]) + bytes(fr))
     # paired MM3 weapons (tools/docrobot_mm3weapons.py): frames whose tiles are streamed with
@@ -126,6 +136,40 @@ def build():
         for aid, dur, fs in w["anims"]:
             assert aid not in OWN and aid >= 0x70, hex(aid)
             put(0xBE00, 0xBF00, aid, bytes([len(fs) - 1, dur]) + bytes(wsid[f] for f in fs))
+    # The helmet stays in one piece. Broken shoulders and boots lie on either side.
+    armor = [(T(mm3.tile(t)), (at & 0xC0) | (3 if at & 3 == 1 else 2))
+             for t, at, _, _ in mm3.frame(3)]
+    heap = [(18,-7,-12,0), (19,-7,-4,0), (0,-8,-12,0), (3,-8,-4,0),
+            (1,0,-12,0), (4,0,-4,0), (6,-16,-4,0x80), (9,8,-4,0x80),
+            (9,-21,4,0x40), (12,-13,4,0), (6,-5,4,0), (11,3,4,0), (9,11,4,0)]
+    # Dive Man room 14, overlay $49, Wire object $C2 animation $51.
+    # Mid_WireTiles streams the two rows of the W capsule into $F0-$F7.
+    mapper = mm4spr.Mapper(0x0C, 0x0D)
+    _, flags, duration, wire = mm4spr.anim(mapper, 0x51)
+    assert wire == [0xEB, 0xEC]
+    for phase in range(6):
+        sid, os = state["sid"], state["oset"]
+        state["sid"] += 1
+        state["oset"] += 2
+        bits, xy = [], []
+        if phase in (3, 4):
+            _, _, pieces, offsets = mm4spr.sprite(mapper, wire[phase-3], flags & 128)
+            for (tile, _), (dy, dx) in zip(pieces, offsets):
+                bits += [0xF0 + (tile & 3) + ((tile & 8) >> 1), 3]
+                xy += [(dy+6)&255, 28+dx]
+        for part, x, y, flip in heap:
+            if phase < 3:
+                x += (1 if x >= 0 else -1) * (3, 9, 5)[phase]
+                y -= (10, 18, 7)[phase] + (part%4)*3
+            t, pal = armor[part]
+            bits += [t, pal ^ flip]
+            xy += [(y-1)&255, x&255]
+        for flip in range(2):
+            put(0xBC00,0xBD00,os+flip,bytes(xy))
+        put(0xB800,0xBA00,sid,bytes([len(bits)//2-1,os]+bits))
+        if phase != 4:
+            anim = [1, duration, sid, sid+1] if phase == 3 else [0, 8, sid]
+            put(0xBE00,0xBF00,0x81+phase,bytes(anim))
     assert state["sid"] < 256 and state["oset"] < 256, state
     assert len(tiles) <= TILE_LIMIT, (len(tiles), "boss CHR (tiles $F0-$FF are the patterns')")
     assert len(data) < 0x1000, len(data)
@@ -146,6 +190,21 @@ def emit(tiles, data, ptr):
         at(lo, [a & 255]); at(hi, [a >> 8])
     L += ["", "define DOC_PAL_BODY " + ",".join(f"${v:02X}" for v in PAL_BODY),
           "define DOC_PAL_FACE " + ",".join(f"${v:02X}" for v in PAL_FACE)]
+    # A separate, scorched copy leaves the final encounter untouched.
+    damaged = bytearray(b"".join(tiles).ljust(1280,b"\0"))
+    for i in range(2,len(tiles)):
+        for y in range(8):
+            off = i*16+y
+            if (i*3+y)%5 == 0:
+                damaged[off+8] &= 0x92
+            if i%4 == 2:
+                crack = 0x80 >> ((y//2+i)%7)
+                damaged[off] &= 255-crack
+                damaged[off+8] &= 255-crack
+    L.append("bank $5E")
+    at(0x8C00,damaged)
+    L.append("bank $29")
+    at(0xBBC4,[15,15,0x27,0x07,15,15,0x30,0x27,0x5E,80,0x8C,0x1A,255])
     OUT.write_text("\n".join(L) + "\n")
 
 def preview(tiles, path):

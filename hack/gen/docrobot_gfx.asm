@@ -83,80 +83,88 @@ org $A000
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
 org $A800
-  db $EC,$F8,$EC,$00,$EC,$08,$F4,$F8,$F4,$00,$F4,$08,$FC,$F0,$FC,$F8
-  db $FC,$00,$FC,$08,$04,$F0,$04,$F8,$04,$00,$04,$08,$EC,$F0,$F4,$F0
-  db $E4,$F8,$E4,$00,$EC,$F9,$F4,$F9,$EC,$00,$EC,$F8,$EC,$F0,$F4,$00
-  db $F4,$F8,$F4,$F0,$FC,$08,$FC,$00,$FC,$F8,$FC,$F0,$04,$08,$04,$00
-  db $04,$F8,$04,$F0,$EC,$08,$F4,$08,$E4,$00,$E4,$F8,$EC,$FF,$F4,$FF
+  db $EB,$F8,$EB,$00,$EB,$08,$F3,$F8,$F3,$00,$F3,$08,$FB,$F0,$FB,$F8
+  db $FB,$00,$FB,$08,$03,$F0,$03,$F8,$03,$00,$03,$08,$EB,$F0,$F3,$F0
+  db $E3,$F8,$E3,$00,$EB,$F9,$F3,$F9,$EB,$00,$EB,$F8,$EB,$F0,$F3,$00
+  db $F3,$F8,$F3,$F0,$FB,$08,$FB,$00,$FB,$F8,$FB,$F0,$03,$08,$03,$00
+  db $03,$F8,$03,$F0,$EB,$08,$F3,$08,$E3,$00,$E3,$F8,$EB,$FF,$F3,$FF
   db $13,$00,$A2,$02,$A3,$02,$A4,$02,$A5,$02,$A6,$02,$A7,$02,$A8,$02
   db $A9,$02,$AA,$02,$AB,$02,$AC,$42,$AD,$42,$AD,$02,$AC,$02,$AE,$02
-  db $AF,$02,$B0,$02,$B1,$02,$B2,$03,$B3,$03,$E6,$F8,$E6,$00,$EE,$F0
-  db $EE,$F8,$EE,$00,$EE,$08,$F6,$F0,$F6,$F8,$F6,$00,$F6,$08,$FE,$F0
-  db $FE,$F8,$FE,$00,$FE,$08,$06,$F0,$06,$F8,$06,$00,$06,$08,$EE,$F9
-  db $F6,$F9,$E6,$00,$E6,$F8,$EE,$08,$EE,$00,$EE,$F8,$EE,$F0,$F6,$08
-  db $F6,$00,$F6,$F8,$F6,$F0,$FE,$08,$FE,$00,$FE,$F8,$FE,$F0,$06,$08
-  db $06,$00,$06,$F8,$06,$F0,$EE,$FF,$F6,$FF,$13,$02,$B0,$02,$B1,$02
+  db $AF,$02,$B0,$02,$B1,$02,$B2,$03,$B3,$03,$E5,$F8,$E5,$00,$ED,$F0
+  db $ED,$F8,$ED,$00,$ED,$08,$F5,$F0,$F5,$F8,$F5,$00,$F5,$08,$FD,$F0
+  db $FD,$F8,$FD,$00,$FD,$08,$05,$F0,$05,$F8,$05,$00,$05,$08,$ED,$F9
+  db $F5,$F9,$E5,$00,$E5,$F8,$ED,$08,$ED,$00,$ED,$F8,$ED,$F0,$F5,$08
+  db $F5,$00,$F5,$F8,$F5,$F0,$FD,$08,$FD,$00,$FD,$F8,$FD,$F0,$05,$08
+  db $05,$00,$05,$F8,$05,$F0,$ED,$FF,$F5,$FF,$13,$02,$B0,$02,$B1,$02
   db $AE,$02,$A2,$02,$A3,$02,$A4,$02,$AF,$02,$A5,$02,$A6,$02,$A7,$02
   db $A8,$02,$B4,$02,$B5,$02,$AB,$02,$B6,$42,$B7,$42,$B7,$02,$B6,$02
-  db $B2,$03,$B3,$03,$01,$08,$01,$02,$E5,$F4,$E5,$FC,$E5,$04,$ED,$F4
-  db $ED,$FC,$ED,$04,$F5,$F4,$F5,$FC,$F5,$04,$FD,$F4,$FD,$FC,$FD,$04
-  db $05,$F4,$05,$FC,$05,$04,$ED,$F7,$F5,$F7,$E5,$04,$E5,$FC,$E5,$F4
-  db $ED,$04,$ED,$FC,$ED,$F4,$F5,$04,$F5,$FC,$F5,$F4,$FD,$04,$FD,$FC
-  db $FD,$F4,$05,$04,$05,$FC,$05,$F4,$ED,$01,$F5,$01,$10,$04,$B8,$02
+  db $B2,$03,$B3,$03,$01,$08,$01,$02,$E4,$F4,$E4,$FC,$E4,$04,$EC,$F4
+  db $EC,$FC,$EC,$04,$F4,$F4,$F4,$FC,$F4,$04,$FC,$F4,$FC,$FC,$FC,$04
+  db $04,$F4,$04,$FC,$04,$04,$EC,$F7,$F4,$F7,$E4,$04,$E4,$FC,$E4,$F4
+  db $EC,$04,$EC,$FC,$EC,$F4,$F4,$04,$F4,$FC,$F4,$F4,$FC,$04,$FC,$FC
+  db $FC,$F4,$04,$04,$04,$FC,$04,$F4,$EC,$01,$F4,$01,$10,$04,$B8,$02
   db $B9,$02,$BA,$02,$BB,$02,$BC,$02,$BD,$02,$BE,$02,$BF,$02,$C0,$02
   db $C1,$02,$C2,$02,$C3,$02,$C4,$02,$C5,$02,$C6,$02,$B2,$03,$B3,$03
-  db $E4,$F9,$E4,$01,$EC,$EE,$EC,$F6,$EC,$FE,$EC,$06,$F4,$EE,$F4,$F6
-  db $F4,$FE,$F4,$06,$FC,$EE,$FC,$F6,$FC,$FE,$FC,$06,$04,$F6,$04,$FE
-  db $EC,$F8,$F4,$F8,$E4,$FF,$E4,$F7,$EC,$0A,$EC,$02,$EC,$FA,$EC,$F2
-  db $F4,$0A,$F4,$02,$F4,$FA,$F4,$F2,$FC,$0A,$FC,$02,$FC,$FA,$FC,$F2
-  db $04,$02,$04,$FA,$EC,$00,$F4,$00,$11,$06,$B0,$02,$C7,$02,$C8,$02
+  db $E3,$F9,$E3,$01,$EB,$EE,$EB,$F6,$EB,$FE,$EB,$06,$F3,$EE,$F3,$F6
+  db $F3,$FE,$F3,$06,$FB,$EE,$FB,$F6,$FB,$FE,$FB,$06,$03,$F6,$03,$FE
+  db $EB,$F8,$F3,$F8,$E3,$FF,$E3,$F7,$EB,$0A,$EB,$02,$EB,$FA,$EB,$F2
+  db $F3,$0A,$F3,$02,$F3,$FA,$F3,$F2,$FB,$0A,$FB,$02,$FB,$FA,$FB,$F2
+  db $03,$02,$03,$FA,$EB,$00,$F3,$00,$11,$06,$B0,$02,$C7,$02,$C8,$02
   db $C9,$02,$CA,$02,$CB,$02,$CC,$02,$CD,$02,$CE,$02,$CF,$02,$D0,$02
-  db $D1,$02,$D2,$02,$AB,$02,$D3,$02,$D4,$02,$B2,$03,$B3,$03,$E5,$F8
-  db $E5,$00,$ED,$F0,$ED,$F8,$ED,$00,$ED,$08,$F5,$F0,$F5,$F8,$F5,$00
-  db $F5,$08,$FD,$F0,$FD,$F8,$FD,$00,$FD,$08,$05,$F4,$05,$FC,$05,$04
-  db $ED,$F9,$F5,$F9,$E5,$00,$E5,$F8,$ED,$08,$ED,$00,$ED,$F8,$ED,$F0
-  db $F5,$08,$F5,$00,$F5,$F8,$F5,$F0,$FD,$08,$FD,$00,$FD,$F8,$FD,$F0
-  db $05,$04,$05,$FC,$05,$F4,$ED,$FF,$F5,$FF,$12,$08,$B0,$02,$B1,$02
+  db $D1,$02,$D2,$02,$AB,$02,$D3,$02,$D4,$02,$B2,$03,$B3,$03,$E4,$F8
+  db $E4,$00,$EC,$F0,$EC,$F8,$EC,$00,$EC,$08,$F4,$F0,$F4,$F8,$F4,$00
+  db $F4,$08,$FC,$F0,$FC,$F8,$FC,$00,$FC,$08,$04,$F4,$04,$FC,$04,$04
+  db $EC,$F9,$F4,$F9,$E4,$00,$E4,$F8,$EC,$08,$EC,$00,$EC,$F8,$EC,$F0
+  db $F4,$08,$F4,$00,$F4,$F8,$F4,$F0,$FC,$08,$FC,$00,$FC,$F8,$FC,$F0
+  db $04,$04,$04,$FC,$04,$F4,$EC,$FF,$F4,$FF,$12,$08,$B0,$02,$B1,$02
   db $AE,$02,$A2,$02,$A3,$02,$A4,$02,$AF,$02,$A5,$02,$A6,$02,$A7,$02
   db $A8,$02,$A9,$02,$D5,$02,$D6,$02,$D7,$02,$D8,$02,$D9,$02,$B2,$03
-  db $B3,$03,$03,$06,$03,$04,$05,$04,$EC,$F8,$EC,$00,$EC,$08,$F4,$F8
-  db $F4,$00,$F4,$08,$FC,$F0,$FC,$F8,$FC,$00,$FC,$08,$04,$F0,$04,$F8
-  db $04,$00,$04,$08,$EC,$F0,$F4,$F0,$E4,$F8,$E4,$00,$EC,$F9,$F4,$F9
-  db $E4,$F0,$E4,$08,$EC,$00,$EC,$F8,$EC,$F0,$F4,$00,$F4,$F8,$F4,$F0
-  db $FC,$08,$FC,$00,$FC,$F8,$FC,$F0,$04,$08,$04,$00,$04,$F8,$04,$F0
-  db $EC,$08,$F4,$08,$E4,$00,$E4,$F8,$EC,$FF,$F4,$FF,$E4,$08,$E4,$F0
+  db $B3,$03,$03,$06,$03,$04,$05,$04,$EB,$F8,$EB,$00,$EB,$08,$F3,$F8
+  db $F3,$00,$F3,$08,$FB,$F0,$FB,$F8,$FB,$00,$FB,$08,$03,$F0,$03,$F8
+  db $03,$00,$03,$08,$EB,$F0,$F3,$F0,$E3,$F8,$E3,$00,$EB,$F9,$F3,$F9
+  db $E3,$F0,$E3,$08,$EB,$00,$EB,$F8,$EB,$F0,$F3,$00,$F3,$F8,$F3,$F0
+  db $FB,$08,$FB,$00,$FB,$F8,$FB,$F0,$03,$08,$03,$00,$03,$F8,$03,$F0
+  db $EB,$08,$F3,$08,$E3,$00,$E3,$F8,$EB,$FF,$F3,$FF,$E3,$08,$E3,$F0
   db $15,$0A,$A2,$02,$A3,$02,$DA,$02,$A5,$02,$A6,$02,$DB,$02,$DC,$42
   db $DD,$02,$DE,$02,$DC,$02,$DF,$42,$E0,$42,$E0,$02,$DF,$02,$E1,$02
   db $E2,$02,$B0,$02,$B1,$02,$B2,$03,$B3,$03,$E3,$02,$E4,$02,$00,$08
-  db $06,$F5,$FA,$F5,$02,$FD,$FA,$FD,$02,$E5,$FA,$E5,$02,$ED,$F2,$ED
-  db $FA,$ED,$02,$ED,$0A,$F5,$F2,$F5,$0A,$FD,$F2,$FD,$0A,$05,$F3,$05
-  db $FB,$05,$03,$05,$0B,$ED,$FB,$F5,$FB,$F5,$FE,$F5,$F6,$FD,$FE,$FD
-  db $F6,$E5,$FE,$E5,$F6,$ED,$06,$ED,$FE,$ED,$F6,$ED,$EE,$F5,$06,$F5
-  db $EE,$FD,$06,$FD,$EE,$05,$05,$05,$FD,$05,$F5,$05,$ED,$ED,$FD,$F5
+  db $06,$F4,$FA,$F4,$02,$FC,$FA,$FC,$02,$E4,$FA,$E4,$02,$EC,$F2,$EC
+  db $FA,$EC,$02,$EC,$0A,$F4,$F2,$F4,$0A,$FC,$F2,$FC,$0A,$04,$F3,$04
+  db $FB,$04,$03,$04,$0B,$EC,$FB,$F4,$FB,$F4,$FE,$F4,$F6,$FC,$FE,$FC
+  db $F6,$E4,$FE,$E4,$F6,$EC,$06,$EC,$FE,$EC,$F6,$EC,$EE,$F4,$06,$F4
+  db $EE,$FC,$06,$FC,$EE,$04,$05,$04,$FD,$04,$F5,$04,$ED,$EC,$FD,$F4
   db $FD,$13,$0C,$A5,$02,$A6,$02,$E5,$02,$E6,$02,$B0,$02,$B1,$02,$AE
   db $02,$A2,$02,$A3,$02,$A4,$02,$E2,$02,$A7,$02,$E7,$02,$AB,$02,$E8
-  db $42,$E9,$42,$EA,$42,$EB,$42,$B2,$03,$B3,$03,$E5,$F6,$E5,$FE,$ED
-  db $EE,$ED,$F6,$ED,$FE,$ED,$06,$F5,$EE,$F5,$F6,$F5,$FE,$F5,$06,$FD
-  db $EE,$FD,$F6,$FD,$FE,$FD,$06,$05,$F6,$05,$FE,$05,$06,$ED,$F7,$F5
-  db $F7,$FB,$E6,$05,$EE,$E5,$02,$E5,$FA,$ED,$0A,$ED,$02,$ED,$FA,$ED
-  db $F2,$F5,$0A,$F5,$02,$F5,$FA,$F5,$F2,$FD,$0A,$FD,$02,$FD,$FA,$FD
-  db $F2,$05,$02,$05,$FA,$05,$F2,$ED,$01,$F5,$01,$FB,$12,$05,$0A,$14
+  db $42,$E9,$42,$EA,$42,$EB,$42,$B2,$03,$B3,$03,$E4,$F6,$E4,$FE,$EC
+  db $EE,$EC,$F6,$EC,$FE,$EC,$06,$F4,$EE,$F4,$F6,$F4,$FE,$F4,$06,$FC
+  db $EE,$FC,$F6,$FC,$FE,$FC,$06,$04,$F6,$04,$FE,$04,$06,$EC,$F7,$F4
+  db $F7,$FA,$E6,$04,$EE,$E4,$02,$E4,$FA,$EC,$0A,$EC,$02,$EC,$FA,$EC
+  db $F2,$F4,$0A,$F4,$02,$F4,$FA,$F4,$F2,$FC,$0A,$FC,$02,$FC,$FA,$FC
+  db $F2,$04,$02,$04,$FA,$04,$F2,$EC,$01,$F4,$01,$FA,$12,$04,$0A,$14
   db $0E,$B0,$02,$B1,$02,$AE,$02,$A2,$02,$A3,$02,$A4,$02,$EC,$02,$A5
   db $02,$A6,$02,$A7,$02,$ED,$02,$B4,$02,$AA,$02,$AB,$02,$EA,$02,$E9
-  db $02,$E8,$02,$B2,$03,$B3,$03,$E7,$02,$EB,$02,$01,$06,$07,$08,$EC
-  db $F8,$EC,$00,$EC,$08,$F4,$F8,$F4,$00,$F4,$08,$FC,$F0,$FC,$F8,$FC
-  db $00,$FC,$08,$04,$F0,$04,$F8,$04,$00,$04,$08,$EC,$F0,$F4,$F0,$E4
-  db $F8,$E4,$00,$EC,$F9,$F4,$F9,$F3,$06,$FB,$06,$EC,$00,$EC,$F8,$EC
-  db $F0,$F4,$00,$F4,$F8,$F4,$F0,$FC,$08,$FC,$00,$FC,$F8,$FC,$F0,$04
-  db $08,$04,$00,$04,$F8,$04,$F0,$EC,$08,$F4,$08,$E4,$00,$E4,$F8,$EC
-  db $FF,$F4,$FF,$F3,$F2,$FB,$F2,$15,$10,$A2,$02,$A3,$02,$A4,$02,$A5
+  db $02,$E8,$02,$B2,$03,$B3,$03,$E7,$02,$EB,$02,$01,$06,$07,$08,$EB
+  db $F8,$EB,$00,$EB,$08,$F3,$F8,$F3,$00,$F3,$08,$FB,$F0,$FB,$F8,$FB
+  db $00,$FB,$08,$03,$F0,$03,$F8,$03,$00,$03,$08,$EB,$F0,$F3,$F0,$E3
+  db $F8,$E3,$00,$EB,$F9,$F3,$F9,$F3,$06,$FB,$06,$EB,$00,$EB,$F8,$EB
+  db $F0,$F3,$00,$F3,$F8,$F3,$F0,$FB,$08,$FB,$00,$FB,$F8,$FB,$F0,$03
+  db $08,$03,$00,$03,$F8,$03,$F0,$EB,$08,$F3,$08,$E3,$00,$E3,$F8,$EB
+  db $FF,$F3,$FF,$F3,$F2,$FB,$F2,$15,$10,$A2,$02,$A3,$02,$A4,$02,$A5
   db $02,$A6,$02,$A7,$02,$A8,$02,$A9,$02,$AA,$02,$AB,$02,$AC,$42,$AD
   db $42,$AD,$02,$AC,$02,$AE,$02,$AF,$02,$B0,$02,$B1,$02,$B2,$03,$B3
   db $03,$A0,$03,$A1,$03,$00,$08,$09,$F8,$FC,$F8,$FC,$00,$12,$EE,$02
   db $00,$08,$0A,$05,$08,$01,$02,$02,$06,$06,$06,$07,$01,$01,$02,$01
   db $02,$01,$02,$01,$02,$07,$01,$01,$02,$01,$02,$01,$02,$01,$02,$00
   db $08,$01,$03,$04,$03,$04,$05,$04,$08,$08,$07,$08,$07,$08,$07,$08
-  db $07,$08,$07,$0A,$0A,$07,$08,$07,$08,$07,$08,$07,$08,$07,$08,$07
+  db $07,$08,$07,$E4,$F6,$E4,$FE,$EC,$EE,$EC,$F6,$EC,$FE,$EC,$06,$F4
+  db $EE,$F4,$F6,$F4,$FE,$F4,$06,$FC,$EE,$FC,$F6,$FC,$FE,$FC,$06,$04
+  db $F6,$04,$FE,$04,$06,$EC,$F7,$F4,$F7,$F4,$E8,$04,$EE,$E4,$02,$E4
+  db $FA,$EC,$0A,$EC,$02,$EC,$FA,$EC,$F2,$F4,$0A,$F4,$02,$F4,$FA,$F4
+  db $F2,$FC,$0A,$FC,$02,$FC,$FA,$FC,$F2,$04,$02,$04,$FA,$04,$F2,$EC
+  db $01,$F4,$01,$F4,$10,$04,$0A,$14,$14,$B0,$02,$B1,$02,$AE,$02,$A2
+  db $02,$A3,$02,$A4,$02,$EC,$02,$A5,$02,$A6,$02,$A7,$02,$ED,$02,$B4
+  db $02,$AA,$02,$AB,$02,$EA,$02,$E9,$02,$E8,$02,$B2,$03,$B3,$03,$E7
+  db $02,$EB,$02,$0A,$0A,$07,$07,$0B,$0B,$07,$0B,$0B,$07,$0B,$0B,$07
   db $02,$08,$06,$06,$06,$06,$06,$00,$08,$01,$00,$08,$01,$00,$08,$01
   db $03,$04,$03,$04,$05,$04,$08,$04,$03,$04,$05,$04,$03,$04,$05,$04
   db $03,$05,$04,$06,$06,$06,$06,$06,$06,$06,$04,$06,$06,$06,$06,$06
@@ -196,32 +204,66 @@ org $A800
   db $04,$04,$01,$02,$01,$02,$01,$00,$08,$01,$02,$05,$01,$02,$01,$03
   db $05,$01,$02,$01,$02,$02,$05,$01,$02,$01,$0B,$02,$01,$02,$01,$02
   db $01,$02,$01,$02,$01,$02,$01,$02,$01,$0A,$07,$08,$00,$08,$01,$FC
-  db $FC,$FC,$FC,$00,$14,$85,$03,$00,$08,$0B,$F8,$F8,$F8,$00,$00,$F8
-  db $00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$16,$F0,$02,$F1,$02
+  db $FC,$FC,$FC,$00,$16,$85,$03,$00,$08,$0C,$F8,$F8,$F8,$00,$00,$F8
+  db $00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$18,$F0,$02,$F1,$02
   db $F0,$82,$F1,$82,$F8,$F8,$F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8
-  db $00,$00,$00,$F8,$03,$18,$F2,$82,$F2,$C2,$F3,$82,$F3,$C2,$00,$08
-  db $0C,$00,$08,$0D,$FC,$FC,$FC,$FC,$00,$1A,$85,$03,$FC,$FC,$FC,$FC
-  db $00,$1C,$86,$03,$00,$08,$0E,$00,$08,$0F,$F8,$F7,$F8,$FF,$00,$F7
-  db $00,$FF,$F8,$01,$F8,$F9,$00,$01,$00,$F9,$03,$1E,$F0,$03,$F1,$03
+  db $00,$00,$00,$F8,$03,$1A,$F2,$82,$F2,$C2,$F3,$82,$F3,$C2,$00,$08
+  db $0D,$00,$08,$0E,$FC,$FC,$FC,$FC,$00,$1C,$85,$03,$FC,$FC,$FC,$FC
+  db $00,$1E,$86,$03,$00,$08,$0F,$00,$08,$10,$F8,$F7,$F8,$FF,$00,$F7
+  db $00,$FF,$F8,$01,$F8,$F9,$00,$01,$00,$F9,$03,$20,$F0,$03,$F1,$03
   db $F2,$03,$F3,$03,$F8,$F8,$F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8
-  db $00,$00,$00,$F8,$03,$20,$F4,$03,$F5,$03,$F6,$03,$F7,$03,$F8,$F8
-  db $F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$22
-  db $F1,$43,$F0,$43,$F3,$43,$F2,$43,$03,$02,$10,$11,$12,$11,$FC,$F8
-  db $FC,$00,$FC,$00,$FC,$F8,$01,$24,$85,$03,$86,$03,$FB,$F8,$FC,$00
-  db $FB,$00,$FC,$F8,$01,$26,$85,$03,$86,$83,$F8,$FC,$00,$FC,$F8,$FC
-  db $00,$FC,$01,$28,$87,$03,$88,$03,$F8,$FC,$00,$FC,$F8,$FC,$00,$FC
-  db $01,$2A,$87,$43,$89,$03,$01,$08,$13,$14,$01,$08,$15,$16,$F8,$F8
-  db $F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$2C
+  db $00,$00,$00,$F8,$03,$22,$F4,$03,$F5,$03,$F6,$03,$F7,$03,$F8,$F8
+  db $F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$24
+  db $F1,$43,$F0,$43,$F3,$43,$F2,$43,$03,$02,$11,$12,$13,$12,$FC,$F8
+  db $FC,$00,$FC,$00,$FC,$F8,$01,$26,$85,$03,$86,$03,$FB,$F8,$FC,$00
+  db $FB,$00,$FC,$F8,$01,$28,$85,$03,$86,$83,$F8,$FC,$00,$FC,$F8,$FC
+  db $00,$FC,$01,$2A,$87,$03,$88,$03,$F8,$FC,$00,$FC,$F8,$FC,$00,$FC
+  db $01,$2C,$87,$43,$89,$03,$01,$08,$14,$15,$01,$08,$16,$17,$F8,$F8
+  db $F8,$00,$00,$F8,$00,$00,$F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$2E
   db $85,$03,$85,$43,$85,$83,$85,$C3,$F8,$F8,$F8,$00,$00,$F8,$00,$00
-  db $F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$2E,$86,$03,$86,$43,$86,$83
-  db $86,$C3,$01,$02,$17,$18,$F4,$FC,$FC,$F4,$FC,$FC,$FC,$04,$04,$FC
-  db $F4,$FC,$FC,$04,$FC,$FC,$FC,$F4,$04,$FC,$04,$30,$F0,$03,$F1,$03
+  db $F8,$00,$F8,$F8,$00,$00,$00,$F8,$03,$30,$86,$03,$86,$43,$86,$83
+  db $86,$C3,$01,$02,$18,$19,$F4,$FC,$FC,$F4,$FC,$FC,$FC,$04,$04,$FC
+  db $F4,$FC,$FC,$04,$FC,$FC,$FC,$F4,$04,$FC,$04,$32,$F0,$03,$F1,$03
   db $F2,$03,$F3,$03,$F4,$03,$F4,$F4,$F4,$FC,$F4,$04,$FC,$F4,$FC,$FC
   db $FC,$04,$04,$F4,$04,$FC,$04,$04,$F4,$04,$F4,$FC,$F4,$F4,$FC,$04
-  db $FC,$FC,$FC,$F4,$04,$04,$04,$FC,$04,$F4,$08,$32,$F5,$03,$F6,$03
+  db $FC,$FC,$FC,$F4,$04,$04,$04,$FC,$04,$F4,$08,$34,$F5,$03,$F6,$03
   db $F7,$03,$F8,$03,$F9,$03,$FA,$03,$FB,$03,$FC,$03,$FD,$03,$01,$02
-  db $19,$1A,$FC,$F8,$FC,$00,$FC,$00,$FC,$F8,$01,$34,$F0,$03,$F1,$03
-  db $00,$08,$1B
+  db $1A,$1B,$FC,$F8,$FC,$00,$FC,$00,$FC,$F8,$01,$36,$F0,$03,$F1,$03
+  db $00,$08,$1C,$E3,$F6,$E8,$F6,$E9,$F5,$E8,$F5,$E6,$03,$F1,$03,$EB
+  db $ED,$EE,$0B,$F6,$E8,$F9,$F0,$F3,$F8,$F0,$06,$F6,$0E,$E3,$F6,$E8
+  db $F6,$E9,$F5,$E8,$F5,$E6,$03,$F1,$03,$EB,$ED,$EE,$0B,$F6,$E8,$F9
+  db $F0,$F3,$F8,$F0,$06,$F6,$0E,$0C,$38,$B2,$03,$B3,$03,$A2,$02,$A5
+  db $02,$A3,$02,$A6,$02,$A8,$82,$AB,$82,$AB,$42,$AD,$02,$A8,$02,$AD
+  db $42,$AB,$02,$00,$08,$1D,$DB,$F0,$E0,$F0,$E1,$EF,$E0,$EF,$DE,$09
+  db $E9,$09,$E3,$E7,$E6,$11,$EE,$E2,$F1,$EA,$EB,$F2,$E8,$0C,$EE,$14
+  db $DB,$F0,$E0,$F0,$E1,$EF,$E0,$EF,$DE,$09,$E9,$09,$E3,$E7,$E6,$11
+  db $EE,$E2,$F1,$EA,$EB,$F2,$E8,$0C,$EE,$14,$0C,$3A,$B2,$03,$B3,$03
+  db $A2,$02,$A5,$02,$A3,$02,$A6,$02,$A8,$82,$AB,$82,$AB,$42,$AD,$02
+  db $A8,$02,$AD,$42,$AB,$02,$00,$08,$1E,$E6,$F4,$EB,$F4,$EC,$F3,$EB
+  db $F3,$E9,$05,$F4,$05,$EE,$EB,$F1,$0D,$F9,$E6,$FC,$EE,$F6,$F6,$F3
+  db $08,$F9,$10,$E6,$F4,$EB,$F4,$EC,$F3,$EB,$F3,$E9,$05,$F4,$05,$EE
+  db $EB,$F1,$0D,$F9,$E6,$FC,$EE,$F6,$F6,$F3,$08,$F9,$10,$0C,$3C,$B2
+  db $03,$B3,$03,$A2,$02,$A5,$02,$A3,$02,$A6,$02,$A8,$82,$AB,$82,$AB
+  db $42,$AD,$02,$A8,$02,$AD,$42,$AB,$02,$00,$08,$1F,$FE,$14,$FE,$1C
+  db $06,$14,$06,$1C,$F3,$F9,$FB,$F9,$F3,$F8,$FB,$F8,$F3,$00,$FB,$00
+  db $FB,$F0,$FB,$08,$03,$EB,$03,$F3,$03,$FB,$03,$03,$03,$0B,$FE,$14
+  db $FE,$1C,$06,$14,$06,$1C,$F3,$F9,$FB,$F9,$F3,$F8,$FB,$F8,$F3,$00
+  db $FB,$00,$FB,$F0,$FB,$08,$03,$EB,$03,$F3,$03,$FB,$03,$03,$03,$0B
+  db $10,$3E,$F0,$03,$F1,$03,$F4,$03,$F5,$03,$B2,$03,$B3,$03,$A2,$02
+  db $A5,$02,$A3,$02,$A6,$02,$A8,$82,$AB,$82,$AB,$42,$AD,$02,$A8,$02
+  db $AD,$42,$AB,$02,$01,$06,$20,$21,$FE,$14,$FE,$1C,$06,$14,$06,$1C
+  db $F3,$F9,$FB,$F9,$F3,$F8,$FB,$F8,$F3,$00,$FB,$00,$FB,$F0,$FB,$08
+  db $03,$EB,$03,$F3,$03,$FB,$03,$03,$03,$0B,$FE,$14,$FE,$1C,$06,$14
+  db $06,$1C,$F3,$F9,$FB,$F9,$F3,$F8,$FB,$F8,$F3,$00,$FB,$00,$FB,$F0
+  db $FB,$08,$03,$EB,$03,$F3,$03,$FB,$03,$03,$03,$0B,$10,$40,$F2,$03
+  db $F3,$03,$F6,$03,$F7,$03,$B2,$03,$B3,$03,$A2,$02,$A5,$02,$A3,$02
+  db $A6,$02,$A8,$82,$AB,$82,$AB,$42,$AD,$02,$A8,$02,$AD,$42,$AB,$02
+  db $F3,$F9,$FB,$F9,$F3,$F8,$FB,$F8,$F3,$00,$FB,$00,$FB,$F0,$FB,$08
+  db $03,$EB,$03,$F3,$03,$FB,$03,$03,$03,$0B,$F3,$F9,$FB,$F9,$F3,$F8
+  db $FB,$F8,$F3,$00,$FB,$00,$FB,$F0,$FB,$08,$03,$EB,$03,$F3,$03,$FB
+  db $03,$03,$03,$0B,$0C,$42,$B2,$03,$B3,$03,$A2,$02,$A5,$02,$A3,$02
+  db $A6,$02,$A8,$82,$AB,$82,$AB,$42,$AD,$02,$A8,$02,$AD,$42,$AB,$02
+  db $00,$08,$22
 org $BC00
   db $00
 org $BD00
@@ -390,678 +432,867 @@ org $BE04
   db $88
 org $BF04
   db $AC
-org $BE05
+org $BC14
   db $93
+org $BD14
+  db $AC
+org $BC15
+  db $BD
+org $BD15
+  db $AC
+org $B80B
+  db $E7
+org $BA0B
+  db $AC
+org $BE05
+  db $13
 org $BF05
-  db $AC
-org $BE06
-  db $A0
-org $BF06
-  db $AC
-org $BE07
-  db $A7
-org $BF07
-  db $AC
-org $BE08
-  db $AA
-org $BF08
-  db $AC
-org $BE09
   db $AD
+org $BE06
+  db $20
+org $BF06
+  db $AD
+org $BE07
+  db $27
+org $BF07
+  db $AD
+org $BE08
+  db $2A
+org $BF08
+  db $AD
+org $BE09
+  db $2D
 org $BF09
-  db $AC
+  db $AD
 org $BE0A
-  db $B0
+  db $30
 org $BF0A
-  db $AC
+  db $AD
 org $BE0B
-  db $B6
+  db $36
 org $BF0B
-  db $AC
+  db $AD
 org $BE0C
-  db $C1
+  db $41
 org $BF0C
-  db $AC
+  db $AD
 org $BE0D
-  db $C9
+  db $49
 org $BF0D
-  db $AC
+  db $AD
 org $BE0E
-  db $D2
+  db $52
 org $BF0E
-  db $AC
+  db $AD
 org $BE0F
-  db $D6
+  db $56
 org $BF0F
-  db $AC
+  db $AD
 org $BE10
-  db $E8
+  db $68
 org $BF10
-  db $AC
+  db $AD
 org $BE11
-  db $F0
+  db $70
 org $BF11
-  db $AC
+  db $AD
 org $BE12
-  db $F7
+  db $77
 org $BF12
-  db $AC
+  db $AD
 org $BE13
-  db $FA
+  db $7A
 org $BF13
-  db $AC
+  db $AD
 org $BE14
-  db $19
+  db $99
 org $BF14
   db $AD
 org $BE15
-  db $20
+  db $A0
 org $BF15
   db $AD
 org $BE16
-  db $24
+  db $A4
 org $BF16
   db $AD
 org $BE17
-  db $27
+  db $A7
 org $BF17
   db $AD
 org $BE18
-  db $2A
+  db $AA
 org $BF18
   db $AD
 org $BE19
-  db $2D
+  db $AD
 org $BF19
   db $AD
 org $BE1A
-  db $30
+  db $B0
 org $BF1A
   db $AD
 org $BE1B
-  db $33
+  db $B3
 org $BF1B
   db $AD
 org $BE1C
-  db $36
+  db $B6
 org $BF1C
   db $AD
 org $BE1D
-  db $3C
+  db $BC
 org $BF1D
   db $AD
 org $BE1E
-  db $43
+  db $C3
 org $BF1E
   db $AD
 org $BE1F
-  db $4C
+  db $CC
 org $BF1F
   db $AD
 org $BE20
-  db $4F
+  db $CF
 org $BF20
   db $AD
 org $BE21
-  db $52
+  db $D2
 org $BF21
   db $AD
 org $BE22
-  db $55
+  db $D5
 org $BF22
   db $AD
 org $BE23
-  db $58
+  db $D8
 org $BF23
   db $AD
 org $BE24
-  db $5B
+  db $DB
 org $BF24
   db $AD
 org $BE25
-  db $5E
+  db $DE
 org $BF25
   db $AD
 org $BE26
-  db $64
+  db $E4
 org $BF26
   db $AD
 org $BE27
-  db $6A
+  db $EA
 org $BF27
   db $AD
 org $BE28
-  db $6E
+  db $EE
 org $BF28
   db $AD
 org $BE29
-  db $72
+  db $F2
 org $BF29
   db $AD
 org $BE2A
-  db $75
+  db $F5
 org $BF2A
   db $AD
 org $BE2B
-  db $7A
+  db $FA
 org $BF2B
   db $AD
 org $BE2C
-  db $88
+  db $08
 org $BF2C
-  db $AD
+  db $AE
 org $BE2D
-  db $8C
+  db $0C
 org $BF2D
-  db $AD
+  db $AE
 org $BE2E
-  db $90
+  db $10
 org $BF2E
-  db $AD
+  db $AE
 org $BE2F
-  db $94
+  db $14
 org $BF2F
-  db $AD
+  db $AE
 org $BE30
-  db $98
+  db $18
 org $BF30
-  db $AD
+  db $AE
 org $BE31
-  db $9E
+  db $1E
 org $BF31
-  db $AD
+  db $AE
 org $BE32
-  db $A4
+  db $24
 org $BF32
-  db $AD
+  db $AE
 org $BE33
-  db $AC
+  db $2C
 org $BF33
-  db $AD
+  db $AE
 org $BE34
-  db $B0
+  db $30
 org $BF34
-  db $AD
+  db $AE
 org $BE35
-  db $B3
+  db $33
 org $BF35
-  db $AD
+  db $AE
 org $BE36
-  db $B6
+  db $36
 org $BF36
-  db $AD
+  db $AE
 org $BE37
-  db $BC
+  db $3C
 org $BF37
-  db $AD
+  db $AE
 org $BE38
-  db $CB
+  db $4B
 org $BF38
-  db $AD
+  db $AE
 org $BE39
-  db $D1
+  db $51
 org $BF39
-  db $AD
+  db $AE
 org $BE3A
-  db $D4
+  db $54
 org $BF3A
-  db $AD
+  db $AE
 org $BE3B
-  db $EE
+  db $6E
 org $BF3B
-  db $AD
+  db $AE
 org $BE3C
-  db $F1
+  db $71
 org $BF3C
-  db $AD
+  db $AE
 org $BE3D
-  db $F8
+  db $78
 org $BF3D
-  db $AD
+  db $AE
 org $BE3E
-  db $FB
+  db $7B
 org $BF3E
-  db $AD
+  db $AE
 org $BE3F
-  db $02
+  db $82
 org $BF3F
   db $AE
 org $BE40
-  db $05
+  db $85
 org $BF40
   db $AE
 org $BE41
-  db $08
+  db $88
 org $BF41
   db $AE
 org $BE42
-  db $0B
+  db $8B
 org $BF42
   db $AE
 org $BE43
-  db $11
+  db $91
 org $BF43
   db $AE
 org $BE44
-  db $1C
+  db $9C
 org $BF44
   db $AE
 org $BE45
-  db $24
+  db $A4
 org $BF45
   db $AE
 org $BE46
-  db $2C
+  db $AC
 org $BF46
   db $AE
 org $BE47
-  db $34
+  db $B4
 org $BF47
   db $AE
 org $BE48
-  db $3C
+  db $BC
 org $BF48
   db $AE
 org $BE49
-  db $44
+  db $C4
 org $BF49
   db $AE
 org $BE4A
-  db $4C
+  db $CC
 org $BF4A
   db $AE
 org $BE4C
-  db $54
+  db $D4
 org $BF4C
   db $AE
 org $BE4D
-  db $57
+  db $D7
 org $BF4D
   db $AE
 org $BE4E
-  db $5A
+  db $DA
 org $BF4E
   db $AE
 org $BE4F
-  db $5D
+  db $DD
 org $BF4F
   db $AE
 org $BE50
-  db $60
+  db $E0
 org $BF50
   db $AE
 org $BE51
-  db $68
+  db $E8
 org $BF51
   db $AE
 org $BE52
-  db $6B
+  db $EB
 org $BF52
   db $AE
 org $BE53
-  db $73
+  db $F3
 org $BF53
   db $AE
 org $BE54
-  db $76
+  db $F6
 org $BF54
   db $AE
 org $BE55
-  db $7E
+  db $FE
 org $BF55
   db $AE
 org $BE56
-  db $81
+  db $01
 org $BF56
-  db $AE
+  db $AF
 org $BE57
-  db $89
+  db $09
 org $BF57
-  db $AE
+  db $AF
 org $BE58
-  db $8C
+  db $0C
 org $BF58
-  db $AE
+  db $AF
 org $BE59
-  db $90
+  db $10
 org $BF59
-  db $AE
+  db $AF
 org $BE5A
-  db $94
+  db $14
 org $BF5A
-  db $AE
+  db $AF
 org $BE5B
-  db $98
+  db $18
 org $BF5B
-  db $AE
+  db $AF
 org $BE5C
-  db $9C
+  db $1C
 org $BF5C
-  db $AE
+  db $AF
 org $BE5D
-  db $A0
+  db $20
 org $BF5D
-  db $AE
+  db $AF
 org $BE5E
-  db $A4
+  db $24
 org $BF5E
-  db $AE
+  db $AF
 org $BE5F
-  db $A8
+  db $28
 org $BF5F
-  db $AE
+  db $AF
 org $BE60
-  db $AC
+  db $2C
 org $BF60
-  db $AE
+  db $AF
 org $BE61
-  db $B0
+  db $30
 org $BF61
-  db $AE
+  db $AF
 org $BE62
-  db $B8
+  db $38
 org $BF62
-  db $AE
+  db $AF
 org $BE63
-  db $CA
+  db $4A
 org $BF63
-  db $AE
+  db $AF
 org $BE64
-  db $CD
+  db $4D
 org $BF64
-  db $AE
+  db $AF
 org $BE65
-  db $D0
+  db $50
 org $BF65
-  db $AE
+  db $AF
 org $BE66
-  db $D3
+  db $53
 org $BF66
-  db $AE
+  db $AF
 org $BE67
-  db $D6
+  db $56
 org $BF67
-  db $AE
+  db $AF
 org $BE68
-  db $E0
+  db $60
 org $BF68
-  db $AE
+  db $AF
 org $BE69
-  db $E7
+  db $67
 org $BF69
-  db $AE
+  db $AF
 org $BE6A
-  db $EA
+  db $6A
 org $BF6A
-  db $AE
+  db $AF
 org $BE6B
-  db $EF
+  db $6F
 org $BF6B
-  db $AE
+  db $AF
 org $BE6C
-  db $F5
+  db $75
 org $BF6C
-  db $AE
+  db $AF
 org $BE6D
-  db $FA
+  db $7A
 org $BF6D
-  db $AE
+  db $AF
 org $BE6E
-  db $08
+  db $88
 org $BF6E
   db $AF
 org $BE6F
-  db $0C
+  db $8C
 org $BF6F
   db $AF
-org $BC14
-  db $0F
-org $BD14
-  db $AF
-org $BC15
-  db $11
-org $BD15
-  db $AF
-org $B80B
-  db $13
-org $BA0B
-  db $AF
-org $BE76
-  db $17
-org $BF76
-  db $AF
 org $BC16
-  db $1A
+  db $8F
 org $BD16
   db $AF
 org $BC17
-  db $22
+  db $91
 org $BD17
   db $AF
 org $B80C
-  db $2A
+  db $93
 org $BA0C
   db $AF
+org $BE76
+  db $97
+org $BF76
+  db $AF
 org $BC18
-  db $34
+  db $9A
 org $BD18
   db $AF
 org $BC19
-  db $3C
+  db $A2
 org $BD19
   db $AF
 org $B80D
-  db $44
+  db $AA
 org $BA0D
   db $AF
-org $BE77
-  db $4E
-org $BF77
-  db $AF
-org $BE78
-  db $51
-org $BF78
-  db $AF
 org $BC1A
-  db $54
+  db $B4
 org $BD1A
   db $AF
 org $BC1B
-  db $56
+  db $BC
 org $BD1B
   db $AF
 org $B80E
-  db $58
+  db $C4
 org $BA0E
   db $AF
+org $BE77
+  db $CE
+org $BF77
+  db $AF
+org $BE78
+  db $D1
+org $BF78
+  db $AF
 org $BC1C
-  db $5C
+  db $D4
 org $BD1C
   db $AF
 org $BC1D
-  db $5E
+  db $D6
 org $BD1D
   db $AF
 org $B80F
-  db $60
+  db $D8
 org $BA0F
   db $AF
-org $BE79
-  db $64
-org $BF79
-  db $AF
-org $BE7A
-  db $67
-org $BF7A
-  db $AF
 org $BC1E
-  db $6A
+  db $DC
 org $BD1E
   db $AF
 org $BC1F
-  db $72
+  db $DE
 org $BD1F
   db $AF
 org $B810
-  db $7A
+  db $E0
 org $BA10
   db $AF
+org $BE79
+  db $E4
+org $BF79
+  db $AF
+org $BE7A
+  db $E7
+org $BF7A
+  db $AF
 org $BC20
-  db $84
+  db $EA
 org $BD20
   db $AF
 org $BC21
-  db $8C
+  db $F2
 org $BD21
   db $AF
 org $B811
-  db $94
+  db $FA
 org $BA11
   db $AF
 org $BC22
-  db $9E
+  db $04
 org $BD22
-  db $AF
+  db $B0
 org $BC23
-  db $A6
+  db $0C
 org $BD23
-  db $AF
+  db $B0
 org $B812
-  db $AE
+  db $14
 org $BA12
-  db $AF
-org $BE7B
-  db $B8
-org $BF7B
-  db $AF
+  db $B0
 org $BC24
-  db $BE
+  db $1E
 org $BD24
-  db $AF
+  db $B0
 org $BC25
-  db $C2
+  db $26
 org $BD25
-  db $AF
+  db $B0
 org $B813
-  db $C6
+  db $2E
 org $BA13
-  db $AF
+  db $B0
+org $BE7B
+  db $38
+org $BF7B
+  db $B0
 org $BC26
-  db $CC
+  db $3E
 org $BD26
-  db $AF
+  db $B0
 org $BC27
-  db $D0
+  db $42
 org $BD27
-  db $AF
+  db $B0
 org $B814
-  db $D4
+  db $46
 org $BA14
-  db $AF
+  db $B0
 org $BC28
-  db $DA
+  db $4C
 org $BD28
-  db $AF
+  db $B0
 org $BC29
-  db $DE
+  db $50
 org $BD29
-  db $AF
+  db $B0
 org $B815
-  db $E2
+  db $54
 org $BA15
-  db $AF
+  db $B0
 org $BC2A
-  db $E8
+  db $5A
 org $BD2A
-  db $AF
+  db $B0
 org $BC2B
-  db $EC
+  db $5E
 org $BD2B
-  db $AF
+  db $B0
 org $B816
-  db $F0
+  db $62
 org $BA16
-  db $AF
-org $BE7C
-  db $F6
-org $BF7C
-  db $AF
-org $BE7D
-  db $FA
-org $BF7D
-  db $AF
+  db $B0
 org $BC2C
-  db $FE
+  db $68
 org $BD2C
-  db $AF
+  db $B0
 org $BC2D
-  db $06
+  db $6C
 org $BD2D
   db $B0
 org $B817
-  db $0E
+  db $70
 org $BA17
   db $B0
+org $BE7C
+  db $76
+org $BF7C
+  db $B0
+org $BE7D
+  db $7A
+org $BF7D
+  db $B0
 org $BC2E
-  db $18
+  db $7E
 org $BD2E
   db $B0
 org $BC2F
-  db $20
+  db $86
 org $BD2F
   db $B0
 org $B818
-  db $28
+  db $8E
 org $BA18
   db $B0
-org $BE7E
-  db $32
-org $BF7E
-  db $B0
 org $BC30
-  db $36
+  db $98
 org $BD30
   db $B0
 org $BC31
-  db $40
+  db $A0
 org $BD31
   db $B0
 org $B819
-  db $4A
+  db $A8
 org $BA19
   db $B0
+org $BE7E
+  db $B2
+org $BF7E
+  db $B0
 org $BC32
-  db $56
+  db $B6
 org $BD32
   db $B0
 org $BC33
-  db $68
+  db $C0
 org $BD33
   db $B0
 org $B81A
-  db $7A
+  db $CA
 org $BA1A
   db $B0
-org $BE7F
-  db $8E
-org $BF7F
-  db $B0
 org $BC34
-  db $92
+  db $D6
 org $BD34
   db $B0
 org $BC35
-  db $96
+  db $E8
 org $BD35
   db $B0
 org $B81B
-  db $9A
+  db $FA
 org $BA1B
   db $B0
+org $BE7F
+  db $0E
+org $BF7F
+  db $B1
+org $BC36
+  db $12
+org $BD36
+  db $B1
+org $BC37
+  db $16
+org $BD37
+  db $B1
+org $B81C
+  db $1A
+org $BA1C
+  db $B1
 org $BE80
-  db $A0
+  db $20
 org $BF80
-  db $B0
+  db $B1
+org $BC38
+  db $23
+org $BD38
+  db $B1
+org $BC39
+  db $3D
+org $BD39
+  db $B1
+org $B81D
+  db $57
+org $BA1D
+  db $B1
+org $BE81
+  db $73
+org $BF81
+  db $B1
+org $BC3A
+  db $76
+org $BD3A
+  db $B1
+org $BC3B
+  db $90
+org $BD3B
+  db $B1
+org $B81E
+  db $AA
+org $BA1E
+  db $B1
+org $BE82
+  db $C6
+org $BF82
+  db $B1
+org $BC3C
+  db $C9
+org $BD3C
+  db $B1
+org $BC3D
+  db $E3
+org $BD3D
+  db $B1
+org $B81F
+  db $FD
+org $BA1F
+  db $B1
+org $BE83
+  db $19
+org $BF83
+  db $B2
+org $BC3E
+  db $1C
+org $BD3E
+  db $B2
+org $BC3F
+  db $3E
+org $BD3F
+  db $B2
+org $B820
+  db $60
+org $BA20
+  db $B2
+org $BE84
+  db $84
+org $BF84
+  db $B2
+org $BC40
+  db $88
+org $BD40
+  db $B2
+org $BC41
+  db $AA
+org $BD41
+  db $B2
+org $B821
+  db $CC
+org $BA21
+  db $B2
+org $BC42
+  db $F0
+org $BD42
+  db $B2
+org $BC43
+  db $0A
+org $BD43
+  db $B3
+org $B822
+  db $24
+org $BA22
+  db $B3
+org $BE86
+  db $40
+org $BF86
+  db $B3
 
 define DOC_PAL_BODY $0F,$0F,$27,$15
 define DOC_PAL_FACE $0F,$0F,$30,$37
+bank $5E
+org $8C00
+  db $7E,$81,$BD,$BD,$BD,$A1,$A1,$B9,$00,$7E,$7E,$7E,$42,$5E,$5E,$46
+  db $A1,$A1,$BD,$BD,$BD,$81,$7E,$00,$5E,$5E,$42,$7E,$7E,$7E,$00,$00
+  db $1F,$58,$E0,$60,$C4,$C5,$E2,$D2,$00,$03,$41,$80,$00,$00,$00,$80
+  db $BE,$FE,$3E,$1B,$1D,$9D,$3F,$3F,$00,$00,$DC,$E6,$E3,$63,$02,$5C
+  db $30,$48,$58,$98,$B8,$B8,$30,$70,$00,$30,$20,$00,$40,$40,$C0,$80
+  db $D6,$E0,$E1,$FF,$FF,$FE,$F1,$7F,$00,$01,$02,$00,$0F,$02,$02,$00
+  db $3D,$FD,$3F,$7E,$3E,$BE,$DE,$DF,$C0,$00,$00,$01,$81,$01,$01,$00
+  db $78,$64,$72,$EE,$CF,$DF,$DF,$BF,$80,$98,$8C,$00,$02,$0E,$0E,$1E
+  db $DC,$DC,$FC,$CC,$FC,$78,$30,$00,$78,$10,$00,$78,$00,$30,$00,$00
+  db $7F,$3F,$0E,$06,$07,$0F,$17,$27,$00,$00,$03,$02,$00,$00,$08,$18
+  db $EF,$EE,$F4,$F0,$F0,$F0,$E8,$E4,$00,$00,$E0,$E0,$00,$00,$10,$18
+  db $3F,$5F,$9F,$9E,$4E,$42,$3C,$00,$1E,$2E,$02,$6C,$30,$3C,$00,$00
+  db $00,$00,$00,$00,$80,$60,$F0,$F0,$00,$00,$00,$00,$00,$80,$E0,$00
+  db $12,$1E,$1E,$3E,$3F,$3E,$7F,$7F,$0C,$00,$0C,$00,$00,$07,$12,$00
+  db $06,$09,$09,$0B,$0A,$0A,$0B,$05,$00,$06,$06,$00,$05,$05,$05,$02
+  db $0D,$15,$25,$2D,$3A,$7A,$DD,$DC,$02,$0A,$1A,$12,$01,$10,$78,$78
+  db $00,$00,$00,$04,$0A,$17,$17,$17,$00,$00,$00,$00,$04,$0E,$0E,$02
+  db $00,$00,$00,$08,$14,$2E,$2E,$2E,$00,$00,$00,$00,$00,$1C,$1C,$1C
+  db $00,$00,$20,$0A,$44,$64,$38,$10,$00,$00,$38,$3A,$64,$64,$12,$53
+  db $10,$10,$38,$00,$00,$00,$18,$00,$52,$3C,$38,$00,$00,$00,$18,$00
+  db $7F,$3F,$0E,$06,$07,$0F,$13,$64,$00,$00,$03,$03,$00,$00,$0C,$38
+  db $FF,$FE,$FC,$F0,$F0,$F8,$E4,$13,$00,$00,$80,$E0,$00,$00,$18,$02
+  db $00,$00,$C0,$10,$E8,$E8,$00,$00,$00,$00,$00,$C0,$80,$00,$00,$00
+  db $0F,$1F,$1F,$1F,$3F,$3F,$00,$00,$06,$00,$00,$03,$1F,$00,$00,$00
+  db $00,$00,$00,$00,$00,$00,$00,$0F,$00,$00,$00,$00,$00,$00,$00,$00
+  db $00,$00,$00,$12,$2D,$5B,$5B,$5B,$00,$00,$00,$00,$12,$12,$37,$37
+  db $00,$00,$00,$00,$00,$00,$80,$B8,$00,$00,$00,$00,$00,$00,$00,$00
+  db $13,$2E,$58,$78,$53,$F3,$F8,$F5,$0C,$10,$20,$10,$02,$20,$20,$00
+  db $FF,$3F,$0E,$06,$05,$65,$8D,$89,$00,$80,$77,$3B,$7A,$1A,$12,$16
+  db $8C,$7E,$FE,$FE,$FE,$FE,$FE,$FC,$70,$80,$00,$00,$00,$00,$00,$00
+  db $D5,$D8,$E8,$6F,$77,$77,$F8,$DB,$00,$00,$00,$00,$03,$02,$40,$60
+  db $8B,$3B,$6B,$DB,$DB,$BD,$7D,$FE,$34,$44,$90,$24,$E4,$C2,$82,$00
+  db $FC,$E4,$F2,$FE,$FF,$FF,$FF,$FF,$00,$18,$0C,$00,$02,$0E,$0E,$1E
+  db $DF,$DF,$FF,$CD,$FD,$79,$31,$03,$70,$10,$00,$78,$00,$30,$00,$01
+  db $FD,$FD,$3F,$3C,$BC,$BC,$18,$5B,$00,$00,$78,$10,$00,$00,$C0,$80
+  db $FF,$DF,$9F,$9E,$4E,$42,$FC,$E0,$12,$2E,$6E,$6C,$30,$10,$00,$C0
+  db $03,$03,$03,$07,$19,$3F,$3F,$00,$01,$00,$00,$00,$07,$1F,$00,$00
+  db $DF,$D7,$FF,$EF,$E1,$F0,$F0,$00,$80,$08,$0C,$00,$00,$E0,$00,$00
+  db $E0,$E0,$F0,$F0,$F0,$F0,$60,$00,$40,$00,$60,$E0,$E0,$60,$00,$00
+  db $00,$00,$00,$20,$50,$B8,$B8,$B8,$00,$00,$00,$00,$20,$70,$70,$70
+  db $00,$01,$02,$02,$03,$03,$01,$01,$00,$00,$01,$01,$00,$00,$00,$00
+  db $F7,$3C,$F0,$B0,$66,$66,$F1,$EB,$00,$C1,$00,$40,$84,$80,$80,$00
+  db $7F,$7F,$1F,$0F,$0E,$CE,$0E,$0E,$00,$00,$AE,$32,$90,$11,$25,$2D
+  db $78,$8C,$3C,$7C,$7C,$FC,$FC,$F8,$00,$10,$C0,$80,$80,$00,$00,$00
+  db $01,$00,$00,$01,$03,$07,$0D,$0D,$00,$00,$00,$00,$00,$03,$07,$07
+  db $EB,$F0,$F0,$7F,$7F,$FF,$F8,$FF,$00,$00,$01,$80,$87,$02,$81,$80
+  db $15,$75,$D9,$B9,$BD,$7D,$7E,$7F,$62,$82,$02,$42,$C0,$80,$01,$00
+  db $F8,$E4,$F2,$FE,$EF,$DF,$DF,$BF,$00,$18,$0C,$00,$02,$0E,$0E,$1E
+  db $0D,$0D,$0F,$0C,$0F,$07,$03,$00,$07,$02,$00,$07,$00,$03,$00,$00
+  db $DF,$CF,$C7,$C3,$C3,$83,$01,$01,$80,$80,$01,$80,$00,$00,$00,$00
+  db $BF,$BF,$5E,$58,$E8,$E8,$D0,$94,$00,$00,$D0,$D0,$00,$00,$20,$60
+  db $03,$03,$03,$01,$01,$02,$07,$07,$01,$01,$00,$00,$00,$01,$03,$00
+  db $BE,$FF,$FF,$FF,$FE,$7E,$FC,$E0,$40,$82,$02,$06,$10,$F4,$E0,$00
+  db $FF,$FE,$FC,$F0,$F0,$F0,$E9,$4B,$00,$00,$E0,$E0,$00,$00,$10,$31
+  db $3B,$5B,$9D,$9C,$4E,$42,$BC,$A0,$1A,$2A,$6C,$00,$30,$3C,$00,$80
+  db $07,$07,$07,$0F,$33,$7F,$7F,$00,$02,$00,$00,$00,$0E,$12,$00,$00
+  db $82,$82,$C1,$C0,$C0,$E0,$E0,$00,$01,$01,$00,$00,$00,$C0,$00,$00
+  db $FE,$FE,$FF,$FF,$27,$7E,$7C,$00,$04,$84,$86,$06,$12,$3C,$00,$00
+  db $1F,$5F,$4F,$8E,$B2,$B2,$20,$60,$0E,$02,$26,$60,$44,$44,$90,$98
+  db $68,$70,$60,$E0,$C0,$C0,$C0,$80,$90,$80,$80,$00,$00,$00,$00,$00
+  db $00,$00,$00,$00,$00,$80,$80,$C0,$00,$00,$00,$00,$00,$00,$00,$00
+  db $7F,$3F,$0E,$76,$CF,$E7,$FB,$E7,$00,$00,$02,$03,$70,$D8,$04,$00
+  db $FD,$FC,$7C,$7E,$B3,$A7,$DF,$C7,$00,$00,$60,$60,$02,$1B,$00,$00
+  db $C0,$C0,$E0,$B0,$D8,$F8,$F8,$00,$00,$00,$C0,$E0,$F0,$F0,$00,$00
+  db $07,$0F,$0F,$0F,$07,$03,$00,$00,$00,$00,$01,$02,$03,$00,$00,$00
+  db $FE,$F9,$79,$4B,$2A,$1A,$0B,$05,$10,$36,$06,$34,$15,$00,$05,$02
+  db $05,$05,$05,$05,$02,$02,$01,$00,$02,$02,$02,$02,$01,$01,$00,$00
+  db $00,$06,$1F,$37,$73,$6F,$DF,$DE,$00,$00,$06,$1A,$00,$36,$7A,$7C
+  db $38,$44,$82,$A2,$52,$37,$3F,$3F,$00,$10,$7C,$5C,$2C,$0A,$02,$1E
+  db $FF,$FF,$1E,$FE,$F7,$E7,$09,$32,$00,$E0,$F3,$92,$E0,$00,$06,$0C
+  db $7F,$7E,$BC,$B0,$D0,$D8,$E4,$21,$00,$00,$A0,$A0,$00,$00,$08,$0E
+  db $07,$0F,$1D,$1D,$0F,$07,$00,$00,$00,$02,$02,$0A,$02,$00,$00,$00
+  db $00,$80,$C0,$F0,$CC,$FE,$FE,$00,$00,$00,$00,$00,$90,$FC,$00,$00
+  db $13,$0F,$0F,$0F,$07,$8F,$8F,$00,$0E,$02,$00,$00,$00,$07,$00,$00
+  db $70,$74,$3A,$7B,$9D,$FD,$7F,$00,$20,$30,$00,$00,$78,$FD,$00,$00
+  db $00,$00,$00,$00,$01,$03,$03,$00,$00,$00,$00,$00,$00,$00,$00,$00
+  db $05,$05,$05,$05,$06,$06,$EB,$F2,$02,$02,$02,$02,$01,$01,$04,$80
+  db $14,$F8,$F0,$E0,$00,$00,$00,$00,$F8,$F0,$E0,$00,$00,$00,$00,$00
+  db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+  db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+bank $29
+org $BBC4
+  db $0F,$0F,$27,$07,$0F,$0F,$30,$27,$5E,$50,$8C,$1A,$FF

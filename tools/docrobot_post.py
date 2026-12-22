@@ -23,6 +23,16 @@ def main(path):
         o = dst + (a & 0x1FFF)
         assert r[o] == 0xA9 and r[o + 1] in TYPE_MAP, (hex(a), r[o:o + 2].hex())
         r[o + 1] = TYPE_MAP[r[o + 1]]
+    # The copied bosses have different leg lengths. Use Doc_Fall's 12-pixel
+    # ground probe for all body landings, including Drill Man's re-emergence.
+    for addr in (0xAAEB, 0xAB3D, 0xADA6, 0xB137, 0xB18B, 0xB266, 0xB3FB, 0xB5BE, 0xB7BA):
+        o = dst + (addr & 0x1FFF)
+        assert r[o] == 0xA0 and r[o+2:o+5] == bytes([0x20, 0xF8, 0xF0]), hex(addr)
+        r[o+1] = 8
+    # Skull volley in both Doc encounters. Use MM4's mirrored muzzle offsets
+    # $3D/$3E (±20, -8) instead of Skull Man's $2F/$30 (±16, -4).
+    assert r[dst+0x9AB:dst+0x9AD] == bytes([0x69, 0x2F])
+    r[dst+0x9AC] = 0x3D
     p.write_bytes(r)
     print(f"Doc Robot: native boss code in bank ${DOC_AI:02X} "
           f"({len(PATCHES)} projectile types remapped)")

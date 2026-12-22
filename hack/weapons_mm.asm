@@ -2081,9 +2081,8 @@ WGet_R9:                       ; RUSH JET
   db $21, $8F, $91, $94, $92, $87, $9A, $89, $84, $93, $FF
 WGet_R10:                       ; RUSH MARINE
   db $21, $8F, $91, $94, $92, $87, $9A, $8C, $80, $91, $88, $8D, $84, $FF
-; --- Vampire Killer (slot 7, $B7): CV3's whip. Tap = chain whip (1 ammo), full charge =
-; morning star (2 ammo). One object (type $07, slot 1) plays CV3's three whip frames for
-; 5/7/9 frames (sprites/anims: tools/weapon_gfx.py) and hurts only on the last, as in CV3.
+; --- Vampire Killer (slot 7, $B7): tap = chain whip, full charge = longer morning star.
+; Either crack counts towards the same four-crack energy cost and deals the same damage.
 VK_Fire:
   LDY $A0
   LDA $00B0,y
@@ -2107,17 +2106,25 @@ VK_Fire:
   LDY #{VK_REACH_STAR}
   LDX #$06                      ; hitbox +-22 px around the chain's middle
   JSR VK_Spawn
-  JSR Weapon_SpendAmmo
-  JSR Weapon_SpendAmmo
   LDA #$24                      ; charged whip crack SFX
-  JMP Sound_Play
+  BNE .vk_crack
 .vk_tap:
   LDA #{VK_ANIM_CHAIN}
   LDY #{VK_REACH_CHAIN}
   LDX #$03                      ; hitbox +-14 px
   JSR VK_Spawn
-  JSR Weapon_SpendAmmo
   LDA #$28                      ; whip crack SFX
+.vk_crack:
+  PHA
+  INC {VK_CRACKS}
+  LDA {VK_CRACKS}
+  CMP #4
+  BCC +
+  LDA #0
+  STA {VK_CRACKS}
+  JSR Weapon_SpendAmmo
++
+  PLA
   JMP Sound_Play
 .vk_end:
   JMP Wpn_ChargeEnd

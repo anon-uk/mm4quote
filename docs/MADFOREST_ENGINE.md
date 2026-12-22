@@ -56,6 +56,8 @@ Checkpoints: 1 = sub-level 2's start (R3), 2 = R9 (the boss corridor; `goto_boss
   MF_Stair50. MF_Stair returns the bank $3C routine to continue with (MM4's ladder off stairs,
   else Player_FireWeapon) and MF_Stair50 puts it on the stack under Plains_Far's return, so
   Plains_Far's last RTS goes there with bank $3C mapped again. No fixed-bank bytes are used.
+  The resumed state handler receives X = 0, the player object slot, as in native
+  Player_Update. `tools/verify_ladders.py` checks a native ladder and the R3-to-R4 stair transfer.
   (A first version put an 8-byte wrapper at $3F:$E259, which stage_select.asm already uses:
   the stage select broke.)
 - Room flags `$B530`: only R0 and the arena keep flag $20. MM4's scrolling walks on into
@@ -93,6 +95,13 @@ CV3's own enemy code runs on CV3's own data; MM4 only hosts it. Files:
   screen X, Y - 4, facing), the runner, then one MM4 proxy object per CV3 object CV3 would
   hit-test (types $37/$4E/$39/$3A/$3E/$5F by CV3 damage class, `CB_HitTab`). Proxies carry
   MM4's contact damage and take MM4's weapons; damage goes back to CV3 (CB_DMG) the next frame.
+- **Wire** reserves the captured CV3 slot in `CB_HELD` ($7D83). The runner skips that
+  slot during ordinary movement while the MM4 proxy controls position and facing.
+  CB_Assist runs the held attack script with an outward aim point. CB_FRIEND tracks
+  newly spawned attacks so they hit enemies without receiving hostile MM4 proxies.
+  CB_WhipContact checks frame $EE for hostile whip reach. Shield HP is the remaining
+  CV3 HP divided by four, rounded up. The proxy's normal $40 damage counter is temporary
+  bookkeeping. When the proxy disappears, the bridge retires its CV3 object as well.
 - **Sprites:** `tools/cv3_sprites.py` turns every frame the Forest's enemies use into MM4
   8x8 sprites. Each distinct pattern has a slot in sprite tiles $A0-$FF (PPU $1A00-$1FFF)
   for the whole stage; a room uploads its patterns (up to 74) and its two enemy palettes
@@ -102,6 +111,10 @@ CV3's own enemy code runs on CV3's own data; MM4 only hosts it. Files:
   Core_Rain, after MM4's objects) places CV3 slots 1-$12 with bank_9A $8079's rules
   (facing, spr_A palette override, carry rule for screen edges), starting slot rotating each
   frame, at most `CB_MAXSPR` (32) sprites a frame.
+- **Floor alignment:** Enemy sprites and proxies use the enemy's CV3 Y in the same
+  coordinates as the room tiles. OAM stores one less than the first visible scanline.
+  The wave bat probes under both wings during low flight. The hopper clips to the
+  floor after movement, then runs its usual landing behavior on the following tick.
 - **CPU time:** MM4's own frame in this stage reaches ~20k cycles; CV3's frame is ~5-8k and
   the draw ~1-5k. Room R2 (four ravens) still drops about one frame in five (it was one in
   two before the unrolled swap and the faster draw). `tools/profile_madforest.py` measures it.

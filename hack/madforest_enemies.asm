@@ -331,7 +331,7 @@ CB_ProxyInit:                   ; (MM4's map spawn never creates a proxy; the br
   LDA #CB_ProxyTick>>8
   STA $05A0,x
 CB_ProxyTick:                   ; placed by CB_Proxies (bank $41) each frame
-  RTS
+  JMP CB_WhipContact
 
 ; --- helpers Trevor (hack/trevor.asm) uses ---
 

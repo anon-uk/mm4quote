@@ -9,6 +9,8 @@ held full ($B0 written every step) so the run is about Trevor, not survival.
    while walking, and loses HP to the buster.
 2. defeat: Trevor's HP held at 1 under buster shots: the clear sets $A9 bit 6 and gives
    Vampire Killer ($B7 = $9C).
+3. retry: after Trevor's whip expires, his body contact takes Mega Man's last HP.
+   A death particle reuses the whip's slot, then Mega Man respawns at checkpoint 2.
     python3 -I tools/verify_trevor.py
 """
 import re, sys
@@ -63,6 +65,31 @@ end = z.reads.get("end")
 check("defeat: Dive Man's beaten bit ($A9 bit 6) set", end and end[0] & 0x40, (z.reads.get("hit"), end))
 check("defeat: Vampire Killer owned ($B7 = $9C)", end and end[1] == 0x9C, end)
 z.save_grid("build/shots/verify_trevor_defeat.png", cols=3)
+
+# 3. Make Trevor release his whip out of range, then let his body contact kill
+# Mega Man. The actual MM4 death routine allocates the first particle in the
+# just-freed whip slot, so an uncleared AI pointer makes the retry hang.
+ATTACK_SLOT = 22
+r = Run(fresh_save=True, zero_ram=True).goto_boss("dive").wait(5)
+r.write(0x330, 0x28).write(0x330 + SLOT, 0xC0).write(0x528 + SLOT, 0x90)
+r.write(0x480 + SLOT, 1).write(0x468 + SLOT, 1)
+r.until(0x300 + ATTACK_SLOT, 0x69, 60, "Trevor spawns his whip")
+r.until(0x300 + ATTACK_SLOT, 0, 60, "whip expires").read("expired", 0x5A0 + ATTACK_SLOT)
+r.write(0xB0, 0x81).write(0x3C, 0)
+r.write(0x330, 0x98).write(0x330 + SLOT, 0x98).write(0x378 + SLOT, 0xB0)
+r.write(0x480 + SLOT, 0).write(0x468 + SLOT, 90)
+r.until(0x30, 7, 120, "Trevor kills Mega Man").read("particle", 0x300 + ATTACK_SLOT)
+r.until(0x30, 10, 800, "checkpoint teleport starts")
+r.until(0x30, 0, 500, "Mega Man lands at checkpoint 2")
+r.read("retry", 0x22, 0x1F, 0xA1, 0xB0, 0x2B, 0x330)
+r.hold(12, "right").read("moving", 0x330)
+z = r.go(timeout=150)
+retry, moving = z.reads.get("retry", []), z.reads.get("moving", [])
+check("expired whip clears its AI pointer", z.reads.get("expired") == [0], z.reads.get("expired"))
+check("death particle reuses the whip's slot", z.reads.get("particle") == [0x2E], z.reads.get("particle"))
+check("Mega Man respawns and can move after the fatal hit",
+      z.code == 0 and len(retry) == 6 and retry[:4] == [6, 2, 1, 0x9C] and
+      retry[4] & 15 == 9 and moving and moving[0] > retry[5], z.timeout or (retry, moving))
 
 print("all passed" if not fails else f"{len(fails)} FAILED")
 sys.exit(1 if fails else 0)

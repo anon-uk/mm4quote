@@ -55,7 +55,8 @@ if __name__=='__main__':
   check(f'bank {bank:02X}: exact filtered spawns and rebuilt indices',
         d[0x1100:0x1300]==data[0x1100:0x1300] and
         d[0x1300:0x1330]==bytes(sum(e[0]<sc for e in actual) for sc in range(48)))
- check('checkpoint/gate approaches clear of new enemies',all(e[0] not in (0,2,10,11,20,21,22) for e in records if e[3] in IDS.values()))
+ check('ladder arrivals, spike jumps, dirt ascent and boss hall stay clear',
+       all(e[0] not in (0,2,5,8,10,11,16,21,22) for e in records if e[3] in IDS.values()))
  if sys.argv[1:]==['--static-only']:
   print('all passed' if not fail else str(fail)+' FAILED',flush=True);raise SystemExit(bool(fail))
  with tempfile.TemporaryDirectory(prefix='shovel-enemies-') as tmp:

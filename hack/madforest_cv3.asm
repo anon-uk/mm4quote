@@ -32,6 +32,11 @@ define C_TYPE    $798C          ; $048C obj_type (sprite set)
 define C_FACE    $79A8          ; $04A8 facing: 0 right, 1 left
 define C_ID      $7A4E          ; $054E obj_id
 define C_HP      $7B7B          ; $067B hp
+define C_VY      $7A20          ; $0520 vertical speed (integer)
+define C_VY_FR   $7A37          ; $0537 vertical speed (fraction)
+define C_Y_FR    $79DB          ; $04DB vertical position (fraction)
+define CV3_WAVE_BAT $4B
+define CV3_HOPPER   $52
 
 define CB_ZPMM   $7D00          ; ($7D00-$7D2F) MM4's zero page while CV3's is in
 define CB_ZPCV   $7D30          ; ($7D30-$7D5F) CV3's zero page between runs
@@ -45,6 +50,10 @@ define CB_SAVF5  $7D66
 define CB_T0     $7D67
 define CB_T1     $7D68
 define CB_PROXY  $7D70          ; ($7D70-$7D82) MM4 slot of CV3 slot n's proxy, 0 = none
+define CB_HELD   $7D83          ; CV3 slot controlled by Wire (zero if none)
+define CB_STRUCK $7D84
+define CB_BEFORE $7DC3          ; projectiles spawn in CV3 slots 1-12
+define CB_FRIEND $7DD0
 define CB_DMG    $7D90          ; ($7D90-$7DA2) damage MM4 dealt to CV3 slot n's proxy, for CV3
 define CB_PTYPE  $7DB0          ; ($7DB0-$7DC2) MM4 type of CV3 slot n's proxy
 define CB_HPROXY $40            ; a proxy's HP: no MM4 hit takes it to 0
@@ -72,6 +81,15 @@ CV3R_Entry:                     ; CB_CMD = 0 frame, 1 room set-up. $8000 = the c
   JSR CV3_ZPIn
   LDA {CB_CMD}
   BEQ +
+  CMP #2
+  BNE .init
+  LDX {CB_HELD}
+  STX $6C
+  JSR {CV3_P_BCF9}
+  LDX $6C
+  JSR {CV3_P_EF75}
+  JMP .out
+.init:
   JSR CV3R_Init
   JMP .out
 +
@@ -148,6 +166,8 @@ CV3R_Frame:
   STX $6C
   LDA {C_ID},x
   BEQ .next
+  CPX {CB_HELD}                 ; Wire moves it, skip native AI and collision
+  BEQ .next
   LDA {CB_DMG},x                ; MM4 hit its proxy last frame: CV3's own damage
   BEQ .nodmg                    ; (bank_96 $B4C4: HP, stun, death flame), as CV3's
   JSR CV3R_Damage               ; $B1FB does after a whip hit
@@ -190,6 +210,7 @@ CV3R_Frame:
 +
   LDA {C_ID},x
   BEQ .next
+  JSR CV3R_CheckFloor
   LDA {C_FLAGS},x
   AND #$20
   BNE .post
@@ -204,6 +225,44 @@ CV3R_Frame:
   CPX #$13
   BCC .loop
   JMP {CV3_P_84EA}              ; spawners
+
+; Both sprites extend seven pixels below their origin. The wave bat's flight
+; has no floor probe, so check under both wings. The hopper's own landing test
+; runs before movement. Catch overshoot here and let its next AI tick land it.
+CV3R_CheckFloor:
+  CMP #{CV3_WAVE_BAT}
+  BEQ .bat
+  CMP #{CV3_HOPPER}
+  BNE .done
+  LDA #0
+  BEQ .probe
+.bat:
+  LDA #$F8
+  JSR .probe
+  LDA #7
+.probe:
+  LDY #7
+  JSR CV3S_Tile1E
+  BEQ .done
+  LDA {C_Y},x
+  CLC
+  ADC #7
+  AND #$F0
+  SEC
+  SBC #8
+  STA {C_Y},x
+  LDA #0
+  STA {C_Y_FR},x
+  LDA {C_ID},x
+  CMP #{CV3_WAVE_BAT}
+  BNE .done
+  LDY {C_VY},x
+  BMI .done
+  LDA #0
+  STA {C_VY},x
+  STA {C_VY_FR},x
+.done:
+  RTS
 
 ; X = slot: CB_DMG * 4 (capped at CV3's 15) as CV3's pending damage, then bank_96 $B4C4:
 ; MM4's buster (1) hits like CV3's leather whip (4, bank_9C $BEA5). Only ids $40-$67 without
@@ -404,6 +463,8 @@ CB_Frame:                       ; MF_Tick, after MF_Body ($F5 = $41, $F6 = $26)
   JSR CB_Player
   LDA #0
   JSR CB_Run
+  JSR CB_Assist
+  JSR CB_AlliedHits
   JMP CB_Proxies
 
 CB_Reset:
@@ -528,6 +589,15 @@ CB_HitFor:                      ; X = CV3 slot -> CB_T1 = proxy $0408 (Z: none),
 
 ; every proxy object gone (by type: CB_PROXY may hold another stage's bytes), tables cleared
 CB_KillProxies:
+  LDX #12
+  LDA #0
+-
+  STA {CB_FRIEND},x
+  DEX
+  BNE -
+  LDA #0
+  STA {CB_HELD}
+  STA {CB_STRUCK}
   LDY #$17
 .slot:
   LDA $0300,y
@@ -568,6 +638,11 @@ CB_Proxies:
   STX {CB_T0}
   LDY {CB_PROXY},x
   BEQ .want
+  CPX {CB_HELD}
+  BNE +
+  JSR CB_Wire
+  JMP .next
++
   LDA $0300,y                   ; still this slot's proxy?
   CMP {CB_PTYPE},x
   BNE .gone
@@ -592,6 +667,12 @@ CB_Proxies:
   LDA #0
   STA {CB_PROXY},x
 .want:
+  CPX #13
+  BCS +
+  LDA {CB_FRIEND},x
+  BEQ +
+  JMP .no
++
   JSR CB_HitFor
   BNE +
   JMP .no
@@ -639,8 +720,6 @@ CB_Proxies:
   ADC #0
   STA $0348,y
   LDA {C_Y},x
-  CLC
-  ADC #4
   STA $0378,y
   LDA {C_FACE},x                ; $0528: active, $10, facing right = bit 6
   BNE +
@@ -671,8 +750,215 @@ CB_Proxies:
 +
   RTS
 
+; A held proxy is the source of position, not a fresh damage report.
+; Keep the native object allocated until Wire deletes its MM4 counterpart.
+CB_Wire:
+  CPY {W_SLOT}
+  BNE .gone
+  LDA $05A0,y
+  CMP #$DC
+  BNE .gone
+  LDA $0330,y
+  SEC
+  SBC $FC
+  STA {C_X},x
+  LDA $0378,y
+  STA {C_Y},x
+  LDA $0528,y
+  AND #$40
+  EOR #$40
+  BEQ +
+  LDA #1
++
+  STA {C_FACE},x
+  RTS
+.gone:
+  LDA #0
+  STA {CB_HELD}
+  STA {CB_PROXY},x
+  STA {CB_DMG},x
+  STA {C_ANIM},x
+  STA {C_ID},x
+  RTS
+
 incsrc ../hack/gen/cv3_rooms.asm
 incsrc ../hack/gen/cv3_bridge.asm
+; Tick only the attack and animation of a held CV3 enemy. Its real script
+; sees a target ahead instead of turning back toward the carrier.
+CB_Assist:
+  LDX {CB_HELD}
+  BEQ .done
+  LDA {W_STATE}
+  CMP #3
+  BNE .done
+  LDA {W_TIME}
+  BNE .done
+  LDA {C_ID},x
+  CMP #$4D                      ; bone thrower
+  BEQ .aim
+  CMP #$4E                      ; chain whip
+  BEQ .aim
+  CMP #$57                      ; rising whip skeleton
+  BEQ .aim
+  CMP #$56                      ; Bone Pillar
+  BEQ .aim
+  CMP #$5D                      ; spider
+  BNE .done
+.aim:
+  LDA {C_Y},x
+  STA {C_Y}
+  LDA {C_X},x
+  LDY {C_FACE},x
+  BNE .left
+  CLC
+  ADC #40
+  BCC .target
+  LDA #255
+  BNE .target
+.left:
+  SEC
+  SBC #40
+  BCS .target
+  LDA #0
+.target:
+  STA {C_X}
+  LDY #12
+.snapshot:
+  LDA {C_ID},y
+  STA {CB_BEFORE},y
+  DEY
+  BNE .snapshot
+  LDA #2
+  JSR CB_Run
+  JSR CB_Player
+  LDY #12
+.mark:
+  LDA {CB_BEFORE},y
+  BNE +
+  LDA {C_ID},y
+  STA {CB_FRIEND},y
++
+  DEY
+  BNE .mark
+.done:
+  RTS
+
+; CV3's $EE whip extends 24 pixels from the skeleton's center with
+; half-extents 26 x 3 (bank_96 $BB72/$BB7B/$BB84). Hit only once per swing.
+CB_AlliedHits:
+  LDX {CB_HELD}
+  BEQ .shots
+  LDA {W_STATE}
+  CMP #3
+  BNE .shots
+  LDA {C_ANIM},x
+  CMP #$EE
+  BNE .reset
+  LDA {CB_STRUCK}
+  BNE .shots
+  LDA #32
+  STA $02
+  LDA {C_X},x
+  LDY {C_FACE},x
+  BNE .left
+  CLC
+  ADC #24
+  JMP .strike
+.left:
+  SEC
+  SBC #24
+  ; Carry set here means no wrap. Convert to signed page.
+  BCS .same
+  LDY #$FF
+  BNE .page
+.strike:
+  LDY #1
+  BCS .page
+.same:
+  LDY #0
+.page:
+  STY $03
+  JSR CB_Strike
+  BCC .shots
+  INC {CB_STRUCK}
+  JMP .shots
+.reset:
+  LDA #0
+  STA {CB_STRUCK}
+.shots:
+  LDX #12
+.loop:
+  LDA {CB_FRIEND},x
+  BEQ .next
+  CMP {C_ID},x
+  BNE .clear
+  LDA #0
+  STA $03
+  LDA #12
+  STA $02
+  LDA {C_X},x
+  JSR CB_Strike
+  BCC .next
+  LDA #0
+  STA {C_ID},x
+  STA {C_ANIM},x
+.clear:
+  LDA #0
+  STA {CB_FRIEND},x
+.next:
+  DEX
+  BNE .loop
+  RTS
+
+CB_Strike:
+  STA $00
+  LDY #$12
+.loop:
+  CPY {CB_HELD}
+  BEQ .next
+  LDA {CB_PROXY},y
+  BEQ .next
+  LDA {C_ID},y
+  CMP #$40
+  BCC .next
+  CMP #$68
+  BCS .next
+  LDA {C_Y},y
+  SEC
+  SBC {C_Y},x
+  CLC
+  ADC #15
+  CMP #30
+  BCS .next
+  LDA {C_X},y
+  SEC
+  SBC $00
+  STA $01
+  LDA #0
+  SBC $03
+  STA $04
+  LDA $01
+  CLC
+  ADC $02
+  STA $01
+  LDA $04
+  ADC #0
+  BNE .next
+  LDA $02
+  ASL
+  CMP $01
+  BCC .next
+  BEQ .next
+  LDA #1
+  STA {CB_DMG},y
+  SEC
+  RTS
+.next:
+  DEY
+  BNE .loop
+  CLC
+  RTS
+
   warnpc $8800
 
 ; ---------------------------------------------------------------------------------------------
@@ -845,9 +1131,11 @@ CB_DrawObj:                     ; X = CV3 slot
   LDA {C_FLAGS},x
   BMI .no
   LDA {C_Y},x
+  BEQ .no
   CMP #$FC
   BCS .no
-  ADC #4                        ; CV3 Y = MM4 Y - 4 (CB_Player)
+  SEC
+  SBC #1                        ; OAM displays its first row one scanline later
   STA $0C
   LDA {C_TYPE},x
   LDY #3
@@ -1008,3 +1296,49 @@ CB_DrawObj:                     ; X = CV3 slot
   STX $00
   RTS
   warnpc $9000
+
+; CV3 checks whip contact separately from body overlap. Keep the proxy
+; at the body so a Buster striking empty space cannot hurt the skeleton.
+bank $45
+org $A680
+CB_WhipContact:
+  LDA $0408,x
+  BPL .done
+  LDA $3C
+  BNE .done
+  LDA $30
+  CMP #6
+  BCS .done
+  LDA $0480,x
+  AND #$7F
+  TAY
+  LDA {C_ANIM},y
+  CMP #$EE
+  BNE .done
+  LDA {C_Y},y
+  SEC
+  SBC {C_Y}
+  CLC
+  ADC #14
+  CMP #29
+  BCS .done
+  LDA {C_X}
+  SEC
+  SBC {C_X},y
+  PHA
+  LDA {C_FACE},y
+  BNE .left
+  PLA
+  BCC .done
+  CMP #56
+  BCS .done
+  JMP Balloon_Contact
+.left:
+  PLA
+  BCS .done
+  CMP #$C9
+  BCC .done
+  JMP Balloon_Contact
+.done:
+  RTS
+  warnpc $A800

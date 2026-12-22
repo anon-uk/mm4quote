@@ -2142,3 +2142,160 @@ Not started:
 - **Artifacts (updated in place on Google Drive):**
   - `build/mm4quote.nes` — SHA1 `e83d7704a079d52cd5fe13b37bb2c1e76096c61d` (Drive ID `18Bqbk1opAVu5Fs9fbeUUgqNGId4shxlH`)
   - `build/mm4quote_debug.nes` — SHA1 `9da9a2b06ed76122217a539650901c50e2441675` (Drive ID `1npfG1EPhu8zoCaOTcgINvQttfYtgThj8`)
+
+## 2026-12-20 (Codex) — Vampire Killer energy and Mad Forest floor contact
+
+- Vampire Killer spends one energy unit for every four successful cracks. Tap and full charge deal charged-buster damage. Full charge extends reach. Partially used energy units carry across stages and continue saves.
+- Aligned the Forest enemies' sprites and hitboxes to the room coordinates. Added floor probes for the wave bat and a landing correction for the hopper. The opening buster check now gives the bat time to make another pass at its new height.
+- Mesen passed the whip damage, energy, animation and reach checks, the enemy checks at the opening and both checkpoints, and normal/debug weapon initialization. Focused sprite traces placed the sampled enemies' feet above the floor at all three start points. The save and Mad Forest static checks passed, and the vanilla rebuild was byte-identical. The user handles full-game playtesting.
+
+## 2026-12-20 (Codex) — Ladder dispatch and Trevor death crash
+
+- The ladder return trampoline left the saved bank number in X. It now passes player object slot 0 to the native ladder and stair weapon routines. Mesen verified a Wily 1 ladder in both directions and the R3-to-R4 Mad Forest stairs with `tools/verify_ladders.py`.
+- Trevor's expired attacks now use `Obj_Delete` to clear their AI pointer. On the previous ROM, a Mega Man death particle reused the expired whip's slot and jumped to the whip routine's address in bank $3D, freezing the game. `tools/verify_trevor.py` now tests the same slot reuse, a full-health checkpoint respawn, and movement after the retry. The fight and Vampire Killer reward checks also pass.
+- The normal and debug ROM startup checks passed in Mesen. The vanilla baseline remained byte-identical.
+
+## 2026-12-20 (Codex) — Trevor opens the corners
+
+- Trevor now checks Mega Man's position near either wall. When Trevor crowds that side, he drops an approach or windup and hops back to center. The retreat skips the second-phase apex throw.
+- All six corner fixtures passed in Mesen on the new build and failed on the prior build. They cover both walls and both fight phases, including Trevor starting between Mega Man and the wall. The normal attack-variety check still passes.
+- Recommended next stage: Mario's desert and pyramid in Pharaoh Man's slot. The scenery and Fire Mario fight are in place, and the reskin still retains the native MM4 enemy lineup.
+
+## 2026-12-20 (Codex) — Mario desert and pyramid encounters
+
+- Replaced the hostile spawns with 21 original encounters. Rollers pause and then roll across solid shelves, kites glide and bob overhead, and pyramid lanterns visibly charge before firing. The placement generator checks patrol clearance and floor support against the stage collision map.
+- The stage keeps its route, checkpoints, platforms, pickups, and Fire Mario arena. Enemy graphics use their own CHR source outside the desert background patterns. Room overlays retain the native platform graphics.
+- The stage's encounter data comes from `tools/mario_desert_enemies.py` and the AI lives in `hack/mario_desert_enemies.asm`. Focused Mesen checks are in `tools/verify_mario_desert_enemies.py`. The full playthrough remains with the user.
+- Mesen passed the opening, both checkpoints, lantern combat, late-pyramid pause, and Fire Mario arena checks. Both ROMs passed the weapon initialization check, and the vanilla build was byte-identical.
+
+## 2026-12-20 (Codex) — Plains underground scroll and encounters
+
+- The cave waterfall now waits for the shared PPU queue to clear before it uploads. The lower cave also uploads each incoming column with its palette attributes from its first visible pixels.
+- Replaced the automatic enemy clustering with 13 placed encounters. The caves lead from a Blorb on the central shelf to a single Boneclang before the lower spike jump and a Blorb on the landing before the exit climb. Ladder arrivals, the spike gauntlet and the first dirt ascent have space for traversal.
+- The focused Mesen scroll check went from 3 queue conflicts and 173 stale palette quadrants on the previous ROM to zero of each. The new Boneclang spawned naturally and Mega Man crossed the seam at full health. Static checks covered all 23 screens, all stage room banks, the preserved pickups and routing, and the vanilla checksum.
+- The final normal and all-weapons debug ROMs passed Mesen startup checks. Focused Mesen checks also passed for Plains checkpoint graphics, cave entry and exit, the Shovel Knight arena approach, and the Mario desert encounter regression.
+
+## 2026-12-20 (Codex) — Mario desert enemy redesign
+
+- Replaced the rollers, kites, and lanterns with striped beetles, sand hoppers, and pyramid lizards. The beetles continuously patrol solid ledges or firm stretches of sand. Hoppers crouch and make short jumps before landing at their starting height. Lizards crouch, lunge along the ledge, and scuttle back to their starting point.
+- Drew original silhouettes and animation poses for all three. Placed 19 encounters on terrain checked for their full movement ranges, with space at checkpoints, spike approaches and platform crossings. All three use the existing Mega Man combat rules.
+- Focused Mesen checks passed for the opening hopper, both checkpoint patrols, lizard windup and retreat, real buster damage, and enemy and arena graphics after pause. The normal and all-weapons debug ROMs passed startup, and the vanilla rebuild remained byte-identical.
+
+## Doc Shadow (stage 7) — first MM3 enemy
+- Used refreshing-lemonade/megaman3-disassembly at the uploaded ZIP's revision 1d4420011dfa3d2be82ce670b6bc8f6bae9a683f from GitHub because the attachment was not mounted. Assembled with local xkas, reference SHA1 53197445e137e47a73fd4876b87e288ed0fed5c6. No reference ROM in git.
+- tools/shadow_enemies.py translates main_peterchy, sprite frames, CHR, palette, speed, HP, contact damage and nine $36 records. hack/shadow_enemies.asm uses MM4 movement probes, damage tables and object slots. Map $04, type $40, bank $56 above Misery (new boundary $A800). Boss trigger preserved. Other species and the miniboss are pending.
+- tools/verify_shadow_enemies.py passed Mesen section checks for a natural room 3 spawn, CHR, walking, wall reversal, floor height and three Buster hits. The four ladder grabs on screens 4 and 12 worked from positioned starts. Screen 4 needs a scroll from room 3's entrance, a direct screen 4 checkpoint timed out on landing. No full route or ladder transition claim.
+
+## Doc Shadow enemies, midpoint, shutters and lava
+- Supersedes the first Peterchy entry. The generated routines now live in hack/gen/shadow_enemies.asm, bank $79 at $A300, with the MM4 adapters in hack/shadow_enemies.asm. The generator uses the same MM3 revision for all 34 placements across eight species, including the child routines for Chibee and Hammer Joe's projectile. Collision probes, damage handling and room graphics use MM4 conventions. The existing static trap platforms remain.
+- Stage 7 screen 15 uses Doc Robot's shared pattern scheduler with randomized rests and shorter turns, damaged graphics, one bar, no pairing or E-tank. A lethal hit leaves scrap and a Wire pickup. Collection sets $B5 and the corresponding existing save slot and unlocks the door. Shutters animate on either side of the pan. MM3 palette cycle $8A animates the lava. Scratch $60DD-$60E6 covers shutter state, midpoint state/timing, pattern length, palette phase, Hologran fade and shutter writes.
+- Rebuilt both ROMs. Mesen verify_shadow_enemies.py passed placements, map isolation, Peterchy, four ladder grabs, hallway to midpoint, a one-HP Buster finish, Wire, onward travel and three rendered lava phases. verify_docrobot.py heal and verify_debug_rom.py passed. Separate room fixtures checked Bikky, Hologran darkness and Walking Bomb, Joe throws, Mechakkero jumps, Parasyu descent and Giant Springer releasing Chibee. These fixtures select room graphics directly. No full playthrough.
+
+## Doc Shadow follow-up — charged kills, Wire, alignment and Skull Man
+- Reproduced a charged Buster finishing 2 HP as $77 (stage-ending explosion). MM4 tripled damage after the guard. Moved the midpoint decision to the zero-HP branch at $8373. Other kills retain the animation reset. Rebuilt the heap and read the original Dive Man W capsule art from $03:9900, with the original animation timing, on the floor to the right. Kept the separate in-stage collection handler because the vanilla item starts a warp.
+- Skipped shutters at the two open side pans (18 and 22). Room fixtures confirmed $60DD remained clear and the room advanced. Grounded enemy frames use visible tile edges with the OAM delay. Doc's copied native patterns use his own landing probe. Bright's landing previously reached Y 172, now 180. Skull volleys use the raised cannon pose at each firing frame and mirrored offsets ±20,-8.
+- Reassembled both builds. Mesen verify_shadow_enemies.py passed both lethal shots, persistent wreck, original Wire CHR, onward travel, terrain, lava, ladders and both Skull muzzle checks. Separate final-room fixtures checked the one-time E-tank and the normal $77 defeat replacement. Section testing only.
+
+## Wire grapple and enemy shield
+- Replaced slot 5's stationary routine in hack/wire_runtime.asm. Press B to cast in eight directions, defaulting to facing. Hold B on terrain, use Up/Down to adjust tether length and release to carry momentum. A horizontal wall grab pulls straight across and holds until release. Down changes it to a swing. Solid terrain uses MM4's metatile probes and horizontal player movement checks.
+- A captured enemy keeps its sprite and loses AI and contact damage. Aim the shield with the D-pad. Neutral retains the last aim. B again throws, as does switching weapons. Low health produces smoke. A destroyed shield costs 4 HP. A throw tumbles, bounces once on terrain and explodes immediately on an enemy. The direct hit deals remaining HP. Other targets within 32 pixels on both axes take half rounded up.
+- Bosses, Bikky, Giant Springer and enemies with at least 8 spawn HP take 3 base damage through boss guards. Walking Bomb's sentinel is treated as 1 HP. The hook recognizes the six standard pickups and uses their existing collection logic. Two successful actions cost one unit. Misses, holding and throwing are free. Balloon is unchanged.
+- hack/wire.asm applies hits in the native damage bank and flips thrown sprites. hack/core.asm handles dispatch, drawing and saving half units. hack/plains_split.asm installs the render hook on reset. hack/plains.asm clears active state on entry.
+- Section tests in tools/verify_wire.py cover real menu selection, ceiling and diagonal grapples, grabs on both walls over spikes, a real midpoint Doc Robot hit and controlled combat and pickup fixtures. Also ran verify_debug_rom.py and the Doc Shadow section checks in verify_shadow_enemies.py. No full playthrough.
+
+## Wire grab timing and claw
+- Replayed a quick second B input during the diagonal grab of the first Peterchy on Doc Shadow screen 3. The previous build immediately threw it down into the spikes and it exploded. In hack/wire_runtime.asm a four-tick pull now freezes the target and blocks damage and throw input until it reaches the shield position. Downward holds check the floor and spikes. Beeto's flip sentinel now becomes one carried HP.
+- Slot 5 loads a dedicated page from $46:9800. The claw uses four mirrored quadrants with directional chain links. Long horizontal chains alternate links to share the NES scanline budget with the player.
+- Reassembled normal and debug ROMs. Mesen tools/verify_wire_grab.py passed with Peterchy still at 3 HP through a re-press and rotation, then a deliberate throw, and with Beeto held alive. tools/verify_wire.py passed. Checked horizontal, vertical and diagonal casts visually. Section tests only.
+
+## Wire enemy coverage
+- In hack/wire_runtime.asm the claw and shield distinguish spawned bodies from projectiles. Chibee can be caught even though it shares the $FF spawn index with Hammer Joe's hammer. Grasstown's Kulala, Mannan and frog retain heavy status when wounded. Boss, armour and invulnerability checks remain in effect.
+- In hack/madforest_cv3.asm Wire takes control of one live Forest enemy through its MM4 proxy. The proxy's 64-point damage counter used to classify every Forest enemy as heavy. The shield now uses the native enemy's remaining HP in MM4 units, with its AI paused until disposal.
+- Reassembled both ROMs. Mesen tools/verify_wire_roster.py passed 27 target fixtures across four stages and a live Mad Forest grab, rotation and throw. Fixtures use stationary objects to check targeting separately from AI. tools/test_madforest.py also passed.
+
+## Wire swing and sound
+- hack/wire_runtime.asm now measures the radius at attachment, accumulates fractional horizontal velocity and derives vertical speed from the circular arc. MM4 still handles collisions. Releasing no longer falls into the horizontal wall routine. The Shadow opening test measured 80.5–84.5 pixels with an 83-pixel tether through both reversals.
+- hack/wire_sfx.asm uses the second pulse channel and the existing sound stream player. IDs $4C–$53 cover cast, latch, grab, release, throw, block, bounce and pickup retrieval. Enemy bursts use MM4's $27. The unused portion of track $07 holds the new streams with a space check after the existing Mario effects.
+- Reassembled normal and debug ROMs. tools/verify_wire_swing.py, verify_wire.py and verify_wire_grab.py passed in Mesen. tools/test_wire_sfx.py and test_mario_sfx.py passed through the ROM driver. The optional --wav argument on test_wire_sfx.py renders the eight cues in order. The Mad Forest enemy regression initially missed a Buster kill. Moving held-slot comparisons after empty-slot checks restored the kill and all three checkpoint tests passed.
+
+### Balloon ride and plunge
+
+Slot 6 uses hack/balloon.asm and the shared Wire update, damage, OAM and sound hooks. B summons beneath the player. Steer with the D-pad, jump off with A and land from above to resume. While parked, B replaces an unarmed platform. Riding costs one energy every 120 gameplay ticks. Parking pauses both the drain and the eight-second clock. The bubble blocks enemy contact and projectiles while riding. Terrain hazards remain active.
+
+B aboard, running out of energy or reaching eight seconds starts the X warning. The 90-tick grace period continues after jumping off. A rider still aboard springs clear on launch. The bomb carries horizontal direction into its fall, dealing 10 on direct impact and 6 within 48 pixels on each axis to other eligible targets. Room changes, death and switching weapons clear the platform. The original full Balloon tiles share the weapon page with the timer.
+
+tools/verify_balloon.py covers the opening Doc Shadow room in Mesen with stationary damage targets. tools/test_wire_sfx.py includes the warning, plunge and hover sounds.
+
+### Wire claw reach and automatic ladder mount
+
+The open claw now checks targets within 17 pixels horizontally and 18 vertically. Shield and impact bounds stay at 12 and 13. Terrain probes cover the center and the four edges four pixels out, checking neighboring tiles only at boundaries. Native ladder bodies and tops trigger a pull to the rung center followed by MM4's state 3. Release B during the pull to continue automatically, or tap A to cancel. A blocked pull times out after 75 gameplay ticks. Mad Forest's diagonal staircase markers keep their own movement logic.
+
+tools/verify_wire_ladder.py checks a grazing horizontal shot and a diagonal shot on Wily 1, including release, climbing both ways and energy use. The Peterchy test samples the open claw one frame earlier because it now grabs sooner.
+
+### Wire jump from terrain
+
+Tap A while attached to jump free, even with B held. Horizontal wall grabs kick away at three pixels per tick. Swings retain horizontal momentum. The jump uses the same upward launch as Balloon and costs no extra energy. Ladder pulls retain A to cancel. tools/verify_wire_jump.py covers both walls and the ceiling in Doc Shadow's opening room.
+
+### Wire energy
+
+Every fourth successful grapple spends one energy unit. Misses and jumps are free. Continue restores the two-bit use count. Older saves with a pending use start at one of four.
+
+### Wire projectile returns and held enemy attacks
+
+The claw accepts active hostile shots, including non-shootable ones. Captured shots stay in their existing slot, lose hostile collision and have three points of throw damage at full strength. B throws them using the existing Wire controls. Captured projectiles cannot fire. Mad Forest bones keep their proxy ownership while held.
+
+Ordinary enemies can be lifted regardless of HP, including armored Hammer Joe, Giant Springer, the frog and active Mannan. Bosses, Bikky and Kulala remain damage-only targets. Mannan uses remaining health above its inert statue threshold. A held enemy faces away from the player. Directly above or below, it uses the player's facing. The original shared pellet was removed in the native attack update below.
+
+### Doc Robot Rain Flush interruption
+
+MM4 stops polling for weapons at dance frame 8. A late Buster impact was recorded by armor but rain still dealt four HP. Both Doc encounters now cancel the Toad pattern on a weapon hit before rain damage, including a half-point armor hit. The scheduler returns to the native Toad hub. Existing native landing and Skull muzzle patches are checked explicitly in tools/test_docrobot.py.
+
+Section checks include tools/verify_wire_assist.py, tools/verify_wire_roster.py, tools/verify_wire_grab.py, tools/verify_wire.py and tools/verify_doc_rain.py.
+
+### Doc Robot paired attack timing
+
+The final boss now alternates the native MM4 attack and its MM3 partner below half health. Removed the extra shots that fired simultaneously with native attacks. At each handoff the scheduler clears remaining boss shots and gives the player 36 grounded frames to reposition. Needle, Gemini and Shadow also pause for 18 frames between repeated moves. The midpoint remains solo. tools/verify_doc_pair.py checks the Toad/Snake transition, including movement and HP without player protection.
+
+
+### Wire attacks, pyramid spikes and platform graphics
+
+- Held Hammer Joe, Boomerang Bro and Mannan run their attack routines. Their shots keep their own movement and contact damage. Boneclang uses its sword. Passive enemies and captured shots have no ranged attack. Removed the generic shot and its charge cue.
+- Mad Forest runs the held attack scripts separately from movement. Friendly children stay out of hostile collision proxies. The extended whip can hit Mega Man when hostile and another enemy when held.
+- Mario's second pyramid pit froze after a returning boomerang left its AI pointer in a free slot. The next object (type $39) inherited $AA72. Boomerang deletion now uses $DC00. The pressure platform patterns at PPU $1C00 come from vanilla PRG bank $07, verified against the live original pyramid.
+- New games start with Wire locked in both builds. Debug grants the other weapons. Continue still respects saved ownership.
+- Section regressions in tools/verify_wire_assist.py, tools/verify_wire_attacks.py, tools/verify_wire_forest.py and tools/verify_mario_spikes.py.
+
+### Rooftop movement preview
+
+Excitebike dropped per user. Stage 0 is disconnected from Doc Shadow. The standalone preview uses that slot and the existing right-hand select position. It leaves the regular build and progression unchanged. Original skyline and collision study only. No Double Dragon II source or art was present, so no character, enemy or timing claims.
+
+Run tools/rooftop_preview.py after the normal build, then tools/debug_rom.py build/rooftop.nes build/rooftop_debug.nes and tools/verify_rooftop.py. Both previews passed controller-only Mesen selection, landings at four heights, two scroll boundaries and the right stop. Reviewed build/rooftop.png.
+
+### Into the Turf section preview
+
+The supplied Double Dragon II ZIP contains the Japanese disassembly and CHR. A local reference assembled from the listing bytes matched the included FM2 ROM checksum (7uL1Td9mkHzpzDZvElp0ww==). The reference was used only to check the opening in Mesen. No source ROM is required by the preview generator.
+
+Run from repo root after the normal build with the uploaded ZIP outside the working tree.
+
+    python3 -I tools/into_the_turf.py "Double Dragon II.zip"
+    python3 -I tools/debug_rom.py build/into_the_turf.nes build/into_the_turf_debug.nes
+    python3 -I tools/verify_into_the_turf.py "Double Dragon II.zip"
+
+Right from center enters stage zero in these previews. The generator follows bank FF $C933 and $C9D8 to screens 01, 02, 03 and 07, then reads bank 00 row pointers and attributes, bank FF $E2FA palette and CHR pages 0–3. The original depth axis becomes a single walking surface at Y=160. The ladder spans the remaining street depth to connect to that plane. Upper landing Y=192. MM4 supplies the HUD. The preview stops at the upper landing and has no enemy or boss implementation. Release progression remains unchanged.
+
+For the opening encounter, bank 06 $994B lists the sequence. $9A9F locks the camera, selects Williams ($02), CHR $4E, counter 4, and two starting records at X=$00F0 and $0110. $9ACC releases the camera to $00FF. Next is Roper ($9ADB).
+
+Both section builds passed controller-only entry, movement and jumps, ladder ascent and descent, and pause graphics restoration. All 768 opening map bytes matched the live reference including the masked left column, which both games prefetch. Opening attributes and 4096 pattern bytes matched the source.
+
+### Into the Turf depth controls
+
+The stage-zero preview now assembles hack/turf_depth.asm after packing the map. All other stages go through MM4's original handlers. Movement is selected by stage, with the same control scheme planned for Billy's arena. No melee toggle. A jumps, Down+A slides, B uses the selected weapon, horizontal input sets facing, and Up/Down walk in depth on the ground or use a ladder at its opening. The preview still has no enemy or boss implementation.
+
+DDII bank 02 $8240 gives Billy speed 4. Its $9E4B movement uses $9F02 components $FF and $B5 for cardinal and diagonal movement. The preview applies those fractional rates to depth and leaves the horizontal axis to MM4. $7FF5–$7FF9 are transient depth, fraction, movement flag and two bounds. Street feet span 144–192, upper landing 168–192. Terrain uses the front floor at 192, avoiding the native crush check when walking toward the camera. The visible position is restored before fire and object updates. The preview reserves $20:AD00 onward after the first 16 layouts.
+
+Run tools/verify_into_the_turf.py with the ZIP for both controller routes, then tools/verify_turf_depth.py for depth, weapon and stage isolation checks. The weapon test injects equipment directly, including locked Wire, to check activations without a full playthrough.
+Both route tests and all three depth checks passed in Mesen. Weapon damage against depth-aware targets and the boss controls remain untested until the encounters exist.
+
+### GitHub handoff for the next agent
+
+See [Into the Turf handoff](INTO_THE_TURF_HANDOFF.md) for source references, exact setup, next encounter, remaining implementation and section tests. Regenerated boss entrance metadata in a clean index export and aligned the debug inventory check with the Wire pickup. Vanilla, normal, debug and both preview builds succeeded. Mesen passed verify_debug_rom.py, verify_into_the_turf.py and verify_turf_depth.py in the export with the local toolchain. No full-game playthrough.

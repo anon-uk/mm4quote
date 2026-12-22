@@ -6,7 +6,7 @@
 ; (Doc_PartKind, Doc_Anim, Doc_Fall are read/called there).
 ;
 ; Weapons (user, 2026-11-06: "add the mega man 3 boss weapons, using those as the pair
-; weapon"). Below half HP each MM4 pattern also fires one MM3 weapon (Doc_Pair; the
+; weapon"). Below half HP each MM4 pattern is followed by its MM3 move turn (the
 ; pattern -> kind table Doc_PartKind and the art: tools/docrobot_mm3weapons.py). Movement
 ; follows the MM3 boss code (refreshing-lemonade/megaman3-disassembly) and the Mesen
 ; recordings of the MM3 fights (tools/mm3_boss_probe.py), in MM4's units:
@@ -60,7 +60,7 @@ define DM_FL  $60CD              ; the jump's flags: 1 volley at the apex, 2 han
 
 bank $50
 org $9200
-  JMP M3_FireOne                 ; +0: Doc_Pair's single shot (X = Doc Robot)
+  JMP M3_FireOne                 ; +0: single shot entry (X = Doc Robot)
   JMP M3_Tick                    ; +3: a weapon's frame (X = the weapon)
   JMP M3M_Frame                  ; +6: a move turn's frame (X = Doc Robot) -> C = 1: done
   JMP M3M_Start                  ; +9: start the move turn of the current pattern's partner
@@ -986,11 +986,11 @@ M3_ScriptAt:
   db M3S_Snake-M3_Script,M3S_Spark-M3_Script,M3S_Shadow-M3_Script,M3S_Hard-M3_Script
 M3_Script:
 M3S_Needle:
-  db 2,6,0,1, 2,4,0,1, 2,6,0,1, 1,16, 0
+  db 2,6,0,1, 1,18, 2,4,0,1, 1,18, 2,6,0,1, 1,16, 0
 M3S_Magnet:
   db 2,3,0,0, 2,3,0,0, 2,7,1,3, 1,16, 0
 M3S_Gemini:
-  db 4, 3,3,40,1,$71, 4, 3,3,40,2,$71, 4, 1,16, 0
+  db 4, 1,18, 3,3,40,1,$71, 1,18, 4, 1,18, 3,3,40,2,$71, 1,18, 4, 1,16, 0
 M3S_Top:
   db 4, 1,30, 3,4,80,1,$72, 1,16, 0
 M3S_Snake:
@@ -998,7 +998,7 @@ M3S_Snake:
 M3S_Spark:
   db 2,5,1,3, 1,20, 2,5,0,3, 1,16, 0
 M3S_Shadow:
-  db 2,5,0,1, 3,4,32,0,$73, 2,5,0,1, 3,4,32,0,$73, 1,8, 0
+  db 2,5,0,1, 1,18, 3,4,32,0,$73, 1,18, 2,5,0,1, 1,18, 3,4,32,0,$73, 1,8, 0
 M3S_Hard:
   db 4, 1,8, 2,7,2,0, 1,30, 0
 M3_End:

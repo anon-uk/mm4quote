@@ -1,5 +1,7 @@
 # MM4 → Quote (Cave Story) ROM hack
 
+**Current stage handoff** — [Billy Lee and Into the Turf](docs/INTO_THE_TURF_HANDOFF.md). Start with the Williams encounter. Excitebike is dropped. Older roster and Doc Robot chain notes below are historical.
+
 **Player (2026-12-18): stock Mega Man again.** Quote's code is gone; `hack/core.asm` holds the shared far calls, HUD hooks, reset, battery save (MM4 state) and damage guards. The four new boss weapons (Toad slot 4 Misery, Drill 9 Shovel, Pharaoh 11 Mario, Skull 13 Doc Robot) and the menu/weapon-get screens are in progress; the cut bosses' weapons (slots 7/8/$0A/$0C) are cleared at every stage select; see docs/ACTIONS.md. Notes below about Quote, Booster, Curly, Balrog, rewards and Cave Story weapons are historical.
 
 **Current direction for Claude:** read the latest section of
