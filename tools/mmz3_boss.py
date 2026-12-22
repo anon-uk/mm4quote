@@ -213,10 +213,30 @@ def arrange(N, B):
     noise.sort(); noise = [(t, min(n, noise[i + 1][0] - t) if i + 1 < len(noise) else min(n, STEPS * T - t), p, st) for i, (t, n, p, st) in enumerate(noise)]
     return dict(p1=sorted(P[0]), p2=sorted(P[1]), tri=tri, noise=noise)
 
+PAGES = [(0x4C, 0xB1), (0x43, 0xA0), (0x43, 0xB0), (0x48, 0xB6)]      # song $C100/$D000/$E000/$F000 -> (bank, window page)
+ROM_BASE, ROM_HEADER, ROM_OUT = 0xC100, 0x9B8C, Path("hack/gen/music_mmz3_boss.asm")
+
+def rom_data(events):
+    """The song as the ROM's boss theme: hack/music_ste.asm's Fortress_Read ($60B3 = 6) reads it page by page."""
+    old = SA.BASE; SA.BASE = ROM_BASE
+    blob, starts = SA.encode(events, PULSE, TRI, NOISE, TEMPO, INTRO, LOOP, "MMZ3 boss (ROM)", bar=12, span=64); SA.BASE = old
+    L = ["; generated from the untracked MIDI by tools/mmz3_boss.py (MMZ3_BOSS_MID) - do not edit",
+         f"define MMZ3_HEADER_HI ${ROM_HEADER >> 8:02X}", f"define MMZ3_HEADER_LO ${ROM_HEADER & 255:02X}"]
+    def db(raw): L.extend("  db " + ",".join(f"${v:02X}" for v in raw[i:i + 16]) for i in range(0, len(raw), 16))
+    L += ["bank $1E", f"org ${ROM_HEADER:04X}"]; db([0] + [b for a in starts for b in (a >> 8, a & 255)])
+    room = (0xF00, 0x1000, 0x1000, 0xA00); at = 0
+    for (bank, page), n in zip(PAGES, room):
+        L += [f"bank ${bank:02X}", f"org ${page:02X}00"]; db(blob[at:at + n]); at += n
+    assert at >= len(blob), len(blob)
+    ROM_OUT.write_text("\n".join(L) + "\n"); print(ROM_OUT, len(blob), "bytes")
+
 def main():
+    if not os.environ.get("MMZ3_BOSS_MID"): print("MMZ3 boss theme: retaining generated data (set MMZ3_BOSS_MID)"); return
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    blob, starts = SA.encode(arrange(*midi_notes(os.environ["MMZ3_BOSS_MID"])), PULSE, TRI, NOISE, TEMPO, INTRO, LOOP, "MMZ3 boss", bar=12, span=64)
+    events = arrange(*midi_notes(os.environ["MMZ3_BOSS_MID"]))
+    blob, starts = SA.encode(events, PULSE, TRI, NOISE, TEMPO, INTRO, LOOP, "MMZ3 boss", bar=12, span=64)
     OUT.write_bytes(SA.nsf(blob, starts, "Boss Theme (NES)", "MIDI: Jordan Davenport", "Mega Man Zero 3, Capcom"))
     print(OUT, OUT.stat().st_size, "bytes; song", len(blob))
+    rom_data(events)
 
 if __name__ == "__main__": main()

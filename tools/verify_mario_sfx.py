@@ -6,7 +6,7 @@ placeholder ($D1:$D0 at the placeholder's end byte, as recorded in $60D3/$60D4) 
 pointer ($60D1/$60D2) advances; each sound's stream must reach its end (not cut) at least once,
 except the jump and fire, which Quote's buster (priority 8) may cut.
 Fixtures (stated): Quote's HP is held full and his Polar Star at level 2 ($6005/$6030); Mario is pinned for 8 frames and his HP set to 3 so
-Quote's first shots empty his bar; the MM11 boss theme keeps playing ($60B3 = 2) throughout.
+Quote's first shots empty his bar; the MMZ3 boss theme keeps playing ($60B3 = 6) throughout.
 Does not prove how the sounds sound (tools/test_mario_sfx.py checks the register output frame by
 frame on the 6502 interpreter; WAVs: tools/mario_sfx.py wav DIR).
     python3 -I tools/verify_mario_sfx.py
@@ -37,7 +37,7 @@ res = r.go(timeout=600)
 rows = [res.reads[f"s{f}"] for f in range(N)]
 seen = {n: [] for n in M.SOUNDS}
 done = {n: 0 for n in M.SOUNDS}
-music_ok = all(row[6] == 2 for row in rows)
+music_ok = all(row[6] == 6 for row in rows)
 cur = None
 for f, (d0, d1, p0, p1, e0, e1, _, form) in enumerate(rows):
     name = ends.get((d1, d0)) if d1 and (d1, d0) == (e1, e0) else None
@@ -49,7 +49,7 @@ fails = []
 def check(ok, msg):
     print("PASS" if ok else "FAIL", msg)
     if not ok: fails.append(msg)
-check(music_ok, "the MM11 boss theme plays throughout ($60B3 = 2)")
+check(music_ok, "the MMZ3 boss theme plays throughout ($60B3 = 6)")
 for n in M.SOUNDS:
     check(bool(seen[n]), f"{n}: played {len(seen[n])} times (first at frames {seen[n][:5]})")
 for n in ("pipe", "power", "bump"):

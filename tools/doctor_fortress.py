@@ -40,6 +40,33 @@ def cse2_kind(attr_byte):
     return 0
 
 
+LAVA = (0x07, 0x08, 0x09, 0x0A, 0x17, 0x18)     # PrtJail
+
+
+def sink_lava(grid, attr):
+    """Lower lava that is flush with the floor by one tile (2026-12-22).
+
+    MM4 kills on the first pixel of foot contact, so a flush pit of N tiles needs a jump of
+    16N + 14 px; Mega Man's longest is 54, and the original pits are made for Cave Story's
+    Booster. One tile down, a pit is like any MM4 pit: he can stand over its edge.
+    """
+    kind = np.vectorize(lambda t: cse2_kind(attr[t]) if t < 256 else 1)(grid)
+    for y in range(1, 14):
+        x = 0
+        while x < grid.shape[1]:
+            a = x
+            while x < grid.shape[1] and grid[y, x] in LAVA and kind[y - 1, x] == 0:
+                x += 1
+            if x == a:
+                x += 1
+                continue
+            flush = [c for c in (a - 1, x) if 0 <= c < grid.shape[1] and kind[y, c] == 1 and kind[y - 1, c] == 0]
+            if flush:
+                grid[y + 1, a:x] = grid[y, a:x]
+                grid[y, a:x] = 0
+                kind[y, a:x] = 0
+
+
 def vanilla_spawns(s, min_screen):
     """Return vanilla spawn tuples (screen, x, y, map_id) for screens >= min_screen."""
     out = []
@@ -271,6 +298,7 @@ def build_last_cave(emit, s, chrdata, palettes):
     solid = 0x01      # PrtJail solid rock top
     fill = 0x03       # PrtJail solid rock body
     ladder = 512 + 24 # Stage 13 native ladder metatile (24, kind 2)
+    ladder_top = 512 + 16   # its top rung (kind 4): without it Mega Man falls back into the ladder
 
     # All 22 screens (0..21) built directly from Priso2.pxm, including boss airlock & Red Ogre arena.
     grid = np.full((16, 22 * 16), fill, dtype=np.uint16)
@@ -313,6 +341,7 @@ def build_last_cave(emit, s, chrdata, palettes):
     grid[10, 97:115] = solid
     grid[11:15, 97:115] = fill
     grid[10:15, 108] = ladder
+    grid[10, 108] = ladder_top
     # Clear low overhead spikes and bridge Booster-wide lava pits in Tier 3
     for y in range(5, 10):
         for x in range(110, 174):
@@ -335,6 +364,7 @@ def build_last_cave(emit, s, chrdata, palettes):
     grid[10, 177:194] = solid
     grid[11:15, 177:194] = fill
     grid[10:15, 188] = ladder
+    grid[10, 188] = ladder_top
     # Clear low overhead spikes & bridge Tier 2 lava pits
     for y in range(5, 10):
         for x in range(190, 238):
@@ -357,6 +387,7 @@ def build_last_cave(emit, s, chrdata, palettes):
     grid[9, 241:258] = solid
     grid[10:15, 241:258] = fill
     grid[9:15, 252] = ladder
+    grid[9, 252] = ladder_top
     # Open Top Tier Press corridor cleanly with comfortable headroom
     for y in range(5, 9):
         for x in range(254, 306):
@@ -391,6 +422,10 @@ def build_last_cave(emit, s, chrdata, palettes):
     grid[:, 351] = fill
     grid[12, 336:352] = solid
     grid[13:15, 336:352] = fill
+
+    # A pillar one tile wide between two spikes cannot be landed on: clear the near one.
+    grid[9, 56] = 0
+    sink_lava(grid, attr)
 
     terrain = pack_stage(
         emit, 13, s, chrdata, palettes, 'Jail', grid, [], attr,
@@ -440,6 +475,12 @@ def build_last_cave(emit, s, chrdata, palettes):
         if terrain.get((mx, my), 1) != 0:
             continue
         tag = sp | (8 if (bits & 0x1000) else 0)
+        if sp in (0, 1, 4):     # ground enemies: the nearest column with a floor, not lava
+            floor = lambda c: next((terrain[c, y] for y in range(my, 15) if terrain.get((c, y), 1)), 1)
+            mx = next((c for d in (0, 1, -1, 2, -2, 3, -3) for c in (mx + d,)
+                       if terrain.get((c, my), 1) == 0 and floor(c) == 1), None)
+            if mx is None:
+                continue
         sy = snap_ground_y(terrain, mx, my, sp)
         custom.append((mx // 16, 16 * (mx % 16) + tag, sy, 0x89))
     custom = custom[:48]

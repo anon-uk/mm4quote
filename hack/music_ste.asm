@@ -4,7 +4,9 @@
 ; $C000-$DFFF from bank $1D mapped at $A000. Here $E000-$FFFF reads bank {STE_BANK}
 ; the same way. The code sits in track $03's old song data, unused now.
 incsrc ../hack/gen/music_ste.asm
-incsrc ../hack/gen/music_mm11_boss.asm ; the Robot Masters' boss theme (MM11), $E000-$FFFF in bank {BOSS_BANK}
+incsrc ../hack/gen/music_mmz3_boss.asm ; the stage bosses' theme (MMZ3; user, 2026-12-22): $60B3 = 6, Fortress_Read
+define BOSS_HEADER_HI $BB               ; track $11's own header: Eyes of Flame, the fortress bosses
+define BOSS_HEADER_LO $85
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF, separate from STE’s $E000-$EFFF
 incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $E000+ in bank {MADF_BANK}, $60B3 = 3
 
@@ -127,9 +129,9 @@ Running_Init:
   INX                           ; 1: Running Sky
   BNE .store
 .boss:
-  ; The eight Robot Master fights (stages 0-7, Doc Robot included; user, 2026-11-07) have
-  ; the MM11 boss theme (tools/mm11_boss.py): the shared boss theme's header (track $11) is
-  ; swapped for it, and 2 routes its reads. The fortress bosses keep Eyes of Flame.
+  ; The eight stage bosses (0-7; user, 2026-12-22) have the MMZ3 boss theme
+  ; (tools/mmz3_boss.py): the shared boss theme's header (track $11) is swapped for its
+  ; own, and 6 routes its reads. The fortress bosses keep Eyes of Flame.
   LDA $22
   CMP #8
   BCS .store
@@ -139,11 +141,11 @@ Running_Init:
   LDA $C1
   CMP #{BOSS_HEADER_LO}
   BNE .store
-  LDA #{MM11_HEADER_LO}
+  LDA #{MMZ3_HEADER_LO}
   STA $C1
-  LDA #{MM11_HEADER_HI}
+  LDA #{MMZ3_HEADER_HI}
   STA $C2
-  LDX #2
+  LDX #6
 .store:
   STX $60B3
   LDX #1
@@ -172,41 +174,18 @@ Running_Read:
   STA $C2
   PLA
   RTS
-; Song bytes at $E000+ while the MM11 boss theme plays ($60B3 = 2) come from bank {BOSS_BANK}, through
-; the $A000 window as Ste_Read does; $C000-$DFFF stays MM4's bank $1D (sound effects).
+; Song bytes at $E000+ while Mad Forest plays ($60B3 = 3) come from bank {MADF_BANK}, through the
+; $A000 window as Ste_Read does; $C000-$DFFF stays MM4's bank $1D (sound effects).
 Boss_Check:
   CMP #$E0
   BCC .native
   PHA
   LDA $60B3
-  CMP #2
-  BEQ .boss
   CMP #3
   BEQ .madf
   PLA
 .native:
   JMP Ste_Read
-.boss:
-  PLA
-  SEC
-  SBC #$40
-  STA $C2
-  LDA #$07
-  STA $8000
-  LDA #{BOSS_BANK}
-  STA $8001
-  LDA ($C1),y
-  PHA
-  LDA #$07
-  STA $8000
-  LDA #$1F
-  STA $8001
-  LDA #$40
-  CLC
-  ADC $C2
-  STA $C2
-  PLA
-  RTS
 .madf:                          ; Mad Forest: $E000+ from bank {MADF_BANK}
   PLA
   SEC
@@ -230,7 +209,8 @@ Boss_Check:
   RTS
   warnpc $9B98
 
-; Straight Ahead and Last Cave use the MM4 driver. Route only music fetches so
+; Straight Ahead ($60B3 = 4), Last Cave (5) and the MMZ3 boss theme (6) use the MM4 driver,
+; each in 4 KB pages (song address $C/$D/$E/$Fxxx). Route only music fetches so
 ; sound effects can keep using their native $C000 pointers in bank $1D.
 bank $1E
 org $8A53
@@ -255,29 +235,26 @@ Fortress_Read:
 .song:
   STY $C1
   PLA
-  STA $C2
   PHA
   LSR
   LSR
   LSR
   LSR
-  TAY
+  STA $C2
   LDA $60B3
-  CMP #5
-  BNE .map
-  INY
-  INY
-  INY
-  INY
-.map:
+  ASL
+  ASL                           ; (carry clear)
+  ADC $C2
+  TAY                           ; 4 * song + page: 28 = Straight Ahead's $Cxxx
   LDA #7
   STA $8000
-  LDA Fortress_Banks-12,y
+  LDA Fortress_Banks-28,y
   STA $8001
   PLA
   PHA
   AND #$0F
-  ORA #$B0
+  CLC
+  ADC Fortress_Pages-28,y       ; where in the $A000-$BFFF window the page starts
   STA $C2
   LDY #0
   LDA ($C1),y
@@ -296,7 +273,12 @@ Fortress_Read:
   RTS
 Fortress_Banks:
   db $56,$58,$5B,$79
-  db $40,$59,$74
+  db $40,$59,$74,$74
+  db $4C,$43,$43,$48            ; tools/mmz3_boss.py PAGES ($C100 up; $Fxxx at $B600)
+Fortress_Pages:
+  db $B0,$B0,$B0,$B0
+  db $B0,$B0,$B0,$B0
+  db $B0,$A0,$B0,$B6
   warnpc $9B70
 incsrc ../hack/gen/straight_ahead.asm
 incsrc ../hack/gen/last_cave.asm

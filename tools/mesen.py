@@ -48,6 +48,20 @@ emu.addEventCallback(function()
       end
     elseif s[1] == "write" then
       emu.write(s[2], s[3], emu.memType.nesDebug); i = i + 1
+    elseif s[1] == "play" then   -- recorded pads, one a frame; energy held, enemy type s[4] harmless
+      if left < 0 then left = 0 end
+      left = left + 1
+      if s[3] then
+        emu.write(0xB0, 0x9C, emu.memType.nesDebug)
+        for k = 1, 23 do if rd(0x300 + k) == s[4] then emu.write(0x408 + k, 0, emu.memType.nesDebug) end end
+      end
+      local b = s[2]:byte(left)
+      if b == nil then left, pad, i = -1, {}, i + 1
+      else
+        b = b - 48
+        pad = {right = b & 1 > 0, left = b & 2 > 0, down = b & 4 > 0, up = b & 8 > 0, a = b & 16 > 0, b = b & 32 > 0}
+        return
+      end
     elseif s[1] == "boss" then   -- emu.Game.goto_boss's walk, one frame per call
       if left < 0 then left, stuck, lastx, t = s[2], 0, -1, 0 end
       local x = rd(0x348) * 256 + rd(0x330)
@@ -142,6 +156,14 @@ class Run:
         self.steps.append('{"pad",{' + ",".join(f"{BUTTON[b]}=true" for b in buttons) + '}}')
         return self
     def tap(self, *buttons, after=30): return self.hold(6, *buttons).wait(after)
+
+    def play(self, pads, protect=0x7A):
+        """pads: one $16-style byte a frame (tools/emu.py PAD; no Start/Select). protect: hold the
+        energy and make this object type harmless to touch, so that enemies cannot change a
+        recorded route (spikes, lava and pits still kill). None: play it for real."""
+        text = "".join(chr(48 + (p & 15 | (p & 0xC0 == 0x80) * 16 | (p & 0x40 > 0) * 32 | (p & 0xC0 == 0xC0) * 16)) for p in pads)
+        self.steps.append(f'{{"play","{text}",{"true" if protect else "false"},{protect or 0}}}'.replace("\\", "\\\\"))
+        return self
 
     def until(self, addr, value, limit=1200, what="condition"):
         self.steps.append(f'{{"until",{addr},{value},{limit},"{what}"}}')

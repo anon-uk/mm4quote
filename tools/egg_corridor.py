@@ -46,6 +46,7 @@ def build_corridor(emit, stage, chrdata, palettes):
     for left,right,top in [(36,37,12),(38,39,10),(111,112,6),(173,175,10),(182,183,10),(270,271,11),(272,272,9),(239,240,7)]:
         grid[top:14,left:right+1] = 1
         grid[top,left:right+1] = 0x21
+    grid[5,189] = 0    # floor spike under a hanging one: only a 3 px window got between them (2026-12-22)
     # Descending approach to the two native shutters at floor y=$C0.
     for x in range(292,303):
         floor = min(12, 9+(x-292)//2)

@@ -18,7 +18,7 @@ def test_corridor():
     terrain = {}
     edits = set()
     # Only the named traversal obstacles and the shutter approach may differ.
-    spans = [(36,39),(111,112),(127,130),(170,175),(182,183),
+    spans = [(36,39),(111,112),(127,130),(170,175),(182,183),(189,189),
              (201,204),(216,220),(239,242),(270,272),(292,298)]
     for page in range(22):
         cpu.y = page
@@ -41,7 +41,7 @@ def test_corridor():
                         assert any(lo <= x <= hi for lo,hi in spans), (x,y)
                         edits.add((x,y))
                     assert terrain[x,y] == collision[attrs[tile]], (x,y)
-    assert len(edits) == 198
+    assert len(edits) == 199
     for x in range(298,336):
         assert terrain[x,12] == 1, x
         for y in range(8,12):
