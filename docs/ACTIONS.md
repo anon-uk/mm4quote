@@ -2589,3 +2589,9 @@ Remaining differences and checks for the next pass
 - ROM: `mm4quote.nes` SHA1 91d9845f3f95c83b1c4b7d95300cb569f0e04a2d; debug (and wire) 73cd6bb44c6eb82c5aafd00ded0ef0216568285a.
 - Passed on this ROM, Mesen: verify_credits_roll, verify_way_back_home, verify_last_battle defeat, verify_stage_list 3, verify_debug_rom, verify_boss_sprites, test_mesen, test_doctor_fortress (on the build before: only the `$F0` line differs); cynes: test_game. CPU tests on the build before that line: way_back_home, save, music, misery_packing, madforest, mad_forest_music, grasstown_music, doc_reach, mario_sfx, docrobot, shovel, boss_pages, doctor_behavior, doctor_map, doctor_sprites, ballos_sprites, egg_corridor, egg_pause. check.sh passes.
 - Fails as before: test_boss_health (Misery intro padding). Not run: the other verify_* scripts.
+
+## 2026-12-23 (Claude): labels in the credits roll checked
+- User: "Make sure all the enemies in the list are labeled correctly". One was wrong: the Grasstown enemy labelled BAT is the Jelly (its four tiles are sprite 16 of `tools/grasstown_enemies.py`, ActNpc095). Now JELLY.
+- The rest are right: CRITTER and FROG compared tile by tile with the same tool's sprites; BEETO, DIVEDRAKE, PARATROOPA (red, flying), BOOMERANG BRO, SKELETON and the bosses by eye against the enemies their stages are documented to hold; the eight robot masters and their designers against MM4's own roll call in Mesen.
+- ROM: `mm4quote.nes` SHA1 5f1ccae897e6ccbe05b21a42f211cb8779b20068; debug (and wire) bcf1804ecba2660d3dad9770d4d1cd4c8c5ac81c. Passed in Mesen: verify_credits_roll (both parts), verify_debug_rom. Only the label and its data changed; the other checks were not repeated.
+- User: "can I have a recording of the whole ending sequence?" Sent as MP4 (not in Git), Mesen's own picture and sound, from the last hit on Ballos to PRESENTED BY CAPCOM.

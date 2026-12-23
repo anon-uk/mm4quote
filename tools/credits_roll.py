@@ -31,7 +31,7 @@ PAL = {'s0': (0x1C, 0x2C, 0x0F), 's1': (0x02, 0x27, 0x30), 's2': (0x1A, 0x0A, 0x
 SLOT = {'s0': 0, 's1': 1, 's2': 2, 's3': 3, 'trevor': 0, 'doc': 1, 'skin': 2, 'coat': 3, 'cave': 1, 'green': 3,
         'bone': 0, 'ballos': 3, 'robe': 0, 'mega': 1}
 USES = {'SHOVEL': ('s0', 's1'), 'MISERY': ('s1', 's2'), 'MARIO': ('s3',), 'TREVOR': ('trevor',), 'DOCROBOT': ('doc', 'skin'),
-        'DOCTOR': ('coat', 'skin'), 'BAT': ('cave',), 'CRITTER': ('cave',), 'FROG': ('cave',), 'TROOPA': ('skin',),
+        'DOCTOR': ('coat', 'skin'), 'JELLY': ('cave',), 'CRITTER': ('cave',), 'FROG': ('cave',), 'TROOPA': ('skin',),
         'BRO': ('green',), 'DIVEDRAKE': ('green',), 'BEETO': ('bone',), 'SKELETON': ('bone',),
         'BALLOS': ('ballos', 'robe', 'skin'), 'ETANK': ('mega',), 'MEGAMAN': ('mega', 'skin')}
 
@@ -49,7 +49,7 @@ def roll(thanks):
            T('TREVOR', 2, N, 'TREVOR'), T('BELMONT', 4, N), ('picture', 'FOREST', 0), T('KONAMI', 14, N),
            T('DOC', 2, N, 'DOCROBOT'), T('ROBOT', 4, N), ('picture', 'SHADOW', 0), T('CAPCOM', 14, N),
            T('THE', 2, N, 'DOCTOR'), T('DOCTOR', 6, N), ('picture', 'EGG', 12),
-           T('BAT', 5, N, 'BAT'), ('picture', 'GRASSTOWN', 0), T('CRITTER', 5, N, 'CRITTER'), T('FROG', 6, N, 'FROG'),
+           T('JELLY', 5, N, 'JELLY'), ('picture', 'GRASSTOWN', 0), T('CRITTER', 5, N, 'CRITTER'), T('FROG', 6, N, 'FROG'),
            T('PARATROOPA', 6, N, 'TROOPA'), ('picture', 'DESERT', 0), T('BOOMERANG', 2, N, 'BRO'), T('BRO', 6, N),
            T('DIVEDRAKE', 5, N, 'DIVEDRAKE'), T('BEETO', 5, N, 'BEETO'), ('picture', 'FOREST', 0),
            T('SKELETON', 16, N, 'SKELETON'), ('picture', 'SANCTUARY', 21),
