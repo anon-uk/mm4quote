@@ -5,6 +5,9 @@ from tempfile import TemporaryDirectory
 from mesen import Run
 
 
+FRAMES = 16
+
+
 def check_map(stage):
     rom = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
     select = 16 + 0x39 * 8192
@@ -20,19 +23,31 @@ def check_map(stage):
         run = Run(str(path), fresh_save=True, zero_ram=True).wait(840)
         for _ in range(2):
             run.tap('start', after=90)
-        run.wait(90).hold(4,'b','a').wait(715)
-        run.snap('map').read('screen',0x22,0xAA,0x2A)
-        run.wait(410).read('game',0x22,0x30)
+        run.wait(90).hold(4,'b','a')
+        # Loading and fading in, then the finished map (frame 715).
+        for i in range(FRAMES):
+            run.wait(715//FRAMES).snap(f'load{i}')
+        run.wait(715 % FRAMES)
+        run.snap('map').read('screen',0x22,0xAA,0x2A,0xFE)
+        run.wait(230).snap('route')
+        run.wait(180).read('game',0x22,0x30,0xFE).snap('game')
         res = run.go()
     assert not res.timeout
     assert res.reads['screen'][:2] == [18,progress], res.reads
+    # Colour emphasis only while the map shows.
+    assert res.reads['screen'][3] == 0xF8 and res.reads['game'][2] == 0x18, res.reads
     assert res.reads['game'][0] == stage, res.reads
     output = Path('build/doctor-sections')
     output.mkdir(exist_ok=True)
-    res.shots[0][1].save(output/f'island-{stage-11}.png')
+    shots = dict(res.shots)
+    shots['map'].save(output/f'island-{stage-11}.png')
+    shots['route'].save(output/f'island-{stage-11}-route.png')
+    shots['game'].save(output/f'island-{stage-11}-after.png')
+    for i in range(FRAMES):
+        shots[f'load{i}'].save(output/f'island-{stage-11}-load{i:02}.png')
     print('Island map -> Doctor',stage-11,res.reads)
 
 
 if __name__ == '__main__':
-    for stage in (12,15):
+    for stage in (12,13,14,15):
         check_map(stage)
