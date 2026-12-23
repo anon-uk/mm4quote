@@ -52,6 +52,7 @@ else
   python3 -I tools/way_back_home.py >/dev/null   # the credits' song (CSE2 Ending.org)
   python3 -I tools/mad_forest_music.py   # Mad Forest music (CV3_DIR optional; committed data otherwise)
   python3 -I tools/heros_end.py       # the Doctor map's jingle (CSE2's Requiem.org, in the repo)
+  python3 -I tools/last_battle.py     # Ballos's theme (CSE2's LastBtl3.org, in the repo)
   python3 -I tools/madforest_stage.py # Castlevania III Mad Forest stage (CV3_DIR optional; committed data otherwise)
   python3 -I tools/cv3_port.py       # Castlevania III enemy code for Mad Forest (CV3_DIR optional; committed data otherwise)
   python3 -I tools/cv3_sprites.py    # their sprites: CV3 frames as MM4 8x8 sprites (CV3_DIR optional)

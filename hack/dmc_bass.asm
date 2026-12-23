@@ -200,6 +200,17 @@ Bass_Keep:                      ; the driver turns the channels on after a song'
   LDA #1
   STA $7001                     ; RS_FORCE: a register song writes all its registers again
   RTS
+; Last Battle's part of Fortress_Read (music_ste.asm, which is full; hack/last_battle.asm)
+Final_Try:                      ; A = $60B3
+  CMP #{FINAL_SONG}
+  BNE +
+  JMP Final_Read
++
+  CMP #8
+  JMP Fortress_Song
+Final_Map:                      ; (in this bank: the caller's code is in the window being switched)
+  STY $8001
+  JMP Fortress_Mapped
   warnpc $9B01
 
 org $8000
@@ -222,6 +233,7 @@ Bass_Songs:                     ; header address, stream bank, stream address (t
   db {BASS_CAVE_HL},{BASS_CAVE_HH},{BASS_CAVE_BANK},{BASS_CAVE_LO},{BASS_CAVE_HI}
   db {BASS_MADF_HL},{BASS_MADF_HH},{BASS_MADF_BANK},{BASS_MADF_LO},{BASS_MADF_HI}  ; the bass drum only
   db $33,$9A,$61,$00,$B6        ; Running Hell v2
+  db {BASS_BALLOS_HL},{BASS_BALLOS_HH},{BASS_BALLOS_BANK},{BASS_BALLOS_LO},{BASS_BALLOS_HI}  ; Last Battle
 Bass_SongsEnd:
 Pad_Read:
   LDY #4
