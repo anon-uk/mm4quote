@@ -83,6 +83,14 @@ Running_Init:
   CMP #$80
   BNE .cossack
   LDX #5
+  LDA $22
+  CMP #15
+  BNE .store
+  LDA #$33
+  STA $C1
+  LDA #$9A
+  STA $C2
+  LDX #8
   BNE .store
 .cossack:
   CMP #$70
@@ -149,6 +157,9 @@ Fortress_Pages:
   db $B0,$A0,$B0,$B6
   db $B0,0,0,0
 incsrc ../hack/dmc_bass.asm
+bank $1E
+org $9A01
+  fill $003B,$00
 incsrc ../hack/register_song.asm
 bank $1E
 org $9A40
@@ -199,6 +210,23 @@ Fortress_Read:
   JMP $803A
 .song:
   STY $C1
+  CMP #8
+  BNE .regular
+  ; Running Hell uses 512-byte segments (tools/sanctuary_music.py).
+  PLA
+  PHA
+  SEC
+  SBC #$C0
+  LSR
+  TAY
+  LDA #7
+  STA $8000
+  LDA $9A01,y
+  STA $8001
+  LDA $9A1A,y
+  ADC #0
+  JMP .mapped
+.regular:
   PLA
   PHA
   LSR
@@ -220,6 +248,7 @@ Fortress_Read:
   AND #$0F
   CLC
   ADC Fortress_Pages-28,y       ; where in the $A000-$BFFF window the page starts
+.mapped:
   STA $C2
   LDY #0
   LDA ($C1),y

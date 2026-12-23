@@ -21,7 +21,7 @@ WEIGHT = (1, 1.1, .45)                                  # loudness of a VRC6 voi
 SOFT, LOUD, FOLD, SHORT = 1.5, 7, .75, 4                # pad: volumes from which it sounds, is loud; worth of a note an octave off; frames
 DUTY = 0x00                                             # the pad on a pulse: 12.5%, the nearest to the VRC6's 1/16
 CPU = 1789773
-AT = [(0x5E, 0xB000, 0x1000), (0x53, 0xA000, 0x1000), (0x61, 0xAA00, 0x1000), (0x54, 0xA600, 0xA00), (0x60, 0xA600, 0xA00), (0x60, 0xB600, 0xA00)]
+AT = [(0x5E, 0xB000, 0x1000), (0x54, 0xA600, 0xA00), (0x60, 0xA600, 0xA00)]
 
 def load(path):
     import nsf

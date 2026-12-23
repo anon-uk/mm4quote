@@ -16,11 +16,16 @@ def verify_stage(stage, name, buttons, walk_frames):
     if stage == 14:
         # Balcony's first Ravil is at source x=39, beyond the first transition.
         for i in range(8):
-            run.wait(4).read(f'bank{i}',0x7FF0).snap(f'sky{i}')
+            run.wait(2).read(f'bank{i}',0x7FF0).snap(f'sky{i}')
     fields = (0x22, 0x2B, 0x2D, 0xF9, 0x0348, 0x0330, 0x0378, 0xB0)
     run.read('spawn', *fields, *range(0x0300, 0x0318))
     # Jump + walk right to clear entrance steps, scroll to screen 1, and engage Cave Story enemies.
-    run.hold(28, 'right', 'a').hold(walk_frames, 'right').wait(20)
+    run.hold(28, 'right', 'a')
+    if stage == 14:
+        for i in range(6):
+            run.hold(17,'right').snap(f'scroll{i}').read(f'scroll{i}',0xFC)
+        walk_frames -= 102
+    run.hold(walk_frames, 'right').wait(20)
     if stage == 14:
         for _ in range(4):
             run.hold(29,'right','a').hold(30,'right')
@@ -50,6 +55,12 @@ def verify_stage(stage, name, buttons, walk_frames):
     if stage == 14:
         assert {res.reads[f'bank{i}'][0] for i in range(8)} == set(range(8,24,2))
         shots = [im for label,im in res.shots if label.startswith('sky')]
+        scrolling = [im for label,im in res.shots if label.startswith('scroll')]
+        assert len({res.reads[f'scroll{i}'][0] for i in range(6)}) == 6
+        # All six samples span a nametable boundary. No repeated disk
+        # should appear at either edge as the camera moves.
+        assert len({im.crop((36,38,248,74)).tobytes() for im in scrolling}) == 1
+        assert min(scrolling[0].getpixel((71,56))[:3]) > 235
         for top in (80,128,144,176):
             assert len({im.crop((36,top,230,top+16)).tobytes() for im in shots}) > 1, top
         assert len({im.crop((36,20,230,60)).tobytes() for im in shots}) == 1
@@ -100,17 +111,17 @@ def verify_shutter(folder, stage, name, buttons, cp_offset, cp_bytes, walk_frame
         boss_fields = (0x22,0x30,0x317,0x38F,0x467,0xBF,0x47F,0x56F,0x316,0x315)
         def sample(label):
             run.snap(label).read(label,*boss_fields)
-        run.wait(155)
+        run.until(0x56F,0x54,300,"wave cast").wait(8)
         sample('wave')
-        run.wait(130)
+        run.until(0x56F,0x6F,160,"vanish")
         sample('warp')
-        run.wait(80)
+        run.until(0x56F,0x50,160,'land').hold(10,'left').hold(2,'right')
         sample('land')
         run.write(0x467,1).tap('b',after=45)
         sample('transform')
-        run.wait(112)
+        run.until(0xBF,31,160,'beast refill').wait(2)
         sample('beast')
-        run.write(0x467,1).tap('b',after=54)
+        run.write(0x467,1).hold(4,'a').hold(6,'a','b').wait(44)
         sample('defeat')
         run.wait(570).read('map',0x22)
     res = run.go()

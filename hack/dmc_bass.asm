@@ -221,6 +221,7 @@ Bass_Songs:                     ; header address, stream bank, stream address (t
   db {BASS_AHEAD_HL},{BASS_AHEAD_HH},{BASS_AHEAD_BANK},{BASS_AHEAD_LO},{BASS_AHEAD_HI}
   db {BASS_CAVE_HL},{BASS_CAVE_HH},{BASS_CAVE_BANK},{BASS_CAVE_LO},{BASS_CAVE_HI}
   db {BASS_MADF_HL},{BASS_MADF_HH},{BASS_MADF_BANK},{BASS_MADF_LO},{BASS_MADF_HI}  ; the bass drum only
+  db $33,$9A,$61,$00,$B6        ; Running Hell v2
 Bass_SongsEnd:
 Pad_Read:
   LDY #4

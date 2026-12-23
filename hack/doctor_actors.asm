@@ -887,7 +887,7 @@ ArcherAim:
   RTS
   warnpc $A800
 
-org $BF80
+org $BF84
 ArrowTick:
   ; ActNpc312: fly straight for 11 source ticks, then slow and arc.
   LDA {CS_FLG},x

@@ -212,11 +212,11 @@ Grass_LoadRain:
   STA {SPLIT_LOCK}
   RTS
 Grass_FxEnd:
-  warnpc $8A00                  ; (Balcony sky loader before Grass_WaterChr: $8C40, gen/grasstown_data.asm)
+  warnpc $8A80                  ; (Balcony sky loader before Grass_WaterChr: $8C40, gen/grasstown_data.asm)
 
 ; Balcony. Reuse the rain bank selector, with eight 2 KiB R0 copies.
 ; Prepare them while rendering is disabled. Only sky tiles vary.
-org $8A00
+org $8A80
 Balcony_Tick:
   LDA $0130
   BPL .done
@@ -227,7 +227,6 @@ Balcony_Tick:
   BCS .done
   LDA $92
   LSR
-  LSR
   AND #7
   ASL
   CLC
@@ -235,8 +234,27 @@ Balcony_Tick:
   STA {RAIN_BANK}
   LDA #3
   STA {RAIN_LIVE}
+  ; Called from Core_Hooks during the OAM build. The arena overlay
+  ; replaces these patterns as soon as its door opens.
+  LDX $97
+  BEQ .done
+  CPX #$DD
+  BCS .done
+  LDY #0
+.draw:
+  LDA Balcony_Sun,y
+  STA $0200,x
+  INX
+  INY
+  CPY #36
+  BNE .draw
+  STX $97
 .done:
   RTS
+Balcony_Sun:
+  db 43,$F6,2,59, 43,$F7,2,67, 43,$F8,2,75
+  db 51,$F9,2,59, 51,$FA,2,67, 51,$FB,2,75
+  db 59,$FC,2,59, 59,$FD,2,67, 59,$FE,2,75
 
 Balcony_Load:
   LDA $1F
@@ -334,9 +352,9 @@ Balcony_Load:
   STA {SPLIT_LOCK}
   RTS
 Balcony_Bank:
-  db $52,$52,$54,$54,$60,$60,$61,$61
+  db $52,$52,$53,$53,$60,$60,$61,$61
 Balcony_Page:
-  db $B5,$B9,$B4,$B8,$B6,$BA,$AA,$AE
+  db $B5,$B9,$A0,$A4,$B6,$BA,$AA,$AE
 Balcony_Hi:
   db 0,0,1,3,4
 Balcony_Lo:

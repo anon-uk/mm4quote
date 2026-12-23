@@ -2,7 +2,7 @@
 Every APU write is logged while Mega Man stands in the stage or fights the boss (HP held full), and must be what MM4's
 driver plays for the track on the 6502 interpreter (tools/test_custom_music.py checks that against the source MIDIs):
 the sample channel's notes (rate, address, length) in order and on time, each from its resting level, and the triangle.
-    python3 -I tools/verify_custom_music.py [ahead cave mmz3 madf]"""
+    python3 -I tools/verify_custom_music.py [ahead cave hell mmz3 madf]"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import dmc_bass
@@ -13,6 +13,7 @@ ROM = "build/mm4quote.nes"
 CASES = {   # name: (track, stage, how to get there, $60B3, frames there, sample notes at least)
     "ahead": (0x08, 8, lambda r: r.start_stage("bright", stage=8), 4, 1000, 60),
     "cave": (0x09, 12, lambda r: r.start_stage("bright", stage=12), 5, 1000, 30),
+    "hell": (0x16, 15, lambda r: r.start_stage("bright", stage=15), 8, 1000, 30),
     "mmz3": (0x11, 3, lambda r: r.goto_boss("pharaoh"), 6, 700, 20),
     "madf": (0x05, 6, lambda r: r.start_stage("dive"), 7, 1000, 25)}
 fails = 0

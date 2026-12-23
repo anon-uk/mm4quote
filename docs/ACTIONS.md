@@ -2453,3 +2453,19 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 
 - User: "Can you push all the small changes you did yesterday?" `wip/combined` is now on main: music, Grasstown water, Mega Man's sprites and shots, the idle freeze, Running Hell's tool. The build is still e1500bab6a933c296c807205cf28fe16018057f1, the ROM the user has. Checks and known failures: `docs/HANDOFF_2026-12-22.md`.
 - Not on main: stage 2's new layout and tiles (`wip/h-plains`, `wip/h-tiles`) and the sprite checker (`wip/h-poses`), unfinished.
+
+### Doctor fortress merge and remaining work
+
+Merged upstream through 8ff4033, including the new Mega Man graphics, music and water changes. Build with `./build.sh`, then `python3 tools/debug_rom.py` and `python3 tools/debug_rom.py --with-wire`. The post-expansion Sanctuary music step is required. Stage select's center portrait takes A for Egg Corridor, Select+A for Last Cave, B+A for Balcony, and Select+B+A for Sanctuary.
+
+- Twin Dragons and Red Ogre share type $A6. The tail of Twins_Head overlapped RedOgre_Init. Twins_Head now starts at $56:AE00 after the orbit tables. Keep both warnpc guards. Run `python3 tools/test_egg_pause.py` for pause restoration and two complete rotations. It checks opposite positions, both types, animation IDs and the health bar.
+- Balcony uses eight fog phases advanced every two frames. The disk uses sprite tiles $F6–FE while scrolling and a background image in the locked arena. Keep the loader at $50:8A80 and the second pair of sky frames at $53:A000. $54:B600 holds Mega Man's shot graphics. Doctor form one uses $5A:B200, form two $48:AA00, Sanctuary actors $5B:AA00. Earlier graphics addresses above are obsolete.
+- All 22 Sanctuary archers have ground beneath them. Two perches moved from Hell3 columns 65 and 70 to 67 and 69 on source row 8 to preserve clearance. The tile above the perch at 96,8 was solid. Keep the generator's route and footing assertions.
+- Sanctuary uses Running Hell v2 from the merged generator. The uploaded NSF was unavailable for a byte comparison. See docs/MUSIC.md for music tests. Keep the space used by the sky and song out of strike_nsf.py's allocator.
+- Run `python3 tools/test_doctor_fortress.py` for the camera, doors, checkpoints, Igor, sword Butes, Ogre and Doctor. It uses invulnerability during selected walks and shortened HP for the two finishing Buster hits. Run test_doctor_behavior.py and test_doctor_sprites.py for CPU and conversion checks.
+
+Remaining differences and checks for the next pass
+
+1. Compare Twin Dragons with CSE2/src/BossTwinD.cpp. The current fight alternates the vulnerable head on a fixed ellipse. The original has independent mouth timers, speed changes, reversals and a low-health pattern. Test the final blow and room exit separately. Inspect sprite dropout with both dragons and projectiles on screen.
+2. Inspect the Balcony sky during busy encounters. The disk costs nine OAM entries. The four cloud contours use eight discrete steps. The upper tower is outside this route. The Doctor's 15-projectile limit and merged shading on beast poses remain.
+3. Compare Priso2's cropped tiers and the Hell2/Hell3 route with the source maps. The ladder transitions, Booster substitutes and final stair are intentional adaptations. Hell1 and the later Sanctuary boss rooms are still absent. Verify the relocated gallery perches in a normal run, including jumps underneath them. Enemy contact damage and several projectile/animation timings still differ from CSE2. No full-game playthrough was performed.

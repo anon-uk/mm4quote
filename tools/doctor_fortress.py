@@ -1,8 +1,7 @@
 """Build CSE2 layouts & Cave Story encounters for Doctor stages 2, 3, and 4.
 
-Keeps each stage's native MM4 boss arena, boss spawns, boss room overlays, and
-shutter heights intact while replacing the pre-boss stage with authentic CSE2
-maps (Priso2 Last Cave Hidden, Blcny1 Balcony, Hell2+Hell3 Blood Stained
+Adapts CSE2 terrain and spawns to MM4 rooms, with a separate Balcony arena.
+Source maps (Priso2 Last Cave Hidden, Blcny1 Balcony, Hell2+Hell3 Blood Stained
 Sanctuary) populated with shared Egg_Actor ($89) Cave Story enemies.
 """
 import struct
@@ -173,6 +172,10 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
             light = clouds[cy * 16:cy * 16 + 16, cx * 16:cx * 16 + 16].mean(axis=2)
             pixels = np.digitize(light, [75, 120, 190]).astype(np.uint8)
             # Place each moving edge on the closest 16-pixel metatile row.
+            # The scrolling sky has one screen-space disk. The locked
+            # arena keeps its original disk in the background.
+            if cy<5 and backdrop != 'arena':
+                pixels.fill(2)
             if cy in FOG_ROWS:
                 band = FOG_ROWS.index(cy)
                 skey = (band,cx % (1 << band))
@@ -244,7 +247,7 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
             else:
                 k = cse2_kind(attr[t])
                 if t == 0 and bg_fn is not None:
-                    full_meta[y, x] = get_meta(bg_fn(x % 16, y), 0)
+                    full_meta[y, x] = get_meta(bg_fn(x % 16, y), 0, 'arena' if stage==14 and x>=128 and y<5 else None)
                 elif stage == 14 and k == 0 and y < 12:
                     full_meta[y, x] = get_meta(t,k,sum(row <= y for row in FOG_ROWS))
                 else:
@@ -674,7 +677,7 @@ def red_ogre(emit):
 
 # Two phases per PRG region. Each phase contains only the four moving
 # strips, copied over the corresponding slots of a complete sky CHR page.
-FOG_BANKS = [(0x52,0xB500),(0x54,0xB400),(0x60,0xB600),(0x61,0xAA00)]
+FOG_BANKS = [(0x52,0xB500),(0x53,0xA000),(0x60,0xB600),(0x61,0xAA00)]
 FOG_START = [1,5,18,56]
 FOG_ROWS = (5,8,9,11)
 
@@ -690,18 +693,22 @@ def fog_patterns(emit, image):
     edges = [88,123,146,176,240]  # Back.cpp, BACKGROUND_TYPE_CLOUDS
     for band in range(4):
         width = 16 << band
-        strip = image.crop((0,edges[band],min(width*2,320),edges[band+1]))
-        rgb = np.asarray(strip.resize((width,16),Image.Resampling.BILINEAR))
+        # Each period must close in eight CHR phases. Move the contour
+        # independently of the dither so odd offsets do not flash.
+        period = width//2
+        strip = image.crop((0,edges[band],min(period*2,320),edges[band+1]))
+        rgb = np.asarray(strip.resize((period,16),Image.Resampling.BILINEAR))
         # Keep each band distinct even with only three cloud shades and sky.
         light = rgb.mean(axis=2)
         threshold = [154,140,125,110][band]
         # Dither the intermediate steps so strip boundaries meet at the
-        # same shade. All offsets are even, preserving the checker phase.
+        # same shade. The checker stays fixed as the contour advances.
         pal = 2 if band < 2 else 3
-        pixels = np.where(light > threshold, fog_shade(band,pal,light.shape),
-                          fog_shade(band+1,pal,light.shape))
+        contour = np.tile(light > threshold,(1,2))
         for i,frame in enumerate(frames):
-            shifted = np.roll(pixels,-i*(2 << band),axis=1)
+            shifted = np.where(np.roll(contour,-i*(period//8),axis=1),
+                               fog_shade(band,pal,contour.shape),
+                               fog_shade(band+1,pal,contour.shape))
             for y in (0,8):
                 for x in range(0,width,8):
                     frame.extend(encode(shifted[y:y+8,x:x+8]))
@@ -805,6 +812,17 @@ def build_sanctuary(emit, s, chrdata, palettes):
         ledge(b3,x,1,floor)
     shutter(b3,8)
 
+    # Preserve the source archer perches inside the adapted Booster route.
+    # Their feet are at the next tile boundary, including the stacked pairs.
+    # Shift two perches to keep a two-tile passage below the gallery.
+    perches = {(65,8):67, (70,8):69}
+    source_b3 = load_pxm('Hell3.pxm')
+    for x,y,_,_,npc,_ in struct.iter_unpack('<6H',(SOURCE/'Hell3.pxe').read_bytes()[8:]):
+        if npc==311:
+            column = perches.get((x,y),x)
+            b3[y-1,column] = 0  # (96,8) embeds its archer in a solid tile
+            b3[y,column] = source_b3[y+1,x]
+
     terrain = pack_stage(
         emit,15,s,chrdata,palettes,'Hell',grid,[6,7],attr,
         solid_tile=lambda x,y: 0x46+(x%2) if y==10 else 0x10+(x%2)+16*(y%2),
@@ -833,6 +851,8 @@ def build_sanctuary(emit, s, chrdata, palettes):
                 x += 25
             if not 12 <= x < 158:
                 continue
+            if npc == 311:
+                x = perches.get((x,y),x)
             mx,my = offset+x,y-1
             sp = types[npc]
             if sp in (0,1):
@@ -843,6 +863,10 @@ def build_sanctuary(emit, s, chrdata, palettes):
                 sy = 16*my+8
             if terrain.get((mx,sy//16),1) == 0:
                 custom.append((mx//16,16*(mx%16)+sp+(8 if bits&4096 else 0),sy,0x89))
+    archers = [(page*16+x//16,y//16) for page,x,y,_ in custom if x%8==5]
+    assert len(set(archers))==22,archers
+    for x,y in archers:
+        assert terrain[x,y]==0 and terrain[x,y+1]==1, (x,y)
     for mx in range(13,150,9):
         custom.append((mx//16,16*(mx%16)+2+(mx%2),40,0x89))
     boss = [(page+14,x,y,t) for page,x,y,t in vanilla_spawns(s,6)]

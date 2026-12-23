@@ -191,6 +191,11 @@ Twins_Place:
   JSR Twins_Head
   LDX $0E
   RTS
+  warnpc $A960                  ; RedOgre_Init starts here
+
+; The orbit tables occupy $AC00-$ADFF. Do not fall through into the
+; next boss after updating a head. Both calls must return to Twins_Place.
+org $AE00
 Twins_Head:
   LDA $AC00,y
   STA $0330,x
@@ -198,4 +203,4 @@ Twins_Head:
   STA $0378,x
   JSR $F4DC
   JMP $F4F6
-  warnpc $AC00
+  warnpc $B000                  ; Straight Ahead page 0

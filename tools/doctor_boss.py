@@ -9,7 +9,7 @@ from doctor_sprites import sprite_choices, pack_poses, vertical_choices, fit_til
 def doctor_boss(emit):
     sheet = Image.open(SOURCE.parent/'Npc/NpcDr.pbm').convert('RGB')
     colors = [15,15,0x36,0x30,15,15,0x16,0x26]
-    emit(41,0xBD66,colors+[0x48,96,0x84,0x1A,255])
+    emit(41,0xBD66,colors+[0x5A,96,0x92,0x1A,255])
     # Free space between the bank's existing actors and pointer tables.
     pools = [[0xB410,0xB800],[0xB300,0xB400],[0xB880,0xBA00],[0xBA80,0xBC00]]
     offsets = {}
@@ -61,10 +61,10 @@ def doctor_boss(emit):
         frames = dict(zip(frames,pack_poses(list(frames.values()))))
         chosen,ids = fit_tiles(frames,95)
         print('Doctor',phase+1,len(chosen),'tiles')
-        emit(0x48,0xA400+phase*1536,b''.join(encode(np.frombuffer(t,'u1').reshape(8,8)) for t in chosen))
+        emit(0x48 if phase else 0x5A,0xAA00 if phase else 0xB200,b''.join(encode(np.frombuffer(t,'u1').reshape(8,8)) for t in chosen))
         # Tile FF stays clear in both windows. The renderer deletes actors
         # with null frames, so keep one transparent sprite during teleport.
-        emit(0x48,0xA9F0+phase*1536,bytes(16))
+        emit(0x48 if phase else 0x5A,0xAFF0 if phase else 0xB7F0,bytes(16))
         if phase == 0:
             put(0xBC00,0x7E,[0,0])
             put(0xBC00,0x7F,[0,0])

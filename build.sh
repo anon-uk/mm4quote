@@ -63,6 +63,7 @@ cp "$DIS/mm4.nes" "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/docrobot_post.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/vk_damage_post.py "$OUT"   # after expand: bank $44
+[ -z "$VANILLA" ] && python3 -I tools/sanctuary_music.py "$OUT"
 echo "built $OUT"
 shasum -a 1 "$OUT"
 

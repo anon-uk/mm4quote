@@ -10,7 +10,7 @@ from nes_palette import NES
 SETS = {
     13: (0x42,0x90,[15,6,0x16,0x30,15,0,0x10,0x30]),
     14: (0x41,0x9A,[15,7,0x27,0x30,15,6,0x16,0x30]),
-    15: (0x4D,0x96,[15,7,0x28,0x30,15,0,0x11,0x30]),
+    15: (0x5B,0x8A,[15,7,0x28,0x30,15,0,0x11,0x30]),
 }
 
 
@@ -103,6 +103,15 @@ def build_actors(emit):
             animation(0x9A,'rock',16,0,16,16)
         print('Doctor',stage,'NPC tiles',len(patterns))
         assert len(patterns)<=96
-        emit(bank,page*256,b''.join(patterns).ljust(1536,b'\0'))
+        data = b''.join(patterns)
+        if stage == 14:
+            # Reserve $F6..$FE for the single screen-space sun.
+            assert len(patterns)<=86
+            disk = Image.open('CSE2/game_english/data/bkFog.pbm').convert('RGB')
+            pixels = np.asarray(disk.crop((73,49,105,81)).resize((24,24))).mean(2)
+            disk_tiles = (pixels>190).astype('u1')*3
+            data = data.ljust(86*16,b'\0') + b''.join(
+                encode(disk_tiles[y:y+8,x:x+8]) for y in range(0,24,8) for x in range(0,24,8))
+        emit(bank,page*256,data.ljust(1536,b'\0'))
     for start,end,data in pools:
         emit(0x5D,start,data)

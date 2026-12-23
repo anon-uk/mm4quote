@@ -143,7 +143,16 @@ backing of 3: "mix v2 and v3 fully", "not layered") with the fifth channel.
   note of the charang chords, the fifth of the bass chords, thumps, toms in the fills. Samples: the bass an octave up (31-78 Hz as
   written is below what the samples do well).
 
-# Last Cave (Dr. Wily's stages 12-15, track $09)
+# Running Hell v2 (Blood Stained Sanctuary, stage 15)
+
+The stage requests $16, shared with the Balcony. Running_Init selects header $9A33 and mode 8 only for stage 15.
+The other fortress tracks and boss music keep their existing headers. After ROM expansion,
+`tools/sanctuary_music.py` installs the native arrangement from `tools/running_hell.py` and Hell.org,
+including its solo and DMC bass. The standalone NSF exporter uses this same arrangement.
+The 25 bank bytes at $9A01 and 25 page bytes at $9A1A map successive 512-byte blocks.
+Run `python3 tools/test_sanctuary_music.py` and `python3 tools/verify_custom_music.py hell cave mmz3`.
+
+# Last Cave (Doctor stages 12–14, tracks $09 and $16)
 
 `tools/last_cave.py` (`LAST_CAVE_MID`) -> `hack/gen/last_cave.asm`, 8,649 bytes, header $9B80, `$60B3 = 5`: banks $40, $59, $74
 (each at $B000); bass $48:$A600.

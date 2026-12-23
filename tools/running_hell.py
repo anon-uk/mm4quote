@@ -1,4 +1,4 @@
-"""Cave Story's "Running Hell" (CSE2 Hell.org, MUS_RUNNING_HELL) for MM4's sound driver, five channels. NOT in the game: this writes
+"""Cave Story's "Running Hell" (CSE2 Hell.org, MUS_RUNNING_HELL) for MM4's sound driver, five channels. Sanctuary uses build() via sanctuary_music.py. Standalone export writes
 an NSF, and a listening copy of the ROM in which it replaces Straight Ahead (track $08).
     python3 -I tools/running_hell.py out.nsf out.nes          (needs a built build/mm4quote.nes)
 90 ms a sixteenth (167 BPM); 128 sixteenths of intro, then a loop of 768. Every part of the source has a channel of its own:
