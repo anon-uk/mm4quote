@@ -100,9 +100,9 @@ Split_Nmi:                      ; $7F20
 ; so a menu or loader writing patterns $00-$7F would write the copy (grasstown_fx.asm)
 Split_ScreenOff:                ; $7F00 + (Split_ScreenOff - Split_Irq)
   INC $EA
-  LDA $22
-  CMP #1
-  BNE +
+  LDA {RAIN_LIVE}
+  ORA {SPLIT_CUR}
+  BEQ +
   LDA {SPLIT_LOCK}
   BNE +
   LDA #0

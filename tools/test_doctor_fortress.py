@@ -123,7 +123,7 @@ def verify_shutter(folder, stage, name, buttons, cp_offset, cp_bytes, walk_frame
         sample('beast')
         run.write(0x467,1).hold(4,'a').hold(6,'a','b').wait(44)
         sample('defeat')
-        run.wait(570).read('map',0x22)
+        run.wait(650).read('map',0x22)
     res = run.go()
     res.save_grid(str(SHOT_DIR / f'doc{stage-11}_{name}_shutter.png'), cols=2)
     assert not res.timeout, (name, res.timeout)

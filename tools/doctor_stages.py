@@ -8,6 +8,7 @@ from misery_stage import encode, vanilla
 from nes_palette import NES
 from egg_corridor import build_corridor, encounters, twin_dragons
 from doctor_boss import doctor_boss
+from ballos_sprites import ballos_boss
 from doctor_map import build_map
 from doctor_actors import SETS, build_actors
 from doctor_fortress import build_last_cave, build_balcony, build_sanctuary, red_ogre
@@ -15,7 +16,7 @@ from doctor_fortress import build_last_cave, build_balcony, build_sanctuary, red
 # Tileset, screen count, CHR bank and offset, palettes (terrain, detail, background, hazards).
 STAGES = [
     ('Eggs', 22, 0x47, 0x800, ('071737','001020','0C1C10','061627')),
-    ('Jail', 22, 0x4A, 0x800, ('020111','001020','010C02','061627')),
+    ('Jail', 22, 0x4A, 0x800, ('010211','001020','010C00','061627')),
     ('White',15, 0x75, 0, ('001020','081928','001038','2D0010')),
     ('Hell', 22, 0x7D, 0, ('061627','071737','060716','001030')),
 ]
@@ -173,6 +174,7 @@ encounters(emit)
 twin_dragons(emit)
 red_ogre(emit)
 doctor_boss(emit)
+ballos_boss(emit)
 build_actors(emit)
 build_map(emit, rom)
 # Menu close loads graphics set stage | $20 ($2C..$2F at $BBBA..$BBCE). Restore BG CHR.

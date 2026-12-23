@@ -66,7 +66,7 @@ Shot_Nmi:
   CMP #2
   BCS .next
 .half:
-  LDY #16
+  LDY #24
 .next:
   DEX
   BNE .slot
@@ -204,12 +204,16 @@ Shot_Load:                      ; tiles $40-$7F of bank $00 into each copy, then
   LDX #7
 -
   LDA Shot_StartUnits,x
+  CLC
+  ADC #8                        ; units 24-30 (Balcony sky uses 8-23)
   STA {SHOT_T20},x
   DEX
   BPL -
   LDX #63
 -
   LDA Shot_FlyUnits,x
+  CLC
+  ADC #8
   STA {SHOT_T23},x
   DEX
   BPL -
@@ -222,7 +226,7 @@ Shot_Load:                      ; tiles $40-$7F of bank $00 into each copy, then
   STA $02
   LDA #Shot_Copies>>8
   STA $03
-  LDX #16
+  LDX #24
 .copy:
   LDA #3
   STA $8000
@@ -276,7 +280,7 @@ Shot_Load:                      ; tiles $40-$7F of bank $00 into each copy, then
   DEC $04
   BNE .tile
   INX
-  CPX #23                       ; 16 + tools/megaman_sheet.py COPIES
+  CPX #31                       ; 24 + tools/megaman_sheet.py COPIES
   BNE .copy
   LDA #3
   STA $8000

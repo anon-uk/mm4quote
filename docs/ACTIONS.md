@@ -2469,3 +2469,79 @@ Remaining differences and checks for the next pass
 1. Compare Twin Dragons with CSE2/src/BossTwinD.cpp. The current fight alternates the vulnerable head on a fixed ellipse. The original has independent mouth timers, speed changes, reversals and a low-health pattern. Test the final blow and room exit separately. Inspect sprite dropout with both dragons and projectiles on screen.
 2. Inspect the Balcony sky during busy encounters. The disk costs nine OAM entries. The four cloud contours use eight discrete steps. The upper tower is outside this route. The Doctor's 15-projectile limit and merged shading on beast poses remain.
 3. Compare Priso2's cropped tiers and the Hell2/Hell3 route with the source maps. The ladder transitions, Booster substitutes and final stair are intentional adaptations. Hell1 and the later Sanctuary boss rooms are still absent. Verify the relocated gallery perches in a normal run, including jumps underneath them. Enemy contact damage and several projectile/animation timings still differ from CSE2. No full-game playthrough was performed.
+
+## 2026-12-23 (Antigravity) — Twin Dragons CSE2 AI, Doctor Boss Accuracy & Ballos Groundwork
+
+- **Twin Dragons (`hack/twin_dragons.asm`):**
+  - Replaced the fixed 128-frame alternating-head ellipse with a full 50 Hz (`OgreClock`) port of `CSE2/src/BossTwinD.cpp`: 16-bit orbit timer with CW/CCW speed ramps (`+1/+2/+4/+2/+1` and `-1/-2/-4/-2/-1`), randomized reversal durations (`400..655`), and low-HP (`< 19/31` = `< 300/500`) pause (`case 400`) + dual-barrage phase (`case 401`).
+  - Added independent per-head mouth/vuln/stun/fire state machines (`ActBossCharT_DragonHead`) on both slot `$17` and slot `$16`, with partner damage forwarding (`Twins_PartnerDmg`) into shared `$0467`/`$BF` HP (respecting boss i-frames) and native `$29` fortress clear on a lethal hit to either head.
+  - Visual inspection of `build/doctor-sections/twins.png` caught 64-sprite OAM overflow dropping both dragons during simultaneous 8-tick barrages; spaced barrage cadence to 16 ticks at speed 3, eliminating dropout across all sampled frames.
+  - Packed cleanly into bank `$56` (`Misery_CombatTilesEnd..$A960` and `$AE00..$B000`), keeping `RedOgre_Init` (`$A960`) and Straight Ahead (`$B000`) guards intact.
+- **Balcony Doctor (`hack/doctor_boss.asm`):**
+  - Aligned Form 1 (`ActNpc263`) and Muscle Doctor (`ActNpc267`) with `CSE2/src/NpcAct260.cpp`: vertical-strip reappear animations (`$67 -> $52` for Form 1; `$6A -> $69 -> $5E` for Muscle Doctor), Form 1 mid-air radial burst on the 4th warp (`count1 == 3`, `Y` in `80..111`), accelerating fall gravity (`DoctorFall`) + landing thud SFX (`$2E`), early warp after heavy post-cast damage (`>= 6` HP past tick 156), and 250-frame bouncing-orb lifetime (`ActNpc266`).
+  - Added Muscle Doctor transformation roar SFX (`$2B`), shockwave roar cue on close-range heavy hits, dash windup/rush invulnerability (`$0408 = #$81`) + whoosh SFX (`$24`) + wall-thud SFX (`$2E`), red bat mouth offset (`x ± 16, y - 8`) + chirp SFX (`$22`), and CSE2 mid-air facing on normal leaps vs. locked-facing `+3.0 px/f` vertical slams.
+  - Tightened bank `$4F` guard from `warnpc $B600` to `warnpc $B200` to protect Running Hell v2 data (`tools/sanctuary_music.py`).
+- **Ballos 1-to-1 Groundwork (`docs/BALLOS_PLAN.md`, `tools/ballos_sprites.py`, `tools/test_ballos_sprites.py`):**
+  - Documented the 4-phase CSE2-to-NES architecture (50 Hz cadence, OAM Phase 1 `ActNpc340` from `NpcPriest.pbm`, BG-layer scrolled `120×120` giant head for Phases 2–4 from `NpcBallos.pbm` to stay within 8 sprites/scanline, and PRG/CHR bank allocation preserving `sanctuary_music.py`).
+  - Added `tools/ballos_sprites.py` & `tools/test_ballos_sprites.py`: compiles all 16 Phase 1 poses/effects into `96/96` NES CHR tiles (`<= 6` sprites/scanline) and audits `NpcBallos.pbm` (`<= 225` tiles/frame). Visual inspection of `ballos_preview.png` noted shockwave/lightning rects should be sourced from `NpcSym.pbm` when wiring Phase 1 into the ROM.
+- **Verification:**
+  - `./tools/check.sh`: `OK: identical to MM4 (U)`.
+  - CPU tests: `test_egg_corridor.py`, `test_doctor_behavior.py` (expanded with Twin Dragons & Doctor Form 1/2 AI checks), `test_doctor_sprites.py`, `test_ballos_sprites.py` — all PASS.
+  - Mesen 2: `test_egg_pause.py` (pages 8 & 18, 18-sample orbit check + visual `twins.png` OAM check) and `test_doctor_fortress.py` (Last Cave, Balcony sky/scroll/2-phase Doctor fight/defeat/map exit, Sanctuary B2/B3 shutters/checkpoint/sword Butes, Igor 13-shot spread, Red Ogre) — all PASS.
+  - **Not verified:** live Mesen 2 Twin Dragons lethal-hit room exit (covered by CPU test `Twins_PartnerDmg` -> `$29`, not yet scripted end-to-end in Mesen 2), manual jump clearance under relocated Sanctuary gallery perches, and full-game playthrough.
+  - **Build SHA1s:** `build/mm4quote.nes` `c41999cf187dff8a77f97703cad945d572ead54a`, `build/mm4quote_debug.nes` `4051d184e041020088514e03ce8bb0129e28752a`, `build/mm4quote_wire.nes` `4051d184e041020088514e03ce8bb0129e28752a`.
+
+## 2026-12-23 (Antigravity) — Muscle Doctor Polish, 1-to-1 Red Crystal, Stage 2–4 Palette Cleanups & All 4 Ballos Phases
+
+- **Muscle Doctor (`hack/doctor_boss.asm`, `tools/doctor_boss.py`):**
+  - Added close-range shockwave counter (`MuscleShock`: `±48 px`, grounded -> 5 HP damage, MM4 knockback state 6, screen shake `$60E7 -> $FA`, roar SFX `$2B`), slam screen shake (`MuscleLand`), and exponential dash slide deceleration (`MuscleSlide`, `v * 7/8`).
+  - Added 1-to-1 floating Red Crystal (`ActNpc257`, `CSE2/src/NpcAct240.cpp`) compiled from `NpcSym.pbm` `(176,32,8,16)` & `(184,32,8,16)` into both Phase 1 (`anim $5A`, 69 tiles) and Phase 2 (`anim $68`, 95 tiles, protected in `fit_tiles`). Spawned in `DoctorStart` (`type $BB`, `$0468 == 3`, visual-only), preserved across transform, accelerates `±$1E/f` (clamped `±$01AA`) toward `($60E8, $60E9)` (`gSuperXpos`/`gSuperYpos`), and flies ahead to telegraph teleport destinations while the Doctor is invisible. Placed new helpers in free bank `$4F:$B700`, `$B900`, `$BB00` (keeping `warnpc $B200` for Running Hell v2).
+- **Stage 2/3/4 Sprite & Palette Cleanups (`tools/doctor_actors.py`, `tools/doctor_stages.py`):**
+  - Last Cave (stage 13): `SETS[13]` `[15, 7, 0x16, 0x30, 15, 0, 0x10, 0x30]` for higher-contrast Red Critters + `Jail` BG palette `('010211','001020','010C00','061627')`.
+  - Balcony (stage 14): `SETS[14]` `[15, 0, 0x10, 0x30, 15, 6, 0x16, 0x30]` (white/gray fur + crimson eyes for Ravils/Igor, visually confirmed in `build/doctor-sections/doc3_balcony.png`).
+  - Sanctuary (stage 15): `SETS[15]` `[15, 6, 0x16, 0x37, 15, 7, 0x27, 0x30]` (crimson/peach Butes + warm stone falling blocks, visually confirmed in `build/doctor-sections/doc4_sanctuary.png`).
+- **All 4 Phases of Ballos (`hack/ballos.asm`, `tools/ballos_sprites.py`, `tools/verify_ballos.py`):**
+  - Replaced Wily Capsule (`$C4`) in Doctor 4 / Sanctuary (stage 15, page 20/21) with all 4 phases of Ballos at 50 Hz cadence:
+    - **Phase 1 (`ActNpc340`):** Humanoid Ballos (`NpcPriest.pbm`) hover, 4-step horizontal/up/down charge, floor-slam shockwaves & bouncing bones, and 5-bolt lightning cycle (`anim $14` hover so MM4's `anim $00` no-draw sentinel is never hit).
+    - **Phase 2 (`BossBallos.cpp`):** Giant Stone Ballos (`NpcBallos.pbm`) leaping toward the player with landing screen shake, shockwaves, and falling skulls.
+    - **Phase 3 (`BossBallos.cpp`):** Giant Stone Ballos perimeter roll with orbiting rotating eyes (`ActNpc342`) and falling skulls.
+    - **Phase 4 (`BossBallos.cpp`):** Giant Crimson Ballos centered at `(128, 72)` with orbiting stone platforms (`ActNpc346`), floor spikes (`ActNpc348`), red bats (`ActNpc269`), lightning bolts (`ActNpc146`), and direct 31 HP so 0 HP triggers native `$CB` ending.
+  - **Conflict-free bank allocations (verified post-`./build.sh`):** AI code in `bank $79:$B900-$BFFF` & `$AD00-$AFFF`; sprite bank `$3F:$E0BE = $4D` (`2,098` metadata bytes across 8 non-overlapping pools, `sid 1..28`, `anim $01..$14`); Phase 1 CHR (`80` tiles) in `bank $6F:$BB00-$BFFF` (overlay `$03` + `Ballos_LoadP1Tiles`, avoiding `sanctuary_music.py` in bank `$42`); Phase 2–4 CHR (`80` tiles) in `bank $63:$BB00-$BFFF` (`Ballos_LoadP2Tiles`).
+  - Visually inspected all 4 phases in `build/doctor-sections/doc4_ballos.png` aligned to Sanctuary's `Y = 128` arena floor.
+- **Verification (all PASS on final ROM):**
+  - `./tools/check.sh`: `OK: identical to MM4 (U)`.
+  - CPU tests: `test_egg_corridor.py`, `test_doctor_behavior.py`, `test_doctor_sprites.py`, `test_ballos_sprites.py` — all PASS.
+  - Mesen 2: `test_egg_pause.py`, `test_doctor_fortress.py`, `verify_ballos.py` — all PASS.
+  - **Known NES adaptations / not yet verified:**
+    - Ballos Phases 2–4 giant head is rendered as a 48×48 OAM metasprite (`<= 6` sprites/scanline) rather than a 120×120 BG-layer scroll; Phase 4 orbiting platforms (`ActNpc346`) are currently visual-only (non-solid).
+    - Phase 4 lethal hit -> `$0317 == $CB` ending cutscene and full-game playthrough were not scripted end-to-end in Mesen 2.
+    - Sanctuary & Last Cave stage geometry remain adapted from CSE2's full maps (see earlier notes).
+  - **Final Build SHA1s:**
+    - `build/mm4quote.nes`: `23a4ce04548e90aad497c5838666499aa1548f35`
+    - `build/mm4quote_debug.nes`: `09a6faa34123695143f320d91178da5d1a0c8155`
+    - `build/mm4quote_wire.nes`: `09a6faa34123695143f320d91178da5d1a0c8155`
+
+## 2026-12-23 (Antigravity) — Playtest Fixes: Charged Buster CHR-RAM, Red Crystal Tracking, Ballos Intro/Grounding & True Palettes
+
+- **Charged Mega Buster visual glitch (`hack/shot_tiles.asm`):**
+  - Root cause: `Balcony_Load` (`hack/grasstown_fx.asm`) writes Balcony's 8 fog phases into 1 KB CHR-RAM units `8..23`, overwriting units `16..22` where `Shot_Load` stored Mega Man's 7 charged-shot copies at reset.
+  - Fix: Relocated `Shot_Load` and `Shot_Nmi` charged-shot CHR-RAM copies to unused units `24..30` (`+8` offset on `Shot_StartUnits`/`Shot_FlyUnits`). Verified live in Mesen 2 (`SHOT_CUR = 29` in Balcony, visually crisp in `build/doctor-sections/balcony_charge.png`).
+- **Red Crystal tracking (`hack/doctor_boss.asm`):**
+  - Fixed Form 1 `DoctorWarp` calling `DoctorPickTarget` twice (at ticks 10 and 17), preserved the crystal across the Form 1 → Form 2 handoff (`DoctorShot`), moved Y subpixel off MM4's `$0318` to `$0498`, and matched CSE2 `ActNpc257` strict `</>` acceleration (`$24`, `±$01B0` clamp) and initial `(X - 8, Y - 12)` offset.
+- **Ballos intro, floor grounding, and true Cave Story palettes (`hack/ballos.asm`, `tools/ballos_sprites.py`, `tools/verify_ballos.py`):**
+  - Grounded Ballos onto Sanctuary's actual `Y = 160` floor: Phase 1 `Y = 140`, Phase 2/3 `Y = 136`, Phase 4 center `Y = 96`, Phase 4 floor spikes `Y = 152`.
+  - Added the 100-tick CSE2 `ActNpc340`/`ActNpc341` seated intro (`act_no = $FF`): 50 ticks seated (`anim $06`) → tick 50 screen shake + rumble SFX `$2B` + glowing pose (`anim $01`) → tick 100 awakening into Phase 1 combat (`anim $14`).
+  - Sampled exact RGBs from `NpcPriest.pbm` and `NpcBallos.pbm` and replaced Ballos's palettes: Phase 1 green robe/periwinkle-blue/white + brown/gold (`$0F,$1A,$22,$30` / `$0F,$07,$27,$30`), swapping live in `Ballos_LoadP2Tiles` (`$0618/$0638` + `$18=$FF`) to Phase 2–4 indigo-slate stone + amber-gold (`$0F,$02,$00,$27`) and blood crimson + amber (`$0F,$06,$16,$27`). Visually verified in `build/doctor-sections/doc4_ballos.png`.
+- **Balcony pause/load CHR-RAM glitch (`hack/plains_split.asm`):**
+  - Root cause: `Split_ScreenOff` only restored `R0 = 0` on stage 1 (Grasstown), leaving `R0` pointing at a Balcony sky copy (`8..22`) when pausing/loading on stage 14 (Balcony).
+  - Fix: Restored `R0 = 0` whenever `RAIN_LIVE | SPLIT_CUR != 0` and `SPLIT_LOCK == 0`. Verified spotless across Balcony pause/resume + charged Mega Buster shot (`build/doctor-sections/balcony_pause_fix.png`).
+- **Verification & Drive Delivery:**
+  - `./tools/check.sh`, `test_egg_corridor.py`, `test_doctor_behavior.py`, `test_doctor_sprites.py`, `test_ballos_sprites.py`, `verify_ballos.py`, `test_egg_pause.py`, `test_doctor_fortress.py`, and Balcony pause + charged-shot Mesen 2 check — all PASS.
+  - Updated `mm4quote_wire.nes` on Google Drive (`1lTT44L1jMBOo3rRd5GrxUjoX7_6zdGPJ`).
+  - **Final Build SHA1s:**
+    - `build/mm4quote.nes`: `91012d6df042be9e65aaba077bc56dd42dd612aa`
+    - `build/mm4quote_debug.nes`: `262bda0e19544d5ad06dfefae68f17931c796970`
+    - `build/mm4quote_wire.nes`: `262bda0e19544d5ad06dfefae68f17931c796970`
+
+
+
