@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from mesen import Run
+from test_doctor_map import castle_rom
 import apu_render
 
 fails = 0
@@ -19,8 +20,9 @@ def check(name, ok, detail=""):
 def map_run(rom_path, progress, folder, castle=False):
     """tools/test_doctor_map.py's route: a finished-stage flag set just before the castle's intermission.
     castle: keep the game's own branch, which takes Dr. Cossack's map while $AA < $0F."""
-    rom = bytearray(Path(rom_path).read_bytes()); s = 16 + 0x39 * 8192
-    assert rom[s + 0xF2:s + 0xF4] == bytes([0xB0, 3]); rom[s + 0xF3] = 10
+    s = 16 + 0x39 * 8192
+    if rom_path == "build/mm4quote_wire.nes": rom = castle_rom()
+    else: rom = bytearray(Path(rom_path).read_bytes()); assert rom[s + 0xF2:s + 0xF4] == bytes([0xB0, 3]); rom[s + 0xF3] = 10
     if castle: rom[s + 0xFE:s + 0x100] = bytes([0xA9, progress])          # LDA #progress for LDA $AA
     else: rom[s + 0xFE:s + 0x104] = bytes([0xA9, progress, 0x85, 0xAA, 0xEA, 0xEA])
     path = Path(folder) / f"map{progress}{int(castle)}.nes"; path.write_bytes(rom)

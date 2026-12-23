@@ -181,6 +181,9 @@ twin_dragons(emit, bosses)
 red_ogre(emit, pages, bosses)
 doctor_boss(emit, pages)
 ballos_boss(emit, pages)
+# The scene after Ballos: MM4's Doctor and the DANGER sign from MM4's own tiles (its sprite set 3, tiles $A0-$FF at $05:$AA00).
+# Type $FF: nothing to page afterwards; the tiles go to the unit that is mapped then (7).
+pages.load('ENDING',0xFF,(5,0,0x8A),[(5,0,0x8C)],7,0,[[]])
 pages.write()
 build_actors(emit, enemies)
 build_map(emit, rom)

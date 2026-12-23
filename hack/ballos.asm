@@ -1,6 +1,6 @@
-; Doctor 4 Boss: Ballos (All 4 Phases — 1-to-1 CSE2 ActNpc340 + BossBallos.cpp).
+; Doctor 4 Boss: Ballos, four phases.
 ; Replaces Wily Capsule ($C4) in Sanctuary (stage 15, page 21).
-; Bank $79:$B900-$BFFF = Ballos AI code.
+; Bank $79:$B900-$BFFF and $AD00-$AFFF = Ballos AI code.
 ; Sprites: tools/ballos_sprites.py (bank $4A, animations $11-$24), tile pages: hack/boss_pages.asm.
 bank $3A
 org $8677                       ; $C4 AI bank
@@ -20,11 +20,26 @@ org $E0BE                       ; $C4 sprite bank
 
 bank $79
 org $B900
-; RAM:
-;   BALLOS_PHASE (doctor_boss.asm) = (0=P1 humanoid, 1=P2 stone, 2=P3 roll+eyes, 3=P4 crimson)
-;   DR_QUAKE = shared screen-shake timer (-> $FA)
-;   $0468,x = act_no, $0480,x = act_wait, $0498,x = count1, $04B0,x = count2/vx_hi
-;   $04C8,x = vy_hi, $04E0,x = prev_hp/vy_lo, $04F8,x = angle/y_sub, $0510,x = 50 Hz clock
+; The fight, phase by phase ({BALLOS_PHASE}, doctor_boss.asm). His script runs at 50 Hz (5 of 6 frames), the objects he
+; throws at 60. Everything he throws has his object type ($C4) and ends when slot $17 is no longer his.
+;   0 the humanoid: stands, then 4 rushes. A rush across that passes Mega Man slides to a stop and goes up or down next;
+;     one that ends at a wall, the ceiling or the floor rests and goes across. Every fifth time: lightning instead
+;   1 the stone head, eyes shut: jumps at Mega Man 4 times, each landing drops a skull; then 90 ticks with open eyes
+;   2 the head rolls round the room; four eyes orbit it (3 buster hits each)
+;   3 the wounded head in the middle: eyes shut 60 ticks, open 120 (bat, bolt, bat); spikes on the floor (background)
+; His energy: phases 0-2 count from 63 down to 32 (the bar shows energy - 32), so that MM4's own defeat, at 0, only
+; comes in phase 3. Damage per weapon: Wpn_Ballos (weapons_mm.asm).
+; RAM, slot x: $0468 state, $0480 ticks in it, $0510 the 50 Hz clock,
+;   $0498 rushes / jumps so far, $04B0 rounds (0) / x speed (1), $04C8 / $04E0 y speed and its fraction (1),
+;   $04C8 / $04F8 which way he slides after a rush: 1, $FF or 0 (0), $04E0 energy when the round began (0),
+;   $04F8 the eyes' angle (2), $04E0 ticks until the spikes hurt (3)
+define BALLOS_SPIKES $60F9            ; the next of Ballos_SpikeMsgs to send
+define B_WAIT $FE                     ; state: phases 2 and 3 begin
+define B_BODY $D0                     ; $0408: the humanoid (contact 24 x 24), hurts and can be shot
+define B_SHUT $B2                     ;   the head (28 x 28): hurts
+define B_OPEN $F2                     ;     and can be shot
+define B_SAFE $32                     ;     neither
+define B_ROLL $C2                     ;   the head on its way round: 24 x 20, or no jump clears it
 Ballos_Init:
   JSR $FD9C
   CMP #9
@@ -41,7 +56,6 @@ Ballos_Init:
   STA {DR_QUAKE}
   STA {BALLOS_PHASE}
   STA $0408,x
-  STA $0468,x
   STA $0480,x
   STA $0498,x
   STA $04B0,x
@@ -51,20 +65,19 @@ Ballos_Init:
   STA $0510,x
   LDA #128
   STA $0330,x
-  LDA #140                      ; feet on Y=160 floor (40px tall -> center Y=140)
+  LDA #140                      ; his feet on the floor, Y = 160
   STA $0378,x
-  LDA #$FF                      ; CSE2 ActNpc340 case 10/11 intro state
+  LDA #$FF                      ; seated
   STA $0468,x
   LDA #{PAGES_BALLOS1}
   JSR $7106                     ; Page_Load
-  LDA #63                       ; +32 HP buffer for Phases 1-3 (display = HP - 32)
+  LDA #63
   STA $0450,x
-  STA $04E0,x
   LDA #Ballos_Fill
   STA $0588,x
   LDA #Ballos_Fill>>8
   STA $05A0,x
-  LDA #$16                      ; P1 seated intro pose
+  LDA #$16
   JMP {Obj_SetAnim}
 
 Ballos_Fill:
@@ -88,18 +101,16 @@ Ballos_Fill:
   RTS
 
 Ballos_Tick:
-  ; Screen shake ({DR_QUAKE} -> $FA)
   LDA {DR_QUAKE}
-  BEQ .noq
+  BEQ +
   DEC {DR_QUAKE}
   LDA {DR_QUAKE}
   AND #2
   STA $FA
-.noq:
-  ; Sync displayed HP bar ($BF) in Phases 1-3 (buffered +32)
++
   LDA {BALLOS_PHASE}
   CMP #3
-  BEQ .clock
+  BCS .clock
   LDA $0450,x
   SEC
   SBC #32
@@ -107,314 +118,368 @@ Ballos_Tick:
   LDA #0
 +
   STA $BF
-  BEQ .next_phase
+  BEQ Ballos_AdvancePhase
 .clock:
-  ; 50 Hz cadence (5 of 6 NTSC frames)
   INC $0510,x
   LDA $0510,x
   CMP #6
-  BCC .dispatch
+  BCC +
   LDA #0
   STA $0510,x
   RTS
-.next_phase:
-  JMP Ballos_AdvancePhase
-.dispatch:
++
+  INC $0480,x
   LDA {BALLOS_PHASE}
-  BEQ .go_p1
-  CMP #1
-  BEQ .go_p2
-  CMP #2
-  BEQ .go_p3
-  JMP Ballos_P4
-.go_p1:
+  BNE +
   JMP Ballos_P1
-.go_p2:
++
+  CMP #2
+  BCS +
   JMP Ballos_P2
-.go_p3:
++
+  BNE +
   JMP Ballos_P3
++
+  JMP Ballos_P4
 
 ; ============================================================================
-; Phase Transitions (P1 -> P2 -> P3 -> P4)
-; ============================================================================
 Ballos_AdvancePhase:
-  JSR Ballos_ClearSubs
-  LDA #20
-  STA {DR_QUAKE}
-  LDA #$2B
-  JSR Sound_Play
+  LDX #22                       ; what he threw goes; by $DC00: a pointer left in $05A0 would be run by the slot's next object
+-
+  LDA $0300,x
+  CMP #$C4
+  BNE +
+  JSR $DC00
++
+  DEX
+  CPX #7
+  BNE -
+  LDX #$17
+  JSR Ballos_Slam
   INC {BALLOS_PHASE}
   LDA #0
-  STA $0468,x
-  STA $0480,x
   STA $0498,x
+  STA $04B0,x
   STA $04C8,x
+  STA $04E0,x
   STA $04F8,x
+  LDA #31
+  STA $BF
   LDA {BALLOS_PHASE}
-  CMP #1
-  BEQ .to_p2
   CMP #2
   BEQ .to_p3
-  ; -> Phase 4 (Final Crimson Ballos, direct 31 HP so 0 triggers native $CB ending)
-  LDA #31
-  STA $0450,x
-  STA $BF
-  LDA #128
-  STA $0330,x
-  LDA #96
-  STA $0378,x
-  LDA #$81
-  STA $0408,x
-  JSR Ballos_P4Palette
-  LDA #$1C
-  JSR {Obj_SetAnim}
-  JSR Ballos_SpawnP4
-  RTS
-.to_p2:
+  BCS .to_p4
+  ; phase 1: the head comes in at the ceiling, over Mega Man
   JSR Ballos_LoadP2Tiles
   LDA #$1D
   JSR Sound_Play
-  LDA #63
-  STA $0450,x
-  LDA #31
-  STA $BF
-  LDA $0330
-  STA $0330,x
   LDA #40
   STA $0378,x
-  LDA #$81
+  LDA $0330
+  JSR Ballos_SetX
+  LDA #{B_SHUT}
   STA $0408,x
-  LDA #$1A                      ; Giant stone head closed
-  JMP {Obj_SetAnim}
-.to_p3:
   LDA #63
   STA $0450,x
-  LDA #31
-  STA $BF
-  LDA #128
-  STA $0330,x
-  LDA #136
-  STA $0378,x
-  LDA #$C1
+  LDA #$1A
+  LDY #0
+  JMP Ballos_State
+.to_p3:                         ; from where he stands (his eyes only open on the floor)
+  LDA #63
+  STA $0450,x
+  LDA #{B_ROLL}
   STA $0408,x
-  LDA #$1B                      ; Giant stone head open eyes
-  JSR {Obj_SetAnim}
-  JMP Ballos_SpawnEyes
+  JSR Ballos_SpawnEyes
+  LDA #$1B
+  LDY #{B_WAIT}
+  JMP Ballos_State
+.to_p4:
+  LDA #31
+  STA $0450,x
+  LDA #{B_SAFE}                 ; harmless and safe on his way to the middle
+  STA $0408,x
+  JSR Ballos_P4Palette
+  LDA #$1C
+  LDY #{B_WAIT}
+; A = animation, Y = the next state
+Ballos_State:
+  PHA
+  TYA
+  STA $0468,x
+  LDA #0
+  STA $0480,x
+  PLA
+  JMP {Obj_SetAnim}
+
+Ballos_Slam:
+  LDA #12
+  STA {DR_QUAKE}
+  LDA #$2B
+  JMP Sound_Play
+
+; The middle of the head stays at 40-216: its sides at the walls
+Ballos_SetX:
+  CMP #40
+  BCS +
+  LDA #40
++
+  CMP #217
+  BCC +
+  LDA #216
++
+  STA $0330,x
+  RTS
 
 ; ============================================================================
-; Phase 1: ActNpc340 Humanoid Ballos (hover, 4-step charge, shockwave/bones, lightning)
+; Phase 0
 ; ============================================================================
 Ballos_P1:
   LDA $0468,x
-  BEQ .hover
-  CMP #$FF
-  BEQ .intro
+  BEQ .stand
   CMP #1
   BNE +
   JMP .prep
 +
   CMP #2
   BNE +
-  JMP .rush_h
+  JMP .across
 +
   CMP #3
   BNE +
-  JMP .rush_up
+  JMP .up
 +
   CMP #4
   BNE +
-  JMP .rush_dn
+  JMP .down
 +
+  CMP #5
+  BNE +
   JMP .light
-.intro:
-  ; CSE2 ActNpc340 case 11 + ActNpc341: seated 50 ticks, eye glow + rumble 50 ticks, rise at 100.
-  INC $0480,x
++
+  CMP #6
+  BNE +
+  JMP .rest
++
+  CMP #7
+  BNE +
+  JMP .drop
++
+  ; seated for 50 ticks, glows and rumbles for 50, gets up
   LDA $0480,x
   CMP #50
-  BNE .int_chk
+  BNE +
+  JSR Ballos_Slam
   LDA #30
   STA {DR_QUAKE}
-  LDA #$2B
-  JSR Sound_Play
-  LDA #$11                      ; glowing/awakening pose
+  LDA #$11
   JMP {Obj_SetAnim}
-.int_chk:
++
   CMP #100
-  BCC .int_ret
-  LDA #0
-  STA $0468,x
-  STA $0480,x
-  LDA #$C1
+  BCC .rts
+  LDA #{B_BODY}
   STA $0408,x
   LDA #$24
   JSR Sound_Play
-  LDA #$24                      ; P1 combat stance on Y=108 floor
-  JMP {Obj_SetAnim}
-.int_ret:
-  RTS
-.hover:
+.to_stand:
+  LDA $0450,x
+  STA $04E0,x
+  LDA #0
+  STA $0498,x
+  STA $04C8,x
+  STA $04F8,x
+  TAY
+  LDA #$24
+  JMP Ballos_State
+
+.stand:
   JSR Ballos_Face
-  INC $0480,x
   LDA $0480,x
   CMP #150
-  BCS .choose
-  LDA $04E0,x
+  BCS +
+  LDA $04E0,x                   ; 8 points (4 buster hits) wake him up earlier
   SEC
   SBC $0450,x
-  CMP #4
-  BCC .p1ret
-.choose:
-  LDA #0
-  STA $0480,x
-  STA $0498,x
+  CMP #8
+  BCC .rts
++
   INC $04B0,x
   LDA $04B0,x
   CMP #5
-  BCC .start_charge
+  LDY #1
+  BCC +
   LDA #0
   STA $04B0,x
-  LDA #5                        ; lightning (case 300)
-  STA $0468,x
+  LDY #5
++
+.glow:
   LDA #$11
-  JMP {Obj_SetAnim}
-.start_charge:
-  LDA #1
-  STA $0468,x
-  LDA #$11
-  JMP {Obj_SetAnim}
-.p1ret:
+  JMP Ballos_State
+.rts:
   RTS
 
-.prep:
+.prep:                          ; 20 ticks: slides to a stop, then the next rush
   JSR Ballos_Face
-  INC $0480,x
-  LDA $0480,x
-  CMP #20
-  BCC .p1ret
-  LDA #0
-  STA $0480,x
-  INC $0498,x
-  LDA $0498,x
-  CMP #5
-  BCC .pick_rush
-  LDA #0
-  STA $0468,x
-  LDA $0450,x
-  STA $04E0,x
-  LDA #$24
-  JMP {Obj_SetAnim}
-.pick_rush:
-  LDA #$24
-  JSR Sound_Play
-  LDA $0498,x
-  AND #1
-  BNE .go_h
-  LDA $0378
-  CMP $0378,x
-  BCC .go_up
-  LDA #4                        ; dive down
-  STA $0468,x
-  LDA #$12
-  JMP {Obj_SetAnim}
-.go_up:
-  LDA #3                        ; rush up
-  STA $0468,x
-  LDA #$14
-  JMP {Obj_SetAnim}
-.go_h:
-  LDA #2                        ; horizontal rush
-  STA $0468,x
-  LDA #$13
-  JMP {Obj_SetAnim}
-
-.rush_h:
-  LDA $0420,x
-  CMP #1
-  BEQ .rh_r
-  LDA $0330,x
-  SEC
-  SBC #4
-  CMP #36
-  BCC .rh_wall
-  STA $0330,x
-  JMP .rh_chk
-.rh_r:
+  LDY $0480,x
+  LDA Ballos_Slide,y
+  STA $00
+  LDA $04C8,x
+  BEQ .slide_y
+  BMI +
   LDA $0330,x
   CLC
-  ADC #4
-  CMP #220
-  BCS .rh_wall
+  ADC $00
+  BNE .skip1
++
+  LDA $0330,x
+  SEC
+  SBC $00
+.skip1:
+  JSR Ballos_SetX
+.slide_y:
+  LDA $04F8,x
+  BEQ +
+  LDA $0378,x                   ; (only ever upwards)
+  SEC
+  SBC $00
+  CMP #44
+  BCC +
+  STA $0378,x
++
+  LDA $0480,x
+  CMP #20
+  BCC .rts
+  INC $0498,x
+  LDA #$24
+  JSR Sound_Play
+  LDA #0
+  STA $04F8,x
+  LDY $04C8,x
+  STA $04C8,x
+  TYA
+  BNE +
+  LDY #2
+  LDA #$13
+  JMP Ballos_State
++
+  LDA $0378,x                   ; Mega Man on the floor and Ballos too: up
+  CLC
+  ADC #12
+  CMP $0378
+  BCC +
+  LDY #3
+  LDA #$14
+  JMP Ballos_State
++
+  LDY #4
+  LDA #$12
+  JMP Ballos_State
+
+.across:
+  LDA $0420,x
+  LSR
+  BCC +
+  LDY #1
+  LDA $0330,x
+  ADC #3                        ; (carry set: 4)
+  CMP #217
+  BCS .wall
+  BCC .skip2
++
+  LDY #$FF
+  LDA $0330,x
+  SBC #3                        ; (carry clear: 4)
+  CMP #40
+  BCC .wall
+.skip2:
   STA $0330,x
-.rh_chk:
   LDA $0498,x
   CMP #4
-  BCS .rh_ret
-  LDA $0330,x
+  BCS .stay
+  LDA $0330,x                   ; past Mega Man
   SEC
   SBC $0330
   CLC
   ADC #16
   CMP #32
-  BCS .rh_ret
-  LDA #1
-  STA $0468,x
-  LDA #0
-  STA $0480,x
-  LDA #$11
-  JMP {Obj_SetAnim}
-.rh_ret:
+  BCS .stay
+  TYA
+  STA $04C8,x
+  LDY #1
+  JMP .glow
+.stay:
   RTS
-.rh_wall:
-  LDA #10
-  STA {DR_QUAKE}
-  LDA #$2B
-  JSR Sound_Play
-  LDA #1
-  STA $0468,x
-  LDA #0
-  STA $0480,x
-  LDA #$11
-  JMP {Obj_SetAnim}
+.wall:
+  JSR Ballos_SetX
+  JSR Ballos_Slam
+.to_rest:
+  LDY #6
+  JMP .glow
 
-.rush_up:
+.up:
   LDA $0378,x
   SEC
   SBC #4
-  CMP #44
-  BCC .ru_hit
   STA $0378,x
+  CMP #45
+  BCC .slam
+  LDA $0498,x
+  CMP #4
+  BCS .stay2
+  LDA $0480,x                   ; (from the floor Mega Man is always near at first)
+  CMP #8
+  BCC .stay2
+  LDA $0378,x
+  SEC
+  SBC $0378
+  CLC
+  ADC #16
+  CMP #32
+  BCS .stay2
+  LDA #1
+  STA $04F8,x
+  TAY
+  JMP .glow
+.stay2:
   RTS
-.ru_hit:
-  LDA #44
-  STA $0378,x
-  JMP .v_slam
-
-.rush_dn:
+.down:
   LDA $0378,x
   CLC
   ADC #4
-  CMP #140
-  BCS .rd_hit
   STA $0378,x
-  RTS
-.rd_hit:
+  CMP #140
+  BCC .rts2
   LDA #140
   STA $0378,x
-.v_slam:
-  LDA #12
-  STA {DR_QUAKE}
-  LDA #$2B
-  JSR Sound_Play
+.slam:
+  JSR Ballos_Slam
   JSR Ballos_SpawnWaves
-  LDA #1
-  STA $0468,x
-  LDA #0
-  STA $0480,x
-  LDA #$11
-  JMP {Obj_SetAnim}
+  JMP .to_rest
 
-.light:
-  INC $0480,x
+.rest:
+  LDA $0480,x
+  CMP #30
+  BCC .rts2
+  LDY #1
+  LDA $0498,x
+  CMP #4
+  BCC +
+  LDY #7                        ; that was the last one: back to the floor
+  LDA #$12
+  JMP Ballos_State
++
+  JMP .glow
+.drop:
+  LDA $0378,x
+  CLC
+  ADC #3
+  STA $0378,x
+  CMP #140
+  BCC .rts2
+  LDA #140
+  STA $0378,x
+  JMP .to_stand
+
+.light:                         ; three bolts, then two between them
   LDA $0480,x
   CMP #25
   BNE +
@@ -423,142 +488,88 @@ Ballos_P1:
   LDA #128
   JSR Ballos_SpawnBolt
   LDA #208
-  JSR Ballos_SpawnBolt
+  JMP Ballos_SpawnBolt
 +
-  CMP #50
+  CMP #60
   BNE +
   LDA #88
   JSR Ballos_SpawnBolt
   LDA #168
-  JSR Ballos_SpawnBolt
+  JMP Ballos_SpawnBolt
 +
-  CMP #75
-  BCC .lret
-  LDA #0
-  STA $0468,x
-  STA $0480,x
-  LDA $0450,x
-  STA $04E0,x
-  LDA #$24
-  JMP {Obj_SetAnim}
-.lret:
+  CMP #125
+  BCC .rts2
+  JMP .to_stand
+.rts2:
   RTS
+Ballos_Slide:                   ; pixels in each tick of .prep
+  db 0,4,3,3,3,2,2,2,2,1,1,1,1,1,1,0,1,0,1,0,0
 
 ; ============================================================================
-; Phase 2: BossBallos.cpp case 100..204 — Giant Stone Crush-Jumps + Ceiling Skulls
+; Phase 1: 0 waits at the ceiling, 1 in the air, 2 on the floor with open eyes
 ; ============================================================================
 Ballos_P2:
   LDA $0468,x
-  BEQ .p2_wait
-  CMP #1
-  BEQ .p2_fall
+  BEQ .wait
   CMP #2
-  BNE +
-  JMP .p2_open
-+
-  JMP .p2_jump
-.p2_wait:
-  INC $0480,x
-  LDA $0480,x
-  CMP #24
-  BCC .p2_wret
-  LDA #1
-  STA $0468,x
-  LDA #0
-  STA $0480,x
-  STA $04C8,x
-  STA $04E0,x
-.p2_wret:
-  RTS
-.p2_fall:
-  LDA $04E0,x
+  BEQ .open
+  LDA $0330,x
   CLC
-  ADC #$30
-  STA $04E0,x
-  BCC +
-  INC $04C8,x
-+
-  LDA $0378,x
-  CLC
-  ADC $04C8,x
+  ADC $04B0,x
+  JSR Ballos_SetX
+  LDA #$28
+  JSR Ballos_Gravity
   CMP #136
-  BCS .p2_land
-  STA $0378,x
-  RTS
-.p2_land:
+  BCC .rts
   LDA #136
   STA $0378,x
-  LDA #14
-  STA {DR_QUAKE}
-  LDA #$2B
-  JSR Sound_Play
+  JSR Ballos_Slam
   JSR Ballos_SpawnSkull
   INC $0498,x
   LDA $0498,x
   CMP #4
-  BCS .p2_vuln
-  ; Launch next crush-jump toward Mega Man
-  LDA #3
-  STA $0468,x
-  LDA #$FC                      ; vy = -4 px/tick
-  STA $04C8,x
-  LDA #0
-  STA $04E0,x
-  LDA $0330
-  CMP $0330,x
-  LDA #2
-  BCS +
-  LDA #$FE
-+
-  STA $04B0,x
-  RTS
-.p2_vuln:
+  BCC .jump
   LDA #0
   STA $0498,x
-  STA $0480,x
-  LDA #2
-  STA $0468,x
-  LDA #$C1                      ; open eyes = vulnerable!
+  LDA #{B_OPEN}
   STA $0408,x
   LDA #$1B
-  JMP {Obj_SetAnim}
-.p2_open:
-  INC $0480,x
+  LDY #2
+  JMP Ballos_State
+.open:
   LDA $0480,x
   CMP #90
-  BCC .p2ret
-  LDA #0
-  STA $0480,x
-  LDA #3
-  STA $0468,x
-  LDA #$81                      ; close eyes during jumps
+  BCC .rts
+  LDA #{B_SHUT}
   STA $0408,x
+.jump:
   LDA #$FC
   STA $04C8,x
-  LDA #0
-  STA $04E0,x
+  LDY #2
   LDA $0330
   CMP $0330,x
-  LDA #2
   BCS +
-  LDA #$FE
+  LDY #$FE
 +
+  TYA
   STA $04B0,x
+  LDA #0
+  STA $04E0,x
+.air:
   LDA #$1A
-  JMP {Obj_SetAnim}
-.p2_jump:
-  LDA $0330,x
+  LDY #1
+  JMP Ballos_State
+.wait:
+  LDA $0480,x
+  CMP #24
+  BCS .air
+.rts:
+  RTS
+
+; The y speed $04C8 / $04E0 grows by A / 256, then moves the object. Out: A = y
+Ballos_Gravity:
   CLC
-  ADC $04B0,x
-  CMP #40
-  BCC +
-  CMP #217
-  BCS +
-  STA $0330,x
-+
-  LDA $04E0,x
-  CLC
-  ADC #$28
+  ADC $04E0,x
   STA $04E0,x
   BCC +
   INC $04C8,x
@@ -566,272 +577,360 @@ Ballos_P2:
   LDA $0378,x
   CLC
   ADC $04C8,x
-  CMP #136
-  BCC +
-  JMP .p2_land
-+
   STA $0378,x
-.p2ret:
   RTS
 
 ; ============================================================================
-; Phase 3: BossBallos.cpp case 300..314 — Perimeter Roll + Orbiting Eyes + Skulls
+; Phase 2: states 0-3 = floor to the right, right wall up, ceiling to the left, left wall down
 ; ============================================================================
 Ballos_P3:
-  INC $04F8,x                   ; advance eye orbit angle
+  INC $04F8,x
   INC $04F8,x
   LDA $0468,x
-  BEQ .r_floor
+  BEQ .floor
   CMP #1
-  BEQ .r_right
+  BEQ .right
   CMP #2
-  BEQ .r_ceil
-  ; Edge 3: left wall descending
-  LDA $0378,x
-  CLC
-  ADC #2
-  CMP #136
-  BCC .set_y3
-  LDA #136
-  STA $0378,x
-  LDA #0
-  BEQ .corner
-.r_floor:
+  BEQ .ceiling
+  CMP #3
+  BEQ .left
+  LDA $0480,x                   ; the eyes come out: 40 ticks
+  CMP #40
+  BCC .rts
+  LDY #0
+  LDA #$1B
+  JMP Ballos_State
+.floor:
+  INC $0330,x
+  INC $0330,x
   LDA $0330,x
-  CLC
-  ADC #2
   CMP #216
-  BCC .set_x3
-  LDA #216
-  STA $0330,x
-  LDA #1
-  BNE .corner
-.r_right:
+  BCS .corner
+.rts:
+  RTS
+.right:
+  DEC $0378,x
+  DEC $0378,x
   LDA $0378,x
-  SEC
-  SBC #2
-  CMP #48
-  BCS .set_y3
-  LDA #48
-  STA $0378,x
-  LDA #2
-  BNE .corner
-.r_ceil:
-  INC $0480,x
+  CMP #50
+  BCC .corner
+  RTS
+.ceiling:
   LDA $0480,x
   AND #$1F
   BNE +
   JSR Ballos_SpawnSkull
 +
+  DEC $0330,x
+  DEC $0330,x
   LDA $0330,x
-  SEC
-  SBC #2
-  CMP #40
-  BCS .set_x3
-  LDA #40
-  STA $0330,x
-  LDA #3
+  CMP #42
+  BCC .corner
+  RTS
+.left:
+  INC $0378,x
+  INC $0378,x
+  LDA $0378,x
+  CMP #136
+  BCC .rts
 .corner:
-  STA $0468,x
-  LDA #10
-  STA {DR_QUAKE}
-  LDA #$2B
-  JMP Sound_Play
-.set_x3:
-  STA $0330,x
-  RTS
-.set_y3:
-  STA $0378,x
-  RTS
+  JSR Ballos_Slam
+  LDA $0468,x
+  CLC
+  ADC #1
+  AND #3
+  TAY
+  LDA #$1B
+  JMP Ballos_State
 
 ; ============================================================================
-; Phase 4: BossBallos.cpp case 400..421 — Crimson Hover + Platforms + Spikes + Bats/Lightning
+; Phase 3
 ; ============================================================================
 Ballos_P4:
-  INC $04F8,x                   ; advance platform orbit angle
-  INC $0480,x
   LDA $0468,x
-  BNE .p4_open
-  ; Closed crimson eyes (60 ticks), then open
-  LDA $0480,x
-  CMP #60
-  BCC .p4ret
-  LDA #1
-  STA $0468,x
-  LDA #0
-  STA $0480,x
-  LDA #$C1
-  STA $0408,x
-  LDA #$1D
-  JMP {Obj_SetAnim}
-.p4_open:
-  LDA $0480,x
-  CMP #30
-  BEQ .p4_bat
-  CMP #60
-  BEQ .p4_bolt
-  CMP #90
-  BEQ .p4_bat
-  CMP #120
-  BCC .p4ret
-  LDA #0
-  STA $0468,x
-  STA $0480,x
-  LDA #$81
+  CMP #{B_WAIT}
+  BNE .fight
+  LDA #128                      ; to the middle, 2 pixels a tick
+  STA $00
+  LDA $0330,x
+  JSR .nearer
+  STA $0330,x
+  LDA #96
+  STA $00
+  LDA $0378,x
+  JSR .nearer
+  STA $0378,x
+  CMP $00
+  BNE .rts
+  LDA $0330,x
+  CMP #128
+  BNE .rts
+  LDA #1                        ; there: the spikes come up, and hurt 60 ticks later
+  STA {BALLOS_SPIKES}
+  LDA #60
+  STA $04E0,x
+.shut:
+  LDA #{B_SHUT}
   STA $0408,x
   LDA #$1C
-  JMP {Obj_SetAnim}
-.p4_bat:
+  LDY #0
+  JMP Ballos_State
+.fight:
+  JSR Ballos_SpikeTick
+  LDA $0468,x
+  BNE .open
+  LDA $0480,x
+  CMP #60
+  BCC .rts
+  LDA #{B_OPEN}
+  STA $0408,x
+  LDA #$1D
+  LDY #1
+  JMP Ballos_State
+.open:
+  LDA $0480,x
+  CMP #30
+  BEQ .bat
+  CMP #60
+  BEQ .bolt
+  CMP #90
+  BEQ .bat
+  CMP #120
+  BCS .shut
+.rts:
+  RTS
+.nearer:
+  AND #$FE
+  CMP $00
+  BEQ .rts
+  BCS +
+  ADC #2
+  RTS
++
+  SBC #2
+  RTS
+.bat:
   JMP Ballos_SpawnBat
-.p4_bolt:
+.bolt:
   LDA $0330
   JMP Ballos_SpawnBolt
-.p4ret:
-  RTS
 
 ; ============================================================================
-; Helpers & Sub-Objects (Waves, Bones, Bolts, Skulls, Orbiting Eyes, Platforms, Spikes, Bats)
+; What he throws
 ; ============================================================================
 Ballos_Face:
   JSR $F4DC
   JMP $F4F6
 
-Ballos_ClearSubs:
-  LDY #22
-.cl:
-  LDA $0300,y
-  CMP #$C4
-  BNE +
-  LDA #0
-  STA $0300,y
-+
-  DEY
-  CPY #7
-  BNE .cl
-  RTS
-
+; A = animation, $0E / $0F = its routine -> Y; carry set: no free slot
 Ballos_Spawn:
   PHA
   JSR {Obj_Free}
   PLA
-  BCS .fail
-  JSR {Obj_AtMe}
+  BCS +
+  JSR {Obj_AtMe}                ; (also clears its counters)
   LDA #$C4
   STA $0300,y
   LDA #$8F
   STA $0408,y
+  LDA $0E
+  STA $0588,y
+  LDA $0F
+  STA $05A0,y
   LDA #1
   STA $0450,y
-  LDA #0
-  STA $0480,y
   CLC
-.fail:
++
   RTS
-
-Ballos_SpawnWaves:
-  LDA #0
-  JSR .one
-  LDA #1
-.one:
-  PHA
-  LDA #$18
-  JSR Ballos_Spawn
-  PLA
-  BCS .wret
-  STA $0420,y
-  LDA #Ballos_WaveTick
-  STA $0588,y
-  LDA #Ballos_WaveTick>>8
-  STA $05A0,y
-.wret:
+; The floor spikes are background tiles: 10 of his 64 sprites are free at most, and what hurts must be seen.
+; Their messages go out again and again, slowly once they are up: closing the pause menu reloads the stage's patterns.
+Ballos_SpikeTick:
+  LDA $04E0,x
+  BNE +
+  LDA $95
+  AND #3
+  BNE .sent
++
+  LDA $19
+  ORA $1A
+  BNE .sent                     ; the queue is taken
+  STX $00
+  LDY {BALLOS_SPIKES}
+  LDX Ballos_SpikeMsgs-$01,y
+  STX $01
+  LDX #0
+-
+  LDA Ballos_SpikeMsgs,y
+  STA $0780,x
+  INY
+  INX
+  CPX $01
+  BNE -
+  LDA #$FF
+  STA $0780,x
+  STA $19
+  INY
+  LDA Ballos_SpikeMsgs-$01,y
+  BNE +
+  LDY #1
++
+  STY {BALLOS_SPIKES}
+  LDX $00
+.sent:
+  LDA $04E0,x
+  BEQ +
+  DEC $04E0,x
   RTS
-
-Ballos_WaveTick:
-  LDA $0317
-  CMP #$C4
-  BNE .kill
-  INC $0480,x
-  LDA $0480,x
-  AND #7
-  CMP #1
-  BNE .move
-  JSR Ballos_SpawnBone
-.move:
-  LDA $0420,x
-  BNE .wr
-  LDA $0330,x
++
+  LDA $3C
+  BNE .rts
+  LDA $30
+  CMP #6
+  BCS .rts
+  LDA $0378
+  CMP #138
+  BCC .rts
+  LDY #3
+-
+  LDA $0330
   SEC
-  SBC #2
-  CMP #24
-  BCC .kill
-  STA $0330,x
-  RTS
-.wr:
-  LDA $0330,x
+  SBC Ballos_SpikeX,y
   CLC
-  ADC #2
-  CMP #232
-  BCS .kill
-  STA $0330,x
+  ADC #10
+  CMP #21
+  BCS +
+  JMP $DEE6                     ; Mega Man is hit by object X
++
+  DEY
+  BPL -
+.rts:
   RTS
-.kill:
-  JMP $DC00
+incsrc ../hack/gen/ballos_spikes.asm  ; Ballos_SpikeX, Ballos_SpikeMsgs (tools/ballos_sprites.py)
   warnpc $C000
 
 org $AD00
-Ballos_SpawnBone:
-  LDA #$17
-  JSR Ballos_Spawn
-  BCS .bret
-  LDA #$FD                      ; upward arc -3 px/f
-  STA $04C8,y
-  LDA #0
-  STA $04E0,y
-  LDA $0420,x
-  BNE +
-  LDA #$FF
-  BNE .bx
-+
-  LDA #1
-.bx:
-  STA $04B0,y
-  LDA #Ballos_BoneTick
-  STA $0588,y
-  LDA #Ballos_BoneTick>>8
-  STA $05A0,y
-.bret:
-  RTS
-
-Ballos_BoneTick:
+; Carry clear: slot $17 is still his
+Ballos_Alive:
   LDA $0317
   CMP #$C4
-  BNE .bkill
+  BNE +
+  CLC
+  RTS
++
+  PLA                           ; the object goes with him: not back to its routine
+  PLA
+Ballos_Gone:
+  JMP $DC00
+
+Ballos_SpawnWaves:
+  LDA #Ballos_WaveTick
+  STA $0E
+  LDA #Ballos_WaveTick>>8
+  STA $0F
+  LDA #$18
+  JSR Ballos_Spawn
+  BCS +
+  LDA #$FE
+  STA $04B0,y
+  LDA #$18
+  JSR Ballos_Spawn
+  BCS +
+  LDA #2
+  STA $04B0,y
++
+  RTS
+
+; $04B0 = x speed; past the walls it goes
+Ballos_Fly:
   LDA $0330,x
   CLC
   ADC $04B0,x
-  CMP #20
-  BCC .bkill
-  CMP #236
-  BCS .bkill
   STA $0330,x
-  LDA $04E0,x
-  CLC
-  ADC #$20
-  STA $04E0,x
+  CMP #24
   BCC +
-  INC $04C8,x
-+
-  LDA $0378,x
-  CLC
-  ADC $04C8,x
-  CMP #184
-  BCS .bkill
-  STA $0378,x
+  CMP #232
+  BCS +
   RTS
-.bkill:
-  JMP $DC00
++
+  PLA
+  PLA
+  JMP Ballos_Gone
 
+Ballos_WaveTick:                ; along the floor or the ceiling, a bone every 16 frames
+  JSR Ballos_Alive
+  JSR Ballos_Fly
+  INC $0480,x
+  LDA $0480,x
+  AND #15
+  CMP #8
+  BNE +
+  LDA #Ballos_FallTick
+  STA $0E
+  LDA #Ballos_FallTick>>8
+  STA $0F
+  LDA #$17
+  JSR Ballos_Spawn
+  BCS +
+  LDA #$FD
+  STA $04C8,y
+  LDA $04B0,x                   ; half the wave's speed: 1 or -1
+  ASL
+  LDA $04B0,x
+  ROR
+  STA $04B0,y
++
+  RTS
+
+; Bones and skulls: bounce on the floor once
+Ballos_FallTick:
+  JSR Ballos_Alive
+  JSR Ballos_Fly
+  LDA #$20
+  JSR Ballos_Gravity
+  CMP #152
+  BCC +
+  CMP #240                      ; (above the ceiling)
+  BCS +
+  LDA $0498,x
+  BNE .gone
+  INC $0498,x
+  LDA #152
+  STA $0378,x
+  LDA #$FE
+  STA $04C8,x
++
+  RTS
+.gone:
+  JMP Ballos_Gone
+
+Ballos_SpawnSkull:
+  LDA #Ballos_FallTick
+  STA $0E
+  LDA #Ballos_FallTick>>8
+  STA $0F
+  LDA #$1F
+  JSR Ballos_Spawn
+  BCS +
+  LDA $95                       ; 32-222, not where the last one fell
+  ADC $0330
+  EOR $0330,x
+  AND #$7F
+  STA $0E
+  LSR
+  ADC $0E
+  ADC #32
+  STA $0330,y
+  LDA #32
+  STA $0378,y
++
+  RTS
+
+; A = x. It hangs at the ceiling for 30 frames, then comes down
 Ballos_SpawnBolt:
+  PHA
+  LDA #Ballos_BoltTick
+  STA $0E
+  LDA #Ballos_BoltTick>>8
   STA $0F
   LDA {BALLOS_PHASE}
   CMP #3
@@ -840,209 +939,124 @@ Ballos_SpawnBolt:
   LDA #$23
 +
   JSR Ballos_Spawn
-  BCS .lret
-  LDA $0F
+  PLA
+  BCS +
   STA $0330,y
-  LDA #32
+  LDA #36
   STA $0378,y
-  LDA #Ballos_BoltTick
-  STA $0588,y
-  LDA #Ballos_BoltTick>>8
-  STA $05A0,y
+  LDA #$0F
+  STA $0408,y
   LDA #$22
   JMP Sound_Play
-.lret:
++
   RTS
-
 Ballos_BoltTick:
-  LDA $0317
-  CMP #$C4
-  BNE .lkill
+  JSR Ballos_Alive
+  LDA $0480,x
+  CMP #30
+  BCS +
+  INC $0480,x
+  RTS
++
+  LDA #$8F
+  STA $0408,x
   LDA $0378,x
   CLC
   ADC #5
-  CMP #184
-  BCS .lkill
   STA $0378,x
+  CMP #148
+  BCS +
   RTS
-.lkill:
-  JMP $DC00
-
-Ballos_SpawnSkull:
-  LDA #$1F
-  JSR Ballos_Spawn
-  BCS .sret
-  LDA $95
-  EOR $0330
-  AND #$7F
-  CLC
-  ADC #48
-  STA $0330,y
-  LDA #32
-  STA $0378,y
-  LDA #0
-  STA $04C8,y
-  STA $04E0,y
-  LDA #Ballos_SkullTick
-  STA $0588,y
-  LDA #Ballos_SkullTick>>8
-  STA $05A0,y
-.sret:
-  RTS
-
-Ballos_SkullTick:
-  LDA $0317
-  CMP #$C4
-  BNE .skill
-  LDA $04E0,x
-  CLC
-  ADC #$18
-  STA $04E0,x
-  BCC +
-  INC $04C8,x
 +
-  LDA $0378,x
-  CLC
-  ADC $04C8,x
-  CMP #184
-  BCS .skill
-  STA $0378,x
-  RTS
-.skill:
-  JMP $DC00
+  JMP Ballos_Gone
 
 Ballos_SpawnEyes:
+  LDA #Ballos_EyeTick
+  STA $0E
+  LDA #Ballos_EyeTick>>8
+  STA $0F
   LDA #0
-  JSR .eye
-  LDA #64
-  JSR .eye
-  LDA #128
-  JSR .eye
-  LDA #192
-.eye:
+-
   PHA
   LDA #$1E
   JSR Ballos_Spawn
   PLA
-  BCS .eret
-  STA $0498,y                   ; phase offset
-  LDA #$C1                      ; shootable orbiting eye
-  STA $0408,y
-  LDA #6
-  STA $0450,y
-  LDA #Ballos_EyeTick
-  STA $0588,y
-  LDA #Ballos_EyeTick>>8
-  STA $05A0,y
-.eret:
-  RTS
-
-Ballos_EyeTick:
-  LDA $0317
-  CMP #$C4
-  BNE .ekill
-  LDA {BALLOS_PHASE}
-  CMP #2
-  BNE .ekill
-  LDA $04F8+$17
-  CLC
-  ADC $0498,x
-  LSR
-  LSR
-  LSR
-  AND #$1F
-  TAY
-  LDA Ballos_Cos,y
-  CLC
-  ADC $0330+$17
-  STA $0330,x
-  LDA Ballos_Sin,y
-  CLC
-  ADC $0378+$17
-  STA $0378,x
-  RTS
-.ekill:
-  JMP $DC00
-
-Ballos_SpawnP4:
-  ; 2 orbiting platforms ($10) + 4 floor spikes ($11)
-  LDA #0
-  JSR .plat
-  LDA #128
-  JSR .plat
-  LDA #52
-  JSR .spk
+  BCS +
+  STA $0498,y                   ; its place on the orbit
+  PHA
   LDA #100
-  JSR .spk
-  LDA #156
-  JSR .spk
-  LDA #204
-.spk:
-  PHA
-  LDA #$21
-  JSR Ballos_Spawn
+  STA $0450,y
   PLA
-  BCS .p4sret
-  STA $0330,y
-  LDA #152
-  STA $0378,y
-  LDA #Ballos_SpikeTick
-  STA $0588,y
-  LDA #Ballos_SpikeTick>>8
-  STA $05A0,y
-.p4sret:
-  RTS
-.plat:
-  PHA
-  LDA #$20
-  JSR Ballos_Spawn
-  PLA
-  BCS .p4sret
-  STA $0498,y
-  LDA #0                        ; visual/non-hurting platform marker
-  STA $0408,y
-  LDA #Ballos_PlatTick
-  STA $0588,y
-  LDA #Ballos_PlatTick>>8
-  STA $05A0,y
-  RTS
-
-Ballos_SpikeTick:
-  LDA $0317
-  CMP #$C4
-  BNE +
-  RTS
 +
-  JMP $DC00
-
-Ballos_PlatTick:
-  LDA $0317
-  CMP #$C4
-  BNE .pkill
-  LDA $04F8+$17
+  CLC
+  ADC #64
+  BNE -
+  RTS
+Ballos_EyeTick:
+  JSR Ballos_Alive
+  LDA $0450,x                   ; Never down to 0: MM4 turns a $C4 without energy into the Doctor of the ending
+  CMP #95
+  BCC .burst
+  LDY #$4F                      ; as they come out and on the floor they are close to him and harmless:
+  LDA $047F                     ;   no jump clears him and an eye above him
+  BEQ +
+  CMP #{B_WAIT}
+  BEQ +
+  LDY #$CF
++
+  TYA
+  STA $0408,x
+  LDA $050F
   CLC
   ADC $0498,x
   LSR
   LSR
   LSR
-  AND #$1F
   TAY
   LDA Ballos_Cos,y
+  JSR .near
   CLC
-  ADC $0330+$17
+  ADC $0347
   STA $0330,x
   LDA Ballos_Sin,y
+  JSR .near
   CLC
-  ADC $0378+$17
+  ADC $038F
   STA $0378,x
   RTS
-.pkill:
-  JMP $DC00
+.near:                          ; harmless: half the distance
+  STA $0E
+  LDA $0408,x
+  ASL
+  LDA $0E
+  BCS +
+  CMP #$80
+  ROR
++
+  RTS
+.burst:                         ; as MM4 does with an enemy ($3A:A3BE): explosion, sometimes an item
+  JSR $DC00
+  LDA #0
+  STA $05B8,x
+  LDA $0528,x
+  AND #$FD
+  STA $0528,x
+  LDA #$19
+  JSR {Obj_SetAnim}
+  STA $0408,x
+  LDA #$9D
+  STA $0300,x
+  LDA #$27
+  JMP Sound_Play
 
 Ballos_SpawnBat:
+  LDA #Ballos_BatTick
+  STA $0E
+  LDA #Ballos_BatTick>>8
+  STA $0F
   LDA #$22
   JSR Ballos_Spawn
-  BCS .btret
+  BCS .skip3
   LDA $0330
   CMP $0330,x
   LDA #2
@@ -1050,27 +1064,13 @@ Ballos_SpawnBat:
   LDA #$FE
 +
   STA $04B0,y
-  LDA #Ballos_BatTick
-  STA $0588,y
-  LDA #Ballos_BatTick>>8
-  STA $05A0,y
   LDA #$22
   JMP Sound_Play
-.btret:
+.skip3:
   RTS
-
 Ballos_BatTick:
-  LDA $0317
-  CMP #$C4
-  BNE .btkill
-  LDA $0330,x
-  CLC
-  ADC $04B0,x
-  CMP #20
-  BCC .btkill
-  CMP #236
-  BCS .btkill
-  STA $0330,x
+  JSR Ballos_Alive
+  JSR Ballos_Fly
   INC $0480,x
   LDA $0480,x
   LSR
@@ -1083,39 +1083,37 @@ Ballos_BatTick:
   CMP #$80
   ROR
   CLC
-  ADC #120
+  ADC #130
   STA $0378,x
   RTS
-.btkill:
-  JMP $DC00
 
-; Phases 2-4: the stone head's tiles and palettes
+; Phases 1-3: the head's tiles and palettes
 Ballos_LoadP2Tiles:
   LDY #7
-.p2pal:
+  JSR .palette
+  LDA #{PAGES_BALLOS2}
+  JMP $7106                     ; Page_Load
+.palette:
   LDA Ballos_P2Pal,y
   STA $0618,y
   STA $0638,y
   DEY
-  BPL .p2pal
-  LDA #$FF
-  STA $18
-  LDA #{PAGES_BALLOS2}
-  JMP $7106                     ; Page_Load
-; Phase 4: the wounds' reds take the place of the teeth's blue
+  BPL .palette
+  STY $18
+  RTS
+; Phase 3: the wounds' reds take the place of the teeth's blue
 Ballos_P4Palette:
   LDY #3
-.p4pal:
+-
   LDA Ballos_P4Pal,y
   STA $0618,y
   STA $0638,y
   DEY
-  BPL .p4pal
-  LDA #$FF
-  STA $18
+  BPL -
+  STY $18
   RTS
 
-; 32-step signed orbit table (R = 36 px) for Phase 3 orbiting eyes & Phase 4 platforms.
+; the eyes' orbit: 32 steps, 36 pixels
 Ballos_Cos:
   db 36,35,33,30,25,20,14,7,0,249,242,236,231,226,223,221
   db 220,221,223,226,231,236,242,249,0,7,14,20,25,30,33,35
@@ -1127,3 +1125,36 @@ Ballos_P2Pal:
 Ballos_P4Pal:
   db $0F,$16,$06,$00                          ; BALLOS_P4 (the other palette stays)
   warnpc $B000
+
+; After his last hit MM4's own ending scene runs (object $CB, bank $35): the Doctor falls into the room, bows, and the
+; castle goes up. MM4 has his tiles loaded in the boss room; here they come in while the screen is black.
+bank $35
+org $B69F                       ; LDA #$19 / JSR Obj_SetAnim: thrown out of the capsule; no tiles for it yet, and no capsule
+  LDA #$00
+org $B756                       ; LDA #$AF / STA $0588,x (the next step), the room is dark
+  LDA #$0B                      ; -> Ending_Doctor (core.asm)
+  JSR Quote_FarCall
+org $B779                       ; LDA #$AD / STA $06F0: MM4's palette animation for its lab walls
+  LDA #$00                      ; none
+org $B924                       ; the background's colours in that scene: the ones of this stage
+  db $0F,$07,$17,$27,$0F,$07,$00,$37,$0F,$06,$16,$37,$0F,$00,$10,$30
+bank $27
+org Core27End2
+Ending_Doctor:
+  LDA #$AF
+  STA $0588,x
+  LDA #$19                      ; falling
+  JSR {Obj_SetAnim}
+  LDY #7
+-
+  LDA .palettes,y
+  STA $0618,y
+  STA $0638,y
+  DEY
+  BPL -
+  STY $18
+  LDA #{PAGES_ENDING}
+  JMP $7106                     ; Page_Load
+.palettes:                      ; sprite palettes 2 and 3 of MM4's set 3
+  db $0F,$0F,$30,$2C,$0F,$16,$30,$25
+  warnpc $BAE1                  ; FREE in tools/boss_pages.py starts at $BAE0

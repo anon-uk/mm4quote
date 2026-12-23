@@ -8,13 +8,22 @@ from mesen import Run
 FRAMES = 16
 
 
-def check_map(stage):
-    rom = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
+def castle_rom():
+    """The game's own ROM (the debug ROM has its stage list where the castle's way in is) with the
+    debug ROM's centre portrait: B + A there goes to a castle stage."""
+    rom = bytearray(Path('build/mm4quote.nes').read_bytes())
+    wire = Path('build/mm4quote_wire.nes').read_bytes()
     select = 16 + 0x39 * 8192
-    # Restore the branch that debug_rom.py shortens to skip intermissions.
+    assert rom[select+0xF2:select+0xF4] == bytes([0xB0,10])
+    for a, b in ((0xE1,0xE7), (0x1472,0x147B)):
+        rom[select+a:select+b] = wire[select+a:select+b]
+    return rom
+
+
+def check_map(stage):
+    rom = castle_rom()
+    select = 16 + 0x39 * 8192
     # Simulate cleared stages immediately before the native castle dispatch.
-    assert rom[select+0xF2:select+0xF4] == bytes([0xB0,3])
-    rom[select+0xF3] = 10
     progress = (1 << (stage - 8)) - 1
     rom[select+0xFE:select+0x104] = bytes([0xA9,progress,0x85,0xAA,0xEA,0xEA])
     with TemporaryDirectory() as folder:

@@ -73,7 +73,8 @@ def build_actors(emit, bank):
             assert len(patterns)<=86
             disk = Image.open('CSE2/game_english/data/bkFog.pbm').convert('RGB')
             pixels = np.asarray(disk.crop((73,49,105,81)).resize((24,24))).mean(2)
-            disk_tiles = (pixels>190).astype('u1')*2      # the moon's cream, not Ravil's white
+            assert pal[-1] == 0x37                     # the moon's cream: colour 3 of sprite palette 3 (Balcony_Sun)
+            disk_tiles = (pixels>190).astype('u1')*3
             data = data.ljust(86*16,b'\0') + b''.join(
                 encode(disk_tiles[y:y+8,x:x+8]) for y in range(0,24,8) for x in range(0,24,8))
         emit(prg,page*256,data)

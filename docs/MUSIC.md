@@ -204,3 +204,17 @@ Run `python3 tools/test_sanctuary_music.py` and `python3 tools/verify_custom_mus
 - Not carried over: the 12.5% duty of each note's first frame, releases under 2 ticks.
 - Checks: `tools/test_mad_forest_music.py` (CPU: every CV3 note against MM4's driver, two passes; `CV3_DIR` for the source part),
   `tools/verify_mad_forest_music.py` and `tools/verify_custom_music.py madf` (Mesen).
+
+## The Doctor stages' three songs (2026-12-23)
+Own arrangements from CSE2's Organya files for the NES channels; nobody has judged them by ear yet, only the checks below.
+
+| Song | Track | Where | Made by | Checks |
+|---|---|---|---|---|
+| Hero's End (Requiem.org), first sentence | `$44`, one-shot, 384 frames like the `$3B` it replaces | Doctor stage map | `tools/heros_end.py` | `test_heros_end.py`, `verify_heros_end.py` (Mesen) |
+| The Way Back Home (Ending.org), in the manner of MM4's credits song | `$13` | staff roll | `tools/way_back_home.py` | `test_way_back_home.py` |
+| Last Battle (LastBtl3.org), five channels | `$45` as before; on stage 15 `Final_Pick` gives it this song's header | Ballos, all four phases | `tools/last_battle.py`, `hack/last_battle.asm` | `test_last_battle.py`, `verify_last_battle.py song death defeat` (Mesen) |
+
+- Track `$0B`, the scene before the staff roll, is still MM4's own.
+- Each generator's head comment says what is from the source and what was added.
+- The songs' data is spread over free ends of banks; `tools/boss_pages.py` (`FREE`) hands out free space too. Before adding to
+  either, check both lists: they collided once (`$27:$BAB1`).

@@ -1,8 +1,10 @@
 """Mesen: Last Battle is Ballos's theme. It starts at his fight, carries through the four phases, loops, stops when Mega Man
 dies or Ballos is beaten, and starts again from the top at the next try; before the fight the stage's own song plays.
-    python3 -I tools/verify_last_battle.py [death defeat]      (needs build/mm4quote_wire.nes: tools/debug_rom.py --with-wire)
-The fight is reached as in tools/verify_boss_sprites.py; phases are passed by lowering Ballos's energy. What the APU gets in
-Mesen is compared frame by frame with the driver's own run on the 6502 interpreter (sound effects take channels now and then)."""
+    python3 -I tools/verify_last_battle.py [song death defeat]      (needs build/mm4quote_wire.nes: tools/debug_rom.py --with-wire)
+The fight is reached as in tools/verify_boss_sprites.py; phases are passed by lowering Ballos's energy, but his last point goes
+with a buster shot. `defeat` also follows the game into the ending: the Doctor's own tiles, the stage's colours, his escape.
+What the APU gets in Mesen is compared frame by frame with the driver's own run on the 6502 interpreter, each channel in the
+frames in which no sound effect has it ($CF)."""
 import os, sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,7 +32,7 @@ def state(r):
             r.get(0x400E, 0) & 15 if r.get(0x400C, 0) & 15 else -1)
 
 def fight(f, marks):
-    r = f.run.log_writes(0x4000, 0x4017).log_writes(0x60EA, 0x60EB).log_writes(0x60B3, 0x60B3)
+    r = f.run.log_writes(0xCF, 0xCF).log_writes(0x4000, 0x4017).log_writes(0x60EA, 0x60EB).log_writes(0x60B3, 0x60B3)
     def mark(name): r.read(name, 0x22, 0x60EA, 0x60EB, 0x60B3, 0x467, 0xBF, 0x30, 0x72F9).write(0x1E, 0); marks.append(name)
     r.write(0x2D, 0); mark("before")
     for _ in range(6): r.write(0x3C, 60).hold(26, "right", "a").hold(39, "right")
@@ -60,14 +62,27 @@ def stretches(res):
     return out + ([(start, last)] if start is not None else [])
 
 def compare(res, a, b, ref):
-    """the share of frames a..b of the run that sound as the driver alone does, per channel, at the best alignment"""
-    regs = {}; got = []; it = [w for w in res.writes if 0x4000 <= w[1] <= 0x4017]; i = 0
+    """the share of frames a..b of the run that sound as the driver alone does, per channel, at the best alignment;
+    without the frames in which a sound effect has the channel, and 2 after. -> shares, frames compared per channel"""
+    regs = {}; got = []; free = []; i = 0; mask = 0; since = [9] * 4
+    it = [w for w in res.writes if 0x4000 <= w[1] <= 0x4017 or w[1] == 0xCF]
     for frame in range(a - 2, b):
-        while i < len(it) and it[i][0] <= frame: regs[it[i][1]] = it[i][2]; i += 1
-        got.append(state(regs))
-    n = min(len(got) - 8, len(ref) - 8)
-    share = lambda off: [sum(got[j + off][c] == ref[j][c] for j in range(n)) / n for c in range(4)]
-    return max((share(o) for o in range(8)), key=sum), n
+        while i < len(it) and it[i][0] <= frame:
+            if it[i][1] == 0xCF: mask = it[i][2]
+            else: regs[it[i][1]] = it[i][2]
+            i += 1
+        since = [0 if mask >> c & 1 else since[c] + 1 for c in range(4)]
+        got.append(state(regs)); free.append([x > 2 for x in since])
+    n = min(len(got) - 16, len(ref) - 16); used = [sum(free[j][c] for j in range(n)) for c in range(4)]
+    good = [0] * 4; all_ = [0] * 4; off = 0; drift = []          # a busy frame can hold the song up by one: follow it.
+    # The tempo's fraction is not reset by a song's start, so a note may begin a frame earlier or later
+    for start in range(0, n, 150):
+        span = range(start, min(n, start + 150))
+        count = lambda o: [sum(free[j + o][c] and got[j + o][c] in (ref[j][c], ref[max(0, j - 1)][c], ref[j + 1][c]) for j in span) for c in range(4)]
+        off = max(range(off, min(off + 3, 16)) if start else range(8), key=lambda o: sum(count(o))); drift.append(off)
+        good = [x + y for x, y in zip(good, count(off))]; all_ = [x + sum(free[j + off][c] for j in span) for c, x in enumerate(all_)]
+    print("  frames behind the driver alone, every 150 frames:", *drift)
+    return [x / max(1, y) for x, y in zip(good, all_)], n, used
 
 def bass_starts(res, a, b):
     return [(f, v) for f, ad, v in res.writes if ad == 0x4012 and a <= f < b]
@@ -85,29 +100,40 @@ def addresses(org, n):
     import re
     src = Path("hack/gen/dmc_bass.asm").read_text().split("Bass_Addr:")[1].split("Bass_Len:")[0]
     table = [int(x, 16) for x in re.findall(r"\$([0-9A-F]{2})", src)]
-    return [table[k - dmc_bass.LOW] for t, _, k in L.bass(org)][:n]
+    notes = L.bass(org); again = [x for x in notes if x[0] >= org["loop"][0]]
+    while len(notes) < n: notes = notes + again
+    return [table[k - dmc_bass.LOW] for t, _, k in notes][:n]
+
+def song(folder, org, ref):
+    f = Film(folder, "song", ("select", "b", "a"), (0x923, [19, 1])); marks = []
+    r, mark = fight(f, marks); phases(r, mark, 150)
+    for _ in range(12): r.write(0x3C, 250).write(0xB0, 0x9C).wait(240)          # (he must live until the song has looped)
+    mark("looped"); r.snap("fight")
+    res = r.go(timeout=110); assert not res.timeout, res.timeout
+    analyse(res, "the whole fight", ref); s = stretches(res)
+    check("the song is set up once", len(s) == 1, str(s))
+    share, n, used = compare(res, s[0][0], s[0][1], ref)
+    check("phases 1-4 and past the loop's end, the APU follows the song", all(x > .99 for x in share) and min(used) > n / 4 and n > org["loop"][1] * 4.741,
+          f"{n} frames; pulse 1, pulse 2, triangle, noise: " + ", ".join(f"{x:.1%} of {u}" for x, u in zip(share, used)))
+    got = [v for f_, v in bass_starts(res, s[0][0], s[0][1])]; want = addresses(org, len(got))
+    check("the bass plays its line in order", len(got) > 200 and got == want, f"{len(got)} notes")
 
 def death(folder, org, ref):
     f = Film(folder, "death", ("select", "b", "a"), (0x923, [19, 1])); marks = []
-    r, mark = fight(f, marks); phases(r, mark, 150); r.wait(2900); mark("looped"); r.snap("fight")
-    r.write(0xB0, 0x80).wait(90); mark("dead"); r.wait(540); mark("respawn")
-    for _ in range(6): r.write(0x3C, 60).hold(26, "right", "a").hold(39, "right")
-    r.wait(262); mark("again"); r.wait(300); r.snap("again")
+    r, mark = fight(f, marks); r.wait(200)
+    r.write(0x3C, 0).write(0xB0, 0x80).until(0x30, 7, limit=900, what="hit").wait(30); mark("dead")
+    r.until(0x30, 0x0A, limit=900, what="respawn").until(0x30, 0, limit=600, what="landing").wait(60); mark("respawn"); r.snap("respawn")
+    r.write(0x2D, 0)
+    for _ in range(6): r.write(0x3C, 60).hold(26, "right", "a").hold(39, "right").read(f"x{_}", 0x330, 0x378, 0xF9, 0x30, 0x317)
+    r.snap("door"); r.wait(262); mark("again"); r.wait(300); r.snap("again")
     res = r.go(timeout=110); assert not res.timeout, res.timeout
-    analyse(res, "first try", ref)
-    words = lambda name: res.reads[name][1] | res.reads[name][2] << 8
-    s = stretches(res)
-    check("the song is set up twice: each try at the fight", len(s) == 2, str(s))
-    share, n = compare(res, s[0][0], s[0][1] - 260, ref)
-    check("phases 1-4 and past the loop's end, the APU follows the song", all(x > .85 for x in share) and n > org["loop"][1] * 4.741, f"{n} frames; pulse 1, pulse 2, triangle, noise: " + ", ".join(f"{x:.0%}" for x in share))
-    got = [v for f_, v in bass_starts(res, s[0][0], s[0][0] + min(n, 3500))]; want = addresses(org, len(got))
-    check("the bass plays its line in order", len(got) > 250 and got == want, f"{len(got)} notes")
-    dead = [f_ for f_, a, v in res.writes if a == 0x4012 and v and s[0][1] - 200 <= f_ < s[1][0]]
+    res.save_grid("build/shots/last_battle_death.png", 3); print({k: v for k, v in res.reads.items() if k[0] == "x"})
+    analyse(res, "first try", ref); words = lambda name: res.reads[name][1] | res.reads[name][2] << 8
+    s = stretches(res); check("the song is set up twice: each try at the fight", len(s) == 2, str(s))
     silent, _ = silence(res, s[0][1] - 300, s[1][0])
     check("it stops when Mega Man dies", silent is not None, f"all channels quiet from frame {silent}")
     check("after the death the stage's song is back", words("respawn") == RUNNING_HELL, hex(words("respawn")))
     check("the next try starts it again from the top", words("again") == HEAD and [v for _, v in bass_starts(res, s[1][0], s[1][0] + 500)][:30] == addresses(org, 30))
-    res.shots and res.save_grid("build/shots/last_battle_death.png", 2)
 
 def silence(res, a, b):
     """the first frame in a..b from which the music's notes are gone for 30 frames"""
@@ -123,16 +149,23 @@ def silence(res, a, b):
 def defeat(folder, org, ref):
     f = Film(folder, "defeat", ("select", "b", "a"), (0x923, [19, 1])); marks = []
     r, mark = fight(f, marks); phases(r, mark, 100)
-    r.wait(100); r.write(0x467, 0); r.wait(60); mark("beaten"); r.snap("beaten"); r.wait(420); mark("later"); r.snap("later")
+    r.write(0x467, 1).until(0x41F, 0xB2, limit=300, what="eye shut").until(0x41F, 0xF2, limit=300, what="eye open")
+    r.write(0x3C, 250).hold(18, "a").hold(2, "a", "b").until(0x317, 0xCB, limit=60, what="the last blow"); mark("beaten")
+    r.wait(60).snap("beaten").write(0x3C, 120).until(0x30, 0x12, limit=600, what="the scene").wait(120); mark("scene")
+    r.read("colours", *range(0x600, 0x610), *range(0x618, 0x620)).chr("doctor", 7 * 1024, 8 * 1024 - 1).read("unit", 0x72FB, 0x56F).snap("Doctor")
+    r.until(0x56F, 0x1E, limit=1200, what="his escape").snap("escape").until(0x30, 0x13, limit=600, what="the castle").snap("castle")
+    r.wait(900); mark("ending"); r.snap("ending")
     res = r.go(timeout=110); assert not res.timeout, res.timeout
-    analyse(res, "to the end", ref)
-    print("  after the last blow:", {k: (hex(res.reads[k][1] | res.reads[k][2] << 8), res.reads[k][4:]) for k in ("beaten", "later")})
-    res.save_grid("build/shots/last_battle_defeat.png", 2)
-    end = max(w[0] for w in res.writes); silent, ok = silence(res, stretches(res)[0][0] + 600, end)
-    check("it stops when Ballos is beaten", ok, f"quiet from frame {silent}; the run ends at {end}")
+    analyse(res, "to the end", ref); rom = Path(ROM).read_bytes()[16:]
+    silent, ok = silence(res, stretches(res)[0][0] + 600, max(w[0] for w in res.writes))
+    check("the song stops when he is beaten", ok, f"quiet from frame {silent}")
+    check("the Doctor in the scene after him has his own tiles", bytes(res.chr["doctor"]) == rom[5 * 8192 + 0xC00:5 * 8192 + 0x1000] and res.reads["unit"][0] == 7, str(res.reads["unit"]))
+    check("the walls keep the stage's colours", bytes(res.reads["colours"][:16]) == bytes.fromhex("0F0717270F0700370F0616370F001030"), bytes(res.reads["colours"]).hex(" "))
+    print("  15 s after the castle went up:", hex(res.reads["ending"][1] | res.reads["ending"][2] << 8), res.reads["ending"])
+    res.save_grid("build/shots/last_battle_defeat.png", 3)
 
 if __name__ == "__main__":
     org = L.music.read_org(L.ORG); ref = reference(6000)
     with TemporaryDirectory() as folder:
-        for name in sys.argv[1:] or ("death", "defeat"): globals()[name](folder, org, ref)
+        for name in sys.argv[1:] or ("song", "death", "defeat"): globals()[name](folder, org, ref)
     print("all passed" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

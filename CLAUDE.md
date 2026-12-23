@@ -76,3 +76,12 @@ sessions (HTTP 403, session policy). Claude sent the tested cleanup ROM (SHA1
   Boss RAM is `$60F5-$60F8`; `$60E7-$60F4` belong to the Wire/Balloon count and the bass channel. Opening shutters draw the
   metatiles at `$B572-$B575`. Check: `python3 -I tools/verify_doctor_crystal.py` (Mesen). `test_doctor_*`, `test_egg_*`,
   `test_ballos_sprites`, `test_sanctuary_music` and `verify_ballos` need plain `python3` (no `-I`).
+
+- **Doctor stages, state of 2026-12-23.** Sprites: read `docs/SPRITE_WORKFLOW.md` before touching any boss or enemy art (sheets,
+  palettes, layers, tile pages, checks). Ballos: `docs/BALLOS_PLAN.md` (the fight, and rules that broke it); map: `docs/DOCTOR_MAP.md`;
+  the three songs: `docs/MUSIC.md`. Free an object slot with `$DC00`: clearing `$0300` alone leaves an AI pointer the next object runs.
+- Checks for them: Mesen `python3 -I tools/verify_ballos.py [humanoid lightning head roll spikes kill]`, `verify_last_battle.py
+  [song death defeat]` (defeat also checks the ending scene), `verify_heros_end.py`, `verify_boss_sprites.py [doctor ballos ogre twins]`,
+  `verify_stage_list.py [0-3]`, `verify_doctor_crystal.py`, and `python3 tools/test_doctor_{map,fortress}.py`; CPU
+  `test_{boss_pages,heros_end,way_back_home,last_battle}.py`. Keep `$3C` below 128 in fixtures.
+- The debug ROM has a stage list: Select on the stage select; Select + Start in a stage goes back (`hack/debug_stages.asm`).

@@ -2190,6 +2190,18 @@ org $99C0                       ; blank in MM4, becomes a period for D.SPIN
 bank $46
 org Core46End
 Wpn_DamageMod:
+  LDA $0300,x                   ; Ballos: he has the type of MM4's last capsule, which only two weapons can hurt
+  CMP #$C4                      ; (and two of its table entries are graphics data now). His bones, bolts and
+  BNE .table                    ; spikes share the type but cannot be shot: unchanged
+  LDA $0408,x
+  AND #$40
+  BEQ .table
+  LDY $A0
+  LDA Wpn_Ballos,y
+  STA $12
+.table:
+  LDA $12
+  BEQ .none
   LDA $A0
   CMP #$04
   BNE .mario
@@ -2225,8 +2237,13 @@ Wpn_DamageMod:
   STA $12
 .guard:
   JMP Doc_HealGuard
+.none:
+  RTS
 .doc:                           ; Doc Robot's shots: the copied MM4 weapon's own damage
-  LDY $10                       ; (bank $20 + its index), else the buster's
+  LDA $0300,x                   ; (bank $20 + its index), else the buster's
+  CMP #$C4
+  BEQ +                         ; (Ballos: Wpn_Ballos)
+  LDY $10
   LDA $0510,y
   TAY
   LDA DocW_WBank,y
@@ -2267,4 +2284,6 @@ Wpn_DamageMod:
   JMP .guard
 DocW_WBank:                      ; kind -> $20 + MM4 weapon index
   db $2B, $28, $27, $29, $2A, $2D, $2A
+Wpn_Ballos:                     ; by weapon slot ($A0), buster 2: he has 31 points in each of his four phases
+  db 2,2,2,2,2,2,2,4,2,3,2,3,2,2
 Wpn46End:

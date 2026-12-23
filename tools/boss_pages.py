@@ -9,7 +9,7 @@ from misery_stage import encode
 
 # Free PRG space (bank, address, bytes): zero in every build before this; tools/test_boss_pages.py reads the pages back.
 FREE = [(0x32,0xA9C0,1856),(0x51,0xB343,1214),(0x42,0xB300,1280),(0x4B,0xA000,1088),
-        (0x27,0xBAB1,1359),(0x70,0xABEF,1072),(0x63,0xBB00,1280),(0x46,0xBC2A,982),(0x41,0xB433,974),(0x41,0xB0C6,827),
+        (0x27,0xBAE0,1312),(0x70,0xABEF,1072),(0x63,0xBB00,1280),(0x46,0xBC2A,982),(0x41,0xB433,974),(0x41,0xB0C6,827),
         (0x6F,0xBD00,768),(0x5A,0xB400,1024),(0x48,0xAA00,1536),(0x44,0xB000,512)]
 DOCTOR, BALLOS, OGRE = 0, 32, 16            # added to an animation's number & $1F for its place in Page_Units (the ogre's lie in Ballos' gap)
 
@@ -35,7 +35,7 @@ class Pages:
         self.names[name] = len(self.data)
         self.data += [kind,table,*(fixed if isinstance(fixed,tuple) else self.store(fixed))]
         for i,(tiles,anims) in enumerate(zip(pages,animations)):
-            self.data += [unit+i,*self.store(tiles)]
+            self.data += [unit+i,*(tiles if isinstance(tiles,tuple) else self.store(tiles))]
             for a in anims: self.units[table+(a & 31)] = unit+i
         self.data.append(0)
 

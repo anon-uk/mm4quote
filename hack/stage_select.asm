@@ -71,6 +71,7 @@ org Core27End
 Shovel_SelectTramp:
   LDA #$09
   JMP Quote_Bank49
+Core27End2:
   warnpc $C000
 
 bank $49

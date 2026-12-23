@@ -1,4 +1,38 @@
-# Ballos (Doctor 4 / Blood Stained Sanctuary) — 1-to-1 CSE2 Port Groundwork
+# Ballos (Doctor 4, stage 15): the fight as it is (2026-12-23)
+
+Code: `hack/ballos.asm` (bank `$79`: `$B900-$BFFF` script, `$AD00-$AFFF` what he throws). Its head comment lists the phases and
+the RAM of each slot; this file says why. Art: `tools/ballos_sprites.py`; damage per weapon: `Wpn_Ballos` in
+`hack/weapons_mm.asm`; song: docs/MUSIC.md. Checks: `python3 -I tools/verify_ballos.py [humanoid lightning head roll spikes kill]` (Mesen).
+The plan from before the port is kept below as history.
+
+| Phase | What he does | How to get through |
+|---|---|---|
+| 0 humanoid | stands, then 4 rushes: across (slides on past Mega Man), up, down; slams send two waves that drop bones; rests 30 ticks after a slam; every fifth round lightning: 3 bolts, then 2 between them | jump the rush, shoot in the rests; bolts show at the ceiling 30 frames before they fall |
+| 1 stone head | 4 jumps at Mega Man, a skull for each landing; then 90 ticks on the floor with open eyes | only the open eyes can be hurt |
+| 2 roll | floor, right wall, ceiling (skulls), left wall; four eyes orbit him, 3 buster hits each | on the floor the eyes tuck in and are harmless; jump towards him to clear him |
+| 3 wounded head | glides to the middle (harmless), then eyes shut 60 ticks, open 120: bat, bolt, bat; four spikes on the floor | stand between the spikes; they come up 60 ticks before they hurt |
+
+Each phase has 31 points and the buster does 2 (Mega Buster shots; the table has the others): 16 hits a phase. That is a balance choice.
+
+## Rules that broke before
+- **An object's energy may never reach 0 if its type is `$C4`.** MM4 turns a `$C4` without energy into `$CB`, the Doctor of the
+  ending (`$3A:$84E3`). An orbiting eye shot down did that in the middle of the fight. Eyes start at 100 and burst below 95 (`Ballos_EyeTick`).
+- **Free a slot with `$DC00`, never by clearing `$0300` alone.** `$05A0` keeps the old AI pointer, and MM4's object loop runs it for
+  the next object in the slot, in that object's bank. His death explosion got such slots and never ended; the ending waits for
+  slots 5-22 to be empty, so the game hung. `doctor_boss.asm` had the same fault between the Doctor's two forms.
+- **`Sound_Play` and the spawners destroy A.** The lightning compared the clobbered A with its next time and ended early.
+- **The room is one screen of 64 sprites, 8 a line.** The head takes 38-40, the bars and Mega Man about 24. So the spikes are
+  background tiles (4 patterns at `$04-$07`, sent through the `$0780` queue over and over: closing the pause menu reloads the
+  stage's patterns), the two platforms (decoration without collision) are gone, and waves drop a bone every 16 frames, not 8.
+- **`$3C` (invulnerable) at 128 or more freezes Mega Man's first step.** The game never sets it that high; tests must not either.
+
+## Not like the source, on purpose
+Four orbiting eyes, not eight; no platforms; spikes that stay; the roll's contact box is 24 x 20, smaller than the picture; the eyes
+tuck in on the floor (with an eye above him no jump cleared him: tried from five places in steps of 4-5 frames).
+
+---
+
+# History: the plan before the port
 
 Target slot: **Doctor 4 (Stage 15, Blood Stained Sanctuary)** boss arena (`pages 20–21`, currently native Wily Capsule `$C4`, overlay `$03`).
 

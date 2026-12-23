@@ -75,12 +75,10 @@ Split_Sound6:
 ; MM4's damage, then the bosses' guards. Z from the damage, as MM4's STA $12.
 Core_DamageHook:
   LDA $B700,y
-  STA $12
-  BEQ +
+  STA $12                       ; (0 goes on too: Ballos has his own numbers, Wpn_DamageMod)
   LDA #$07                      ; -> Core_Guard
   JSR Quote_FarCall
   LDA $12
-+
   RTS
 
 ; Pause menu closing ($3C:97AA, X = the stage's graphics set): MM4 reloads the stage's
@@ -153,9 +151,9 @@ Core_FarDispatch:
   STA {QPTR}+1
   JMP ({QPTR})
 Core_FarLo:
-  db Core_HUD, Core_HUDRev, Core_Save, Core_Title, Shovel_SelectTramp, Quote_BossBegin, Core_ResetTramp, Core_Guard, Core_BossDefeat, Wire_Update, Wire_Tumble
+  db Core_HUD, Core_HUDRev, Core_Save, Core_Title, Shovel_SelectTramp, Quote_BossBegin, Core_ResetTramp, Core_Guard, Core_BossDefeat, Wire_Update, Wire_Tumble, Ending_Doctor
 Core_FarHi:
-  db Core_HUD>>8, Core_HUDRev>>8, Core_Save>>8, Core_Title>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8, Core_ResetTramp>>8, Core_Guard>>8, Core_BossDefeat>>8, Wire_Update>>8, Wire_Tumble>>8
+  db Core_HUD>>8, Core_HUDRev>>8, Core_Save>>8, Core_Title>>8, Shovel_SelectTramp>>8, Quote_BossBegin>>8, Core_ResetTramp>>8, Core_Guard>>8, Core_BossDefeat>>8, Wire_Update>>8, Wire_Tumble>>8, Ending_Doctor>>8
 
 ; Run routine A of the $8800 JMP table in bank Y (mapped at $8000), the caller's
 ; $8000 bank back after. X is preserved.

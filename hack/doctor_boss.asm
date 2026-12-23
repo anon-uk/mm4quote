@@ -87,6 +87,7 @@ DoctorStart:
   BEQ +
   LDA #0
   STA $0300,y
+  STA $05A0,y                   ; or the slot's next object (his explosion) runs this one's code
 +
   DEY
   CPY #7

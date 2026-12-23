@@ -562,6 +562,13 @@ It does not solve 8 sprites per line. I did not measure the CPU cost.
 
 ---
 
+### Later additions (2026-12-23)
+- Page set `ENDING` (tiles `$05:$AC00`, unit 7): the Doctor in the scene after Ballos has MM4's own tiles, not the last boss's page.
+- `load()` takes a tuple (bank, first, last address) as a page: tiles that are already in the ROM are not stored twice.
+- `python3 -I tools/verify_boss_sprites.py twins` prints the sprites of each frame: the two dragons take turns in front (`PG_SLOT`).
+- Recolouring a stage's actors also moves the colours under fixed sprites that share the palettes. The Balcony moon
+  (`Balcony_Sun`, `hack/grasstown_fx.asm`) went grey on grey that way; `tools/doctor_actors.py` now asserts its cream.
+
 ## 6. Verification
 
 **Emulator rule (the user's decision):** cynes (`tools/emu.py`) and the CPU interpreter are for exploring only.

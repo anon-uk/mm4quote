@@ -275,9 +275,9 @@ Balcony_Tick:
 .done:
   RTS
 Balcony_Sun:                    ; y, tile, attributes, x, scroll in page 21 (hill tops there: tools/doctor_fortress.py)
-  db 43,$F6,2,59,222, 43,$F7,2,67,214, 43,$F8,2,75,206
-  db 51,$F9,2,59,222, 51,$FA,2,67,214, 51,$FB,2,75,206
-  db 59,$FC,2,59,190, 59,$FD,2,67,182, 59,$FE,2,75,174
+  db 43,$F6,3,59,222, 43,$F7,3,67,214, 43,$F8,3,75,206
+  db 51,$F9,3,59,222, 51,$FA,3,67,214, 51,$FB,3,75,206
+  db 59,$FC,3,59,190, 59,$FD,3,67,182, 59,$FE,3,75,174
 
 Balcony_Load:
   LDA $1F
