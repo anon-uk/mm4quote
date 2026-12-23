@@ -20,7 +20,7 @@ ORG = "CSE2/assets/resources/ORG/Requiem.org"
 OUT = Path("hack/gen/heros_end.asm")
 TRACK = 0x44
 BANK, AT = 0x51, 0xA500             # the song's data, and the address the driver reads it at
-ADDRESS, ROOM = 0xD000, 768         # Fortress_Read: $60B3 = 7, page $D (hack/music_ste.asm)
+ADDRESS, ROOM = 0xF000, 768         # Fortress_Read: $60B3 = 7, page $F (hack/music_ste.asm)
 HEADER, STUB = 0x9AD0, 0x9AD9       # bank $1E, the free end of track $03's old data ($9AD0-$9AFF)
 STEP = 6                            # driver ticks a sixteenth
 TEMPO = 0x00C0                      # 0.75 ticks a frame: 8 frames a sixteenth

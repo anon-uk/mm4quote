@@ -10,7 +10,8 @@ define BOSS_HEADER_HI $BB               ; track $11's own header: Eyes of Flame,
 define BOSS_HEADER_LO $85
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF
 incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $60B3 = 7
-incsrc ../hack/gen/heros_end.asm ; Hero's End, the Doctor map (track $44): $60B3 = 7, page $D
+incsrc ../hack/gen/heros_end.asm ; Hero's End, the Doctor map (track $44): $60B3 = 7, page $F
+incsrc ../hack/gen/way_back_home.asm ; the credits' song (track $13): song 7's $Dxxx and $Exxx pages
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
@@ -109,7 +110,12 @@ Running_Init:
   BNE .store
 +
   LDA $C2
-  CMP #{RUNNING_HEADER_HI}
+  CMP #{CREDITS_HEADER_HI}      ; the credits (tools/way_back_home.py; the only header on this page)
+  BNE +                         ; share song 7's page tables
+  LDX #7
+  BNE .store
++
+  CMP #{RUNNING_HEADER_HI}      ; (A is still $C2)
   BNE .boss
   LDA $C1
   CMP #{RUNNING_HEADER_LO}
@@ -151,12 +157,12 @@ Fortress_Banks:
   db $56,$58,$5B,$79            ; 4 Straight Ahead
   db $40,$59,$74,$74            ; 5 Last Cave
   db $4C,$43,$43,$48            ; 6 tools/mmz3_boss.py PAGES ($C100 up; $Fxxx at $B600)
-  db {MADF_BANK},$51,0,0        ; 7 Mad Forest ($C200 up, after Last Cave); $Dxxx: Hero's End (tools/heros_end.py)
+  db {MADF_BANK},$4D,$4E,$51    ; 7 Mad Forest ($C200 up, after Last Cave); $D721 up, $ED08 up: the credits; $Fxxx: Hero's End
 Fortress_Pages:
   db $B0,$B0,$B0,$B0
   db $B0,$B0,$B0,$B0
   db $B0,$A0,$B0,$B6
-  db $B0,$A5,0,0
+  db $B0,$B0,$B0,$A5
 incsrc ../hack/dmc_bass.asm
 bank $1E
 org $9A01
