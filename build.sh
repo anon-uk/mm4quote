@@ -49,6 +49,7 @@ else
   python3 -I tools/mmz3_boss.py       # stage bosses' theme (MMZ3_BOSS_MID optional; committed data otherwise)
   python3 -I tools/straight_ahead.py  # stages 8-11 (STRAIGHT_AHEAD_MID optional; committed data otherwise)
   python3 -I tools/last_cave.py       # stages 12-15 (LAST_CAVE_MID optional; committed data otherwise)
+  python3 -I tools/way_back_home.py >/dev/null   # the credits' song (CSE2 Ending.org)
   python3 -I tools/mad_forest_music.py   # Mad Forest music (CV3_DIR optional; committed data otherwise)
   python3 -I tools/madforest_stage.py # Castlevania III Mad Forest stage (CV3_DIR optional; committed data otherwise)
   python3 -I tools/cv3_port.py       # Castlevania III enemy code for Mad Forest (CV3_DIR optional; committed data otherwise)
