@@ -63,3 +63,4 @@ incsrc ../hack/red_ogre.asm
 incsrc ../hack/doctor_boss.asm
 incsrc ../hack/doctor_actors.asm
 incsrc ../hack/ballos.asm
+incsrc ../hack/credits_roll.asm      ; the credits roll; its data: tools/credits_roll.py after assembly

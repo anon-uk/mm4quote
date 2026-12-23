@@ -211,7 +211,7 @@ Own arrangements from CSE2's Organya files for the NES channels; nobody has judg
 | Song | Track | Where | Made by | Checks |
 |---|---|---|---|---|
 | Hero's End (Requiem.org), first sentence | `$44`, one-shot, 384 frames like the `$3B` it replaces | Doctor stage map | `tools/heros_end.py` | `test_heros_end.py`, `verify_heros_end.py` (Mesen) |
-| The Way Back Home (Ending.org), in the manner of MM4's `$13` | `$13` | the ending: the train ride with the staff's names (asked for `$0B` before), and on without a break through the credits to MM4's fade before PRESENTED BY CAPCOM (204 s) | `tools/way_back_home.py` | `test_way_back_home.py`, `verify_way_back_home.py` (Mesen) |
+| The Way Back Home (Ending.org), in the manner of MM4's `$13` | `$13` | the ending: the train ride with the staff's names (asked for `$0B` before), and on without a break through the credits roll (docs/CREDITS.md) to MM4's fade before PRESENTED BY CAPCOM (269 s) | `tools/way_back_home.py` | `test_way_back_home.py`, `verify_way_back_home.py` (Mesen) |
 | Last Battle (LastBtl3.org), five channels | `$45` as before; on stage 15 `Final_Pick` gives it this song's header | Ballos, all four phases | `tools/last_battle.py`, `hack/last_battle.asm` | `test_last_battle.py`, `verify_last_battle.py song death defeat` (Mesen) |
 
 - MM4's own ending song, track `$0B`, is still in the ROM but nothing asks for it (`$1B:$A1D1` holds the number).

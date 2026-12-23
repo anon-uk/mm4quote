@@ -11,6 +11,9 @@ from misery_stage import encode
 FREE = [(0x32,0xA9C0,1856),(0x51,0xB343,1214),(0x42,0xB300,1280),(0x4B,0xA000,1088),
         (0x27,0xBAE0,1312),(0x70,0xABEF,1072),(0x63,0xBB00,1280),(0x46,0xBC2A,982),(0x41,0xB433,974),(0x41,0xB0C6,827),
         (0x6F,0xBD00,768),(0x5A,0xB400,1024),(0x48,0xAA00,1536),(0x44,0xB000,512)]
+# hack/credits_roll.asm begins here, at the ends of holes and pools: bank -> first address that is taken. The sizes above stay
+# as they were, so that the order of the holes and with it every earlier place is kept.
+CREDITS = {0x46: 0xBE9A, 0x41: 0xB653, 0x5A: 0xB6B0, 0x53: 0xB290, 0x5D: 0xB355}
 DOCTOR, BALLOS, OGRE = 0, 32, 16            # added to an animation's number & $1F for its place in Page_Units (the ogre's lie in Ballos' gap)
 
 
@@ -22,7 +25,7 @@ class Pages:
     def store(self, tiles):
         """CHR in the smallest hole that takes it"""
         chr_ = b''.join(encode(np.frombuffer(t,'u1').reshape(8,8)) for t in tiles)
-        hole = next(f for f in self.free if f[2] >= len(chr_))
+        hole = next(f for f in self.free if f[2] >= len(chr_) and f[1]+len(chr_) <= CREDITS.get(f[0],0xC000))
         bank,address,_ = hole
         self.emit(bank,address,chr_)
         hole[1] += len(chr_); hole[2] -= len(chr_); self.free.sort(key=lambda f: f[2])
@@ -60,7 +63,8 @@ class SpriteBank:
     def put(self, table, index, values, far=False):
         data = bytes(v & 255 for v in values)
         if (far,data) not in self.known:
-            fits = [p for p in self.pools if p[1]-p[0] >= len(data) and (p[0] < 0xA000) == far]
+            fits = [p for p in self.pools if p[1]-p[0] >= len(data) and (p[0] < 0xA000) == far
+                    and not p[0] < CREDITS.get(self.bank,0) < p[0]+len(data)]
             assert fits, (f'bank ${self.bank:02X}: no room for {len(data)} bytes',self.pools)
             pool = min(fits,key=lambda p: p[1]-p[0])
             self.known[far,data] = pool[0]

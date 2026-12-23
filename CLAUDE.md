@@ -84,4 +84,6 @@ sessions (HTTP 403, session policy). Claude sent the tested cleanup ROM (SHA1
   [song death defeat]` (defeat also checks the ending scene), `verify_heros_end.py`, `verify_way_back_home.py` (the ending), `verify_boss_sprites.py [doctor ballos ogre twins]`,
   `verify_stage_list.py [0-3]`, `verify_doctor_crystal.py`, and `python3 tools/test_doctor_{map,fortress}.py`; CPU
   `test_{boss_pages,heros_end,way_back_home,last_battle}.py`. Keep `$3C` below 128 in fixtures.
+- Credits roll (Cave Story's way of rolling, this game's content): `docs/CREDITS.md`, `tools/credits_roll.py` (contents; last step of `build.sh`),
+  `hack/credits_roll.asm`; check `python3 -I tools/verify_credits_roll.py [0/1]` (Mesen) and `verify_way_back_home.py` (the ending as played).
 - The debug ROM has a stage list: Select on the stage select; Select + Start in a stage goes back (`hack/debug_stages.asm`).

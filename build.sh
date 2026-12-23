@@ -67,6 +67,7 @@ cp "$DIS/mm4.nes" "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/vk_damage_post.py "$OUT"   # after expand: bank $44
 [ -z "$VANILLA" ] && python3 -I tools/sanctuary_music.py "$OUT"
+[ -z "$VANILLA" ] && python3 -I tools/credits_roll.py "$OUT"   # last: finds its art in the ROM; the credits' text, characters and pictures
 echo "built $OUT"
 shasum -a 1 "$OUT"
 
