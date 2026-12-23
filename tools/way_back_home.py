@@ -1,5 +1,6 @@
-"""CSE2 Ending.org (The Way Back Home, the song Credit.tsc starts with !0033) for MM4's credits song, track $13, in the manner
-of that song -> hack/gen/way_back_home.asm. Traits taken over from track $13 (docs/MUSIC.md has the list): plucked instrument $0D
+"""CSE2 Ending.org (The Way Back Home, the song Credit.tsc starts with !0033) as the ending theme: the train ride with the
+staff's names (MM4's track $0B; the scene now asks for $13) and on through the credits after it without a break, in the manner
+of track $13 -> hack/gen/way_back_home.asm. Traits taken over from track $13 (docs/MUSIC.md has the list): plucked instrument $0D
 on the lead with $03 for held notes, a $0C second pulse (parallel harmony, then a detuned echo), lead duty 75% then 50%, gates
 under full length, a triangle bass with tom drops (instrument $04) in its rests, and noise drum rolls into new sections.
 
@@ -164,6 +165,10 @@ def main():
         L += [f'bank ${BINS[i][0]:02X}', f'org ${BINS[i][1] + off:04X}']; db(blob)
         if off + len(blob) == max(o + len(b) for j, o, b in blobs if j == i):
             L.append(f'  warnpc ${BINS[i][1] + BINS[i][3] + 1:04X}' if BINS[i][1] + BINS[i][3] < 0xC000 else '  ; ends the bank')
+    # one song from the train ride to the fade at the end of the credits ($1B:$84E4): no fade and no new start between them
+    L += ['bank $1B', 'org $81D1                       ; the train ride: LDA #$0B, its own song before', f'  db ${TRACK:02X}',
+          'org $82FE                       ; its end: LDA #$F6 (fade) / JSR Play_Music', '  NOP', '  NOP', '  NOP', '  NOP', '  NOP',
+          'org $8364                       ; the roll call: LDA #$13 / JSR Play_Music', '  NOP', '  NOP', '  NOP', '  NOP', '  NOP']
     OUT.write_text('\n'.join(L) + '\n')
     print(OUT, sum(len(b) for _, _, b in blobs), 'bytes')
 

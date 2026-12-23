@@ -174,3 +174,18 @@ org $B721
   db $06,$FA,$07,$07,$02,$6D,$06,$8C,$07,$06,$02,$6D,$06,$F0,$07,$0A
   db $02,$67,$06,$8C,$07,$06,$02,$6D,$06,$F0,$07,$09,$4A,$4A,$4A,$48
   db $48,$48,$47,$47,$45,$47,$45,$45,$16,$D7,$97
+bank $1B
+org $81D1                       ; the train ride: LDA #$0B, its own song before
+  db $13
+org $82FE                       ; its end: LDA #$F6 (fade) / JSR Play_Music
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
+org $8364                       ; the roll call: LDA #$13 / JSR Play_Music
+  NOP
+  NOP
+  NOP
+  NOP
+  NOP
