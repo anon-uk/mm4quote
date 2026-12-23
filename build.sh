@@ -50,6 +50,7 @@ else
   python3 -I tools/straight_ahead.py  # stages 8-11 (STRAIGHT_AHEAD_MID optional; committed data otherwise)
   python3 -I tools/last_cave.py       # stages 12-15 (LAST_CAVE_MID optional; committed data otherwise)
   python3 -I tools/mad_forest_music.py   # Mad Forest music (CV3_DIR optional; committed data otherwise)
+  python3 -I tools/heros_end.py       # the Doctor map's jingle (CSE2's Requiem.org, in the repo)
   python3 -I tools/madforest_stage.py # Castlevania III Mad Forest stage (CV3_DIR optional; committed data otherwise)
   python3 -I tools/cv3_port.py       # Castlevania III enemy code for Mad Forest (CV3_DIR optional; committed data otherwise)
   python3 -I tools/cv3_sprites.py    # their sprites: CV3 frames as MM4 8x8 sprites (CV3_DIR optional)

@@ -10,6 +10,7 @@ define BOSS_HEADER_HI $BB               ; track $11's own header: Eyes of Flame,
 define BOSS_HEADER_LO $85
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF
 incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $60B3 = 7
+incsrc ../hack/gen/heros_end.asm ; Hero's End, the Doctor map (track $44): $60B3 = 7, page $D
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
@@ -71,7 +72,7 @@ Ste_Read:
 ; of stage number. Boss/theme/game-over/SFX therefore cannot inherit the bank.
 bank $1E
 org $816F
-  JSR Running_Init
+  JSR Hero_Init                 ; Running_Init, then Hero's End (hack/gen/heros_end.asm)
   NOP
 org $9808                       ; (was $9A00; moved for the Mad Forest check, 2026-12-19)
 Running_Init:
@@ -150,12 +151,12 @@ Fortress_Banks:
   db $56,$58,$5B,$79            ; 4 Straight Ahead
   db $40,$59,$74,$74            ; 5 Last Cave
   db $4C,$43,$43,$48            ; 6 tools/mmz3_boss.py PAGES ($C100 up; $Fxxx at $B600)
-  db {MADF_BANK},0,0,0          ; 7 Mad Forest ($C200 up, after Last Cave)
+  db {MADF_BANK},$51,0,0        ; 7 Mad Forest ($C200 up, after Last Cave); $Dxxx: Hero's End (tools/heros_end.py)
 Fortress_Pages:
   db $B0,$B0,$B0,$B0
   db $B0,$B0,$B0,$B0
   db $B0,$A0,$B0,$B6
-  db $B0,0,0,0
+  db $B0,$A5,0,0
 incsrc ../hack/dmc_bass.asm
 bank $1E
 org $9A01
