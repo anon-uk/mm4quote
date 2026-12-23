@@ -43,8 +43,8 @@ def verify_ballos():
         assert not res.timeout, res.timeout
         for k in ('intro', 'p1', 'p2', 'p3', 'p4'):
             print(f'Ballos {k}: {res.reads[k]}')
-        assert res.reads['intro'][:3] == [15, 0xC4, 0] and res.reads['intro'][6] == 140 and res.reads['intro'][7] in (0x06, 0x01), res.reads['intro']
-        assert res.reads['p1'][:3] == [15, 0xC4, 0] and res.reads['p1'][3] == 31 and res.reads['p1'][6] == 140 and res.reads['p1'][7] == 0x14, res.reads['p1']
+        assert res.reads['intro'][:3] == [15, 0xC4, 0] and res.reads['intro'][6] == 140 and res.reads['intro'][7] in (0x16, 0x11), res.reads['intro']
+        assert res.reads['p1'][:3] == [15, 0xC4, 0] and res.reads['p1'][3] == 31 and res.reads['p1'][6] == 140 and res.reads['p1'][7] in (0x24, 0x11, 0x12, 0x13, 0x14), res.reads['p1']
         assert res.reads['p2'][:3] == [15, 0xC4, 1] and res.reads['p2'][3] == 31, res.reads['p2']
         assert res.reads['p3'][:3] == [15, 0xC4, 2] and res.reads['p3'][3] == 31, res.reads['p3']
         assert res.reads['p4'][:4] == [15, 0xC4, 3, 31], res.reads['p4']

@@ -208,6 +208,7 @@ Shot_Reset:
   STX $72F8                     ; PG_SLOT
   LDA #$FF
   STA $72F9                     ; PG_TYPE
+  STA $72FA                     ; PG_STAGE
   LDA #7
   STA $72FB                     ; PG_CUR
   LDA #$54

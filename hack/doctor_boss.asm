@@ -75,6 +75,8 @@ DoctorStart:
   LDA #$50
   JMP {Obj_SetAnim}
 .transform:
+  LDA $0300,x
+  STA $72F9                     ; PG_TYPE (boss_pages.asm): the first form's pages go on, until DoctorFill loads the second's
   LDY #22
 .clear:
   LDA $0300,y

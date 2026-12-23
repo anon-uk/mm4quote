@@ -99,7 +99,16 @@ Twins_Partner:
   BEQ +
   JMP {Obj_Kill}
 +
-  JMP Twins_PartnerDmg
+; Drawn like a boss with tile pages (hack/boss_pages.asm), but without pages: PG_STAGE is not this stage. Two dragons,
+; Mega Man and the energy bars are more than 64 sprites. Every two frames the other dragon is PG_SLOT, the one that is
+; certainly drawn; the second is drawn whole or, when it does not fit, not at all.
+  STA $72F9                     ; PG_TYPE
+  LDA $95
+  LSR
+  LSR                           ; carry: every two frames
+  TXA                           ; (this is slot $16, the main dragon $17)
+  ADC #0
+  JMP Twins_Turn
 
 Twins_Fill:
   LDA $95
@@ -133,13 +142,10 @@ Twins_Tick:
   JSR Twins_Place
   JSR Twins_HeadAI
   LDY $0498,x
-  TXA
-  PHA
   TYA
   TAX
   JSR Twins_HeadAI
-  PLA
-  TAX
+  LDX #$17
   RTS
 
 Twins_Place:
@@ -284,7 +290,7 @@ Twins_Fire:
   JMP Misery_Aim
 .fret:
   RTS
-  warnpc $A960                  ; RedOgre_Init starts here
+  warnpc $A961                  ; RedOgre_Init starts at $A960
 
 ; The orbit tables occupy $AC00-$ADFF. Do not fall through into the
 ; next boss after updating a head.
@@ -561,4 +567,7 @@ Twins_HeadAI:
   JMP Twins_Fire
 .hret2:
   RTS
-  warnpc $B000                  ; Straight Ahead page 0
+Twins_Turn:
+  STA $72F8                     ; PG_SLOT
+  JMP Twins_PartnerDmg
+  warnpc $B001                  ; Straight Ahead page 0

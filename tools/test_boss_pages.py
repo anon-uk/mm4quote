@@ -57,6 +57,11 @@ def sprites(bank, animation, frame, flip=0):
     return [(parts[2*i],parts[2*i+1] ^ (64*flip),sign(xy[2*i]),sign(xy[2*i+1])) for i in range(n+1)]
 
 
+def frames(bank, animation):
+    p = at(bank,0xBE00+animation)[0]+256*at(bank,0xBF00+animation)[0]
+    return (at(bank if p >= 0xA000 else bank-1,p)[0] & 0x7F)+1
+
+
 def draw(parts, tiles, palettes, back, size=80):
     out = np.full((size,size,3),back,'u1')
     for tile,attr,y,x in reversed(parts):

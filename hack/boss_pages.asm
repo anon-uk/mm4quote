@@ -68,7 +68,18 @@ Page_Load:
   PLA
   STA $F5
   JSR $FF37                     ; Bank_Apply
-  JSR $C373                     ; Screen_On
+  LDX #0
+  LDA #$F8                      ; no sprites until the next are ready: the old ones have lost their tiles
+-
+  STA $0200,x
+  INX
+  BNE -
+  STX $2003                     ; (to the PPU now: the next NMI does not if the main loop is still busy)
+  LDA #2
+  STA $4014
+  DEC $EA                       ; Screen_On, but by the next NMI, together with the new sprites and the scroll
+  LDA #$18                      ; (MM4's writes $2001 at once: the rest of that picture has the old ones)
+  STA $FE
   PLA
   TAX
   RTS
@@ -117,8 +128,9 @@ Page_Nmi:
   BNE .map
   LDX {PG_SLOT}
   LDA $0300,x
+  BEQ .map
   CMP {PG_TYPE}
-  BNE .map
+  BNE .rts                      ; (the object is changing into the next one: its sprites still use this page)
   LDA $0558,x
   AND #$1F
   CLC
@@ -175,6 +187,8 @@ Page_Order:
   STA {PG_I}
 .object:
   LDX {PG_I}
+  BEQ .skip
+  LDA $0300,x
   BEQ .skip
   CPX {PG_SLOT}
   BEQ .skip

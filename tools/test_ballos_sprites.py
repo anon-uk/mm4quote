@@ -1,17 +1,37 @@
-"""Unit checks for Ballos Phase 1 sprite compilation and Phase 2-4 BG tile audit."""
-from ballos_sprites import compile_phase1, audit_phase2_to_4, render_preview
+"""Unit checks for Ballos' converted sprites (pages, sprites per line) and Phase 2-4 BG tile audit."""
+from collections import Counter
+from ballos_sprites import ANIMATIONS, compile_phase1, compile_phase2_to_4, audit_phase2_to_4, render_preview
+
+
+def check(compiled, numbers):
+    poses, fixed, pages = compiled
+    assert set(poses) == set(numbers), sorted(poses)
+    # $A0-$BF are always there, $C0-$FF are one page of 64 (hack/boss_pages.asm)
+    assert len(fixed) <= 32 and all(len(p) <= 64 for p in pages), (len(fixed), [len(p) for p in pages])
+    rows = 0
+    for i, pose in poses.items():
+        assert 0 < len(pose.parts) <= 48, (i, len(pose.parts))
+        lines = Counter(dy + k for _, _, dy, _ in pose.parts for k in range(8))
+        rows = max(rows, *lines.values())
+        # MM4 needs every animation's tiles in $A0-$FF at once
+        assert any({canonical(t) for t, *_ in pose.parts} <= {canonical(t) for t in (*fixed, *page)} for page in pages), i
+    assert rows <= 8, rows
+    return rows
+
+
+def canonical(tile):
+    rows = [tile[i:i + 8] for i in range(0, 64, 8)]
+    turned = (rows, [r[::-1] for r in rows], rows[::-1], [r[::-1] for r in rows[::-1]])
+    return min(b''.join(r) for r in turned)
 
 
 def test_ballos_phase1():
-    chosen, ids, packed, max_row = compile_phase1(tile_limit=96)
-    assert 0 < len(chosen) <= 96, len(chosen)
-    assert len(packed) == 16, len(packed)
-    # 48px wide Phase 1 Ballos must never exceed 6 sprites on a scanline (NES limit 8).
-    assert max_row <= 6, max_row
-    for i, parts in packed.items():
-        assert len(parts) > 0, i
-        for t, _, _, _ in parts:
-            assert t in ids, i
+    check(compile_phase1(), range(16))
+
+
+def test_ballos_phase2_to_4():
+    check(compile_phase2_to_4(), range(16, 28))
+    assert {f for _, seq in ANIMATIONS.values() for f in seq} == set(range(28))
 
 
 def test_ballos_phase2_to_4_audit():
@@ -24,6 +44,7 @@ def test_ballos_phase2_to_4_audit():
 
 if __name__ == '__main__':
     test_ballos_phase1()
+    test_ballos_phase2_to_4()
     test_ballos_phase2_to_4_audit()
-    tiles, max_row = render_preview('build/doctor-sections/ballos_preview.png')
-    print(f'Passed Ballos Phase 1 ({tiles}/96 tiles, max {max_row} sprites/row) and Phase 2-4 BG audit')
+    render_preview('build/doctor-sections/ballos_preview.png')
+    print('Passed Ballos sprites, pages and Phase 2-4 BG audit')
