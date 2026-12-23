@@ -12,6 +12,7 @@ incsrc ../hack/gen/music.asm      ; Eyes of Flame (boss theme)
 ; Stock Mega Man (user, 2026-12-18): Quote's modules are gone; this keeps the shared
 ; far calls, HUD hooks, reset, battery save and damage guards.
 incsrc ../hack/core.asm
+incsrc ../hack/gen/megaman_gfx.asm ; Mega Man's sprites (tools/megaman_sheet.py)
 incsrc ../hack/gen/weapon_gfx.asm ; boss weapon art (tools/weapon_gfx.py)
 incsrc ../hack/weapons_mm.asm   ; the four boss weapons
 
@@ -52,6 +53,8 @@ incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitio
 incsrc ../hack/wire_sfx.asm
 incsrc ../hack/wire_runtime.asm
 incsrc ../hack/balloon.asm
+incsrc ../hack/shot_level.asm       ; shots at the height of Mega Man's arm
+incsrc ../hack/shot_tiles.asm       ; the buster's shots: CHR-RAM copies of sprite tiles $40-$7F
 incsrc ../hack/gen/doctor_stages.asm
 incsrc ../hack/egg_corridor.asm
 incsrc ../hack/twin_dragons.asm

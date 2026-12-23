@@ -191,7 +191,7 @@ Bass_Sound:
   RTS
   warnpc $9A01
 
-org $9AC0                       ; (free: track $03's old data, after Boss_Check)
+org $9AC0                       ; (free: track $03's old data, after Running_Read)
 Bass_Keep:                      ; the driver turns the channels on after a song's start, a pause and every sound effect
   LDA $4015
   AND #$10
@@ -213,10 +213,14 @@ org $C37D
   JSR Pad_Read
   JMP $C3A9
 
-incsrc ../hack/gen/dmc_bass.asm ; samples and note tables ($3F:$E840-$EEEB)
+incsrc ../hack/gen/dmc_bass.asm ; samples ($3F:$E840-$EEBF), note tables ($1E:$9600), then on at $3F:$EEC0
 Bass_Songs:                     ; header address, stream bank, stream address (tools/dmc_bass.py emit)
   db {BASS_GRASS_HL},{BASS_GRASS_HH},{BASS_GRASS_BANK},{BASS_GRASS_LO},{BASS_GRASS_HI}
   db {BASS_EYES_HL},{BASS_EYES_HH},{BASS_EYES_BANK},{BASS_EYES_LO},{BASS_EYES_HI}
+  db {BASS_MMZ3_HL},{BASS_MMZ3_HH},{BASS_MMZ3_BANK},{BASS_MMZ3_LO},{BASS_MMZ3_HI}
+  db {BASS_AHEAD_HL},{BASS_AHEAD_HH},{BASS_AHEAD_BANK},{BASS_AHEAD_LO},{BASS_AHEAD_HI}
+  db {BASS_CAVE_HL},{BASS_CAVE_HH},{BASS_CAVE_BANK},{BASS_CAVE_LO},{BASS_CAVE_HI}
+  db {BASS_MADF_HL},{BASS_MADF_HH},{BASS_MADF_BANK},{BASS_MADF_LO},{BASS_MADF_HI}  ; the bass drum only
 Bass_SongsEnd:
 Pad_Read:
   LDY #4
@@ -267,4 +271,4 @@ Pad_Read:
   ORA $15
   STA $15
   RTS
-  warnpc $F001
+  warnpc $EF41                  ; the bass drum sample (tools/dmc_bass.py KICK_AT)

@@ -1,6 +1,6 @@
 """Mesen: the Castlevania stage (stage 6) plays Mad Forest (tools/mad_forest_music.py).
 Mega Man enters the stage and stands ~48 s (HP held full); every APU write is logged. Checks:
-1. the song reader is in Mad Forest mode ($60B3 = 3);
+1. the song reader is in Mad Forest mode ($60B3 = 7);
 2. the triangle and pulse 1 notes Mesen plays are, in order, the ones MM4's driver
    plays for track $05 on the 6502 interpreter (tools/test_mad_forest_music.py checks
    those against CV3's own bytecode), and the song runs past its 2688-frame loop.
@@ -39,7 +39,7 @@ r.read("mode", 0x60B3, 0x22)
 z = r.go(timeout=400)
 if z.timeout: sys.exit(f"timed out: {z.timeout}")
 mode = z.reads.get("mode")
-check("stage 6, song reader in Mad Forest mode ($60B3 = 3)", mode and mode[0] == 3 and mode[1] == 6, mode)
+check("stage 6, song reader in Mad Forest mode ($60B3 = 7)", mode and mode[0] == 7 and mode[1] == 6, mode)
 last = max(f for f, _, _ in z.writes)
 song = [w for w in z.writes if w[0] > last - STAND + 60]          # while Mega Man stands in the stage
 

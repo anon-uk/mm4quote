@@ -345,7 +345,7 @@ Rs_Songs:                       ; the song's header address, then bank and addre
   db {SONG_STE_noise_BANK},{SONG_STE_noise_LO},{SONG_STE_noise_HI}
   db {SONG_STE_bass_BANK},{SONG_STE_bass_LO},{SONG_STE_bass_HI}
 Rs_SongsEnd:
-  warnpc $9778
+  warnpc $9601                  ; the samples' note tables (tools/dmc_bass.py TABLES), to $9777
 org $9778
   db $E0,$16,$97,$78            ; the driver's silent song: a long rest, again and again
 org $977D                       ; track $03 (Drill Man's stage): only pulse 1 has a part

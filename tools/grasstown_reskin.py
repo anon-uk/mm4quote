@@ -9,7 +9,7 @@
 #              2x2 stone squares its face blocks (9/10/25/26)
 #   air     -> the stage background bkBlue (Stage.cpp: Weed uses bkBlue), with the learned
 #              grass tufts / hanging grass next to earth
-#   water   -> PrtWeed's water tile (80); spikes -> PrtSand's floor spikes (71, Grasstown has
+#   water   -> drawn here (water_kind); spikes -> PrtSand's floor spikes (71, Grasstown has
 #              none); the boss door keeps MM4's door art
 # Colours: each Cave Story colour has one NES colour (COLMAP), four palettes (PALS); a cell
 # takes the palette that draws it with least error (universal colour $0F).
@@ -34,7 +34,7 @@ BACK = 0x0F
 EARTH = {3, 4, 16, 17, 18, 19, 20, 21, 28, 29, 30, 35, 36, 39, 40, 51, 52, 55, 56,
          64, 65, 66, 67, 68, 69, 71, 72, 73, 83, 84, 85, 86, 87, 88, 89}
 STONE = {1, 9, 10, 25, 26, 6, 8, 22, 24}
-WATER_TILE, SPIKE = 80, ("PrtSand", 71)
+SPIKE = ("PrtSand", 71)
 FACE = (9, 10, 25, 26)
 FILL = {(0, 0): 35, (1, 0): 36, (0, 1): 51, (1, 1): 52}   # (x&1, y&1) -> Grasstown earth fill
 # Cave Story colour -> NES colour (the NES has no dark slate blue: bkBlue is $0C with $01
@@ -51,44 +51,99 @@ COLMAP = {
 # background palettes (colour 0 = $0F): grass on the background, earth, stone,
 # background + water
 PALS = [(0x0C, 0x1A, 0x2A), (0x0A, 0x1A, 0x2A), (0x0C, 0x00, 0x10), (0x0C, 0x01, 0x21)]
-# Moving water (user, 2026-12-18: "moving water is not visible"). MM4's stage-1 current code
-# ($3C:9314) reads the cell under Mega Man: $80 pushes right, $A0 left, $C0 is a waterfall
-# that pushes down. Vanilla drew them as animated water; here they are drawn with Grasstown's
-# water colours (palette 3) as three 16x16 textures with an 8-pixel period, animated in four
-# 2-pixel steps (hack/grasstown_fx.asm): fall (tiles L, R), flow right (top, bottom), flow
-# left (top, bottom). They take the last six pattern IDs, outside the rain-swapped first 128.
-WATER_KINDS = {0xC: "fall", 0x8: "right", 0xA: "left"}
-WATER_IDS = 250                         # $FA-$FF: fall L/R, right T/B, left T/B
+# Moving water (user, 2026-12-18: "moving water is not visible"; 2026-12-22: "in certain areas
+# ... it's just the same water stacked on top of itself"). MM4's stage-1 current code ($3C:9314)
+# reads the cell under Mega Man: $80 pushes right, $A0 left, $C0 is a waterfall that pushes
+# down; $60 is the canal. What a cell shows is not its code alone (water_kind):
+#   fall         a waterfall, and a flow cell under water (it spills over a ledge)
+#   right, left  a flow with its surface: only the top cell of the water
+#   surface, mid, deep   the canal by depth: one row of waves, then calmer and darker
+#   None         a flow cell MM4 leaves blank (it only pushes): no water
+# All of it in palette 3 (1 = $0C, 2 = $01, 3 = $21). hack/grasstown_fx.asm animates the last
+# 14 pattern IDs, outside the rain-swapped first 128. Neighbouring columns use the two tile
+# columns in turn (AB BA), so a row repeats after 32 px, and any order of them is seamless.
+WATER_IDS = 242                         # $F2-$FF: surface 2, under it 2, mid 2, fall L T/B,
+                                        # fall R T/B, right T/B, left T/B
+POOL_SCREENS = range(22, 26)            # the canal: only these screens animate patterns $F2-$F7
 RAIN_BANK = 0x7A                        # four 2 KB copies of patterns 0-127 with rain
-def water_idx(kind, k):
-    """16x16 palette-3 indices (1 = $0C, 2 = $01, 3 = $21) of a water texture, step k"""
-    o = np.zeros((16, 16), np.uint8)
-    for y in range(16):
-        for x in range(16):
-            v = 2
-            if kind == "fall":
-                yy = (y - 2 * k) % 8
-                for cx, off, n, c in ((2, 0, 3, 3), (5, 4, 2, 3), (9, 2, 3, 3), (12, 6, 2, 3),
-                                      (7, 1, 2, 1), (14, 5, 3, 1), (0, 3, 2, 1)):
-                    if x == cx and (yy - off) % 8 < n: v = c
-            else:
-                xx = (x - 2 * k) % 8 if kind == "right" else (x + 2 * k) % 8
-                offs = (0, 3, 6) if kind == "right" else (5, 1, 4)
-                if y == 0: v = 1 if (xx + offs[0]) % 8 in (6, 7) else 3
-                elif y == 1: v = 2
-                else:
-                    for row, off, n, c in ((4, offs[1], 3, 3), (8, offs[2], 2, 3), (12, offs[0], 3, 3),
-                                           (6, offs[2], 2, 1), (10, offs[0], 3, 1), (14, offs[1], 2, 1)):
-                        if y == row and (xx - off) % 8 < n: v = c
-            o[y, x] = v
+# the falls: per column (start, length, colour) runs down a 16-pixel period
+FALL = [
+    [(1, 9, 3), (12, 3, 1)], [(11, 4, 3)], [(4, 6, 1)], [(6, 8, 3), (0, 3, 1)], [(14, 4, 3)], [(7, 7, 1)], [(3, 6, 3)], [(12, 5, 1), (8, 2, 3)],
+    [(9, 8, 3), (3, 4, 1)], [(2, 4, 3)], [(6, 8, 1)], [(12, 6, 3)], [(4, 8, 3), (14, 2, 1)], [(0, 5, 1), (9, 3, 3)], [(13, 7, 3)], [(6, 6, 1), (3, 2, 3)]]
+def fall_strip(side):
+    """8x16 indices of the fall's left or right tile column; it moves by rotation"""
+    o = np.full((16, 8), 2, np.uint8)
+    for x in range(8):
+        for y, n, c in FALL[side * 8 + x]:
+            for i in range(n): o[(y + i) % 16, x] = c
     return o
-def water_rgb(kind, k):
-    C = [P.NES[BACK]] + [P.NES[c] for c in PALS[3]]
-    return np.array([[C[v] for v in row] for row in water_idx(kind, k)], np.int32)
+def flow_idx(kind, k):
+    """8x16: a flow with its surface at the top, step k of 4 (2 px a step)"""
+    o = np.full((16, 8), 2, np.uint8)
+    offs = (0, 3, 6) if kind == "right" else (5, 1, 4)
+    for x in range(8):
+        xx = (x - 2 * k) % 8 if kind == "right" else (x + 2 * k) % 8
+        o[0, x] = 1 if (xx + offs[0]) % 8 in (6, 7) else 3
+        for row, off, n, c in ((4, offs[1], 3, 3), (8, offs[2], 2, 3), (12, offs[0], 3, 3),
+                               (6, offs[2], 2, 1), (10, offs[0], 3, 1), (14, offs[1], 2, 1)):
+            if (xx - off) % 8 < n: o[row, x] = c
+    return o
+def pool_tiles(k):
+    """the canal's six animated patterns at step k (of 4): waves L/R, under them L/R, mid L/R"""
+    wave = (1, 0, 0, 1, 1, 2, 2, 1)     # height of the water line, 8-pixel period, 2 px a step
+    out = []
+    for side in (0, 1):
+        o = np.full((8, 8), 2, np.uint8)
+        for x in range(8):
+            h = wave[(x - 2 * k) % 8]
+            o[:h, x] = 1; o[h, x] = 3
+            if side == 0 and (x - 2 * k) % 8 in (1, 2): o[h + 1, x] = 3        # one crest in two is thicker
+        out.append(o)
+    sway = (0, 1, 2, 1)[k % 4]
+    for side in (0, 1):                 # a few short glints, the upper ones lit
+        o = np.full((8, 8), 2, np.uint8)
+        for y, x, n, c in (((1, 1, 3, 3), (5, 4, 2, 1)) if side == 0 else ((3, 2, 2, 3), (6, 1, 3, 1))):
+            for i in range(n): o[y, x + sway + i if x + sway + i < 8 else 7] = c
+        out.append(o)
+    dither = ("2222222222222222", "2222221222222222", "2212222222122212", "1222122212221222",
+              "2212121222121212", "1211121112111211", "1112111111111121", "1111111111111111")
+    for side in (0, 1):                 # from blue to the dark: the shade sways
+        out.append(np.array([[int(dither[y][(x + sway + 8 * side) % 16]) for x in range(8)] for y in range(8)], np.uint8))
+    return out
+def deep_tiles():
+    """the canal's still patterns: dark water with a few motes, and plain"""
+    a = np.full((8, 8), 1, np.uint8); a[2, 1:3] = 2; a[5, 5] = 2
+    return a, np.full((8, 8), 1, np.uint8)
 def water_tiles(k):
-    """the six animated 8x8 patterns (bytes of indices) at step k, in ID order"""
-    f, r, l = water_idx("fall", k), water_idx("right", k), water_idx("left", k)
-    return [f[:8, :8], f[:8, 8:], r[:8, :8], r[8:, :8], l[:8, :8], l[8:, :8]]
+    """the 14 animated 8x8 patterns (palette-3 indices) at step k (of 16), in ID order"""
+    out = pool_tiles(k)
+    for side in (0, 1):
+        f = np.roll(fall_strip(side), 3 * k, 0); out += [f[:8], f[8:]]
+    for kind in ("right", "left"):
+        f = flow_idx(kind, k); out += [f[:8], f[8:]]
+    return out
+def water_idx(kind, odd):
+    """16x16 indices of a water cell at step 0; odd: in an odd column"""
+    t = water_tiles(0); mote, plain = deep_tiles(); a, b = (1, 0) if odd else (0, 1)
+    q = {"surface": (t[a], t[b], t[2 + a], t[2 + b]), "mid": (t[4 + a], t[4 + b], *((plain, mote) if odd else (mote, plain))),
+         "deep": (plain, plain, *((mote, plain) if odd else (plain, plain))),
+         "fall": (t[6 + 2 * a], t[6 + 2 * b], t[7 + 2 * a], t[7 + 2 * b]),
+         "right": (t[10], t[10], t[11], t[11]), "left": (t[12], t[12], t[13], t[13])}[kind]
+    return np.block([[q[0], q[1]], [q[2], q[3]]])
+def water_kind(col, blank, r, c):
+    """what the cell shows (see above); col: collision nibbles, blank: cells vanilla draws black"""
+    ct = int(col[r, c])
+    if ct == 0x6:
+        d = 0
+        while r - d - 1 >= 0 and col[r - d - 1, c] == 0x6: d += 1
+        return ("surface", "mid", "deep")[min(d, 2)]
+    if ct == 0xC: return "fall"
+    if ct not in (0x8, 0xA) or blank[r, c]: return None
+    if r and col[r - 1, c] in (0x8, 0xA, 0xC) and not blank[r - 1, c]: return "fall"
+    return "right" if ct == 0x8 else "left"
+def water_rgb(kind, odd):
+    C = [P.NES[BACK]] + [P.NES[c] for c in PALS[3]]
+    return np.array([[C[v] for v in row] for row in water_idx(kind, odd)], np.int32)
 
 def vanilla():
     return open(VANILLA, "rb").read()[16:]
@@ -178,6 +233,15 @@ def vanilla_grid(bk, s):
     col = np.vectorize(lambda v: rd(0xA400 + v) >> 4)(mt)
     return mt, col
 
+def vanilla_blank(rom, bk, mt):
+    """cells vanilla leaves empty but for a few dots of spray (under an eighth lit; tiles bank
+    $10 at $9000). Its only such flow cells are the five of metatile $6F, screen 11 column 3"""
+    chr_ = bank(rom, 0x10)[0x1000:0x2000]
+    def empty(m):
+        t = [chr_[bk[q * 0x100 + m] * 16:][:16] for q in range(4)]
+        return sum(bin(d[y] | d[y + 8]).count("1") for d in t for y in range(8)) < 32
+    return np.vectorize(lambda m: empty(int(m)))(mt)
+
 def door_rgb(rom, bk):
     """metatile $FF (the boss door) as drawn in vanilla (tiles bank $10 at $9000, set 0)"""
     rd = lambda a: bk[a & 0x1FFF]
@@ -217,6 +281,8 @@ def compose():
                for r in range(16) for c in range(16) if col[r, c] == 0x1}
         solid = lambda Y, X: solid_in(col, Y, X)
         img = np.zeros((256, 256, 3), np.int32)
+        blank = vanilla_blank(rom, bk, mt)
+        kinds = np.array([[water_kind(col, blank, r, c) or "" for c in range(16)] for r in range(16)])
         for r in range(16):
             for c in range(16):
                 Y, X = r, c
@@ -233,25 +299,24 @@ def compose():
                     q = prt[FACE[(Y - oy) * 2 + (X - ox)] if sq else 1]
                 elif ct == 0x3:
                     q = spike
-                elif ct == 0x6:
-                    q = prt[WATER_TILE]
-                elif ct in WATER_KINDS:
-                    q = water_rgb(WATER_KINDS[ct], 0)
+                elif kinds[r, c]:
+                    q = water_rgb(kinds[r, c], c & 1)
                 else:
                     earth_nb = lambda y, x: mat.get((cl(y), cl(x))) == "earth" or col[cl(y), cl(x)] in (0x3, 0x5)
                     s8 = sig(lambda y, x: solid(y, x) and earth_nb(y, x), Y, X)
                     t = pick(air, s8, X & 1, Y & 1, 0) if any(s8) else 0
                     q = prt[t]
                 sl = (slice(r * 16, r * 16 + 16), slice(c * 16, c * 16 + 16))
-                if ct in (0x5, 0x6) or ct in WATER_KINDS:
+                if ct == 0x5 or kinds[r, c]:
                     img[sl] = q
                 else:
                     tr = (q == 0).all(2)[..., None]
+                    if ct == 0x3 and r and kinds[r - 1, c]: bg = np.array(P.NES[PALS[3][0]])     # spikes on the canal's bed
                     img[sl] = np.where(tr, bg, q)
         for k, v in COLMAP.items():
             img[(img == k).all(2)] = P.NES[v]
         control = np.array([[bk[0x400 + int(mt[y,x])] & 0xFC for x in range(16)] for y in range(16)])
-        out.append(dict(rgb=img, col=col, mt=mt, control=control))
+        out.append(dict(rgb=img, col=col, mt=mt, control=control, water=kinds))
     return out
 
 # ---- palettes and quantization ----------------------------------------------------
@@ -273,7 +338,7 @@ def quantize(screens, pals):
                 pal[r, c] = p
                 img[r * 16:r * 16 + 16, c * 16:c * 16 + 16] = d[:, p].argmin(1).reshape(16, 16)
         coll = np.vectorize(lambda v: {0x1: "#", 0x3: "^", 0x5: "D"}.get(v, "."))(s["col"])
-        out.append(dict(img=img, pal=pal, coll=coll, col=s["col"], control=s["control"], mt=s["mt"], set="toad"))
+        out.append(dict(img=img, pal=pal, coll=coll, col=s["col"], control=s["control"], mt=s["mt"], water=s["water"], set="toad"))
     return out
 
 def finish():
@@ -283,7 +348,8 @@ def finish():
     B.PALS["toad"] = pals
     P.BACK = BACK
     # merges keep the collision (and its exact vanilla code: grouped by "col" through coll)
-    for s in scr: s["coll"] = np.vectorize(lambda v: "%02X" % v)(s["control"])
+    # and what kind of water a cell shows
+    for s in scr: s["coll"] = np.array([["%02X" % v + w for v, w in zip(*row)] for row in zip(s["control"], s["water"])], "U12")
     B.reduce_blocks(scr, "toad", 250)
     door = set()
     for s in scr:
@@ -292,7 +358,7 @@ def finish():
                 if s["col"][r, c] == 0x5:
                     q = s["img"][r * 16:r * 16 + 16, c * 16:c * 16 + 16]
                     door |= {q[y:y + 8, x:x + 8].tobytes() for y in (0, 8) for x in (0, 8)}
-    door |= {t.tobytes() for t in water_tiles(0)}
+    door |= {t.tobytes() for t in (*water_tiles(0), *deep_tiles())}
     B.reduce_tiles(scr, "toad", 255, door)
     return scr, pals
 
@@ -334,7 +400,7 @@ def tables(screens, tile0=bytes(64)):
     assert nxt < 0xFF and len(pats) <= 256 and len(blocks) <= 256 and len(lays) <= 32, \
         (nxt, len(pats), len(blocks), len(lays))
     mts = [m or (0, 0, 0, 0, 0) for m in mts]
-    # pattern IDs: the animated water last ($FA-$FF, R1: never rain-swapped), then patterns
+    # pattern IDs: the animated water last ($F2-$FF, R1: never rain-swapped), then patterns
     # drawn only in palette 3 with backdrop colours first (they get rain, IDs < $80)
     pal_of = {}
     for m in mts:
@@ -431,13 +497,22 @@ def emit(screens, pals, asm_path):
     B.db(L,[BACK,*ENEMY_PALS[2],BACK,*ENEMY_PALS[3]])
     L += ["", f"bank ${CHR_BANK:02X}", "org $8000"]
     B.db(L, list(B.chr_bytes(pats) + bytes(16 * (256 - len(pats)))))
-    print(f"Grasstown: {RAINY} rain patterns (IDs 1-{RAINY}), water $FA-$FF")
+    print(f"Grasstown: {RAINY} rain patterns (IDs 1-{RAINY}), water $F2-$FF")
     assert RAINY < 128
     L += ["", f"bank ${RAIN_BANK:02X}", "org $8000"]
     for ph in rain_phases(pats): B.db(L, list(ph))
-    # hack/grasstown_fx.asm: the six water patterns at steps 0-3 (96 bytes each)
-    L += ["", "bank $50", "org $8C40", "Grass_WaterChr:"]
-    for k in range(4): B.db(L, list(B.chr_bytes([t.tobytes() for t in water_tiles(k)])))
+    # hack/grasstown_fx.asm: the falls' two strips, each bit plane 32 bytes (the 16 rows
+    # twice: read from any row on); then steps 0-3 of the flows (64 bytes) and the canal (96)
+    L += ["", "bank $50", "org $8C40", "Grass_FallChr:"]
+    for side in (0, 1):
+        for bit in (0, 1):
+            B.db(L, [sum(int(v >> bit & 1) << (7 - x) for x, v in enumerate(row)) for row in fall_strip(side)] * 2)
+    byt = lambda ts: list(B.chr_bytes([t.tobytes() for t in ts]))
+    L.append("Grass_FlowChr:")
+    for k in range(4): B.db(L, byt(water_tiles(k)[10:]))
+    L.append("Grass_PoolChr:")
+    for k in range(4): B.db(L, byt(pool_tiles(k)))
+    L += ["Grass_WaterEnd:", "  warnpc $9001"]
     open(asm_path, "w").write("\n".join(L) + "\n")
 
 def render(s, pals):

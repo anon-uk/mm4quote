@@ -3,15 +3,17 @@
 ; bytes through code_1E803A, below $C000 directly, $C000-$DFFF from bank $1D mapped at $A000;
 ; $E000-$FFFF is added for On to Grasstown (bank {GRASS_MUSIC_BANK}) and Running Sky.
 incsrc ../hack/gen/music_ste.asm
+incsrc ../hack/gen/straight_ahead.asm ; stages 8-11 (tools/straight_ahead.py): $60B3 = 4
+incsrc ../hack/gen/last_cave.asm ; stages 12-15 (tools/last_cave.py): $60B3 = 5
 incsrc ../hack/gen/music_mmz3_boss.asm ; the stage bosses' theme (MMZ3; user, 2026-12-22): $60B3 = 6, Fortress_Read
 define BOSS_HEADER_HI $BB               ; track $11's own header: Eyes of Flame, the fortress bosses
 define BOSS_HEADER_LO $85
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF
-incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $E000+ in bank {MADF_BANK}, $60B3 = 3
+incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $60B3 = 7
 
 bank $1E
 org $8047                       ; code_1E803A, song address >= $C000 (A = high byte)
-  JMP Boss_Check
+  JMP Ste_Read
 
 org $9786                       ; track $03's old channel data ($9786-$9B97)
 Ste_Read:
@@ -89,12 +91,12 @@ Running_Init:
   BNE .store
 +
   LDA $C2
-  CMP #{MADF_HEADER_HI}         ; 3: Mad Forest (tools/mad_forest_music.py)
+  CMP #{MADF_HEADER_HI}         ; 7: Mad Forest (tools/mad_forest_music.py)
   BNE +
   LDA $C1
   CMP #{MADF_HEADER_LO}
   BNE +
-  LDX #3
+  LDX #7
   BNE .store
 +
   LDA $C2
@@ -140,10 +142,12 @@ Fortress_Banks:
   db $56,$58,$5B,$79            ; 4 Straight Ahead
   db $40,$59,$74,$74            ; 5 Last Cave
   db $4C,$43,$43,$48            ; 6 tools/mmz3_boss.py PAGES ($C100 up; $Fxxx at $B600)
+  db {MADF_BANK},0,0,0          ; 7 Mad Forest ($C200 up, after Last Cave)
 Fortress_Pages:
   db $B0,$B0,$B0,$B0
   db $B0,$B0,$B0,$B0
   db $B0,$A0,$B0,$B6
+  db $B0,0,0,0
 incsrc ../hack/dmc_bass.asm
 incsrc ../hack/register_song.asm
 bank $1E
@@ -168,42 +172,9 @@ Running_Read:
   STA $C2
   PLA
   RTS
-; Song bytes at $E000+ while Mad Forest plays ($60B3 = 3) come from bank {MADF_BANK}, through the
-; $A000 window as Ste_Read does; $C000-$DFFF stays MM4's bank $1D (sound effects).
-Boss_Check:
-  CMP #$E0
-  BCC .native
-  PHA
-  LDA $60B3
-  CMP #3
-  BEQ .madf
-  PLA
-.native:
-  JMP Ste_Read
-.madf:                          ; Mad Forest: $E000+ from bank {MADF_BANK}
-  PLA
-  SEC
-  SBC #$40
-  STA $C2
-  LDA #$07
-  STA $8000
-  LDA #{MADF_BANK}
-  STA $8001
-  LDA ($C1),y
-  PHA
-  LDA #$07
-  STA $8000
-  LDA #$1F
-  STA $8001
-  LDA #$40
-  CLC
-  ADC $C2
-  STA $C2
-  PLA
-  RTS
-  warnpc $9B98
+  warnpc $9AC1
 
-; Straight Ahead ($60B3 = 4), Last Cave (5) and the MMZ3 boss theme (6)
+; Straight Ahead ($60B3 = 4), Last Cave (5), the MMZ3 boss theme (6) and Mad Forest (7)
 ; use the MM4 driver, each in 4 KB pages (song address $C/$D/$E/$Fxxx). Route only music fetches so
 ; sound effects can keep using their native $C000 pointers in bank $1D.
 bank $1E
@@ -266,5 +237,3 @@ Fortress_Read:
   ORA #0
   RTS
   warnpc $9B70
-incsrc ../hack/gen/straight_ahead.asm
-incsrc ../hack/gen/last_cave.asm

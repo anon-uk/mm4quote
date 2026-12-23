@@ -12,13 +12,17 @@
 ; 2 px left per step (the wind pushes left). RAIN_LIVE lapses in three frames without
 ; Grass_Tick, and R0 is the stage's own set again; Screen_Off (menus, loads) restores it at
 ; once (plains_split.asm Split_ScreenOff).
-; Water: MM4's current cells ($3C:9314: $80 right, $A0 left, $C0 waterfall) are drawn with
-; six patterns $FA-$FF (R1, never swapped); every 4 frames the next of four 2-pixel steps
-; goes through MM4's NMI queue ($0780), two patterns a frame: fall, right flow, left flow.
+; Water (redone 2026-12-22; user: "in certain areas ... it's just the same water stacked on top
+; of itself"): 14 patterns $F2-$FF (R1, never swapped), a pair a frame through MM4's NMI queue
+; ($0780). tools/grasstown_reskin.py says what each water cell shows. Pairs: 0-2 the canal
+; (waves, under them, the shade), 3/4 the falls' left and right 8x16 strips, 5/6 the right and
+; left flows. The canal's screens have no falls or flows and the others no canal, so each kind
+; of screen runs its own pairs: the canal a step every 10 frames, the rest one every 5. The
+; falls are one 16-row strip a side, read from row -3 * step on, so they move 3 px a step.
 
 ; RAIN_BANK $7FF3 / RAIN_LIVE $7FF4: defined in plains_split.asm (Split_Nmi reads them)
 define WTICK     $6050           ; water: frame count (battery RAM, free since Quote)
-define WSTEP     $6051           ; water: current step 0-3
+define WSTEP     $6051           ; water: current step 0-15
 
 bank $50
 org $8900
@@ -40,52 +44,117 @@ Grass_Tick:
   LDA $19
   ORA $1A                       ; $0780 holds MM4's queue ($19) or a scroll column ($1A,
   BNE .rts                      ; $3E:D04B) this frame: leave it (else stale columns stay)
-  INC {WTICK}
+  LDX #0                        ; X = first pair, Y = frames a step
+  LDY #10
+  LDA $F9
+  CMP #22                       ; (grasstown_reskin.py POOL_SCREENS)
+  BCC .flows
+  CMP #26
+  BCC .step
+.flows:
+  LDX #3
+  LDY #5
+.step:
+  STX $00
+  STY $01
   LDA {WTICK}
-  AND #3
-  CMP #3
-  BEQ .rts
-  TAX                           ; pair 0-2 of this step (32 bytes a frame: 64 overran vblank
-  BNE +                         ; while the screen scrolled, Mesen 2026-12-18)
+  CLC
+  ADC #1
+  CMP $01
+  BCC +
   LDA {WSTEP}
   CLC
   ADC #1
-  AND #3
+  AND #15
   STA {WSTEP}
+  LDA #0
 +
-  LDY {WSTEP}
-  LDA Grass_WaterLo,y
-  CLC
-  ADC Grass_PairOff,x
-  STA $00
-  LDA Grass_WaterHi,y
-  ADC #0
-  STA $01
-  LDA Grass_PairOff,x
-  CLC
-  ADC #$A0
-  STA $0781                     ; $0FA0, $0FC0, $0FE0
+  STA {WTICK}
+  LDX $00
+  CMP Grass_Pairs,x             ; pairs of this kind of screen
+  BCC .pair
+.rts:
+  RTS
+.pair:                          ; 32 bytes a frame: 64 overran vblank while the screen
+  CLC                           ; scrolled (Mesen, 2026-12-18)
+  ADC $00
+  TAX
+  LDA Grass_PairLo,x
+  STA $0781                     ; $0F20 + 32 * pair
   LDA #$0F
   STA $0780
   LDA #31
   STA $0782
+  LDA #$FF
+  STA $07A3
+  CPX #3
+  BCC .copy
+  CPX #5
+  BCC .fall
+.copy:                          ; canal, flows: a picture for each of four steps
+  LDA {WSTEP}
+  AND #3
+  CPX #3
+  BCS +
+  ADC #4                        ; (carry clear)
++
+  TAY
+  LDA Grass_StepLo,y
+  CLC
+  ADC Grass_PairOff,x
+  STA $00
+  LDA Grass_StepHi,y
+  ADC #0
+  STA $01
   LDY #31
 -
   LDA ($00),y
   STA $0783,y
   DEY
   BPL -
-  LDA #$FF
-  STA $07A3
-  STA $19
-.rts:
+  STY $19                       ; ($FF)
   RTS
-Grass_PairOff:
-  db 0,32,64
-Grass_WaterLo:
-  db Grass_WaterChr, Grass_WaterChr+96, Grass_WaterChr+192, Grass_WaterChr+288
-Grass_WaterHi:
-  db Grass_WaterChr>>8, (Grass_WaterChr+96)>>8, (Grass_WaterChr+192)>>8, (Grass_WaterChr+288)>>8
+.fall:                          ; plane 0 of 16 rows, 32 bytes on plane 1: rows 0-7, then 8-15
+  LDA {WSTEP}
+  ASL
+  ADC {WSTEP}                   ; (carry clear)
+  EOR #$FF
+  CLC
+  ADC #1
+  AND #15                       ; -3 * step
+  CPX #4
+  BNE +
+  ORA #64                       ; the right strip
++
+  TAY
+  LDX #0
+-
+  LDA Grass_FallChr,y
+  STA $0783,x
+  LDA Grass_FallChr+32,y
+  STA $078B,x
+  LDA Grass_FallChr+8,y
+  STA $0793,x
+  LDA Grass_FallChr+40,y
+  STA $079B,x
+  INY
+  INX
+  CPX #8
+  BNE -
+  DEC $19                       ; (0 -> $FF)
+  RTS
+Grass_Pairs:                    ; by first pair
+  db 3,0,0,4
+Grass_PairLo:
+  db $20,$40,$60,$80,$A0,$C0,$E0
+Grass_PairOff:                  ; within a step's picture
+  db 0,32,64,0,0,0,32
+Grass_StepLo:                   ; flows, then canal
+  db Grass_FlowChr,Grass_FlowChr+64,Grass_FlowChr+128,Grass_FlowChr+192
+  db Grass_PoolChr,Grass_PoolChr+96,Grass_PoolChr+192,Grass_PoolChr+288
+Grass_StepHi:
+  db Grass_FlowChr>>8,(Grass_FlowChr+64)>>8,(Grass_FlowChr+128)>>8,(Grass_FlowChr+192)>>8
+  db Grass_PoolChr>>8,(Grass_PoolChr+96)>>8,(Grass_PoolChr+192)>>8,(Grass_PoolChr+288)>>8
 
 ; stage load, screen off (Plains_InitialGfx): the four rain copies into CHR units 8-15
 Grass_LoadRain:

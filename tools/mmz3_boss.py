@@ -1,19 +1,20 @@
 """Mega Man Zero 3 boss theme for MM4's sound driver, arranged from the user's MIDI (sequenced by
-Jordan Davenport; 150 BPM, 7/8 with 8/8 and 4/4 bars) -> build/audio/mmz3_boss.nsf. NSF and MP3
-only, not in the game (user, 2026-12-22: "now this one", after tools/last_cave.py).
+Jordan Davenport; 150 BPM, 7/8 with 8/8 and 4/4 bars) -> hack/gen/music_mmz3_boss.asm: track $11 on stages 0-7.
 Sixteenths 0-72 are the intro; 72-618 loop (the MIDI plays them twice, identically).
-  pulse 1   the guitar's fifth; where the second guitar plays, its stabs (two notes alternating every
-            2 ticks), dropping back to the fifth; 246-310 the top of the chords, 310-366 the bass riff;
+  pulse 1   the guitar's fifth; where the second guitar plays, its stabs (struck from the lower note up to
+            the higher), dropping back to the fifth; 246-310 the top of the chords, 310-366 the bass riff;
             366-502 the lead with every pitch bend of the MIDI (octave warble on short notes, rises of
             12 and 6 semitones, dips of 6 and 1)
-  pulse 2   the guitar's root, and its fifth where the second guitar covers that; 246-310 the bottom of
-            the chords, 310-502 both notes alternating
-  triangle  the bass at its written pitch (41-124 Hz); 246-502 the first half of longer notes an octave up
-            (no guitar doubles them there); kicks and snares as pitch drops
+  pulse 2   the guitar's root; 246-310 the bottom of the chords, 310-502 both notes alternating
+  triangle  where the second guitar plays, its lower note and the first guitar's fifth, after a two-tick thump in the key on
+            kicks and snares; elsewhere the bass an octave up, with kicks and snares as pitch drops
+  samples   the bass at its written pitch (41-124 Hz)
   noise     kick, soft kicks, ride and snare at their MIDI velocities, 32nd-note snare rolls; hats
 Version 3 (user on 2: "It sounds flat"; 2 followed "more like the midi but keep your own creative
 decisions"): notes attack and decay, chords are struck again with every bass note, the build, breakdown
 and solo rise, and the lead is in tune (the driver's own high notes are up to 20 cents flat).
+Version 4 (user, 2026-12-22: "fix all the custom tracks", "allow the fifth channel from now on for all tracks"): the same
+arrangement with the bass on the sample channel; before, drums cut the bass and the riff's five notes shared three channels.
 Not in the MIDI: pulses on the bass line at 14-72 and 310-366, octaves and noise under the
 opening orchestra hits, crashes at section starts, hats, vibrato, the push up into the riff's off-key
 notes, tone and level changes, echoes in the riff's stops.
@@ -23,9 +24,8 @@ import math, os, struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import straight_ahead as SA
-from straight_ahead import pulse, T
+from straight_ahead import pulse, thump, T
 
-OUT = Path("build/audio/mmz3_boss.nsf")
 INTRO, LOOP = 72, 546
 STEPS = INTRO + LOOP
 TEMPO = 0x0100                                          # one tick a frame: 24 a quarter = 150 BPM
@@ -56,7 +56,7 @@ def midi_notes(path):
 PULSE = {"g0": pulse(0x3A, 15, 0), "g1": pulse(0x3A, 15, 1), "g2": pulse(0x3A, 15, 2), "scoop": pulse(0x3A, 13, 2), "bend": pulse(0x3A, 15, 2, 0xF0, 60),
          "v1": pulse(0x29, 15, 1), "echo": pulse(0x00, 5, 1), "hit": pulse(0x1A, 15, 2),
          **{f"b{d}": pulse(0x1A, 15, d, 0xD0) for d in (0, 1, 2)}, "rise": pulse(0x3A, 15, 0, 0xF0, 92)}
-TRI = {"bass": (6, 0xB0), "pop": (6, 0xF0), "drum": (6, 0xE0)}
+TRI = {"bass": (6, 0xB0), "gtr": (6, 0xF0), "drum": (6, 0xE0)}
 NOISE = {k: (8, i, 7, v, 6, 0x50) for k, i, v in (("kick", 0x17, 15), ("snap", 0x1A, 15), ("snare", 0x1A, 14), ("soft", 0x17, 8),
          ("ride", 0x09, 9), ("hat", 0x17, 7), ("open", 0x09, 11), ("crash", 0x03, 14))}
 per = lambda k: 1789773 / (16 * 440 * 2 ** ((k - 69) / 12))
@@ -89,6 +89,12 @@ def arrange(N, B):
         assert n % 2 == 0 and max(abs(per(k) - per(root)) for k in keys) < 130, keys   # detune reaches 127; at most 5 cents short
         for i in range(n // 2): put(q, t + 2 * i, 2, root, f"g{duty}", vol(2 * i), keys[i % 2], tie or i < n // 2 - 1)
         return root
+    def stabbed(t, n, a, b, vol, tie=False):
+        """a stab on pulse 1: its lower note for two ticks, then the higher (the triangle has the lower one) -> the note written"""
+        root = min(range(a, b + 1), key=lambda m: max(abs(per(k) - per(m)) for k in (a, b)))
+        for i in range(n // 2): put(0, t + 2 * i, 2, root, "g1", vol(2 * i), b if i else a, tie or i < n // 2 - 1)
+        return root
+    third = []                                          # the triangle under the stabs: (tick, ticks, key)
     pairs = lambda i: {s: (l, k, k2) for (s, l, k, _), (s2, l2, k2, _) in zip(N[i][::2], N[i][1::2]) if s == s2}
     gtr, stab = pairs(GTR), pairs(STAB)
     # opening hits: the MIDI's line, an octave below on pulse 2
@@ -123,18 +129,16 @@ def arrange(N, B):
             continue
         v = top(s) - (0 if l >= 2 else 1 if s + 1 in gtr else 0)
         inside = [x for x in stab if s <= x < s + l]
-        if inside and stab[inside[0]][1] != hi or len(inside) > 1:   # the stabs cover the fifth: it follows the root here
-            cut = T // 2 if l <= 1 else round(l * T) - T
-            shape(1, s * T, cut, lo, v, floor=8); shape(1, s * T + cut, round(l * T) - cut, hi, v - 1)
-        else: guitar(1, s, l, lo, v)
+        guitar(1, s, l, lo, v)
         if not inside: guitar(0, s, l, hi, v - 1); continue
         assert inside[0] == s
         for x, nx in zip(inside, inside[1:] + [s + l]):
             sl, a, b = stab[x]; n = 8 if sl > 1 else 6; rest = round((nx - x) * T) - n
-            root = two(0, x * T, n, (a, b), 1, lambda t: 15 - t // 4, tie=rest > 0 and a == hi)
+            root = stabbed(x * T, n, a, b, lambda t: 15 - t // 4, tie=rest > 0 and a == hi); third.append((x * T, n, a))
+            if rest > 0: third.append((x * T + n, rest, hi))
             if rest > 0: shape(0, x * T + n, rest, root if a == hi else hi, 11, (0, 0, 0), 6, hi if a == hi else None)
     for x, (sl, a, b) in stab.items():                  # stabs in the first guitar's gaps
-        if not any(s <= x < s + l for s, (l, _, _) in gtr.items()): two(0, x * T, 6, (a, b), 1, lambda t: 15 - t // 3)
+        if not any(s <= x < s + l for s, (l, _, _) in gtr.items()): stabbed(x * T, 6, a, b, lambda t: 15 - t // 3); third.append((x * T, 6, a))
     # the lead: notes of one or two sixteenths warble an octave up and down, long ones follow the bends
     def bend(t): return ([0] + [b for a, b in B[LEAD] if a <= t + .001])[-1]
     strikes = {s for s, l, k, v in N[LEAD]}
@@ -172,7 +176,7 @@ def arrange(N, B):
                 k = int(a[3].split("@")[1]) if "@" in a[3] else a[2]
                 for i, v in enumerate((8, 6, 4) if q else (7, 5, 3)):
                     if t + 6 * i + 9 <= b[0]: put(q, t + 6 * i + 3, 6, k, "echo", v)
-    # triangle: the bass, cut by the drums' pitch drops
+    # triangle: the stabs' lower note and the guitar's fifth, else the bass an octave up, cut by the drums' pitch drops
     drop = {}
     for s, l, k, v in N[KICK]: drop[s] = (57, 45, 38)
     for s, l, k, v in N[SNARE]:
@@ -182,17 +186,23 @@ def arrange(N, B):
     note = {}
     for s, l, k in bass:
         for j in range(s, s + l): note[j] = (k, s)
-    tri = []; s = 0
+    third = sorted((round(t), round(n), k) for t, n, k in third); busy = {j for t, n, k in third for j in range(t // T, -(-(t + n) // T))}
+    tri = []; s = 0; kicks = {n[0] for n in N[KICK]}
+    for i, (t, n, k) in enumerate(third):
+        if i and third[i - 1][2] == k and third[i - 1][0] + third[i - 1][1] == t and t // T not in drop: tri[-1] = (tri[-1][0], tri[-1][1] + n, k, "gtr"); continue
+        if t % T == 0 and t // T in drop: tri.append((t, 2, thump(note.get(t // T, (k,))[0], t // T not in kicks, 0)[0], "drum")); t += 2; n -= 2
+        tri.append((t, n, k, "gtr"))
     while s < STEPS:
+        if s in busy: s += 1; continue
         d = drop.get(s, ()); own = note.get(s); e = s + max(1, math.ceil(len(d) / 3))
-        while own and e < STEPS and e not in drop and note.get(e) == own: e += 1
+        while own and e < STEPS and e not in drop and e not in busy and note.get(e) == own: e += 1
         if own and e == s + 1: d = d[:2]                # leave a short bass note audible
         tri += [(s * T + 2 * i, 2, m, "drum") for i, m in enumerate(d)]
         t, n = s * T + 2 * len(d), (e - s) * T - 2 * len(d)
-        if own and n > 0:                               # written pitch; where no guitar doubles it, the first half an octave up
-            if MID <= s < KEYUP and n >= 6: h = (n + 2) // 4 * 2; tri.append((t, h, own[0] + 12, "pop")); t += h; n -= h
-            tri.append((t, n, own[0], "bass"))
+        if own and n > 0: tri.append((t, n, own[0] + 12, "bass"))
         s = e
+    tri.sort()
+    low = [(s * T, l * T - (2 if l > 1 else 0), k) for s, l, k in bass]      # samples
     # noise: the MIDI's drums; from 114 hats on the sixteenths between them, accented with the bass
     noise = []; at = {i: {s: v for s, l, k, v in N[i]} for i in (RIDE, SNARE, KICK, SOFT)}
     def hit(t, n, p, st, vol): noise.append((round(t), n, p, f"{st}^{max(2, min(15, round(vol))) - NOISE[st][3]}"))
@@ -211,10 +221,11 @@ def arrange(N, B):
         elif s >= INTRO and s + 1 not in at[SNARE] and (s + 1 in at[KICK] or s in gtr and s >= KEYUP): hit(t, 6, 13, "open", 10 + f)
         elif s >= INTRO and not s < 130 and not MID <= s < MID2: hit(t, 6, 15, "hat", hat)
     noise.sort(); noise = [(t, min(n, noise[i + 1][0] - t) if i + 1 < len(noise) else min(n, STEPS * T - t), p, st) for i, (t, n, p, st) in enumerate(noise)]
-    return dict(p1=sorted(P[0]), p2=sorted(P[1]), tri=tri, noise=noise)
+    return dict(p1=sorted(P[0]), p2=sorted(P[1]), tri=tri, noise=noise, bass=low)
 
 PAGES = [(0x4C, 0xB1), (0x43, 0xA0), (0x43, 0xB0), (0x48, 0xB6)]      # song $C100/$D000/$E000/$F000 -> (bank, window page)
 ROM_BASE, ROM_HEADER, ROM_OUT = 0xC100, 0x9B8C, Path("hack/gen/music_mmz3_boss.asm")
+BASS_AT = (0x4D, 0xB600)
 
 def rom_data(events):
     """The song as the ROM's boss theme: hack/music_ste.asm's Fortress_Read ($60B3 = 6) reads it page by page."""
@@ -228,15 +239,11 @@ def rom_data(events):
     for (bank, page), n in zip(PAGES, room):
         L += [f"bank ${bank:02X}", f"org ${page:02X}00"]; db(blob[at:at + n]); at += n
     assert at >= len(blob), len(blob)
+    L += SA.dmc_bass.emit("MMZ3", ROM_HEADER, *BASS_AT, events["bass"], STEPS * T, INTRO * T)
     ROM_OUT.write_text("\n".join(L) + "\n"); print(ROM_OUT, len(blob), "bytes")
 
 def main():
     if not os.environ.get("MMZ3_BOSS_MID"): print("MMZ3 boss theme: retaining generated data (set MMZ3_BOSS_MID)"); return
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    events = arrange(*midi_notes(os.environ["MMZ3_BOSS_MID"]))
-    blob, starts = SA.encode(events, PULSE, TRI, NOISE, TEMPO, INTRO, LOOP, "MMZ3 boss", bar=12, span=64)
-    OUT.write_bytes(SA.nsf(blob, starts, "Boss Theme (NES)", "MIDI: Jordan Davenport", "Mega Man Zero 3, Capcom"))
-    print(OUT, OUT.stat().st_size, "bytes; song", len(blob))
-    rom_data(events)
+    rom_data(arrange(*midi_notes(os.environ["MMZ3_BOSS_MID"])))
 
 if __name__ == "__main__": main()

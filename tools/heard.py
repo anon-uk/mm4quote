@@ -41,15 +41,15 @@ def frames(rom, track, count, stage=0, sram=None):
         out.append(f + [bass]); regs.append(list(r))
     return out, regs
 
-def heard(rom, track, stage, parts, step, start=1, sections=None, shift=None, show=6, sram=None, out=None):
-    """shift: {name: semitones the arrangement moves that part}; out: frames() already taken"""
+def heard(rom, track, stage, parts, step, start=1, sections=None, shift=None, show=6, sram=None, out=None, join=False):
+    """join: a note may pass from one channel to another while it sounds; shift: {name: semitones the arrangement moves that part}; out: frames() already taken"""
     end = max(n[0] + n[1] for p in parts.values() for n in p); out = out or frames(rom, track, math.ceil(end * step) + start + 8, stage, sram)[0]
     sections = sections or (("all", 0, end),); lost = []; tab = collections.defaultdict(lambda: [0, 0, 0])
     for name, p in parts.items():
         for s, l, k, *_ in p:
             k += (shift or {}).get(name, 0); a = round(s * step) + start; n = max(2, round(l * step)); need = min(5, max(1, .6 * n)); w = out[max(0, a):a + n]
             near = lambda f, o: f is not None and (min((f - k) % 12, (k - f) % 12) if o else abs(f - k)) < .45
-            e, o = (max(sum(1 for f in w if near(f[q], x)) for q in range(4)) >= need for x in (0, 1))
+            e, o = ((sum(1 for f in w if any(near(v, x) for v in f)) if join else max(sum(1 for f in w if near(f[q], x)) for q in range(4))) >= need for x in (0, 1))
             for z, x, y in sections:
                 if x <= s < y:
                     c = tab[name, z]; c[0] += e; c[1] += o or e; c[2] += 1

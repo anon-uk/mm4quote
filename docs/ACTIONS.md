@@ -2431,3 +2431,25 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 - Balcony now ends at page 23. This supersedes the teleporter instructions above. Room 5 loads overlay $43 and object $53. The two forms occupy $BC and $C0, with $BB for waves, bouncing orbs and bats. The first defeat uses the native second-form handoff. The second uses $29 for fortress victory.
 - Edit tools/doctor_boss.py for NpcDr frames, hack/doctor_boss.asm for combat and tools/doctor_fortress.py for the arena. The two sprite sets in $48 upload separately into $1A00. Each has 95 usable tiles and a transparent frame. Beast poses share similar tiles. The burst uses up to 15 enemy slots. The rooftop, bar refill and transformation timing are NES adaptations of ActNpc263/264/266/267/269.
 - Rebuild with ./build.sh and python3 tools/debug_rom.py --with-wire. Run tools/test_egg_corridor.py, tools/test_egg_pause.py and tools/test_doctor_fortress.py with Python. The Balcony test shortens both HP pools just before firing the finishing shots. It checks a wave pair, teleport, transformation, full second bar and departure to the map.
+## 2026-12-22 (Claude): work stopped by the user; saved on wip branches; test ROM sent
+
+- Seven helpers stopped at the user's request. State, open faults and next steps: `docs/HANDOFF_2026-12-22.md`. Branches: `wip/combined` and `wip/h-*`.
+- Sent on request, before the Mesen suite had finished: `build/mm4quote.nes` e1500bab6a933c296c807205cf28fe16018057f1, `build/mm4quote_debug.nes` ee61ae926066afb710e4872f6fb66f97b1e29080. New: Strike the Earth v8, Grasstown and Eyes of Flame without trills, Grasstown water, Mega Man's sprites and shots, the idle freeze fixed. Stage 2 unchanged.
+
+## 2026-12-23 (Claude): Running Hell for the NES (NSF and MP3 only, not in the game)
+
+- User: "can make the song "running hell" for NES? the one from cave story". `tools/running_hell.py` arranges CSE2 `Hell.org` for MM4's driver with the fifth channel: one channel for each part (see its header). Song 2,358 bytes, bass 274; it writes an NSF and a listening copy of the ROM, and the build does not use it.
+- Checks: every source note (2,041 over two passes) heard at pitch; the NSF's writes equal the driver's; Mesen plays the NSF with the same 35,129 writes. Three notes flagged as not in the source are the added echo. Part levels within about 5 dB of the source's balance.
+- To put it in a stage: a free track header, 2.4 KB for the song and 0.3 KB for the bass, a row in `Bass_Songs` (`hack/dmc_bass.asm`). Which stage is the user's decision.
+
+## 2026-12-23 (Claude): Running Hell, version 2 (NSF and MP3 only)
+
+- User on version 1: "Sounds too rigid"; then "Add your own creative spin". `tools/running_hell.py` keeps every source note and adds swing, accents, bends, drops, vibrato, a gallop, bass octaves, ghost notes and fills, a half-time stretch and an eight-bar solo (list in its header). Loop 768 sixteenths; song 12,616 bytes, bass 444.
+- The driver reads one note a frame: with 12 ticks a sixteenth (2.2 ticks a frame) pieces of 2 ticks made the pulse and triangle channels late. `straight_ahead.Channel.TRIPLETS` now sets which triplet length is tried first (unchanged by default; Grasstown and Eyes of Flame regenerate identically), and the tool refuses anything under 3 ticks.
+- Checks: every source note, added bass note and the solo heard at pitch on both passes; Mesen plays the NSF with the same 51,816 writes.
+- In the game it would need 12.6 KB (four 4 KB pages, a `$60B3` selector like Straight Ahead's).
+
+## 2026-12-23 (Claude): yesterday's finished changes pushed to main
+
+- User: "Can you push all the small changes you did yesterday?" `wip/combined` is now on main: music, Grasstown water, Mega Man's sprites and shots, the idle freeze, Running Hell's tool. The build is still e1500bab6a933c296c807205cf28fe16018057f1, the ROM the user has. Checks and known failures: `docs/HANDOFF_2026-12-22.md`.
+- Not on main: stage 2's new layout and tiles (`wip/h-plains`, `wip/h-tiles`) and the sprite checker (`wip/h-poses`), unfinished.
