@@ -6,6 +6,7 @@ from PIL import Image
 from misery_stage import encode
 from nes_palette import NES
 from source_palette import BACKGROUND, EGGS, TWINS, best
+from layered_sprites import Pose, canonical, convert, convert_all, reduce_tiles
 
 SOURCE = Path('CSE2/game_english/data/Stage')
 
@@ -154,7 +155,7 @@ def build_corridor(emit, stage, chrdata, palettes):
     emit(62,0xC90B,[8,0,0,0])
 
 
-def encounters(emit):
+def encounters(emit, bank):
     import struct
     # Map id $89 already routes through the shared Cave Story object bank.
     # The low nibble stores the species until Egg_InitActor centers the sprite.
@@ -173,144 +174,91 @@ def encounters(emit):
         emit(44,0xB100+i*128,[e[i] for e in records]+[255]*(128-len(records)))
     emit(44,0xB300,[sum(e[0]<s for e in records) for s in range(48)])
 
-    image = Image.open(SOURCE.parent/'Npc/NpcEggs2.pbm').convert('RGB')
-    projectile = Image.open(SOURCE.parent/"Npc/NpcSym.pbm").convert("RGB")
-    data = bytearray()
-    def put(low,high,key,values):
-        address = 0xAD00+len(data)
-        emit(0x5D,low+key,[address&255])
-        emit(0x5D,high+key,[address>>8])
-        data.extend(v&255 for v in values)
-    spikes = Image.open(SOURCE/"PrtEggs.pbm").convert("RGB")
-    sprites = {}
-    from doctor_sprites import sprite_choices, vertical_choices, pack_poses, fit_tiles
-    poses = []
-    def sprite(idx,left,top,w,h,pal):
-        assert idx == len(poses)
-        sheet = spikes if idx in (3,4) else projectile if 10<=idx<=15 else image
-        def quantize(rgb):
-            _,px = EGGS[pal-2].match(rgb)
-            tile,flip = min((v.tobytes(),flag) for v,flag in
-                            [(px,0),(px[:,::-1],64),(px[::-1],128),(px[::-1,::-1],192)])
-            return tile,pal|flip
-        rgb = np.array(sheet.crop((left,top,left+w,top+h)),int)
-        if idx in (1,2):                       # the critter's shadow, or its brighter body would swallow it
-            rgb[(rgb==(0x25,0x6b,0x63)).all(axis=2)] = (0x04,0x42,0x46)
-        poses.append(sprite_choices(rgb,quantize,h//2)+vertical_choices(rgb,quantize,h//2))
-
-    def store_frame(idx,parts):
-        pieces = [(160+ids[t],p,y,x) for t,p,y,x in parts]
-        if 11<=idx<=15:
-            pieces = [(t,p,y-20,x+16) for t,p,y,x in pieces]+sprites[5]
-        sprites[idx]=pieces
-        assert pieces,idx
-        sid = 0x38+idx
-        for flip in range(2):
-            put(0xBC00,0xBD00,sid*2+flip,[v for t,p,y,x in pieces for v in (y,-8-x if flip else x)])
-        put(0xB800,0xBA00,sid,[len(pieces)-1,2*sid]+[v for t,p,y,x in pieces for v in (t,p)])
-    # ActNpc200/203/204/205/206/208/210, left-facing frames.
-    for i,(x,y,w,h,p) in enumerate([
-        (0,0,40,40,2),(0,80,16,16,2),(32,80,16,16,2),
-        (240,80,16,16,3),(112,80,16,32,3),(80,80,40,40,3),
-        (248,80,24,24,2),(272,80,24,24,2),(0,112,16,16,2),(16,112,16,16,2),
-        (184,216,16,24,3)]):
-        sprite(i,x,y,w,h,p)
-    for i in range(5):
-        sprite(11+i,16*i,144,16,16,3)
-    sprite(16,200,0,40,40,2)
-    sprite(17,160,0,40,40,2)
-    packed = dict(enumerate(pack_poses(poses)))
-    chosen,ids = fit_tiles(packed,96,range(10,16))
-    patterns = [encode(np.frombuffer(t,'u1').reshape(8,8)) for t in chosen]
-    for idx,parts in packed.items():
-        store_frame(idx,parts)
+    chosen, poses, _ = egg_sprites()
+    ids = {t: 160+i for i,t in enumerate(chosen)}
+    for i,parts in poses.items():
+        bank.sprite(0x38+i,parts,ids)
     for i,frames in enumerate([[0],[1],[3],[4],[5],[6,7],[8,9],[2],[10],[11],[12],[13],[14],[15],[16],[17]]):
-        put(0xBE00,0xBF00,0x60+i,[len(frames)-1,2]+[0x38+f for f in frames])
-    print('Eggs sprites',len(patterns),len(data))
-    assert len(data)<=0xB00 and len(patterns)<=96
-    emit(0x5D,0xAD00,data)
-    emit(0x42,0x9800,b''.join(patterns))
-    emit(40,0xBA6C,[*EGGS[0].nes,*EGGS[1].nes])
+        bank.animation(0x60+i,2,[0x38+f for f in frames])
+    print('Eggs sprites',len(chosen),'bytes left',bank.left())
+    emit(0x42,0x9800,b''.join(encode(np.frombuffer(t,'u1').reshape(8,8)) for t in chosen))
+    emit(40,0xBA6C,sum(EGGS.nes,[]))
     emit(40,0xBA80,[0x42,6,0x98,0x1A,255])
 
 
-def twin_dragons(emit):
-    """Pack 1:1 NpcTwinD composited head+body frames into one arena sprite set.
+def egg_art():
+    """ActNpc200/203/204/205/206/208/210, left-facing: {frame: picture}. 5 is the bomb, 11-15 its countdown."""
+    eggs,sym,spikes = (np.array(Image.open(p).convert('RGB'),int) for p in
+                       (SOURCE.parent/'Npc/NpcEggs2.pbm',SOURCE.parent/'Npc/NpcSym.pbm',SOURCE/'PrtEggs.pbm'))
+    places = [(0,0,40,40),(0,80,16,16),(32,80,16,16),(240,80,16,16),(112,80,16,32),(80,80,40,40),(248,80,24,24),(272,80,24,24),
+              (0,112,16,16),(16,112,16,16),(184,216,16,24),*((16*i,144,16,16) for i in range(5)),(200,0,40,40),(160,0,40,40)]
+    return {i: (spikes if i in (3,4) else sym if 10 <= i <= 15 else eggs)[y:y+h,x:x+w] for i,(x,y,w,h) in enumerate(places)}
 
-    Matches BossTwinD.cpp (head at body - 4, body - 8 -> top-left (-4, -4) relative
-    to the 40x40 body) without overlapping duplicate OAM tiles between head and body.
-    """
-    arr = np.asarray(Image.open(SOURCE.parent/'Npc/NpcTwinD.pbm').convert('RGB'), dtype=int)
-    patterns = {}
-    data = bytearray()
 
-    seen_rec = {}
-    def put(table, key, values):
-        raw = bytes(v & 255 for v in values)
-        if raw in seen_rec:
-            address = seen_rec[raw]
-        else:
-            address = 0xB340 + len(data)
-            seen_rec[raw] = address
-            data.extend(raw)
-        emit(0x5D, table+key, [address & 255])
-        emit(0x5D, table+key+(512 if table==0xB800 else 256), [address >> 8])
+def egg_sprites(limit=96):
+    """(tiles, {frame: sprites}, {frame: Pose})"""
+    art = egg_art()
+    # One bubble for the five numbers; each number is one sprite in front of it, black (palette 1) or red (3)
+    paper = (0xff,0xff,0xf3)
+    bubble = art[11].copy(); bubble[4:12,6:14] = paper
+    order = [i for i in art if not 11 <= i <= 15]
+    poses = {i: Pose(art[i],p,EGGS) for i,p in zip(order,convert_all([art[i] for i in order],EGGS,cost=6000))}
+    bubble = convert(bubble,EGGS,cost=6000)[0]
+    for i in range(11,16):
+        ink = (art[i][4:12,6:14] != paper).any(2)
+        red = (art[i][4:12,6:14][ink][:,0] > 0x40).any()
+        tile,flip = canonical(ink.astype('u1'))
+        poses[i] = Pose(art[i],[(tile,(3 if red else 1) | flip,4-8,6-8),*bubble],EGGS)
+    reduce_tiles([poses[i] for i in sorted(poses)],limit)
+    chosen = list(dict.fromkeys(t for i in sorted(poses) for t,*_ in poses[i].parts))
+    out = {i: poses[i].parts for i in sorted(poses)}
+    for i in range(11,16):
+        out[i] = [(t,p,y-20,x+16) for t,p,y,x in out[i]]+out[5]
+    return chosen, out, poses
 
-    def quant_tile(sub, force_pal=None):
-        mask = sub.max(2) == 0
-        if force_pal is not None:
-            pidx = force_pal
-        else:
-            has_mouth = ((sub[:,:,0] > 180) & (sub[:,:,1] < 130)).any()
-            pidx = 3 if has_mouth else 2
-        px = np.where(mask, 0, TWINS[pidx-2].match(sub)[1]).astype(np.uint8)
-        tile = encode(px)
-        if tile not in patterns and len(patterns) == 96:
-            tile = min(patterns, key=lambda other: sum((a^b).bit_count() for a,b in zip(tile,other)))
-        return 160 + patterns.setdefault(tile, len(patterns)), pidx
 
-    # 4 head poses (closed, wide open, hurt, half open) x 2 wing frames (up, down) on 40x48 canvas.
-    # Head at (0, 0), body at (4, 4) -> exact BossTwinD.cpp (-4, -4) top-left alignment.
-    for i, hu in enumerate([0, 80, 120, 40]):
-        head = arr[80:112, hu:hu+40]
-        hmask = head.max(2) > 0
-        for j, bu in enumerate([0, 80]):
-            body = arr[0:40, bu:bu+36]
-            canvas = np.zeros((48, 40, 3), dtype=int)
-            canvas[4:44, 4:40] = body
-            canvas[0:32, 0:40][hmask] = head[hmask]
-            parts = []
-            for y in range(0, 48, 8):
-                for x in range(0, 40, 8):
-                    sub = canvas[y:y+8, x:x+8]
-                    if (sub.max(2) > 0).any():
-                        tid, pidx = quant_tile(sub)
-                        parts.append((tid, pidx, y - 24, x - 20))
-            sid = 0x50 + 2*i + j
-            for flip in range(2):
-                put(0xBC00, 2*sid+flip, [v for _,_,y,x in parts for v in (y, -8-x if flip else x)])
-            put(0xB800, sid, [len(parts)-1, sid*2] + [v for t,p,_,_ in parts for v in (t, p)])
-        put(0xBE00, 0x70+i, [1, 6, 0x50+2*i, 0x51+2*i])
+def twin_art():
+    """The four heads (closed, wide open, hurt, half open), the two bodies on the same 40x48 canvas, the fire ball"""
+    arr = np.array(Image.open(SOURCE.parent/'Npc/NpcTwinD.pbm').convert('RGB'),int)
+    sym = np.array(Image.open(SOURCE.parent/'Npc/NpcSym.pbm').convert('RGB'),int)
+    heads, bodies = [], []
+    for u in (0,80,120,40):
+        canvas = np.zeros((48,40,3),int); canvas[:32] = arr[80:112,u:u+40]; heads.append(canvas)
+    # BossTwinD.cpp: the head's top left corner is (-4,-4) from the body's
+    for u in (0,80):
+        canvas = np.zeros((48,40,3),int); canvas[4:44,4:40] = arr[:40,u:u+36]
+        canvas[np.all([h.max(2) > 0 for h in heads],0)] = 0         # always behind the head
+        bodies.append(canvas)
+    return heads, bodies, sym[220:236,184:200]
 
-    # Dragon flame from the same NPC sheet used by the corridor projectiles.
-    sym = np.asarray(Image.open(SOURCE.parent/'Npc/NpcSym.pbm').convert('RGB'), dtype=int)
-    flame_art = sym[216:240, 184:200]
-    flame = []
-    for y in range(0, 16, 8):
-        for x in range(0, 16, 8):
-            sub = flame_art[y+4:y+12, x:x+8]
-            if (sub.max(2) > 0).any():
-                tid, pidx = quant_tile(sub, force_pal=3)
-                flame.append((tid, pidx, y - 8, x - 8))
-    for flip in range(2):
-        put(0xBC00, 0xB0+flip, [v for _,_,y,x in flame for v in (y, x)])
-    put(0xB800, 0x58, [len(flame)-1, 0xB0] + [v for t,p,_,_ in flame for v in (t, p)])
-    put(0xBE00, 0x74, [0, 2, 0x58])
-    print('Twins sprites', len(patterns), len(data))
-    assert len(data) <= 0x4C0 and len(patterns) <= 96, (len(patterns), len(data))
-    emit(0x5D, 0xB340, data)
-    emit(0x55, 0x8B00, b''.join(patterns))
-    emit(41, 0xBD51, [*TWINS[0].nes, *TWINS[1].nes, 0x55, len(patterns), 0x8B, 0x1A, 255])
+
+def twin_sprites(limit=96):
+    """(tiles, [dragon with head h and body b, 2*h+b], fire): both dragons are up at once, so all of it has to be loaded"""
+    heads,bodies,fire = twin_art()
+    whole = []
+    for h in heads:
+        for b in bodies:
+            canvas = b.copy(); canvas[h.max(2) > 0] = h[h.max(2) > 0]
+            whole.append(canvas)
+    whole = [Pose(a,p,TWINS) for a,p in zip(whole,convert_all(whole,TWINS,cost=9000,new=3000,passes=3))]
+    fp = Pose(fire,convert(fire,TWINS,cost=6000)[0],TWINS)
+    reduce_tiles([*whole,fp],limit)
+    return list(dict.fromkeys(t for p in [*whole,fp] for t,*_ in p.parts)), whole, fp
+
+
+def twin_dragons(emit, bank):
+    """NpcTwinD: a pose is a head's sprites in front of a body's (hack/twin_dragons.asm, animations $70-$74)."""
+    chosen,whole,fire = twin_sprites()
+    ids = {t: 160+i for i,t in enumerate(chosen)}
+    for i,pose in enumerate(whole):
+        bank.sprite(0x50+i,pose.parts,ids)
+    for i in range(4):
+        bank.animation(0x70+i,6,[0x50+2*i,0x51+2*i])
+    bank.sprite(0x58,fire.parts,ids)
+    bank.animation(0x74,2,[0x58])
+    print('Twins sprites',len(chosen),[len(p.parts) for p in whole],'bytes left',bank.left())
+    emit(0x55,0x8B00,b''.join(encode(np.frombuffer(t,'u1').reshape(8,8)) for t in chosen))
+    emit(41,0xBD51,[*sum(TWINS.nes,[]),0x55,len(chosen),0x8B,0x1A,255])
     for i, (center, radius) in enumerate([(128,88),(111,62)]):
         angle = np.arange(256)*np.pi/128
         emit(0x56, 0xAC00+i*256, np.rint(center+radius*(np.cos(angle) if not i else np.sin(angle))).astype('u1'))

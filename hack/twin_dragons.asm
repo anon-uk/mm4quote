@@ -13,8 +13,8 @@ bank $49
 org $9EA6
   db 4
 bank $3F
-org $E0A0
-  db $5D
+org $E0A0                       ; sprite bank, also the Red Ogre's
+  db $53
 
 bank $56
 org Misery_CombatTilesEnd

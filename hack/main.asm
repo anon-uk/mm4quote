@@ -55,6 +55,7 @@ incsrc ../hack/wire_runtime.asm
 incsrc ../hack/balloon.asm
 incsrc ../hack/shot_level.asm       ; shots at the height of Mega Man's arm
 incsrc ../hack/shot_tiles.asm       ; the buster's shots: CHR-RAM copies of sprite tiles $40-$7F
+incsrc ../hack/boss_pages.asm       ; Ballos and the Doctor: tile pages per pose, drawn first
 incsrc ../hack/gen/doctor_stages.asm
 incsrc ../hack/egg_corridor.asm
 incsrc ../hack/twin_dragons.asm

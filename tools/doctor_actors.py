@@ -4,19 +4,50 @@ from math import cos, sin, tau
 import numpy as np
 from PIL import Image
 from misery_stage import encode
-from source_palette import ACTORS, best
+from source_palette import ACTORS
+from layered_sprites import Pose, convert, reduce_tiles
 
 # CHR sources in free PRG ranges. The arena overlays replace these on entry.
-SETS = {
-    13: (0x42,0x90,ACTORS[13][0].nes+ACTORS[13][1].nes),
-    14: (0x41,0x9A,ACTORS[14][0].nes+ACTORS[14][1].nes),
-    15: (0x5B,0x8A,ACTORS[15][0].nes+ACTORS[15][1].nes),
+SETS = {13: (0x42,0x90), 14: (0x41,0x9A), 15: (0x5B,0x8A)}
+SETS = {stage: (*place,sum(ACTORS[stage].nes,[])) for stage,place in SETS.items()}
+LIMIT = {13: 96, 14: 86, 15: 96}            # Balcony: $F6-$FE are the sun
+# animation, sheet, x, y, w, h, frames, delay, height of the object's position in the picture (None: the middle)
+ANIMATIONS = {
+    13: [*((0x80+i,'Red',16*i,0,16,16,1,4,None) for i in range(3)), *((0x83+i,'Sym',144+16*i,112,16,24,1,4,16) for i in range(3)),
+         (0x86,'Red',104,0,8,16,3,13,None), (0x87,'Red',96,0,8,16,1,4,None), (0x88,'Red',32,32,16,16,4,2,None)],
+    14: [(0x8E,'Ravil',4,0,32,40,1,4,32), (0x8F,'Ravil',244,0,32,40,1,4,32), (0x9B,'Sym',208,104,16,16,3,3,None),
+         *((0x89+i,'Ravil',24*i,120,24,24,1,4,16) for i in range(5))],
+    15: [(0x90,'Hell',0,0,16,16,2,4,None), (0x91,'Hell',32,0,24,16,1,4,None), (0x92,'Hell',104,0,24,16,1,4,None),
+         (0x9C,'Hell',80,0,24,16,1,4,None), (0x9D,'Hell',128,0,24,16,1,4,None), (0x93,'Hell',0,32,24,24,1,4,16),
+         (0x94,'Hell',48,32,24,24,1,4,16), (0x95,'Hell',72,32,24,24,1,4,16), (0x96,'Sym',0,160,16,16,1,4,None),
+         (0x97,'Sym',272,216,24,24,1,4,None), (0x98,'Hell',0,80,32,40,1,4,None), (0x99,'Hell',64,80,32,40,1,4,None),
+         (0x9A,'rock',16,0,16,16,1,4,None)],
 }
 
 
-def build_actors(emit):
-    pools = [[0xAC94,0xAD00,bytearray()], [0xB890,0xBA00,bytearray()], [0xBA90,0xBC00,bytearray()],
-             [0xBEA0,0xBF00,bytearray()], [0xBFA0,0xC000,bytearray()], [0xB7D4,0xB800,bytearray()]]
+def actor_art(stage):
+    """[(animation, delay, [(picture, anchor), ...])]"""
+    root, out = Path('CSE2/game_english/data'), []
+    for key,name,x,y,w,h,count,delay,anchor in ANIMATIONS[stage]:
+        sheet = np.array(Image.open(root/('Stage/PrtHell.pbm' if name == 'rock' else f'Npc/Npc{name}.pbm')).convert('RGB'),int)
+        out.append((key,delay,[(sheet[y:y+h,x+w*i:x+w*(i+1)],anchor or h//2) for i in range(count)]))
+    return out
+
+
+def actor_sprites(stage):
+    """(tiles, [Pose, ...]) in the order of actor_art"""
+    art = [f for _,_,frames in actor_art(stage) for f in frames]
+    known, poses = [[] for _ in art], None
+    for _ in range(2):
+        for i,(rgb,anchor) in enumerate(art):
+            tiles = {t for j,parts in enumerate(known) if j != i for t,*_ in parts}
+            known[i] = convert(rgb,ACTORS[stage],cost=6000,anchor=anchor,known=tiles,new=3000)[0]
+    poses = [Pose(rgb,parts,ACTORS[stage],anchor) for (rgb,anchor),parts in zip(art,known)]
+    reduce_tiles(poses,LIMIT[stage])
+    return list(dict.fromkeys(t for p in poses for t,*_ in p.parts)), poses
+
+
+def build_actors(emit, bank):
     # ActNpc268 fires at -8 +/- 16 (256 units per circle). Convert
     # GetSin/GetCos * 5 to 8.8 velocity with the 50 -> 60 Hz factor.
     angles = [tau*i/256 for i in range(-24,9)]
@@ -24,81 +55,18 @@ def build_actors(emit):
         speeds = [round(int(fn(a)*256)*5*5/12) for a in angles]
         for byte in range(2):
             emit(0x5C,0xBF00+33*(axis*2+byte),[(v>>(8*byte))&255 for v in speeds])
-    records = {}
     ids = iter([*range(0x4A,0x50),*range(0x65,0x80),*range(0x33,0x38)])
-    sheets = {}
-
-    def put(table,index,values):
-        raw = bytes(v & 255 for v in values)
-        if raw not in records:
-            for start,end,data in pools:
-                if start+len(data)+len(raw)<=end:
-                    records[raw] = start+len(data)
-                    data.extend(raw)
-                    break
-            else:
-                raise ValueError('Doctor actor metadata overflow')
-        addr = records[raw]
-        emit(0x5D,table+index,[addr&255])
-        emit(0x5D,table+index+(512 if table==0xB800 else 256),[addr>>8])
-
-    def animation(key,sheet,x,y,w,h,count=1,delay=4,anchor=None):
-        if sheet not in sheets:
-            root = Path('CSE2/game_english/data')
-            path = root/'Stage/PrtHell.pbm' if sheet == 'rock' else root/f'Npc/Npc{sheet}.pbm'
-            sheets[sheet] = np.array(Image.open(path).convert('RGB'),int)
-        frames = []
-        for i in range(count):
-            frame = sheets[sheet][y:y+h,x+w*i:x+w*(i+1)]
-            sid = next(ids)
-            frames.append(sid)
-            parts = []
-            for dy in range(0,h,8):
-                for dx in range(0,w,8):
-                    rgb = frame[dy:dy+8,dx:dx+8]
-                    if not rgb.any() and w != 32:
-                        continue
-                    p,pixels = best(ACTORS[stage],rgb,(0,1))
-                    tile = encode(pixels)
-                    idx = patterns.setdefault(tile,len(patterns))
-                    parts.append((160+idx,2+p,dy-(anchor or h//2),dx-w//2))
-            assert parts, (sheet,key)
-            for flip in range(2):
-                put(0xBC00,sid*2+flip,[v for _,_,a,b in parts for v in (a,-8-b if flip else b)])
-            put(0xB800,sid,[len(parts)-1,2*sid]+[v for t,p,_,_ in parts for v in (t,p)])
-        put(0xBE00,key,[count-1,delay,*frames])
-
-    for stage,(bank,page,pal) in SETS.items():
-        patterns = {}
-        if stage == 13:
-            for i in range(3):
-                animation(0x80+i,'Red',16*i,0,16,16)
-                animation(0x83+i,'Sym',144+16*i,112,16,24,anchor=16)
-            animation(0x86,'Red',104,0,8,16,3,13)
-            animation(0x87,'Red',96,0,8,16)
-            animation(0x88,'Red',32,32,16,16,4,2)
-        elif stage == 14:
-            animation(0x8E,'Ravil',4,0,32,40,anchor=32)
-            animation(0x8F,'Ravil',244,0,32,40,anchor=32)
-            animation(0x9B,'Sym',208,104,16,16,3,3)
-            for i in range(5):
-                animation(0x89+i,'Ravil',24*i,120,24,24,anchor=16)
-        else:
-            animation(0x90,'Hell',0,0,16,16,2)
-            animation(0x91,'Hell',32,0,24,16)
-            animation(0x92,'Hell',104,0,24,16)
-            animation(0x9C,'Hell',80,0,24,16)
-            animation(0x9D,'Hell',128,0,24,16)
-            animation(0x93,'Hell',0,32,24,24,anchor=16)
-            animation(0x94,'Hell',48,32,24,24,anchor=16)
-            animation(0x95,'Hell',72,32,24,24,anchor=16)
-            animation(0x96,'Sym',0,160,16,16)
-            animation(0x97,'Sym',272,216,24,24)
-            animation(0x98,'Hell',0,80,32,40)
-            animation(0x99,'Hell',64,80,32,40)
-            animation(0x9A,'rock',16,0,16,16)
-        print('Doctor',stage,'NPC tiles',len(patterns))
-        assert len(patterns)<=96
+    for stage,(prg,page,pal) in SETS.items():
+        patterns,poses = actor_sprites(stage)
+        number = {t: 160+i for i,t in enumerate(patterns)}
+        frames = iter(poses)
+        for key,delay,pictures in actor_art(stage):
+            sids = []
+            for _ in pictures:
+                sids.append(next(ids)); bank.sprite(sids[-1],next(frames).parts,number)
+            bank.animation(key,delay,sids)
+        print('Doctor',stage,'NPC tiles',len(patterns),'sprites',[len(p.parts) for p in poses])
+        patterns = [encode(np.frombuffer(t,'u1').reshape(8,8)) for t in patterns]
         data = b''.join(patterns)
         if stage == 14:
             # Reserve $F6..$FE for the single screen-space sun.
@@ -108,6 +76,5 @@ def build_actors(emit):
             disk_tiles = (pixels>190).astype('u1')*2      # the moon's cream, not Ravil's white
             data = data.ljust(86*16,b'\0') + b''.join(
                 encode(disk_tiles[y:y+8,x:x+8]) for y in range(0,24,8) for x in range(0,24,8))
-        emit(bank,page*256,data.ljust(1536,b'\0'))
-    for start,end,data in pools:
-        emit(0x5D,start,data)
+        emit(prg,page*256,data)
+    print('Doctor NPC sprite tables: bytes left',bank.left())

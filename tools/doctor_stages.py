@@ -8,6 +8,7 @@ from misery_stage import encode, vanilla
 from nes_palette import NES
 from egg_corridor import build_corridor, encounters, twin_dragons
 from doctor_boss import doctor_boss
+from boss_pages import Pages, SpriteBank
 from ballos_sprites import ballos_boss
 from doctor_map import build_map
 from source_palette import BACKGROUND
@@ -171,12 +172,17 @@ def build(stage, name, screens, bank, offset):
 
 for i,config in enumerate(STAGES,12):
     build(i,*config)
-encounters(emit)
-twin_dragons(emit)
-red_ogre(emit)
-doctor_boss(emit)
-ballos_boss(emit)
-build_actors(emit)
+# Sprite tables: bank $5D for the enemies of the four stages, $53 for the Twin Dragons and the Red Ogre
+enemies = SpriteBank(emit,0x5D,[[0xA61D,0xA800],[0xAC94,0xB800],[0xB890,0xBA00],[0xBA90,0xBC00],[0xBEA0,0xBF00],[0xBFA0,0xC000]])
+bosses = SpriteBank(emit,0x53,[[0xAC00,0xB000],[0xB22C,0xB800],[0xB868,0xBA00],[0xBA68,0xBC00],[0xBCD0,0xBD00],[0xBDD0,0xBE00],[0xBE80,0xBF00],[0xBF80,0xC000]])
+pages = Pages(emit)
+encounters(emit, enemies)
+twin_dragons(emit, bosses)
+red_ogre(emit, pages, bosses)
+doctor_boss(emit, pages)
+ballos_boss(emit, pages)
+pages.write()
+build_actors(emit, enemies)
 build_map(emit, rom)
 # Menu close loads graphics set stage | $20 ($2C..$2F at $BBBA..$BBCE). Restore BG CHR.
 emit(40,0xBBBA,[

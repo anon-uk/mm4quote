@@ -69,6 +69,8 @@ DoctorStart:
   STA {DR_TY}
   LDA $0330,x
   STA {DR_TX}
+  LDA #{PAGES_DOCTOR1}
+  JSR $7106                     ; Page_Load
   JSR DoctorSpawnCrystal
   LDA #$50
   JMP {Obj_SetAnim}
@@ -100,7 +102,8 @@ DoctorFill:
   LDA $95
   AND #3
   BNE .done
-  JSR DoctorTiles
+  LDA #{PAGES_DOCTOR2}
+  JSR $7106                     ; Page_Load
   JSR DoctorCrystalP2
   LDA #$2B                      ; transformation roar/thud SFX
   JSR Sound_Play
@@ -912,40 +915,6 @@ DoctorCurve:
   db 228,230,232,234,236,239,243,246,250,254,2,5
   db 9,13,16,20,23,25,27,29,31,32,32,32
   db 31,30,29,27,25,22,19,16,12,9,5,1
-DoctorTiles:
-  TXA
-  PHA
-  JSR $C369
-  LDA $F5
-  PHA
-  LDA #$48
-  STA $F5
-  JSR $FF37
-  LDA $2002
-  LDA #$1A
-  STA $2006
-  LDA #0
-  STA $2006
-  STA $00
-  LDA #$8A
-  STA $01
-  LDX #6
-  LDY #0
-.loop:
-  LDA ($00),y
-  STA $2007
-  INY
-  BNE .loop
-  INC $01
-  DEX
-  BNE .loop
-  PLA
-  STA $F5
-  JSR $FF37
-  JSR $C373
-  PLA
-  TAX
-  RTS
   warnpc $B200                  ; Running Hell v2 occupies $4F:$B200-$B5FF
 
 org $B700

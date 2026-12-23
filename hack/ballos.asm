@@ -1,9 +1,7 @@
 ; Doctor 4 Boss: Ballos (All 4 Phases — 1-to-1 CSE2 ActNpc340 + BossBallos.cpp).
 ; Replaces Wily Capsule ($C4) in Sanctuary (stage 15, page 21).
 ; Bank $79:$B900-$BFFF = Ballos AI code.
-; Bank $4D:$A500/$B800-$BFFF = Ballos sprite metadata & pointer tables.
-; Bank $6F:$BB00 = Phase 1 CHR (80 tiles, loaded by overlay $03 + Ballos_LoadP1Tiles).
-; Bank $63:$BB00 = Phase 2-4 CHR (80 tiles, swapped on Phase 1 -> Phase 2).
+; Sprites: tools/ballos_sprites.py (bank $4A, animations $11-$24), tile pages: hack/boss_pages.asm.
 bank $3A
 org $8677                       ; $C4 AI bank
   db $79
@@ -18,7 +16,7 @@ org $9EC4
   db 4
 bank $3F
 org $E0BE                       ; $C4 sprite bank
-  db $4D
+  db $4A
 
 bank $79
 org $B900
@@ -57,7 +55,8 @@ Ballos_Init:
   STA $0378,x
   LDA #$FF                      ; CSE2 ActNpc340 case 10/11 intro state
   STA $0468,x
-  JSR Ballos_LoadP1Tiles
+  LDA #{PAGES_BALLOS1}
+  JSR $7106                     ; Page_Load
   LDA #63                       ; +32 HP buffer for Phases 1-3 (display = HP - 32)
   STA $0450,x
   STA $04E0,x
@@ -65,7 +64,7 @@ Ballos_Init:
   STA $0588,x
   LDA #Ballos_Fill>>8
   STA $05A0,x
-  LDA #$06                      ; P1 seated intro pose
+  LDA #$16                      ; P1 seated intro pose
   JMP {Obj_SetAnim}
 
 Ballos_Fill:
@@ -166,7 +165,8 @@ Ballos_AdvancePhase:
   STA $0378,x
   LDA #$81
   STA $0408,x
-  LDA #$0C
+  JSR Ballos_P4Palette
+  LDA #$1C
   JSR {Obj_SetAnim}
   JSR Ballos_SpawnP4
   RTS
@@ -184,7 +184,7 @@ Ballos_AdvancePhase:
   STA $0378,x
   LDA #$81
   STA $0408,x
-  LDA #$0A                      ; Giant stone head closed
+  LDA #$1A                      ; Giant stone head closed
   JMP {Obj_SetAnim}
 .to_p3:
   LDA #63
@@ -197,7 +197,7 @@ Ballos_AdvancePhase:
   STA $0378,x
   LDA #$C1
   STA $0408,x
-  LDA #$0B                      ; Giant stone head open eyes
+  LDA #$1B                      ; Giant stone head open eyes
   JSR {Obj_SetAnim}
   JMP Ballos_SpawnEyes
 
@@ -236,7 +236,7 @@ Ballos_P1:
   STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
-  LDA #$01                      ; glowing/awakening pose
+  LDA #$11                      ; glowing/awakening pose
   JMP {Obj_SetAnim}
 .int_chk:
   CMP #100
@@ -248,7 +248,7 @@ Ballos_P1:
   STA $0408,x
   LDA #$24
   JSR Sound_Play
-  LDA #$14                      ; P1 combat stance on Y=108 floor
+  LDA #$24                      ; P1 combat stance on Y=108 floor
   JMP {Obj_SetAnim}
 .int_ret:
   RTS
@@ -275,12 +275,12 @@ Ballos_P1:
   STA $04B0,x
   LDA #5                        ; lightning (case 300)
   STA $0468,x
-  LDA #$01
+  LDA #$11
   JMP {Obj_SetAnim}
 .start_charge:
   LDA #1
   STA $0468,x
-  LDA #$01
+  LDA #$11
   JMP {Obj_SetAnim}
 .p1ret:
   RTS
@@ -301,7 +301,7 @@ Ballos_P1:
   STA $0468,x
   LDA $0450,x
   STA $04E0,x
-  LDA #$14
+  LDA #$24
   JMP {Obj_SetAnim}
 .pick_rush:
   LDA #$24
@@ -314,17 +314,17 @@ Ballos_P1:
   BCC .go_up
   LDA #4                        ; dive down
   STA $0468,x
-  LDA #$02
+  LDA #$12
   JMP {Obj_SetAnim}
 .go_up:
   LDA #3                        ; rush up
   STA $0468,x
-  LDA #$04
+  LDA #$14
   JMP {Obj_SetAnim}
 .go_h:
   LDA #2                        ; horizontal rush
   STA $0468,x
-  LDA #$03
+  LDA #$13
   JMP {Obj_SetAnim}
 
 .rush_h:
@@ -360,7 +360,7 @@ Ballos_P1:
   STA $0468,x
   LDA #0
   STA $0480,x
-  LDA #$01
+  LDA #$11
   JMP {Obj_SetAnim}
 .rh_ret:
   RTS
@@ -373,7 +373,7 @@ Ballos_P1:
   STA $0468,x
   LDA #0
   STA $0480,x
-  LDA #$01
+  LDA #$11
   JMP {Obj_SetAnim}
 
 .rush_up:
@@ -410,7 +410,7 @@ Ballos_P1:
   STA $0468,x
   LDA #0
   STA $0480,x
-  LDA #$01
+  LDA #$11
   JMP {Obj_SetAnim}
 
 .light:
@@ -439,7 +439,7 @@ Ballos_P1:
   STA $0480,x
   LDA $0450,x
   STA $04E0,x
-  LDA #$14
+  LDA #$24
   JMP {Obj_SetAnim}
 .lret:
   RTS
@@ -520,7 +520,7 @@ Ballos_P2:
   STA $0468,x
   LDA #$C1                      ; open eyes = vulnerable!
   STA $0408,x
-  LDA #$0B
+  LDA #$1B
   JMP {Obj_SetAnim}
 .p2_open:
   INC $0480,x
@@ -544,7 +544,7 @@ Ballos_P2:
   LDA #$FE
 +
   STA $04B0,x
-  LDA #$0A
+  LDA #$1A
   JMP {Obj_SetAnim}
 .p2_jump:
   LDA $0330,x
@@ -662,7 +662,7 @@ Ballos_P4:
   STA $0480,x
   LDA #$C1
   STA $0408,x
-  LDA #$0D
+  LDA #$1D
   JMP {Obj_SetAnim}
 .p4_open:
   LDA $0480,x
@@ -679,7 +679,7 @@ Ballos_P4:
   STA $0480,x
   LDA #$81
   STA $0408,x
-  LDA #$0C
+  LDA #$1C
   JMP {Obj_SetAnim}
 .p4_bat:
   JMP Ballos_SpawnBat
@@ -734,7 +734,7 @@ Ballos_SpawnWaves:
   LDA #1
 .one:
   PHA
-  LDA #$08
+  LDA #$18
   JSR Ballos_Spawn
   PLA
   BCS .wret
@@ -780,7 +780,7 @@ Ballos_WaveTick:
 
 org $AD00
 Ballos_SpawnBone:
-  LDA #$07
+  LDA #$17
   JSR Ballos_Spawn
   BCS .bret
   LDA #$FD                      ; upward arc -3 px/f
@@ -835,9 +835,9 @@ Ballos_SpawnBolt:
   STA $0F
   LDA {BALLOS_PHASE}
   CMP #3
-  LDA #$09
+  LDA #$19
   BCC +
-  LDA #$13
+  LDA #$23
 +
   JSR Ballos_Spawn
   BCS .lret
@@ -869,7 +869,7 @@ Ballos_BoltTick:
   JMP $DC00
 
 Ballos_SpawnSkull:
-  LDA #$0F
+  LDA #$1F
   JSR Ballos_Spawn
   BCS .sret
   LDA $95
@@ -921,7 +921,7 @@ Ballos_SpawnEyes:
   LDA #192
 .eye:
   PHA
-  LDA #$0E
+  LDA #$1E
   JSR Ballos_Spawn
   PLA
   BCS .eret
@@ -979,7 +979,7 @@ Ballos_SpawnP4:
   LDA #204
 .spk:
   PHA
-  LDA #$11
+  LDA #$21
   JSR Ballos_Spawn
   PLA
   BCS .p4sret
@@ -994,7 +994,7 @@ Ballos_SpawnP4:
   RTS
 .plat:
   PHA
-  LDA #$10
+  LDA #$20
   JSR Ballos_Spawn
   PLA
   BCS .p4sret
@@ -1040,7 +1040,7 @@ Ballos_PlatTick:
   JMP $DC00
 
 Ballos_SpawnBat:
-  LDA #$12
+  LDA #$22
   JSR Ballos_Spawn
   BCS .btret
   LDA $0330
@@ -1089,11 +1089,7 @@ Ballos_BatTick:
 .btkill:
   JMP $DC00
 
-; Upload 80 tiles (5 pages) to PPU $1A00-$1EFF from PRG bank A, $8000-window page Y.
-Ballos_LoadP1Tiles:
-  LDA #$6F
-  LDY #$9B
-  BNE Ballos_LoadTiles
+; Phases 2-4: the stone head's tiles and palettes
 Ballos_LoadP2Tiles:
   LDY #7
 .p2pal:
@@ -1104,43 +1100,19 @@ Ballos_LoadP2Tiles:
   BPL .p2pal
   LDA #$FF
   STA $18
-  LDA #$63
-  LDY #$9B
-Ballos_LoadTiles:
-  STA $0F
-  STY $0E
-  TXA
-  PHA
-  JSR $C369
-  LDA $F5
-  PHA
-  LDA $0F
-  STA $F5
-  JSR $FF37
-  LDA $2002
-  LDA #$1A
-  STA $2006
-  LDA #0
-  STA $2006
-  STA $00
-  LDA $0E
-  STA $01
-  LDX #5
-  LDY #0
-.loop:
-  LDA ($00),y
-  STA $2007
-  INY
-  BNE .loop
-  INC $01
-  DEX
-  BNE .loop
-  PLA
-  STA $F5
-  JSR $FF37
-  JSR $C373
-  PLA
-  TAX
+  LDA #{PAGES_BALLOS2}
+  JMP $7106                     ; Page_Load
+; Phase 4: the wounds' reds take the place of the teeth's blue
+Ballos_P4Palette:
+  LDY #3
+.p4pal:
+  LDA Ballos_P4Pal,y
+  STA $0618,y
+  STA $0638,y
+  DEY
+  BPL .p4pal
+  LDA #$FF
+  STA $18
   RTS
 
 ; 32-step signed orbit table (R = 36 px) for Phase 3 orbiting eyes & Phase 4 platforms.
@@ -1151,5 +1123,7 @@ Ballos_Sin:
   db 0,7,14,20,25,30,33,35,36,35,33,30,25,20,14,7
   db 0,249,242,236,231,226,223,221,220,221,223,226,231,236,242,249
 Ballos_P2Pal:
-  db $0F,$07,$17,$27, $0F,$06,$16,$30          ; tools/source_palette.py BALLOS_P2
+  db $0F,$16,$22,$00, $0F,$2D,$17,$27          ; tools/source_palette.py BALLOS_P2
+Ballos_P4Pal:
+  db $0F,$16,$06,$00                          ; BALLOS_P4 (the other palette stays)
   warnpc $B000

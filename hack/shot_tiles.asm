@@ -48,6 +48,8 @@ Shot_Nmi:
   BEQ .rts
   CMP $8C
   BEQ .rts
+  JSR $7100                     ; Page_Nmi (boss_pages.asm)
+  LDY #5
   LDX #3
 .slot:
   LDA $0300,x
@@ -99,17 +101,20 @@ Shot_Nmi:
   BNE .map
 
 ; Screen_Off, after INC $EA (so the NMI leaves R3 alone): the loaders write unit 5
-Shot_Off:
-  LDA #5
-  CMP {SHOT_CUR}
-  BEQ .done
+Shot_Off:                       ; (and unit 7 for R5: boss_pages.asm)
+  LDA #5                        ; (only A may change)
   STA {SHOT_CUR}
+  LDA #7
+  STA $72FB                     ; PG_CUR
 .again:
   LDA $92
   PHA
   LDA #3
   STA $8000
   LDA #5
+  STA $8001
+  STA $8000
+  LDA #7
   STA $8001
   LDA $F2
   STA $8000
@@ -189,6 +194,22 @@ Shot_Reset:
   STA {SHOT_CUR}
   LDA $F6
   PHA
+  LDA #$4B                      ; boss_pages.asm
+  STA $F6
+  JSR {SHOT_BANKS}
+  LDX #0
+-
+  LDA Page_Ram,x
+  STA $7100,x
+  LDA Page_Ram+$100,x
+  STA $7200,x
+  INX
+  BNE -
+  STX $72F8                     ; PG_SLOT
+  LDA #$FF
+  STA $72F9                     ; PG_TYPE
+  LDA #7
+  STA $72FB                     ; PG_CUR
   LDA #$54
   STA $F6
   JSR {SHOT_BANKS}

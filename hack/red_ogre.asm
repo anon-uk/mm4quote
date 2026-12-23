@@ -37,6 +37,8 @@ RedOgre_Init:
   STA $0588,x
   LDA #RedOgre_Fill>>8
   STA $05A0,x
+  LDA #{PAGES_OGRE}
+  JSR $7106                     ; Page_Load
   LDA #$75
   JMP {Obj_SetAnim}
 .wait:

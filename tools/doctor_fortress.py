@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 from misery_stage import encode
 from nes_palette import NES
-from source_palette import BACKGROUND, best
+from source_palette import BACKGROUND, OGRE, best
 from egg_corridor import representatives
 from test_egg_corridor import reachable
 
@@ -581,106 +581,48 @@ def build_last_cave(emit, s, chrdata, palettes):
     emit_spawns(emit, 45, custom, boss)
 
 
-def red_ogre(emit):
-    """Keep all eight combat poses at native size, with 16px spinning blades."""
-    arr = np.asarray(Image.open(SOURCE.parent / 'Npc/NpcRed.pbm').convert('RGB'), dtype=int)
+OGRE_PAGES = [(0,1),(2,3),(4,5),(6,7)]
 
-    # Split metadata cleanly across bank $5D's free blocks (leave the NPC frame tables through $7F free).
-    blocks = [
-        [0xA61D, 0xA800, bytearray()],
-        [0xB6DC, 0xB7D4, bytearray()],
-    ]
-    seen_rec = {}
 
-    def put(table, key, values):
-        raw = bytes(v & 255 for v in values)
-        if raw in seen_rec:
-            address = seen_rec[raw]
-        else:
-            address = None
-            for blk in blocks:
-                if blk[0] + len(blk[2]) + len(raw) <= blk[1]:
-                    address = blk[0] + len(blk[2])
-                    blk[2].extend(raw)
-                    break
-            assert address is not None, f'Bank $5D metadata full ({len(raw)}B needed)'
-            seen_rec[raw] = address
-        emit(0x5D, table + key, [address & 255])
-        emit(0x5D, table + key + (512 if table == 0xB800 else 256), [address >> 8])
+def ogre_art():
+    """0-7 the poses, 8-10 the spinning blade (24x24 in the source, shown at 16x16)"""
+    arr = np.array(Image.open(SOURCE.parent/'Npc/NpcRed.pbm').convert('RGB'),int)
+    blade = [np.array(Image.fromarray(arr[:24,x:x+24].astype('u1')).resize((16,16),Image.Resampling.NEAREST),int) for x in (128,152,176)]
+    return [arr[64:104,32*i:32*i+32] for i in range(8)]+blade
 
-    def quant_tile(sub):
-        mask = sub.max(2) == 0
-        # Preserve the source's two reds and single-pixel eyes. Nearest
-        # RGB alone maps both skin tones to $16 and erases the face.
-        r,g,b = sub.transpose(2,0,1)
-        teal = (g>r) & (g>20)
-        white = g>200
-        if white.any() or teal.sum() <= 2:
-            pidx = 2
-            d = np.select([white,r>190,r>100],[3,2,1],0)
-        else:
-            pidx = 3
-            d = np.select([r>100,g>70,g>20],[3,2,1],0)
-        px = np.where(mask, 0, d).astype(np.uint8)
-        # OAM supports per-tile reflection even when the whole actor turns.
-        tile,flip = min((v.tobytes(),flag) for v,flag in
-                        [(px,0),(px[:,::-1],64),(px[::-1],128),(px[::-1,::-1],192)])
-        return tile, pidx | flip
 
-    # First pass: collect raw 8x8 tiles for all 8 active combat poses + 3 tight 16x16 scythes.
-    raw_frames = {}  # sid -> list of (px_bytes, pidx, dy, dx)
-    all_tiles = []
+def ogre_sprites():
+    """([Pose, ...], fixed tiles, tiles of each page)"""
+    from layered_sprites import Pose, convert, convert_all, paged
+    art, poses = ogre_art(), {}
+    for group in OGRE_PAGES:
+        known = [[] for _ in group]
+        for _ in range(2):
+            for k,i in enumerate(group):
+                tiles = {t for j,parts in enumerate(known) if j != k for t,*_ in parts}
+                known[k] = convert(art[i],OGRE,cost=10000,anchor=17 if i < 5 else 21,known=tiles,new=2500)[0]
+        poses.update({i: Pose(art[i],p,OGRE,17 if i < 5 else 21) for i,p in zip(group,known)})
+    blades = [Pose(a,p,OGRE) for a,p in zip(art[8:],convert_all(art[8:],OGRE,cost=2500,new=500))]
+    fixed,pages = paged([[poses[i] for i in g] for g in OGRE_PAGES],blades)
+    return [poses[i] for i in range(8)]+blades,fixed,pages
 
-    from doctor_sprites import sprite_choices, pack_poses
-    poses = [sprite_choices(arr[64:104,32*i:32*i+32],quant_tile,17 if i<5 else 21)
-             for i in range(8)]
-    packed = pack_poses(poses)
-    for idx,parts in enumerate(packed):
-        all_tiles.extend(p[0] for p in parts)
-        raw_frames[0x59+idx] = parts
 
-    # 3 spinning scythe projectile frames (ActNpc277), tight 16x16 around visual center -> 2 sprites wide!
-    for i in range(3):
-        frame = arr[0:24, 128 + 24 * i:152 + 24 * i]
-        # Scale the complete blade, including its tip.
-
-        crop = np.array(Image.fromarray(frame.astype("uint8")).resize((16,16),Image.Resampling.NEAREST),int)
-        parts = []
-        for y in range(0, 16, 8):
-            for x in range(0, 16, 8):
-                sub = crop[y:y + 8, x:x + 8]
-                if (sub.max(2) > 0).any():
-                    px_b, pidx = quant_tile(sub)
-                    parts.append((px_b, pidx, y - 8, x - 8))
-                    all_tiles.append(px_b)
-        raw_frames[0x62 + i] = parts
-
-    # No approximate substitutions. A new pose must still fit the arena set.
-    chosen = list(dict.fromkeys(all_tiles))
-    assert len(chosen) <= 96
-    tile_ids = {t: i for i,t in enumerate(chosen)}
-    chr_bytes = b''.join(encode(np.frombuffer(t, dtype='u1').reshape(8, 8)) for t in chosen)
-
-    # Emit sprite metadata for active combat frames + scythes (1-to-1 idle 20f breathing & 1f scythe spin).
-    for sid, parts in raw_frames.items():
-        for flip in range(2):
-            put(0xBC00, 2 * sid + flip, [v for _, _, y, x in parts for v in (y, -8 - x if flip else x)])
-        put(0xB800, sid, [len(parts) - 1, sid * 2] + [v for px_b, p, _, _ in parts for v in (160 + tile_ids[px_b], p)])
-    put(0xBE00, 0x75, [1, 20, 0x59, 0x5A])  # exact ActNpc276 idle breathing (20f toggle)
-    for i in range(1, 9):
-        src_sid = 0x59 + (7 if i == 8 else i)
-        put(0xBE00, 0x75 + i, [0, 4, src_sid])
-    put(0xBE00, 0x7E, [2, 1, 0x62, 0x63, 0x64])  # exact ActNpc277 1f scythe spin
-
-    total_meta = sum(len(b[2]) for b in blocks)
-    print(f'Red Ogre sprites {len(chosen)}/96 tiles, {total_meta} metadata bytes')
-    assert len(chosen) <= 96
-    for start, limit, buf in blocks:
-        if buf:
-            emit(0x5D, start, buf)
-    emit(0x55, 0x9100, chr_bytes)
-    # Bank 41 ($29) overlay $40 at $BD27 (13 <= 17 bytes): Red Ogre crimson + Cave Story teal palettes + CHR.
-    emit(41, 0xBD27, [0x0F, 0x06, 0x16, 0x30, 0x0F, 0x0C, 0x1C, 0x16, 0x55, len(chosen), 0x91, 0x1A, 0xFF])
+def red_ogre(emit, store, bank):
+    """ActNpc276 and his blades (277): sprites $59-$63, animations $75-$7E (hack/red_ogre.asm), paged tiles."""
+    from boss_pages import numbers
+    import boss_pages
+    poses,fixed,pages = ogre_sprites()
+    for i,pose in enumerate(poses):
+        page = next((p for g,p in zip(OGRE_PAGES,pages) if i in g),())
+        bank.sprite(0x59+i,pose.parts,numbers(fixed,page))
+    animations = {0x75:[0,1],**{0x75+i:[7 if i == 8 else i] for i in range(1,9)},0x7E:[8,9,10]}
+    for a,seq in animations.items():
+        bank.animation(a,20 if a == 0x75 else 1 if a == 0x7E else 4,[0x59+i for i in seq])
+    fixed += [bytes(64)]*(32-len(fixed))
+    emit(0x55,0x9100,b''.join(encode(np.frombuffer(t,dtype='u1').reshape(8,8)) for t in fixed))
+    store.load('OGRE',0xA6,(0x55,0,0x91),pages,8,boss_pages.OGRE,[[a for a,seq in animations.items() if seq[0] in g] for g in OGRE_PAGES])
+    print('Red Ogre fixed',len(set(fixed)),'pages',[len(p) for p in pages],'sprites',[len(p.parts) for p in poses],'bytes left',bank.left())
+    emit(41,0xBD27,[*sum(OGRE.nes,[]),0x55,32,0x91,0x1A,0xFF])
 
 
 # Two phases per PRG region. Each phase contains only the four moving

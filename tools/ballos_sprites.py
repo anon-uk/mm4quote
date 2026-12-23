@@ -1,16 +1,18 @@
-"""Compile Ballos: the humanoid (NpcPriest.pbm) and the stone head of phases 2-4 (NpcBallos.pbm), 80 tiles each.
+"""Compile Ballos: the humanoid (NpcPriest.pbm) and the stone head of phases 2-4 (NpcBallos.pbm).
 
-Emits the overlay at $29:$B8D8, CHR at $6F:$BB00 and $63:$BB00, and the sprite metadata and tables in bank $4D.
-Colours: source_palette.py BALLOS_P1 / BALLOS_P2 (hack/ballos.asm Ballos_P2Pal holds the second pair).
+Layered sprites on paged tiles (docs/SPRITE_WORKFLOW.md). Colours: source_palette.py BALLOS_P1, _P2 (phases 2-3), _P4
+(hack/ballos.asm Ballos_P2Pal and Ballos_P4Pal are the last two in the ROM).
 """
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from egg_corridor import SOURCE
 from misery_stage import encode
-from nes_palette import NES
-from source_palette import BALLOS_P1, BALLOS_P2, best
-from doctor_sprites import sprite_choices, vertical_choices, pack_poses
+from nes_palette import MESEN
+from source_palette import BALLOS_P1, BALLOS_P2, BALLOS_P4
+from layered_sprites import convert_all, Pose, paged, pixels
+from boss_pages import SpriteBank, numbers
+import boss_pages
 
 # Exact CSE2 ActNpc340 (Ballos Phase 1) left-facing rects in NpcPriest.pbm.
 PHASE1_POSES = [
@@ -35,31 +37,10 @@ PHASE1_EFFECTS = [
     ('Caret', 192, 96, 24, 24),           # 14: shockwave 1
     ('Caret', 288, 172, 16, 24),          # 15: falling lightning
 ]
-BALLOS = {1: BALLOS_P1, 2: BALLOS_P2}      # source_palette.py; the ROM's copy of the second pair: Ballos_P2Pal
 
 
 def sheet(name):
     return Image.open(SOURCE.parent / f'{name}.pbm').convert('RGB')
-
-
-def quantize_ballos(rgb, form=1, stone=False):
-    options = (0, 1)
-    if stone:                               # a gold tile of the head stays gold beside an eye, a tooth or a wound
-        r, g, b = rgb.transpose(2, 0, 1)
-        vivid = ((r > 48) & (r > 2 * g + 18)) | ((b > 110) & (b > r)) | (b > 185)
-        options = (int(vivid.sum() * 4 >= (rgb.max(axis=2) > 0).sum()),)
-    pal, px = best(BALLOS[form], rgb, options)
-    tile, flip = min(
-        (v.tobytes(), flag)
-        for v, flag in [(px, 0), (px[:, ::-1], 64), (px[::-1], 128), (px[::-1, ::-1], 192)]
-    )
-    return tile, 2 + pal | flip
-
-
-def choices(rgb, form, stone=False):
-    quantize = lambda sub: quantize_ballos(sub, form, stone)
-    anchor = rgb.shape[0] // 2
-    return sprite_choices(rgb, quantize, anchor) + vertical_choices(rgb, quantize, anchor)
 
 
 def shrink(image, size):
@@ -81,65 +62,10 @@ def head(sheet_, top, closed):
     return shrink(body, 48)
 
 
-def fit_ballos_tiles(frames, limit, protected=()):
-    """Deduplicate tiles across all 4 OAM flip orientations down to `limit`."""
-    from collections import Counter
-    counts = Counter(t for parts in frames.values() for t, *_ in parts)
-    tiles = list(counts)
-    ids = np.arange(len(tiles))
-    if len(tiles) > limit:
-        v = np.array([list(t) for t in tiles], int)
-        variants = v.reshape(-1, 8, 8)
-        errors = []
-        for flip in range(4):
-            other = variants[:, ::-1 if flip & 2 else 1, ::-1 if flip & 1 else 1].reshape(-1, 64)
-            mask = ((v[:, None] != 0) != (other[None] != 0)).sum(2)
-            error = ((v[:, None] - other[None]) ** 2).sum(2) + mask * 8
-            errors.append(error)
-        costs = np.min(errors, axis=0) * np.array(list(counts.values()))[:, None]
-        fixed = {p[0] for i in protected for p in frames[i]}
-        costs[[t in fixed for t in tiles]] = 10**9
-        np.fill_diagonal(costs, 10**9)
-        swaps = {}
-        active = set(range(len(tiles)))
-        while len(active) > limit:
-            a, b = np.unravel_index(costs.argmin(), costs.shape)
-            a, b = int(a), int(b)
-            ids[ids == a] = b
-            flip_flag = 64 * int(np.argmin([e[a, b] for e in errors]))
-            swaps[tiles[a]] = flip_flag
-            active.remove(a)
-            costs[a, :] = costs[:, a] = 10**9
-        for k, parts in frames.items():
-            frames[k] = [(t, p ^ swaps.get(t, 0), y, x) for t, p, y, x in parts]
-    selected = sorted(set(ids))
-    return [tiles[i] for i in selected], {t: selected.index(i) for t, i in zip(tiles, ids)}
-
-
-def _max_row_sprites(packed):
-    max_row = 0
-    for parts in packed.values():
-        rows = {}
-        for _, _, y, _ in parts:
-            for sy in range(y, y + 8):
-                rows[sy] = rows.get(sy, 0) + 1
-                if rows[sy] > max_row:
-                    max_row = rows[sy]
-    return max_row
-
-
-def compile_phase1(tile_limit=96):
-    """Compile all Ballos Phase 1 poses (NpcPriest.pbm) + projectiles."""
-    raw_frames = {}
-    for i, (name, u, v, w, h) in enumerate([('Npc/NpcPriest', *pose) for pose in PHASE1_POSES] + PHASE1_EFFECTS):
-        raw_frames[i] = choices(np.array(sheet(name).crop((u, v, u + w, v + h)), int), 1)
-    packed = dict(zip(raw_frames, pack_poses(list(raw_frames.values()))))
-    chosen, ids = fit_ballos_tiles(packed, tile_limit)
-    return chosen, ids, packed, _max_row_sprites(packed)
-
-
-def compile_phase2_to_4(tile_limit=96):
-    """Compile Ballos Phases 2-4 (48x48 giant head from NpcBallos.pbm + eyes/skulls/platforms/spikes/bats)."""
+def art():
+    """{frame: picture} of the humanoid (0-15) and of phases 2-4 (16-27)"""
+    first = {i: np.array(sheet(name).crop((u, v, u + w, v + h)), int) for i, (name, u, v, w, h) in
+             enumerate([('Npc/NpcPriest', *pose) for pose in PHASE1_POSES] + PHASE1_EFFECTS)}
     ballos, hell, dr, caret = map(sheet, ('Npc/NpcBallos', 'Stage/PrtHell', 'Npc/NpcDr', 'Caret'))
     # 0..3: head whole, closed/open eyes, then wounded (phase 4) closed/open; the sheet's red copies are damage flashes.
     images = [head(ballos, top, closed) for top in (0, 120) for closed in (True, False)]
@@ -149,96 +75,90 @@ def compile_phase2_to_4(tile_limit=96):
     images += [np.array(hell.crop((x, 176, x + 16, 192)), int) for x in (128, 144)]
     # 7: ActNpc346 platform, both ends of its 32 pixels
     images.append(np.concatenate([np.array(ballos.crop((x, 0, x + 12, 16)), int) for x in (240, 260)], axis=1))
-    # 8: ActNpc348 floor spikes: the shorter pair, two plain rows of its shafts left out to fit 16x16 (four sprites)
+    # 8: ActNpc348 floor spikes: the shorter pair, two plain rows of its shafts left out to fit 16x16
     images.append(np.concatenate([np.array(hell.crop((176, y, 192, y + 8)), int) for y in (158, 168)]))
     # 9..10: ActNpc269 red bat
     images += [np.array(dr.crop((x, 0, x + 16, 16)), int) for x in (232, 248)]
     # 11: ActNpc146 falling lightning
     images.append(np.array(caret.crop((288, 172, 304, 196)), int))
-    raw_frames = {i: choices(im, 2, stone=i < 4) for i, im in enumerate(images)}
-    packed = dict(zip(raw_frames, pack_poses(list(raw_frames.values()))))
-    chosen, ids = fit_ballos_tiles(packed, tile_limit, (0, 1))
-    return chosen, ids, packed, _max_row_sprites(packed)
+    return first, {16 + i: np.array(im, int) for i, im in enumerate(images)}
 
 
-def ballos_boss(emit):
-    """Emit Ballos Phase 1 + Phases 2-4 CHR, overlay $03, and bank $4D sprite tables."""
-    c1, id1, p1, _ = compile_phase1(80)
-    c2, id2, p2, _ = compile_phase2_to_4(80)
-    print(f'Ballos Phase 1: {len(c1)} tiles; Phase 2-4: {len(c2)} tiles')
+# Poses that share a page (each animation's poses together), then the always loaded effects.
+P1_PAGES, P1_FIXED = [(1, 2), (3, 0), (4, 5), (6, 7), (8, 9), (10,)], (11, 12, 13, 14, 15)
+P2_PAGES, P2_FIXED = [(16, 17, 20), (18, 19, 23, 24, 25, 26)], (21, 22, 27)
 
-    # Bank 41 ($29) overlay $03 at $B8D8: Phase 1 true NpcPriest palettes (green robe, periwinkle skin, gold/orange) + CHR $6F:$BB00 -> PPU $1A00.
-    emit(41, 0xB8D8, [*BALLOS_P1[0].nes, *BALLOS_P1[1].nes, 0x6F, 80, 0x9B, 0x1A, 0xFF])
-    chr1 = b''.join(encode(np.frombuffer(t, 'u1').reshape(8, 8)) for t in c1).ljust(80 * 16, b'\0')
-    chr2 = b''.join(encode(np.frombuffer(t, 'u1').reshape(8, 8)) for t in c2).ljust(80 * 16, b'\0')
-    emit(0x6F, 0xBB00, chr1)
-    emit(0x63, 0xBB00, chr2)
 
-    # Bank $4D sprite metadata pools (skipping $B800..$B81F, $BA00..$BA1F, $BC00..$BC3B, $BD00..$BD3B, $BE00..$BE17, $BF00..$BF17).
-    pool_starts = [0xA500, 0xB730, 0xB820, 0xBA20, 0xBC3C, 0xBD3C, 0xBE18, 0xBF18]
-    pools = [
-        [0xA500, 0xA600], [0xB730, 0xB800],
-        [0xB820, 0xBA00], [0xBA20, 0xBC00],
-        [0xBC3C, 0xBD00], [0xBD3C, 0xBE00],
-        [0xBE18, 0xBF00], [0xBF18, 0xC000],
-    ]
-    offsets = {}
+def compile_phase(frames, colours, groups, fixed, **options):
+    """{frame: Pose}, the fixed tiles, the tiles of each page. colours: one Colours, or {frame: Colours}"""
+    of = colours if isinstance(colours, dict) else {i: colours for i in frames}
+    poses = {}
+    for group in [*groups, fixed]:
+        for some in ([i for i in group if frames[i].shape[0] >= 40], [i for i in group if frames[i].shape[0] < 40]):
+            if some:
+                # Phase 4 shows many small objects at once: one layer, but the eyes and skulls get a second for the pupils
+                small = {'cost': 5000, 'most': 99 if some[0] < 16 else int(some[0] in (20, 21, 22))}
+                parts = convert_all([frames[i] for i in some], of[some[0]], **(options if frames[some[0]].shape[0] >= 40 else small))
+                poses.update({i: Pose(frames[i], p, of[i]) for i, p in zip(some, parts)})
+    base, pages = paged([[poses[i] for i in g] for g in groups], [poses[i] for i in fixed])
+    return poses, base, pages
 
-    def put(table, index, values):
-        data = bytes(v & 255 for v in values)
-        if data not in offsets:
-            for pool in pools:
-                if pool[0] + len(data) <= pool[1]:
-                    offsets[data] = pool[0]
-                    emit(0x4D, pool[0], data)
-                    pool[0] += len(data)
-                    break
-            else:
-                raise AssertionError('Ballos sprite metadata overflow')
-        addr = offsets[data]
-        emit(0x4D, table + index, [addr & 255])
-        emit(0x4D, table + index + (512 if table == 0xB800 else 256), [addr >> 8])
 
-    # Emit Phase 1 sprite frames (sid 1..16) and Phase 2-4 frames (sid 17..28); sid 0 is MM4's null-frame sentinel.
-    for raw_id, parts in p1.items():
-        sid = 1 + raw_id
-        flips = (0, 1) if raw_id < 11 else (0, 0)
-        for fi, use_flip in enumerate(flips):
-            put(0xBC00, 2 * sid + fi, [v for _, _, y, x in parts for v in (y, -8 - x if use_flip else x)])
-        put(0xB800, sid, [len(parts) - 1, 2 * sid] + [v for t, p, _, _ in parts for v in (160 + id1[t], p)])
-    for idx, parts in p2.items():
-        sid = 17 + idx
-        for fi in range(2):
-            put(0xBC00, 2 * sid + fi, [v for _, _, y, x in parts for v in (y, x)])
-        put(0xB800, sid, [len(parts) - 1, 2 * sid] + [v for t, p, _, _ in parts for v in (160 + id2[t], p)])
+def compile_phase1():
+    """Phase 1 poses (NpcPriest.pbm) and projectiles"""
+    return compile_phase(art()[0], BALLOS_P1, P1_PAGES, P1_FIXED, cost=11000, row=7, low=(24, 6))
 
-    # Animation table ($BE00/$BF00); anim $00 is MM4's no-draw sentinel, so start at $01.
-    anims = {
-        0x14: (10, [2, 3]),         # P1 hover
-        0x01: (4, [4]),             # P1 prepare
-        0x02: (2, [5, 6]),          # P1 dive down
-        0x03: (2, [7, 8]),          # P1 horizontal rush
-        0x04: (2, [9, 10]),         # P1 vertical rush up
-        0x05: (4, [11]),            # P1 kneeling/defeat
-        0x06: (4, [1]),             # P1 seated
-        0x07: (3, [12, 13]),        # P1 bone (ActNpc331)
-        0x08: (2, [14, 15]),        # P1 shockwave (ActNpc332)
-        0x09: (2, [16]),            # P1 lightning (ActNpc333)
-        0x0A: (4, [17]),            # P2/3 stone head closed
-        0x0B: (4, [18]),            # P2/3 stone head open eyes
-        0x0C: (4, [19]),            # P4 crimson head closed
-        0x0D: (4, [20]),            # P4 crimson head open eyes
-        0x0E: (4, [21]),            # P3 orbiting eye (ActNpc342)
-        0x0F: (4, [22, 23]),        # P2/3/4 falling skull (ActNpc345)
-        0x10: (4, [24]),            # P4 orbiting platform (ActNpc346)
-        0x11: (4, [25]),            # P4 floor spike (ActNpc348)
-        0x12: (3, [26, 27]),        # P4 red bat (ActNpc269)
-        0x13: (2, [28]),            # P4 lightning bolt (ActNpc146)
-    }
-    for aid, (delay, seq) in anims.items():
-        put(0xBE00, aid, [len(seq) - 1, delay] + seq)
-    used = sum(p[0] - s for p, s in zip(pools, pool_starts))
-    print(f'Ballos bank $4D metadata: {used} bytes across {len(pools)} pools')
+
+def compile_phase2_to_4():
+    """The 48x48 stone head of phases 2-3 and its wounded copy of phase 4, with eyes, skulls, platforms, spikes, bats"""
+    frames = art()[1]
+    wounded = P2_PAGES[1]
+    return compile_phase(frames, {i: BALLOS_P4 if i in wounded else BALLOS_P2 for i in frames}, P2_PAGES, P2_FIXED, cost=9000)
+
+
+ANIMATIONS = {                  # number: delay, frames; $11 on, below are the whip's (bank $4A)
+    0x24: (10, [1, 2]),         # P1 hover
+    0x11: (4, [3]),             # P1 prepare
+    0x12: (2, [4, 5]),          # P1 dive down
+    0x13: (2, [6, 7]),          # P1 horizontal rush
+    0x14: (2, [8, 9]),          # P1 vertical rush up
+    0x15: (4, [10]),            # P1 kneeling/defeat
+    0x16: (4, [0]),             # P1 seated
+    0x17: (3, [11, 12]),        # P1 bone (ActNpc331)
+    0x18: (2, [13, 14]),        # P1 shockwave (ActNpc332)
+    0x19: (2, [15]),            # P1 lightning (ActNpc333)
+    0x1A: (4, [16]),            # P2/3 stone head closed
+    0x1B: (4, [17]),            # P2/3 stone head open eyes
+    0x1C: (4, [18]),            # P4 crimson head closed
+    0x1D: (4, [19]),            # P4 crimson head open eyes
+    0x1E: (4, [20]),            # P3 orbiting eye (ActNpc342)
+    0x1F: (4, [21, 22]),        # P2/3/4 falling skull (ActNpc345)
+    0x20: (4, [23]),            # P4 orbiting platform (ActNpc346)
+    0x21: (4, [24]),            # P4 floor spike (ActNpc348)
+    0x22: (3, [25, 26]),        # P4 red bat (ActNpc269)
+    0x23: (2, [27]),            # P4 lightning bolt (ActNpc146)
+}
+
+
+def ballos_boss(emit, store):
+    """Sprite tables in bank $4A (sprites $10-$2B), palettes, overlay $03 (bank $29 $B8D8) and the tile pages."""
+    bank = SpriteBank(emit, 0x4A, [[0xA090, 0xA200], [0xA294, 0xA400], [0xB82C, 0xBA00], [0xBA2C, 0xBC00],
+                                   [0xBC58, 0xBD00], [0xBD58, 0xBE00], [0xBE25, 0xBF00], [0xBF25, 0xC000], [0x9500, 0x9A00]])
+    for name, unit, (poses, fixed, pages), groups in (
+            ('BALLOS1', 8, compile_phase1(), P1_PAGES), ('BALLOS2', 14, compile_phase2_to_4(), P2_PAGES)):
+        for i, pose in poses.items():
+            page = next((p for g, p in zip(groups, pages) if i in g), ())
+            bank.sprite(0x10 + i, pose.parts, numbers(fixed, page), far=i in (10, 16, 17, 18, 19))
+        animations = [[a for a, (_, seq) in ANIMATIONS.items() if seq[0] in g] for g in groups]
+        if unit == 8:
+            fixed += [bytes(64)] * (32 - len(fixed))
+            emit(41, 0xB8D8, [*BALLOS_P1.nes[0], *BALLOS_P1.nes[1], 0x6F, 32, 0x9B, 0x1A, 0xFF])
+            emit(0x6F, 0xBB00, b''.join(encode(np.frombuffer(t, 'u1').reshape(8, 8)) for t in fixed))
+        store.load(name, 0xC4, (0x6F, 0, 0x9B) if unit == 8 else fixed, pages, unit, boss_pages.BALLOS, animations)
+        print(name, 'fixed', len(set(fixed)), 'pages', [len(p) for p in pages], 'sprites', [len(p.parts) for p in poses.values()])
+    for a, (delay, seq) in ANIMATIONS.items():
+        bank.animation(a, delay, [0x10 + f for f in seq])
+    print('Ballos sprite tables: bytes left', bank.left())
 
 
 def audit_phase2_to_4():
@@ -260,28 +180,20 @@ def audit_phase2_to_4():
     return per_frame, len(unique_tiles)
 
 
+def render(pose, size=64):
+    """RGB of a pose as the ROM shows it"""
+    out = np.zeros((size, size, 3), 'u1')
+    for tile, attr, dy, dx in reversed(pose.parts):
+        for j, i in zip(*np.nonzero(px := pixels(tile, attr))):
+            out[size // 2 + dy + j, size // 2 + dx + i] = MESEN[pose.colours.palettes[attr & 3][px[j, i] - 1]]
+    return out
+
+
 def render_preview(out_path):
-    chosen, ids, packed, max_row = compile_phase1()
-    cols, cell = 4, 64
-    rows = (len(packed) + cols - 1) // cols
-    canvas = np.zeros((rows * cell, cols * cell, 3), dtype='u1')
-    for idx, parts in packed.items():
-        ox = (idx % cols) * cell + cell // 2
-        oy = (idx // cols) * cell + cell // 2
-        for tile_key, attr, dy, dx in parts:
-            tile = np.frombuffer(chosen[ids[tile_key]], 'u1').reshape(8, 8)
-            if attr & 64:
-                tile = tile[:, ::-1]
-            if attr & 128:
-                tile = tile[::-1, :]
-            pal = [NES[c] for c in BALLOS_P1[(attr & 3) - 2].nes]
-            for py in range(8):
-                for px in range(8):
-                    c = tile[py, px]
-                    if c:
-                        ty, tx = oy + dy + py, ox + dx + px
-                        if 0 <= ty < canvas.shape[0] and 0 <= tx < canvas.shape[1]:
-                            canvas[ty, tx] = pal[c]
+    rows = []
+    for poses in (compile_phase1()[0], compile_phase2_to_4()[0]):
+        images = [render(p) for p in poses.values()]
+        images += [images[0] * 0] * (16 - len(images))
+        rows.append(np.concatenate(images, 1))
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(canvas).save(out_path)
-    return len(chosen), max_row
+    Image.fromarray(np.concatenate(rows)).save(out_path)

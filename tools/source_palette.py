@@ -5,14 +5,7 @@ palette whose shades are nearest to its own (CIELAB), a pixel the slot of its ne
 against the NES colours turned khaki metal grey and navy rock bright blue. NES colours were chosen against Mesen's palette.
 """
 import numpy as np
-
-
-def lab(rgb):
-    c = np.asarray(rgb,float)/255
-    c = np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92)
-    x = c @ np.array([[.4124,.3576,.1805],[.2126,.7152,.0722],[.0193,.1192,.9505]]).T / np.array([.9505,1,1.089])
-    f = np.where(x > .008856, np.cbrt(x), 7.787*x+16/116)
-    return np.stack([116*f[...,1]-16, 500*(f[...,0]-f[...,1]), 200*(f[...,1]-f[...,2])], -1)
+from nes_palette import lab
 
 
 class Palette:
@@ -65,25 +58,31 @@ BACKGROUND = {
 }
 BACKGROUND = {stage: [Palette(p) for p in texts] for stage,texts in BACKGROUND.items()}
 
-# Sprite palettes 2 and 3. Egg Corridor: teal dragons and critters; yellow beetles, khaki traps and flames.
-EGGS = [Palette('0C=044246,000010,800000 1C=256b63,356b5f,3abd9c 30=bfb7a2,feefc5,ff4200'),
-        Palette('06=5a4625,2d2515,000010,840000,a93a00,ff0000,ff3a0c,f36b6b 18=808c4e,857246 38=b09e67,ffff5f,dcca88,bfc556,fffff3,90a0f3')]
-TWINS = [Palette('17=673531,845246 00=738488,4a4e63 37=a98467,c1bda9'),
-         Palette('16=881900,fb6b00,845246 00=738488,4a4e63 37=a98467,c1bda9,ffffff,fffff3')]
-# Ballos: the humanoid, then the stone head (gold on brown; eyes, teeth, wounds, bats and spikes).
-BALLOS_P1 = [Palette('1A=299400,194e15 22=849cff 30=ffffff,fefefe'),
-             Palette('07=9c523e,000010,194e15 27=ff9815,ffe229,ff3e25,ff0000 30=ffffff,fefefe')]
-BALLOS_P2 = [Palette('07=251d42,4e3f4a,000010 17=845a3e,c8832c 27=ffa525,fcd79b'),
-             Palette('06=000010,4e0000,9c0c04,853d21,4a2519,802500 16=8c0000,ff0000,d57936,c15529,ff1d00,ffa525,ffc152 30=849cff,ffffff,fefefe,ffca94')]
-# The Doctor: palettes 2 and 3 of each form (hack/doctor_boss.asm loads the second pair with the beast's tiles).
-# Near-black belongs to the first of a pair only, so that a dark tile never turns red.
-DOCTOR_RED = '06=671d3a,9c0c04,840000,720f00 16=ff0000,954331,b77862 36=cca5aa,daad94,ffeae2,ffffff,fffff3,996172'
-DOCTOR = [[Palette('0F=2d0000,000010 36=cca5aa 30=ffeae2,ffffff,fffff3'), Palette(DOCTOR_RED)],
-          [Palette('0F=2d0000,000010 17=954331,996172,daad94 36=b77862,cca5aa,ffeae2,ffffff'),
-           Palette(DOCTOR_RED.replace(',954331,b77862',''))]]
+# Layered sprites (layered_sprites.py): palettes 2 and 3 as three NES colours each, besides black, white and cream, which
+# palette 1 always has. pin = source shades whose nearest NES colour is not the one wanted. The energy bar uses palette 2.
+def layered(two, three, pins, clear=True):
+    from layered_sprites import Colours
+    pin = {shade: int(code,16) for part in pins.split() for code,shades in [part.split('=')] for shade in shades.split(',')}
+    return Colours(two,three,pin,clear)
+
+
+BALLOS_P1 = layered((0x07,0x17,0x22),(0x16,0x1A,0x27),'07=9c523e')
+# The stone head: navy shadow in dark grey, dull brown in grey; phase 4 has wounds where the teeth and eye had blue.
+STONE = ('2D=251d42,191331,332845,3a2e46,27202d,403447,130f29,0c0a21 00=4e3f4a,694d44,604846')
+BALLOS_P2 = layered((0x16,0x22,0x00),(0x2D,0x17,0x27),STONE)
+BALLOS_P4 = layered((0x16,0x06,0x00),(0x2D,0x17,0x27),STONE)
+# The Doctor; black is drawn (the Balcony is grey)
+SUIT = '17=b77862 06=954331,720f00,840000,9c0c04 37=daad94 10=cca5aa 00=996172 05=671d3a 0F=2d0000 16=ff0000'
+DOCTOR = [layered((0x16,0x06,0x00),(0x05,0x10,0x17),SUIT,False), layered((0x05,0x00,0x10),(0x06,0x16,0x17),SUIT,False)]
+# Egg Corridor: teal beasts and critters; olive and yellow for the bombs, spikes; red mouths, tips and flames.
+EGGS = layered((0x0C,0x1C,0x2B),(0x16,0x18,0x38),
+    '1C=256b63,356b5f 2B=3abd9c 18=5a4625,857246 0F=2d2515 38=b09e67,bfc556,ffff5f 37=808080,bfb7a2,feefc5 '
+    '16=800000,840000,a93a00,f36b6b,ff3a0c,ff4200 30=90a0f3')
+TWINS = layered((0x07,0x17,0x00),(0x06,0x27,0x2A),
+    '17=a98467 07=845246,673531 00=738488,4a4e63 37=c1bda9 06=881900,ff0000 27=fb6b00,f36b6b 2A=6bff00 0F=150410 30=fffff3')
+OGRE = layered((0x06,0x16,0x26),(0x0C,0x1C,0x00),'16=e22900 06=881d10 0C=002d31 1C=296f5a 0F=000010 30=fffbe6 37=94908c')
 ACTORS = {
-    13: ('06=881d10,000010 16=e22900,ff0000,ffad4e 30=fffbe6,94908c', '00=675567,42293a 10=8c8194,b1adc1 30=fffff3'),
-    14: ('0B=0c422d,00250c,5a6b4e 37=a9946f,c5b79f 30=ffffff,e2dbcf', '06=5f0c00,00250c 16=fb3a52,ad2329,ff0000,ea7321 30=ffffff,c5b79f,fffff3'),
-    15: ('0=000010 17=98523a,195a00,853d21,c15529 27=e6985a,d57936,ea9d44 38=ffde00,ffc152', '0=000010,42293a 27=e6985a,98523a,ff0000 22=675567,848cca,8c8194,b1adc1 30=ffffff,fffff3'),
+    13: layered((0x06,0x16,0x27),(0x00,0x10,0x2D),'16=e22900,ff0000 06=881d10,840000'),
+    14: layered((0x0B,0x10,0x30),(0x06,0x16,0x37),'37=a9946f,c5b79f 0B=0c422d,5a6b4e 16=fb3a52,ad2329 06=5f0c00 0F=00250c'),
+    15: layered((0x17,0x27,0x38),(0x16,0x22,0x00),'38=ffde00 17=98523a,d57936,c15529 27=e6985a,ea9d44 22=848cca 37=ffc152 00=42293a,675567'),
 }
-ACTORS = {stage: [Palette(p) for p in texts] for stage,texts in ACTORS.items()}
