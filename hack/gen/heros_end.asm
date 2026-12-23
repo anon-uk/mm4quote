@@ -2,24 +2,12 @@
 ; The Doctor stage map's jingle: track $44, 240 bytes read as $F000+ ($60B3 = 7).
 bank $1E
 org $8ACB
-  db $9A,$D0   ; song table
-org $9AD0
+  db $AB,$90   ; song table
+define HERO_HEADER_LO $90
+define HERO_HEADER_HI $AB     ; Hero_Init: hack/dmc_bass.asm
+bank $1F
+org $AB90
   db $00,$F0,$00,$F0,$4A,$F0,$85,$F0,$AA
-org $9AD9
-Hero_Init:                      ; Running_Init, then: this song's data is in Mad Forest's table row
-  JSR Running_Init
-  LDA $C1
-  CMP #$D0
-  BNE +
-  LDA $C2
-  CMP #$9A
-  BNE +
-  LDA #7
-  STA $60B3
-+
-  LDA #0
-  RTS
-  warnpc $9B01
 bank $51
 org $A500
   db $04,$00,$05,$00,$C0,$0A,$00,$08,$0C,$07,$0C,$18,$80,$06,$F0,$0D

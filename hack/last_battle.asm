@@ -54,3 +54,4 @@ Final_Read:
   TAX
   LDA $C2                       ; the page in the $A000-$BFFF window
   JMP Final_Map
+  warnpc $AB91                  ; Hero's End's header (tools/heros_end.py)

@@ -57,7 +57,7 @@ with TemporaryDirectory() as folder:
         # what each channel sounds like, frame for frame: a silent channel's leftover registers do not count
         same, at = max((sum(sounding(a) == sounding(b) for a, b in zip(states(res.writes, asked[0] + d, 384), want)), d) for d in range(0, 8))
         check(f"Doctor {stage - 11}: the APU plays it as the driver does, all 384 frames", same >= 380, f"{same}/384 from {at} frames after the request")
-        check(f"Doctor {stage - 11}: the stage then plays Last Cave ($60B3 = 5)", res.reads["end"] == [stage, 5], res.reads["end"])
+        check(f"Doctor {stage - 11}: the stage then plays its own song", res.reads["end"] == [stage, 5 if stage < 15 else 8], res.reads["end"])
         if len(sys.argv) > 1:
             old, was = map_run(sys.argv[1], (1 << (stage - 8)) - 1, folder)
             moved = [(f, v if v != 0x44 else 0x3B) for f, v in songs]

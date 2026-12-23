@@ -211,6 +211,19 @@ Final_Try:                      ; A = $60B3
 Final_Map:                      ; (in this bank: the caller's code is in the window being switched)
   STY $8001
   JMP Fortress_Mapped
+Hero_Init:                      ; Running_Init, then: Hero's End (tools/heros_end.py) is in Mad Forest's table row
+  JSR Running_Init
+  LDA $C1
+  CMP #{HERO_HEADER_LO}
+  BNE +
+  LDA $C2
+  CMP #{HERO_HEADER_HI}
+  BNE +
+  LDA #7
+  STA $60B3
++
+  LDA #0
+  RTS
   warnpc $9B01
 
 org $8000

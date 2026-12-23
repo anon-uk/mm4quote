@@ -19,7 +19,7 @@ vanilla = Path("build/vanilla.nes").read_bytes()[16:]
 def bank(r, b, a, n): o = b * 8192 + (a & 0x1FFF); return r[o:o + n]
 
 check("song data is in its bank", bank(rom, H.BANK, H.AT, len(blob)) == blob, len(blob))
-check("header and track $44's table entry", bank(rom, 0x1E, H.HEADER, 9) == bytes(header)
+check("header and track $44's table entry", bank(rom, 0x1F, H.HEADER, 9) == bytes(header)
       and bank(rom, 0x1E, 0x8A43 + 2 * H.TRACK, 2) == bytes([H.HEADER >> 8, H.HEADER & 255]))
 check("track $44 is an empty slot in MM4", bank(vanilla, 0x1E, 0x8A43 + 2 * H.TRACK, 2) == bytes(2))
 check("the Doctor map asks for track $44", bank(rom, 0x39, 0x842D, 5) == bytes([0xA9, H.TRACK, 0x20, 0xBC, 0xF6]),
