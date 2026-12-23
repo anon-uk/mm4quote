@@ -8,6 +8,8 @@ incsrc ../hack/gen/last_cave.asm ; stages 12-15 (tools/last_cave.py): $60B3 = 5
 incsrc ../hack/gen/music_mmz3_boss.asm ; the stage bosses' theme (MMZ3; user, 2026-12-22): $60B3 = 6, Fortress_Read
 define BOSS_HEADER_HI $BB               ; track $11's own header: Eyes of Flame, the fortress bosses
 define BOSS_HEADER_LO $85
+define FINAL_SONG 12            ; $60B3 for Ballos's theme (hack/last_battle.asm)
+incsrc ../hack/gen/last_battle.asm ; Ballos (stage 15's boss): Last Battle (tools/last_battle.py): $60B3 = 12
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF
 incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $60B3 = 7
 
@@ -119,8 +121,7 @@ Running_Init:
   ; The eight stage bosses (0-7; user, 2026-12-22) have the MMZ3 boss theme
   ; (tools/mmz3_boss.py): the shared boss theme's header (track $11) is swapped for its
   ; own, and 6 routes its reads. The fortress bosses keep Eyes of Flame.
-  LDA $22
-  CMP #8
+  JSR Final_Pick                ; stage 15's boss: Last Battle (hack/last_battle.asm); carry = the stage is not 0-7
   BCS .store
   LDA $C2
   CMP #{BOSS_HEADER_HI}
@@ -210,7 +211,8 @@ Fortress_Read:
   JMP $803A
 .song:
   STY $C1
-  CMP #8
+  JMP Final_Try                 ; Last Battle first (hack/last_battle.asm); else CMP #8 and back
+Fortress_Song:
   BNE .regular
   ; Running Hell uses 512-byte segments (tools/sanctuary_music.py).
   PLA
@@ -225,7 +227,7 @@ Fortress_Read:
   STA $8001
   LDA $9A1A,y
   ADC #0
-  JMP .mapped
+  JMP Fortress_Mapped
 .regular:
   PLA
   PHA
@@ -248,7 +250,7 @@ Fortress_Read:
   AND #$0F
   CLC
   ADC Fortress_Pages-28,y       ; where in the $A000-$BFFF window the page starts
-.mapped:
+Fortress_Mapped:
   STA $C2
   LDY #0
   LDA ($C1),y
