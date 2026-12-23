@@ -149,14 +149,22 @@ Twins_Tick:
   LDA $0420,x
   CMP #1
   BEQ +
-  LDA #$F4
-  BNE .offset
-+
-  LDA #12
-.offset:
-  CLC
-  ADC $0330,x
+  LDA $0330,x
+  SEC
+  SBC #14
   STA $0330,y
+  LDA $0348,x
+  SBC #0
+  JMP .page
++
+  LDA $0330,x
+  CLC
+  ADC #14
+  STA $0330,y
+  LDA $0348,x
+  ADC #0
+.page:
+  STA $0348,y
   LDA #0
   STA $0D
   LDA #3

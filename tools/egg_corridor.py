@@ -29,6 +29,18 @@ def representatives(values, groups, vectors, limit):
     return chosen, dict(zip(keys,assignment))
 
 
+EGG_WALL = (3,4,5,6,7,19,20,21,22,23,24,27,35,37,38,39)
+
+
+def cave_wall(name):
+    # Match the source texture's seams. Keep the relief in the darkest
+    # two colours so the foreground remains readable on a composite display.
+    art = Image.open(SOURCE.parent / f'bk{name}.pbm').convert('L').resize((64,64))
+    light = np.asarray(art)
+    pixels = (light > np.percentile(light, 60)).astype('u1')
+    return pixels.reshape(4,16,4,16).transpose(0,2,1,3).reshape(-1,16,16)
+
+
 def build_corridor(emit, stage, chrdata, palettes):
     raw = (SOURCE/'Eggs2.pxm').read_bytes()
     assert raw[:8] == b'PXM\x10,\x01\x10\x00'
@@ -72,11 +84,20 @@ def build_corridor(emit, stage, chrdata, palettes):
     shell = set(grid[7:12,325:331].flat) - {0}
     table = bytearray(stage[:1280])
     tiles = {}
+    ids = EGG_WALL
+    assert set(ids).isdisjoint(grid.flat)
+    wall = dict(zip(ids,cave_wall('Green')))
+    # Only open blocks vary. Repeating the top left quadrant in mixed
+    # blocks avoids duplicating edge variants in the 416-entry table.
+    open_blocks = (grid.reshape(8,2,-1,2)==0).all(axis=(1,3))
+    for y,x in zip(*np.where(grid==0)):
+        period = 4 if open_blocks[y//2,x//2] else 2
+        grid[y,x] = ids[4*(y%period)+x%period]
     for m in sorted(set(grid.flat)):
         m = int(m)
         if m==255:
             continue
-        kind = {0:0,1:0,0x40:0,0x41:1,0x42:3}[attr[m]]
+        kind = 0 if m in wall else {0:0,1:0,0x40:0,0x41:1,0x42:3}[attr[m]]
         y,x = divmod(m,16)
         rgb = art[16*y:16*y+16,16*x:16*x+16]
         options = [3] if kind==3 else [0,1,2]
@@ -85,6 +106,8 @@ def build_corridor(emit, stage, chrdata, palettes):
             errors = ((rgb[:,:,None,:]-colors)**2).sum(axis=3)
             return errors.min(axis=2).sum(),p,errors.argmin(axis=2)
         _,pal,pixels = min(map(quantize,options))
+        if m in wall:
+            pal,pixels = 2,wall[m]
         if m in shell:
             pal = 2
             pixels = np.digitize(rgb.mean(axis=2),[25,145,210])
@@ -103,7 +126,7 @@ def build_corridor(emit, stage, chrdata, palettes):
     patterns = list(tiles.values())
     vectors = np.array([list(t) for t in dict.fromkeys(patterns)],dtype=int)
     groups = np.zeros(len(vectors),int)
-    protected = {t for (m,q),t in tiles.items() if m in shell or m%16 in (12,13) or attr[m]==0x42}
+    protected = {t for (m,q),t in tiles.items() if m in wall or m in shell or m%16 in (12,13) or attr[m]==0x42}
     for i,t in enumerate(dict.fromkeys(patterns)):
         if t in protected:
             groups[i]=i+1
@@ -154,7 +177,6 @@ def encounters(emit):
 
     image = Image.open(SOURCE.parent/'Npc/NpcEggs2.pbm').convert('RGB')
     projectile = Image.open(SOURCE.parent/"Npc/NpcSym.pbm").convert("RGB")
-    patterns = {}
     data = bytearray()
     def put(low,high,key,values):
         address = 0xAD00+len(data)
@@ -167,22 +189,23 @@ def encounters(emit):
         2: np.array([NES[c] for c in (0x0F, 0x0C, 0x1C, 0x30)], dtype=int),
         3: np.array([NES[c] for c in (0x0F, 0x17, 0x27, 0x38)], dtype=int),
     }
+    from doctor_sprites import sprite_choices, vertical_choices, pack_poses, fit_tiles
+    poses = []
     def sprite(idx,left,top,w,h,pal):
+        assert idx == len(poses)
         sheet = spikes if idx in (3,4) else projectile if 10<=idx<=15 else image
         cols = corr_pals[pal]
-        pieces = []
-        for y in range(0,h,8):
-            for x in range(0,w,8):
-                rgb = np.asarray(sheet.crop((left+x,top+y,left+x+8,top+y+8)), dtype=int)
-                mask = rgb.max(2) == 0
-                if not mask.all():
-                    d = ((rgb[:,:,None,:] - cols[1:])**2).sum(axis=3).argmin(axis=2) + 1
-                    pixels = np.where(mask, 0, d).astype(np.uint8)
-                    tile = encode(pixels)
-                    if tile not in patterns and len(patterns)==96:
-                        # Only the additional dragon poses need approximate tiles.
-                        tile=min(patterns,key=lambda other:sum((a^b).bit_count() for a,b in zip(tile,other)))
-                    pieces.append((patterns.setdefault(tile,len(patterns))+160,pal,y-h//2,x-w//2))
+        def quantize(rgb):
+            d = ((rgb[:,:,None,:]-cols[1:])**2).sum(axis=3).argmin(axis=2)+1
+            px = np.where(rgb.max(2)==0,0,d).astype('u1')
+            tile,flip = min((v.tobytes(),flag) for v,flag in
+                            [(px,0),(px[:,::-1],64),(px[::-1],128),(px[::-1,::-1],192)])
+            return tile,pal|flip
+        rgb = np.array(sheet.crop((left,top,left+w,top+h)),int)
+        poses.append(sprite_choices(rgb,quantize,h//2)+vertical_choices(rgb,quantize,h//2))
+
+    def store_frame(idx,parts):
+        pieces = [(160+ids[t],p,y,x) for t,p,y,x in parts]
         if 11<=idx<=15:
             pieces = [(t,p,y-20,x+16) for t,p,y,x in pieces]+sprites[5]
         sprites[idx]=pieces
@@ -202,6 +225,11 @@ def encounters(emit):
         sprite(11+i,16*i,144,16,16,3)
     sprite(16,200,0,40,40,2)
     sprite(17,160,0,40,40,2)
+    packed = dict(enumerate(pack_poses(poses)))
+    chosen,ids = fit_tiles(packed,96,range(10,16))
+    patterns = [encode(np.frombuffer(t,'u1').reshape(8,8)) for t in chosen]
+    for idx,parts in packed.items():
+        store_frame(idx,parts)
     for i,frames in enumerate([[0],[1],[3],[4],[5],[6,7],[8,9],[2],[10],[11],[12],[13],[14],[15],[16],[17]]):
         put(0xBE00,0xBF00,0x60+i,[len(frames)-1,2]+[0x38+f for f in frames])
     print('Eggs sprites',len(patterns),len(data))

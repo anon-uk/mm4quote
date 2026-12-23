@@ -143,4 +143,135 @@ Grass_LoadRain:
   STA {SPLIT_LOCK}
   RTS
 Grass_FxEnd:
-  warnpc $8C00                  ; (Grass_WaterChr: $8C40, gen/grasstown_data.asm)
+  warnpc $8A00                  ; (Balcony sky loader before Grass_WaterChr: $8C40, gen/grasstown_data.asm)
+
+; Balcony. Reuse the rain bank selector, with eight 2 KiB R0 copies.
+; Prepare them while rendering is disabled. Only sky tiles vary.
+org $8A00
+Balcony_Tick:
+  LDA $0130
+  BPL .done
+  LDA $F9
+  CMP #15
+  BCC .done
+  CMP #23
+  BCS .done
+  LDA $92
+  LSR
+  LSR
+  AND #7
+  ASL
+  CLC
+  ADC #8
+  STA {RAIN_BANK}
+  LDA #3
+  STA {RAIN_LIVE}
+.done:
+  RTS
+
+Balcony_Load:
+  LDA $1F
+  BNE +
+  LDA #15
+  STA $2A
+  STA $F9
+  STA $0348
+  LDA #16
+  STA $45
+  LDA #4
+  STA $46
++
+  LDA $F6
+  PHA
+  LDA #1
+  STA {SPLIT_LOCK}
+  LDA #0
+  STA {RAIN_LIVE}
+  STA $02
+.phase:
+  LDA #0
+  STA $8000
+  LDA $02
+  ASL
+  CLC
+  ADC #8
+  STA $8001
+  LDA $F2
+  STA $8000
+  LDA #$75
+  STA $F6
+  JSR {Bank_Apply}
+  LDA #$A0
+  STA $01
+  LDA #0
+  STA $00
+  BIT $2002
+  STA $2006
+  STA $2006
+  LDX #8
+  LDY #0
+.page:
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE .page
+  INC $01
+  DEX
+  BNE .page
+  LDX $02
+  LDA Balcony_Bank,x
+  STA $F6
+  JSR {Bank_Apply}
+  LDX $02
+  LDA Balcony_Page,x
+  STA $01
+  LDY #0
+  LDX #0
+.band:
+  LDA Balcony_Hi,x
+  STA $2006
+  LDA Balcony_Lo,x
+  STA $2006
+  LDA Balcony_Size,x
+  STA $03
+.byte:
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE +
+  INC $01
++
+  DEC $03
+  BNE .byte
+  INX
+  CPX #5
+  BNE .band
+  INC $02
+  LDA $02
+  CMP #8
+  BEQ +
+  JMP .phase
++
+  LDA #0
+  STA $8000
+  STA $8001
+  STA {SPLIT_CUR}
+  LDA $F2
+  STA $8000
+  PLA
+  STA $F6
+  JSR {Bank_Apply}
+  LDA #0
+  STA {SPLIT_LOCK}
+  RTS
+Balcony_Bank:
+  db $52,$52,$54,$54,$60,$60,$61,$61
+Balcony_Page:
+  db $B5,$B9,$B4,$B8,$B6,$BA,$AA,$AE
+Balcony_Hi:
+  db 0,0,1,3,4
+Balcony_Lo:
+  db $10,$50,$20,$80,$80
+Balcony_Size:
+  db 64,128,0,0,0
+  warnpc $8C00

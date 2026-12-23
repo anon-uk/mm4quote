@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from cpu6502 import CPU
+from egg_corridor import EGG_WALL
 
 
 def pointer(cpu, address):
@@ -37,6 +38,11 @@ def test_corridor():
                 tile = cpu.rd(pointer(cpu, 0) + quadrant)
                 terrain[x,y] = cpu.rd(0xA400 + tile) >> 4
                 if 1 <= x <= 298:
+                    if tile in EGG_WALL:
+                        row,col = divmod(EGG_WALL.index(tile),4)
+                        assert (row%2,col%2) == (y%2,x%2)
+                        assert terrain[x,y] == 0
+                        tile = 0  # background occupies the empty source cell
                     if tile != source[300 * (y + 1) + x]:
                         assert any(lo <= x <= hi for lo,hi in spans), (x,y)
                         edits.add((x,y))

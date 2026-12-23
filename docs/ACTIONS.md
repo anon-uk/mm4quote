@@ -2403,3 +2403,31 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 - `hack/dmc_bass.asm`, `tools/dmc_bass.py`: sample bass beside MM4's driver, controller read twice. On to Grasstown and Eyes of Flame rearranged with it (every part 97-100% heard; `tools/voices.py`, `tools/song_checks.py`, `tools/heard.py`).
 - Passed: test_register_song (also against the NSF), test_music, test_grasstown_music, test_mad_forest_music, test_save; Mesen: verify_register_song (play, effects, menu, death, boss fight), verify_fifth_channel (notes on time, 1,469 controller readings, 0 wrong). test_boss_health fails one line, "Misery native intro padding"; it failed before this work.
 - Still to do: the other custom songs (MMZ3 boss, Straight Ahead, Last Cave, Mad Forest) and Mega Man's new sprites. Running Sky waits for the user's NSF.
+
+### Doctor stages and island intermission
+
+- Regenerate with `./build.sh`. Run `python3 tools/debug_rom.py` and `python3 tools/debug_rom.py --with-wire` to get both debug variants. The center portrait shortcut skips the map. Use `python3 tools/test_doctor_map.py` for the native island intermission and Doctor 1 / Doctor 4 routing. It changes progress in temporary ROMs only.
+- `tools/doctor_map.py` packs the supplied NpcIsland sheet into bank $19 and stage $12 page 2. It reserves Cossack's blocks and metatiles. The native route sprites still animate.
+- `tools/doctor_fortress.py` uses Blcny1 columns 0–119, rows 61–75 plus an eight-column shutter approach. Room 4 uses logical pages 15–22 and a page 23 copy of room 5 to preserve teleporter addresses. Sky frames use MMC3 R0 banks 8–23. Verify the full approach with `tools/test_doctor_fortress.py`. That test grants temporary invulnerability during the climb.
+- Last Cave uses Priso2 emitter delay and repeat values at $5C:BFE0. The loader indexes by local tile column. The generator checks uniqueness. Stage-local art is in `tools/doctor_actors.py`, AI in `hack/doctor_actors.asm`. Keep the $08 culling margin on Egg actors because decoding the species moves their center.
+- Remaining differences include the upper Balcony tower and events, simplified slopes and NPC collision, the Last Cave ladder conversions, and the native late boss sequence. Check teleporter returns, deaths and arena respawns separately. No full-game run.
+
+### Balcony follow-up
+
+- The four cloud edges from CSE2 Back.cpp now use rows 5, 8, 9 and 11. The moon and static spans have protected patterns. PrtWhite decorations and helicopter corners use local fog shades.
+- ActNpc268 uses fire ticks 33 through 81 in steps of four at source timing. Igor locks facing for the burst and fires from center + 4 px. The 33 velocity pairs reside in bank $5C at $BF00–$BF83. Keep this space separate from the Last Cave emitter table.
+- The Mesen test in tools/test_doctor_fortress.py counts the 13 fireballs, checks vertical velocity variation and recovery, and follows the shutter into the ladder room and teleporter to page 6.
+
+### Doctor 4 — Blood Stained Sanctuary
+
+- `tools/doctor_fortress.py` packs the full widths of Hell2 and Hell3 (source rows 1–15). B2 occupies pages 0–9, B3 occupies 10–19 and the original MM4 arena/end occupy 20–21. The connecting shutter leads to a flat checkpoint at page 10. The route adapts the Booster gaps and ceiling clearances for Mega Man. Hell1 and Cave Story's later boss rooms are outside this conversion.
+- The native checkpoint at $3E:C923 is back in use. Egg_Init now lives at $C6DD in the redundant Grasstown initial priority lookup. The default and every Grasstown room cutoff are zero. Preserve that invariant if changing the priority code.
+- Rear Butes use the leading-edge spawn list 25 columns beyond their source position and enter one screen behind the trigger. Sword Butes use separate leap, slash and follow-through poses. Their damage uses the shared MM4 actor type. To fit the sprite budget, archers hold a single drawn-bow frame during windup.
+- Run `python3 tools/test_doctor_fortress.py` after building both debug ROMs. Sanctuary checks cover entry and pause, both shutters, the B3 checkpoint, the sword sequence and the capsule spawn. Shutter tests isolate the last page with temporary checkpoint records and suppress knockback. The terrain checks are coarse reachability checks, not a full playthrough.
+
+### Doctor backgrounds and Balcony boss
+
+- The blank cells in Eggs2, Priso2 and Hell use repeating, non-solid relief from bkGreen, bkGray and bkRed. Last Cave deliberately uses visible relief in place of its black backdrop. Egg Corridor shares edge variants to fit 416 blocks. The Balcony retains its scrolling fog.
+- Balcony now ends at page 23. This supersedes the teleporter instructions above. Room 5 loads overlay $43 and object $53. The two forms occupy $BC and $C0, with $BB for waves, bouncing orbs and bats. The first defeat uses the native second-form handoff. The second uses $29 for fortress victory.
+- Edit tools/doctor_boss.py for NpcDr frames, hack/doctor_boss.asm for combat and tools/doctor_fortress.py for the arena. The two sprite sets in $48 upload separately into $1A00. Each has 95 usable tiles and a transparent frame. Beast poses share similar tiles. The burst uses up to 15 enemy slots. The rooftop, bar refill and transformation timing are NES adaptations of ActNpc263/264/266/267/269.
+- Rebuild with ./build.sh and python3 tools/debug_rom.py --with-wire. Run tools/test_egg_corridor.py, tools/test_egg_pause.py and tools/test_doctor_fortress.py with Python. The Balcony test shortens both HP pools just before firing the finishing shots. It checks a wave pair, teleport, transformation, full second bar and departure to the map.

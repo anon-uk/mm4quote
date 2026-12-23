@@ -16,9 +16,6 @@ from test_egg_corridor import reachable
 
 SOURCE = Path('CSE2/game_english/data/Stage')
 
-# Shared Cave Story enemy sprite palettes (loaded in bank $28 for all Doctor stages).
-ENEMY_PALS = [0x0F, 0x0C, 0x1C, 0x30, 0x0F, 0x17, 0x27, 0x38]
-
 # Ridged shutter halves (same visual style as Doctor 1).
 SHUTTER_HALF = np.array([[int(c) for c in row] for row in (
     "13333333", "13222222", "13111111", "13222222",
@@ -131,24 +128,72 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
     # Quantize every unique (cse2_tile, kind) used in custom screens + boss reskins.
     free_meta = iter(sorted(set(range(253)) - special))
     meta_map = {}  # (source_id, kind) -> metatile_id
+    moving = {}
+    sky_patterns = set()
     sky_map = {}   # (pixels_bytes, kind) -> metatile_id
     tiles = {}     # (metatile_id, q) -> 64-byte palette-index pattern
     meta_rgb = {}  # metatile_id -> mean RGB vector for block deduplication
 
-    def get_meta(src_id, kind):
-        key = (int(src_id), int(kind))
+    if stage == 14:
+        heli = np.asarray(Image.open(SOURCE.parent/'Npc/NpcHeri.pbm').convert('RGB'),int)[:64,:128]
+
+    from egg_corridor import cave_wall
+    if stage in (13,15):
+        wall = cave_wall('Gray' if stage==13 else 'Red')
+        bg_fn = lambda x,y: -1-4*(y%4)-x%4
+
+    def get_meta(src_id, kind, backdrop=None):
+        key = (int(src_id), int(kind), backdrop)
         if key in meta_map:
             return meta_map[key]
-        if src_id >= 256 and clouds is not None:
+        if src_id < 0:
+            m = meta_map[key] = next(free_meta)
+            pal = 2 if stage==13 else 0
+            pixels = wall[-1-src_id]
+            meta_rgb[m] = np.array(NES[palettes[pal][1]])*pixels.mean()
+        elif src_id >= 1024:
+            cy,cx = divmod(src_id-1024,8)
+            rgb = heli[cy*16:cy*16+16,cx*16:cx*16+16]
+            pixels = np.digitize(rgb.mean(axis=2),[32,97,168]).astype('u1')
+            # Leave completely transparent corners animated. Composite
+            # partial corners against the nearest stationary cloud shade.
+            clear = rgb.max(2)==0
+            if clear.all():
+                return get_meta(256+(7+cy)*16+(3+cx),0)
+            backing = fog_shade((1,2,2,3)[cy],3,(16,16))
+            pixels[clear] = backing[clear]
+            skey = (pixels.tobytes(),kind)
+            if skey in sky_map:
+                return sky_map[skey]
+            m = meta_map[key] = sky_map[skey] = next(free_meta)
+            pal = 3
+            meta_rgb[m] = rgb.mean(axis=(0,1))
+        elif src_id >= 256 and clouds is not None:
             cy, cx = divmod(src_id - 256, 16)
             light = clouds[cy * 16:cy * 16 + 16, cx * 16:cx * 16 + 16].mean(axis=2)
-            pixels = np.digitize(light, [115, 150, 190]).astype(np.uint8)
-            skey = (pixels.tobytes(), int(kind))
+            pixels = np.digitize(light, [75, 120, 190]).astype(np.uint8)
+            # Place each moving edge on the closest 16-pixel metatile row.
+            if cy in FOG_ROWS:
+                band = FOG_ROWS.index(cy)
+                skey = (band,cx % (1 << band))
+                if skey not in moving:
+                    m = moving[skey] = next(free_meta)
+                    table[1024+m] = 2 if band < 2 else 3
+                    meta_rgb[m] = np.array([80,100,160])
+                    for q in range(4):
+                        table[m+256*q] = FOG_START[band] + (q//2)*(2 << band) + skey[1]*2 + q%2
+                return moving[skey]
+            # Match the adjacent edges across the stationary spans. The
+            # lower two strips use a darker palette instead of pure black.
+            pal = 2 if cy < 9 else 3
+            if cy >= FOG_ROWS[0]:
+                band = sum(row < cy for row in FOG_ROWS)
+                pixels = fog_shade(band, pal, (16,16))
+            skey = (pixels.tobytes(), int(kind), pal)
             if skey in sky_map:
                 m = meta_map[key] = sky_map[skey]
                 return m
             m = meta_map[key] = sky_map[skey] = next(free_meta)
-            pal = 2
             meta_rgb[m] = np.array([NES[palettes[pal][p]] for p in pixels.flat], dtype=int).mean(axis=0)
         else:
             m = meta_map[key] = next(free_meta)
@@ -163,6 +208,13 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
                 if best is None or score < best[0]:
                     best = (score, p, err.argmin(axis=2).astype(np.uint8))
             _, pal, pixels = best
+            if backdrop is not None:
+                # Composite transparent PrtWhite pixels onto the local fog.
+                # Preserve the dark outlines inside the columns and statues.
+                pal = 3
+                pixels = np.digitize(rgb.mean(axis=2),[60,105,155]).astype('u1')
+                clear = rgb.max(axis=2) == 0
+                pixels[clear] = fog_shade(backdrop,pal,(16,16))[clear]
             if name == 'Jail' and kind == 1 and pal == 0:
                 pixels = np.digitize(rgb.mean(axis=2), [6, 26, 65]).astype(np.uint8)
             meta_rgb[m] = rgb.mean(axis=(0, 1))
@@ -170,6 +222,8 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
         for q in range(4):
             r, c = (q // 2) * 8, (q % 2) * 8
             tiles[m, q] = bytes(pixels[r:r + 8, c:c + 8].astype('u1'))
+            if src_id < 0 or (stage == 14 and 256 <= src_id < 512):
+                sky_patterns.add(tiles[m,q])
         return m
 
     # Convert custom pre-boss grid to metatile IDs.
@@ -179,6 +233,8 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
             t = int(grid[y, x])
             if t == 255:
                 full_meta[y, x] = 255
+            elif t >= 1024:
+                full_meta[y,x] = get_meta(t,0)
             elif t >= 512:
                 om = t - 512
                 full_meta[y, x] = om
@@ -189,6 +245,8 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
                 k = cse2_kind(attr[t])
                 if t == 0 and bg_fn is not None:
                     full_meta[y, x] = get_meta(bg_fn(x % 16, y), 0)
+                elif stage == 14 and k == 0 and y < 12:
+                    full_meta[y, x] = get_meta(t,k,sum(row <= y for row in FOG_ROWS))
                 else:
                     full_meta[y, x] = get_meta(t, k)
 
@@ -211,6 +269,15 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
                     full_meta[y, page * 16 + x] = get_meta(src, okind)
 
     # Pack 8x8 CHR patterns into available non-reserved slots.
+    if stage == 14:
+        first = fog_patterns(emit,Image.open(SOURCE.parent/'bkFog.pbm').convert('RGB'))
+        for i,start in enumerate(FOG_START):
+            count = 4 << i
+            ids = set(range(start,start+count))
+            assert not ids & reserved
+            reserved.update(ids)
+            chrdata[start*16:(start+count)*16] = first[:16*count]
+            del first[:16*count]
     slots = sorted(set(range(256)) - reserved)
     patterns = list(tiles.values())
     unique_pats = list(dict.fromkeys(patterns))
@@ -220,6 +287,11 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
     else:
         vectors = np.array([list(t) for t in unique_pats], dtype=int)
         groups = np.zeros(len(vectors), dtype=int)
+        # Keep the moon's edge and the cloud seams pixel-exact. A rare
+        # highlight otherwise gets replaced by a common flat sky tile.
+        for i, pattern in enumerate(unique_pats):
+            if pattern in sky_patterns:
+                groups[i] = i+1
         chosen, pat_ids = representatives(patterns, groups, vectors, len(slots))
     for t_slot, data in zip(slots, chosen):
         chrdata[t_slot * 16:t_slot * 16 + 16] = encode(np.frombuffer(data, dtype='u1').reshape(8, 8))
@@ -283,7 +355,7 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
     return terrain
 
 
-JAIL_ENEMY_PALS = [0x0F, 0x06, 0x16, 0x30, 0x0F, 0x16, 0x27, 0x38]
+
 
 
 def build_last_cave(emit, s, chrdata, palettes):
@@ -452,6 +524,7 @@ def build_last_cave(emit, s, chrdata, palettes):
     # + Red Ogre boss ($6C -> object $A6 -> RedOgre_Init) on screen 21!
     npc_to_sp = {241: 1, 246: 3, 245: 2, 243: 6}
     custom = []
+    timings = [0]*32
     pxe = (SOURCE / 'Priso2.pxe').read_bytes()
     for x, y, flag, ev, npc, bits in struct.iter_unpack('<6H', pxe[8:]):
         if npc not in npc_to_sp:
@@ -474,6 +547,10 @@ def build_last_cave(emit, s, chrdata, palettes):
             continue
         if terrain.get((mx, my), 1) != 0:
             continue
+        if sp == 2:
+            k = mx % 16
+            assert not timings[16+k]
+            timings[k], timings[16+k] = round(ev*1.2), round(flag*1.2)
         tag = sp | (8 if (bits & 0x1000) else 0)
         if sp in (0, 1, 4):     # ground enemies: the nearest column with a floor, not lava
             floor = lambda c: next((terrain[c, y] for y in range(my, 15) if terrain.get((c, y), 1)), 1)
@@ -483,29 +560,24 @@ def build_last_cave(emit, s, chrdata, palettes):
                 continue
         sy = snap_ground_y(terrain, mx, my, sp)
         custom.append((mx // 16, 16 * (mx % 16) + tag, sy, 0x89))
-    custom = custom[:48]
+    emit(0x5C,0xBFE0,timings)
+    # The bat generator at source x=5 lies beyond the cropped second tier.
+    # Enter from its left edge, clear of the ladder landing.
+    custom.append((6, 0x4E, 72, 0x89))
+    custom = sorted(set(custom))
     # Screen 21: Red Ogre boss ($6C)
     boss = [(21, 192, 172, 0x6C)]
     emit_spawns(emit, 45, custom, boss)
 
 
 def red_ogre(emit):
-    """Pack 1-to-1 NpcRed.pbm sprites & colors for Doctor 2 Red Ogre (ActNpc276 & ActNpc277).
-
-    Tightly aligns each combat frame and 16x16 scythe blade so Red Ogre + 2 simultaneous
-    projectiles stay <= 7 sprites/scanline (avoiding NES 8-sprite scanline dropout), and
-    packs all 7 combat poses + 3 scythe frames globally into 96 CHR tiles via representatives().
-    """
+    """Keep all eight combat poses at native size, with 16px spinning blades."""
     arr = np.asarray(Image.open(SOURCE.parent / 'Npc/NpcRed.pbm').convert('RGB'), dtype=int)
-    pal2 = np.array([NES[c] for c in (0x0F, 0x06, 0x16, 0x27)], dtype=int)
-    pal3 = np.array([NES[c] for c in (0x0F, 0x0B, 0x1B, 0x30)], dtype=int)
 
-    # Split metadata cleanly across bank $5D's free blocks (frame IDs only use <= $64).
+    # Split metadata cleanly across bank $5D's free blocks (leave the NPC frame tables through $7F free).
     blocks = [
         [0xA61D, 0xA800, bytearray()],
-        [0xB6DC, 0xB800, bytearray()],
-        [0xB870, 0xBA00, bytearray()],
-        [0xBA70, 0xBC00, bytearray()],
+        [0xB6DC, 0xB7D4, bytearray()],
     ]
     seen_rec = {}
 
@@ -527,47 +599,41 @@ def red_ogre(emit):
 
     def quant_tile(sub):
         mask = sub.max(2) == 0
-        fg = sub[~mask]
-        e2 = ((fg[:, None, :] - pal2[1:]) ** 2).sum(axis=2).min(axis=1).sum()
-        e3 = ((fg[:, None, :] - pal3[1:]) ** 2).sum(axis=2).min(axis=1).sum()
-        pidx = 2 if e2 <= e3 else 3
-        cols = pal2 if pidx == 2 else pal3
-        d = ((sub[:, :, None, :] - cols[1:]) ** 2).sum(axis=3).argmin(axis=2) + 1
+        # Preserve the source's two reds and single-pixel eyes. Nearest
+        # RGB alone maps both skin tones to $16 and erases the face.
+        r,g,b = sub.transpose(2,0,1)
+        teal = (g>r) & (g>20)
+        white = g>200
+        if white.any() or teal.sum() <= 2:
+            pidx = 2
+            d = np.select([white,r>190,r>100],[3,2,1],0)
+        else:
+            pidx = 3
+            d = np.select([r>100,g>70,g>20],[3,2,1],0)
         px = np.where(mask, 0, d).astype(np.uint8)
-        return bytes(px.flat), pidx
+        # OAM supports per-tile reflection even when the whole actor turns.
+        tile,flip = min((v.tobytes(),flag) for v,flag in
+                        [(px,0),(px[:,::-1],64),(px[::-1],128),(px[::-1,::-1],192)])
+        return tile, pidx | flip
 
-    # First pass: collect raw 8x8 tiles for all 7 active combat poses + 3 tight 16x16 scythes.
+    # First pass: collect raw 8x8 tiles for all 8 active combat poses + 3 tight 16x16 scythes.
     raw_frames = {}  # sid -> list of (px_bytes, pidx, dy, dx)
     all_tiles = []
-    protected_tiles = set()
 
-    # 8 active Red Ogre poses (0,1,2,3,4,5,6,7); tight x0 keeps torso <= 3 sprites wide!
-    active_poses = [0, 1, 2, 3, 4, 5, 6, 7]
-    for idx in active_poses:
-        frame = arr[64:104, 32 * idx:32 * idx + 32]
-        ys, xs = np.where(frame.max(2) > 0)
-        x0 = min(int(xs.min()), 8)
-        y0 = int(ys.min())
-        parts = []
-        for y in range(y0, int(ys.max()) + 1, 8):
-            for x in range(x0, int(xs.max()) + 1, 8):
-                sub = np.zeros((8, 8, 3), dtype=int)
-                h = min(8, 40 - y)
-                w = min(8, 32 - x)
-                sub[:h, :w] = frame[y:y + h, x:x + w]
-                if (sub.max(2) > 0).any():
-                    px_b, pidx = quant_tile(sub)
-                    parts.append((px_b, pidx, y - 20, x - 16))
-                    all_tiles.append(px_b)
-        raw_frames[0x59 + idx] = parts
+    from doctor_sprites import sprite_choices, pack_poses
+    poses = [sprite_choices(arr[64:104,32*i:32*i+32],quant_tile,17 if i<5 else 21)
+             for i in range(8)]
+    packed = pack_poses(poses)
+    for idx,parts in enumerate(packed):
+        all_tiles.extend(p[0] for p in parts)
+        raw_frames[0x59+idx] = parts
 
     # 3 spinning scythe projectile frames (ActNpc277), tight 16x16 around visual center -> 2 sprites wide!
     for i in range(3):
         frame = arr[0:24, 128 + 24 * i:152 + 24 * i]
-        ys, xs = np.where(frame.max(2) > 0)
-        cx = max(0, min(8, (int(xs.min()) + int(xs.max()) + 1) // 2 - 8))
-        cy = max(0, min(8, (int(ys.min()) + int(ys.max()) + 1) // 2 - 8))
-        crop = frame[cy:cy + 16, cx:cx + 16]
+        # Scale the complete blade, including its tip.
+
+        crop = np.array(Image.fromarray(frame.astype("uint8")).resize((16,16),Image.Resampling.NEAREST),int)
         parts = []
         for y in range(0, 16, 8):
             for x in range(0, 16, 8):
@@ -576,22 +642,12 @@ def red_ogre(emit):
                     px_b, pidx = quant_tile(sub)
                     parts.append((px_b, pidx, y - 8, x - 8))
                     all_tiles.append(px_b)
-                    protected_tiles.add(px_b)
         raw_frames[0x62 + i] = parts
 
-    # Global weighted farthest-first packing into 96 CHR tiles (protecting all 12 scythe tiles!).
-    unique_tiles = list(dict.fromkeys(all_tiles))
-    if len(unique_tiles) <= 96:
-        chosen = unique_tiles
-        tile_ids = {t: i for i, t in enumerate(unique_tiles)}
-    else:
-        vectors = np.array([list(t) for t in unique_tiles], dtype=int)
-        groups = np.zeros(len(unique_tiles), dtype=int)
-        for i, t in enumerate(unique_tiles):
-            if t in protected_tiles:
-                groups[i] = i + 1
-        chosen, tile_ids = representatives(all_tiles, groups, vectors, 96)
-
+    # No approximate substitutions. A new pose must still fit the arena set.
+    chosen = list(dict.fromkeys(all_tiles))
+    assert len(chosen) <= 96
+    tile_ids = {t: i for i,t in enumerate(chosen)}
     chr_bytes = b''.join(encode(np.frombuffer(t, dtype='u1').reshape(8, 8)) for t in chosen)
 
     # Emit sprite metadata for active combat frames + scythes (1-to-1 idle 20f breathing & 1f scythe spin).
@@ -606,164 +662,188 @@ def red_ogre(emit):
     put(0xBE00, 0x7E, [2, 1, 0x62, 0x63, 0x64])  # exact ActNpc277 1f scythe spin
 
     total_meta = sum(len(b[2]) for b in blocks)
-    print(f'Red Ogre sprites {len(chosen)}/{len(unique_tiles)} tiles, {total_meta} metadata bytes')
+    print(f'Red Ogre sprites {len(chosen)}/96 tiles, {total_meta} metadata bytes')
     assert len(chosen) <= 96
     for start, limit, buf in blocks:
         if buf:
             emit(0x5D, start, buf)
     emit(0x55, 0x9100, chr_bytes)
     # Bank 41 ($29) overlay $40 at $BD27 (13 <= 17 bytes): Red Ogre crimson + Cave Story teal palettes + CHR.
-    emit(41, 0xBD27, [0x0F, 0x06, 0x16, 0x27, 0x0F, 0x0B, 0x1B, 0x30, 0x55, len(chosen), 0x91, 0x1A, 0xFF])
+    emit(41, 0xBD27, [0x0F, 0x06, 0x16, 0x30, 0x0F, 0x0C, 0x1C, 0x16, 0x55, len(chosen), 0x91, 0x1A, 0xFF])
+
+
+# Two phases per PRG region. Each phase contains only the four moving
+# strips, copied over the corresponding slots of a complete sky CHR page.
+FOG_BANKS = [(0x52,0xB500),(0x54,0xB400),(0x60,0xB600),(0x61,0xAA00)]
+FOG_START = [1,5,18,56]
+FOG_ROWS = (5,8,9,11)
+
+
+def fog_shade(level, pal, shape):
+    # Palette 2 has the moon highlight. Palette 3 adds a shadow color.
+    checker = np.indices(shape).sum(axis=0) % 2
+    return np.broadcast_to((2, 1+checker, 1, checker, 0)[level]+(pal-2), shape).astype('u1')
+
+
+def fog_patterns(emit, image):
+    frames = [bytearray() for _ in range(8)]
+    edges = [88,123,146,176,240]  # Back.cpp, BACKGROUND_TYPE_CLOUDS
+    for band in range(4):
+        width = 16 << band
+        strip = image.crop((0,edges[band],min(width*2,320),edges[band+1]))
+        rgb = np.asarray(strip.resize((width,16),Image.Resampling.BILINEAR))
+        # Keep each band distinct even with only three cloud shades and sky.
+        light = rgb.mean(axis=2)
+        threshold = [154,140,125,110][band]
+        # Dither the intermediate steps so strip boundaries meet at the
+        # same shade. All offsets are even, preserving the checker phase.
+        pal = 2 if band < 2 else 3
+        pixels = np.where(light > threshold, fog_shade(band,pal,light.shape),
+                          fog_shade(band+1,pal,light.shape))
+        for i,frame in enumerate(frames):
+            shifted = np.roll(pixels,-i*(2 << band),axis=1)
+            for y in (0,8):
+                for x in range(0,width,8):
+                    frame.extend(encode(shifted[y:y+8,x:x+8]))
+    for i,(bank,address) in enumerate(FOG_BANKS):
+        for j in range(2):
+            data = frames[2*i+j]
+            assert len(data) == 960
+            emit(bank,address+1024*j,data)
+    return frames[0]
 
 
 def build_balcony(emit, s, chrdata, palettes):
-    """Doctor 3 (Stage 14, bank $2E): Balcony from CSE2 Blcny1.pxm + bkFog.pbm."""
-    blcny = load_pxm('Blcny1.pxm')
-    attr = (SOURCE / 'White.pxa').read_bytes()
-    fog = Image.open(SOURCE.parent / 'bkFog.pbm').convert('RGB')
-    sky = np.asarray(fog.resize((256, 160), Image.Resampling.NEAREST), dtype=int)
-    clouds = np.pad(sky, ((0, 96), (0, 0), (0, 0)), mode='edge')
-
-    solid = 0x10  # PrtWhite solid stone block
-    grid = np.full((16, 5 * 16), solid, dtype=np.uint16)
-    # 5 horizontal screens from Blcny1 bottom strip (y=65..79, x=0..79)
-    grid[:15, 0:80] = blcny[65:80, 0:80]
-    # Replace non-solid black-background shadow/decor tiles in the sky with seamless bkFog clouds.
-    for y in range(10):
-        for x in range(80):
-            if cse2_kind(attr[int(grid[y, x])]) == 0:
-                grid[y, x] = 0
-
-    # Ensure clean spawn at screen 0 (x=4) on the left balcony ledge (floor at y=10).
-    grid[0:10, 1:10] = 0
-    grid[10, 1:10] = solid
-    grid[11:15, 1:10] = solid
-    grid[:, 0] = solid
-    # Step smoothly from ledge y=10 up to balcony y=8..9 across x=10..28
-    grid[3:10, 10:16] = 0
-    grid[7:10, 16:28] = 0
-    grid[9, 10:14] = solid
-    grid[10:15, 10:28] = solid
-    # Descending approach on screen 4 (cols 66..79) to native shutter at col 79 (rows 8..11, floor 12)
-    for x in range(66, 80):
-        floor = min(12, 9 + (x - 66) // 3)
-        grid[0:floor, x] = 0
-        grid[floor, x] = solid
-        grid[floor + 1:15, x] = solid
-    grid[4:8, 79] = solid
-    grid[8:12, 79] = 255
-
+    """Keep all 120 columns of the walkable Blcny1 route, rows 61..75."""
+    source = load_pxm('Blcny1.pxm')
+    attr = (SOURCE/'White.pxa').read_bytes()
+    fog = Image.open(SOURCE.parent/'bkFog.pbm').convert('RGB')
+    clouds = np.zeros((256,256,3),int)
+    clouds[:80] = np.asarray(fog.crop((0,0,320,88)).resize((256,80)))
+    grid = np.zeros((16,144),dtype=np.uint16)
+    grid[:15,:120] = source[61:76]
+    # ActNpc254 parked helicopter. Composite the transparent corners onto
+    # the sky, leaving its pad and the decorative pillars non-colliding.
+    grid[7:11,51:59] = np.arange(1024,1056).reshape(4,8)
+    # Last eight columns are the adapter from event 110 to the MM4 door.
+    for x in range(120,127):
+        floor = min(12,4+2*(x-120))
+        grid[floor:,x] = 0x10
+    grid[:,127] = 0x10
+    grid[8:12,127] = 255
+    grid[12:,128:] = 0x10
+    grid[:,143] = 0x10
+    grid[:8,128] = 0x10
+    grid[8:12,128] = 255
     terrain = pack_stage(
-        emit, 14, s, chrdata, palettes, 'White', grid, list(range(5, 15)), attr,
-        solid_tile=lambda x, y: 0x10 + (x % 2) + 16 * (y % 2),
-        bg_tile=lambda x, y: 256 + y * 16 + x,
-        clouds=clouds,
-        bg_fn=lambda x, y: 256 + y * 16 + x)
-
-    assert reachable(terrain, (4, 10), (78, 12)), 'Doctor 3 start -> shutter unreachable'
-
-    # Keep rooms 5..14 (Boss Rush hub & Wily Machine) and $B540/$B550/$B560[5..14] 100% untouched!
-    b530 = bytearray(s[0x1530:0x1540])
-    b530[0:5] = bytes([0x20, 0x20, 0x20, 0x20, 0x30])
-    emit(46, 0xB530, b530)
-    b560 = bytearray(s[0x1560:0x1570])
-    b560[0:5] = bytes([0, 0, 0, 0, 0])
-    emit(46, 0xB560, b560)
-
-    # Active Balcony Cave Story encounters on screens 0..4 (feet snapped to exact floor)
-    # + untouched Boss Rush/Wily spawns (5..14).
-    balcony_specs = [
-        (0, 12, 7, 1),   # Critter on Balcony entrance
-        (1, 5, 5, 6),    # Beetle swooping under clouds
-        (1, 11, 6, 1),   # Critter
-        (2, 4, 4, 5),    # Basu flying shooter
-        (2, 10, 6, 4),   # Counter Bomb on balcony
-        (3, 5, 6, 1),    # Critter
-        (3, 11, 4, 5),   # Basu
-        (4, 4, 5, 6),    # Beetle before Boss Rush shutter
-        (4, 9, 8, 1),    # Critter guarding shutter
-    ]
-    custom = [(scr, 16 * tx + sp, snap_ground_y(terrain, scr * 16 + tx, ty, sp), 0x89)
-              for scr, tx, ty, sp in balcony_specs]
-    emit_spawns(emit, 46, custom, vanilla_spawns(s, 5))
+        emit,14,s,chrdata,palettes,'White',grid,[],attr,
+        solid_tile=lambda x,y: 0x10+(x%2)+16*(y%2),
+        bg_tile=lambda x,y: 256+y*16+x,clouds=clouds,
+        bg_fn=lambda x,y: 256+y*16+x)
+    for y,x in np.ndindex(15,120):
+        assert terrain[x,y] == cse2_kind(attr[source[y+61,x]]), (x,y)
+    assert reachable(terrain,(8,10),(126,12))
+    # Logical pages 15..22 lead straight into the arena on 23.
+    emit(46,0xB565,[0x43])
+    emit(46,0xB50F,range(9))
+    emit(46,0xB534,[0x37])
+    emit(46,0xB554,[0])
+    emit(46,0xB564,[0])
+    custom = []
+    for x,y,_,_,npc,bits in struct.iter_unpack('<6H',(SOURCE/'Blcny1.pxe').read_bytes()[8:]):
+        if npc in (115,268):
+            sp = 1 if npc==115 else 0
+            sy = snap_ground_y(terrain,x,y-61,1)
+            custom.append((15+x//16,16*(x%16)+sp,sy,0x89))
+    emit_spawns(emit,46,custom,[(23,192,176,0x53)])
 
 
 def build_sanctuary(emit, s, chrdata, palettes):
-    """Doctor 4 (Stage 15, bank $2F): Blood Stained Sanctuary from Hell2.pxm + Hell3.pxm."""
-    hell2 = load_pxm('Hell2.pxm')
-    hell3 = load_pxm('Hell3.pxm')
-    attr = (SOURCE / 'Hell.pxa').read_bytes()
-    solid = 0x46  # PrtHell crimson top brick
-    fill = 0x10   # PrtHell crimson wall brick
+    """Two ten-page halls, each ending in a shutter, then the original arena."""
+    attr = (SOURCE/'Hell.pxa').read_bytes()
+    grid = np.full((16,320),0x10,dtype=np.uint16)
+    b2,b3 = grid[:,:160],grid[:,160:]
+    b2[:15] = load_pxm('Hell2.pxm')[1:16]
+    b3[:15] = load_pxm('Hell3.pxm')[1:16]
 
-    grid = np.full((16, 6 * 16), fill, dtype=np.uint16)
-    # Room 0 (screens 0..2, cols 0..47): Hell2 B2 falling-block corridor (y=1..15, x=16..63)
-    grid[:15, 0:48] = hell2[1:16, 16:64]
-    # Room 1 (screens 3..5, cols 48..95): Hell3 B3 gauntlet (y=1..15, x=16..63)
-    grid[:15, 48:96] = hell3[1:16, 16:64]
+    def ledge(room,x,width,y):
+        room[y,x:x+width] = 0x46
+        room[y+1:15,x:x+width] = 0x10
 
-    # Clean spawn at screen 0 (x=4): open vertical drop shaft into B2 corridor, floor at y=13.
-    grid[0:13, 2:8] = 0
-    grid[13, 1:48] = solid
-    grid[14, 1:48] = fill
-    grid[:, 0] = fill
+    def shutter(room,y):
+        room[:y-4,159] = 0x10
+        room[y-4:y,159] = 255
 
-    # Room 0 -> Room 1 seam (cols 46..55): smooth floor at y=13 into Hell3.
-    grid[8:13, 46:57] = 0
-    grid[13, 46:57] = solid
-    grid[14, 46:57] = fill
+    # Preserve the broken floor and pillars in the second half of B2.
+    b2[:13,7:10] = 0
+    ledge(b2,1,82,13)
+    ledge(b2,90,2,12)
+    b2[10:14,148:160] = 0
+    ledge(b2,148,12,12)
+    shutter(b2,12)
 
-    # Room 1 (Hell3, cols 48..95): stepping-stone islands across spike pits + climb to shutter at row 8!
-    for x in (58, 59, 63, 64, 67, 68, 72, 73, 78, 79):
-        grid[12, x] = solid
-        grid[13:15, x] = fill
-    # Clear low overhead spikes over the jumps
-    for y in range(7, 12):
-        for x in range(54, 84):
-            if cse2_kind(attr[int(grid[y, x])]) == 3:
-                grid[y, x] = 0
-    # Staircase climb on screen 5 (cols 80..95) up to native Wily Capsule shutter (col 95, rows 4..7, floor 8)
-    for x in range(80, 96):
-        floor = max(8, 12 - (x - 80) // 3)
-        grid[2:floor, x] = 0
-        grid[floor, x] = solid
-        grid[floor + 1:15, x] = fill
-    grid[0:4, 95] = fill
-    grid[4:8, 95] = 255
+    # Open the connecting tunnel and the checkpoint's vertical entry.
+    b3[8:12,:23] = 0
+    b3[:12,7:10] = 0
+    ledge(b3,0,24,12)
+    # Bridge Booster-length spike beds with short landings. Keep the
+    # upper galleries intact above the lower route through Deleet walls.
+    for x in (26,30,34,38,42,46,50,54,58,62,66,70,74,78,82,86):
+        ledge(b3,x,2,12)
+    for x in range(23,90):
+        for y in range(7,12):
+            if cse2_kind(attr[b3[y,x]]):
+                b3[y,x] = 0
+    b3[10:14,115:121] = 0
+    ledge(b3,115,6,13)
+    b3[8:12,120:126] = 0
+    ledge(b3,120,6,12)
+    # Last stair follows the capsule room's original door height.
+    for x in range(144,160):
+        floor = max(8,12-(x-144)//3)
+        b3[2:floor,x] = 0
+        ledge(b3,x,1,floor)
+    shutter(b3,8)
 
     terrain = pack_stage(
-        emit, 15, s, chrdata, palettes, 'Hell', grid, [6, 7], attr,
-        solid_tile=lambda x, y: 0x46 + (x % 2) if y == 10 else 0x10 + (x % 2) + 16 * (y % 2),
-        bg_tile=lambda x, y: 0x6F if x in (4, 11) else 0)
+        emit,15,s,chrdata,palettes,'Hell',grid,[6,7],attr,
+        solid_tile=lambda x,y: 0x46+(x%2) if y==10 else 0x10+(x%2)+16*(y%2),
+        bg_tile=lambda x,y: 0x6F if x in (4,11) else 0)
+    assert reachable(terrain,(8,13),(158,12)), 'Sanctuary B2 route'
+    assert reachable(terrain,(168,12),(318,8)), 'Sanctuary B3 route'
+    emit(47,0xB500,range(22))
+    emit(47,0xB530,[0x39,0x39,0x30,0x40])
+    emit(47,0xB540,[255])
+    emit(47,0xB550,[0,0,0,1])
+    emit(47,0xB560,[0,0,3,0])
+    emit(62,0xC8A9,[10,255])
+    emit(62,0xC923,[10,1,0,0])
 
-    assert reachable(terrain, (4, 13), (94, 8)), 'Doctor 4 start -> shutter unreachable'
-
-    # Room table: Room 0 (3 scr Hell2), Room 1 (3 scr Hell3 -> shutter), Room 2 (Wily Capsule), Room 3 (end).
-    emit(47, 0xB530, [0x22, 0x32, 0x30, 0x40])
-    emit(47, 0xB540, [255])
-    emit(47, 0xB550, [0, 0, 0, 1])
-    emit(47, 0xB560, [0, 0, 0x03, 0])
-
-    # Sanctuary encounters (ground enemies snapped pixel-exact to floor) + untouched Wily Capsule on scr 6.
-    sanctuary_specs = [
-        # Hell2 (screens 0..2): falling blocks & flying/ground Butes
-        (0, 11, 3, 3),   # Falling Block (Press)
-        (1, 3, 3, 2),    # Small Falling Block
-        (1, 7, 7, 6),    # Bute (Beetle)
-        (1, 11, 10, 1),  # Bute Sword (Critter)
-        (1, 12, 3, 3),   # Falling Block
-        (2, 4, 6, 5),    # Bute Archer (Basu)
-        (2, 9, 3, 2),    # Small Falling Block
-        (2, 13, 8, 6),   # Bute (Beetle)
-        # Hell3 (screens 3..5): Deleets, Butes, Mesas
-        (3, 6, 9, 4),    # Deleet (Counter Bomb)
-        (3, 12, 5, 5),   # Bute Archer (Basu)
-        (4, 4, 9, 1),    # Bute Sword (Critter)
-        (4, 9, 9, 0),    # Mesa (Dragon Zombie)
-        (4, 14, 9, 4),   # Deleet (Counter Bomb)
-        (5, 4, 5, 5),    # Bute Archer (Basu)
-        (5, 9, 6, 1),    # Critter on climb to Wily Capsule
-    ]
-    custom = [(scr, 16 * tx + sp, snap_ground_y(terrain, scr * 16 + tx, ty, sp), 0x89)
-              for scr, tx, ty, sp in sanctuary_specs]
-    emit_spawns(emit, 47, custom, vanilla_spawns(s, 6))
+    custom = []
+    types = {309:6,310:1,311:5,317:0,322:4}
+    for offset,name in [(0,'Hell2'),(160,'Hell3')]:
+        data = (SOURCE/(name+'.pxe')).read_bytes()
+        for x,y,_,_,npc,bits in struct.iter_unpack('<6H',data[8:]):
+            if not 1 <= y <= 15 or npc not in types:
+                continue
+            # ActNpc309 activates when the player is 17.5 tiles past a
+            # right-facing Bute. MM4 reads the map at the leading edge,
+            # eight tiles ahead. Spawn one screen behind that trigger.
+            if npc == 309 and bits & 4096:
+                x += 25
+            if not 12 <= x < 158:
+                continue
+            mx,my = offset+x,y-1
+            sp = types[npc]
+            if sp in (0,1):
+                while my and terrain[mx,my]:
+                    my -= 1
+                sy = snap_ground_y(terrain,mx,my,sp)
+            else:
+                sy = 16*my+8
+            if terrain.get((mx,sy//16),1) == 0:
+                custom.append((mx//16,16*(mx%16)+sp+(8 if bits&4096 else 0),sy,0x89))
+    for mx in range(13,150,9):
+        custom.append((mx//16,16*(mx%16)+2+(mx%2),40,0x89))
+    boss = [(page+14,x,y,t) for page,x,y,t in vanilla_spawns(s,6)]
+    emit_spawns(emit,47,sorted(set(custom)),boss)

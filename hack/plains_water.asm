@@ -6,6 +6,11 @@ org $8800
   JMP Plains_WaterTick
 Plains_WaterTick:
   LDA $22
+  CMP #14
+  BNE +
+  JMP Balcony_Tick
++
+  LDA $22
   CMP #6                        ; Mad Forest (stage 6): stairs and room transfers
   BNE +
   JMP MF_Tick50

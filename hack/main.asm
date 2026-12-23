@@ -56,3 +56,5 @@ incsrc ../hack/gen/doctor_stages.asm
 incsrc ../hack/egg_corridor.asm
 incsrc ../hack/twin_dragons.asm
 incsrc ../hack/red_ogre.asm
+incsrc ../hack/doctor_boss.asm
+incsrc ../hack/doctor_actors.asm

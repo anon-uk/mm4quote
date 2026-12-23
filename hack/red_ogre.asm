@@ -27,6 +27,8 @@ RedOgre_Init:
   STA $04B0,x
   STA $04C8,x
   STA $04E0,x
+  STA $0510,x
+  STA $04F8,x
   LDA #192
   STA $0330,x
   LDA #172
@@ -64,7 +66,12 @@ RedOgre_Fill:
   RTS
 
 ; CSE2 NpcAct260.cpp ActNpc276: 3-shot burst -> crouch -> leap + 3-shot mid-air burst -> land.
+; Run physics and attack counters together on five of every six NTSC frames.
 RedOgre_Tick:
+  JSR OgreClock
+  BNE +
+  RTS
++
   ; Face Mega Man (npc->x < gMC.x -> right (1), else left (0)).
   LDA $0330,x
   CMP $0330
@@ -73,6 +80,7 @@ RedOgre_Tick:
   LDA #1
 +
   STA $0420,x
+  JSR $F4F6
 
   LDA $0468,x
   CMP #10
@@ -208,10 +216,11 @@ RedOgre_Tick:
   STA $0480,x
 
 .phys:
-  ; Horizontal movement: +/-0.5 px/f (step 1 px on even frames), clamped to arena [28, 228].
+  ; Horizontal movement: +/-0.5 px/f (step 1 px on even simulation ticks), clamped to arena [28, 228].
   LDA $04C8,x
   BEQ .gravity
-  LDA $95
+  INC $04F8,x
+  LDA $04F8,x
   AND #1
   BNE .gravity
   LDA $0330,x
@@ -284,9 +293,11 @@ RedOgre_Shot:
   LDA #$A6
   JSR Misery_New
   BCS .sret
-  LDA #Orb_Tick
+  LDA #0
+  STA $0510,y
+  LDA #OgreBlade
   STA $0588,y
-  LDA #Orb_Tick>>8
+  LDA #OgreBlade>>8
   STA $05A0,y
   LDA $0330,x
   STA $0330,y
@@ -302,5 +313,33 @@ RedOgre_Shot:
   LDA #$24
   JMP Sound_Play
 .sret:
+  RTS
+OgreClock:
+  INC $0510,x
+  LDA $0510,x
+  CMP #6
+  BCC +
+  LDA #0
+  STA $0510,x
++
+  RTS
+
+; ActNpc277 vanishes on impact with the arena, including the floor.
+OgreBlade:
+  JSR OgreClock
+  BEQ .done
+  JSR Proj_Move
+  BCS .hit
+  LDA $0330,x
+  CMP #20
+  BCC .hit
+  CMP #236
+  BCS .hit
+  LDA $0378,x
+  CMP #188
+  BCC .done
+.hit:
+  JMP {Obj_Kill}
+.done:
   RTS
   warnpc $AC00

@@ -3,7 +3,11 @@
 bank $3E
 org $C667
   JSR Egg_Init
-org $C91F                    ; unused second checkpoint of 14 and both of 15
+; Grasstown's initial priority and all 16 room cutoffs are zero
+; (grasstown.asm). Skip the redundant room lookup to free the Doctor 4
+; checkpoint records. The stage 3 branch at $C6D8 still lands at $C6EB.
+org $C6DA
+  JMP $C6F3
 Egg_Init:
   LDY $22
   CPY #12
@@ -11,7 +15,7 @@ Egg_Init:
   JMP Egg_Length
 +
   JMP Obj_SetAnim
-  warnpc $C92C
+  warnpc $C6EB
 
 ; In Doctor stages ($22 >= 12), ignore the bottom 6 pixels (10..15) of spike tiles
 ; ($30) so sliding under low ceiling spikes is possible without clipping Mega Man's head.
@@ -46,6 +50,11 @@ Egg_Length:
 bank $5C
 org Plains_EnemyCodeEnd
 Egg_Actor:
+  ; Decoding the species can move X up to eight pixels past the scroll edge.
+  ; Use the native 48-pixel margin so new arrivals survive their first tick.
+  LDA $0528,x
+  ORA #8
+  STA $0528,x
   LDA $0330,x
   AND #8
   STA {CS_DIR},x
@@ -72,6 +81,11 @@ Egg_Actor:
   STA {CS_C1},x
   STA {CS_C2},x
   STA {CS_FLG},x
+  LDA $22
+  CMP #13
+  BCC +
+  JMP Fortress_Init
++
   LDA #Egg_Tick
   STA $0588,x
   LDA #Egg_Tick>>8
@@ -188,8 +202,11 @@ Egg_Tick:
   JSR CS_SetY
 +
   JSR CS_DTY
-  LDA #8
+  LDA #3
   JSR CS_TowardY
+  LDA #213
+  LDY #0
+  JSR CS_ClampY
   LDA {CS_YH},x
   ORA {CS_YL},x
   BNE +
@@ -263,17 +280,28 @@ Egg_Gravity:
 Egg_Critter:
   LDA {CS_FLG},x
   AND #8
-  BEQ Egg_Gravity
-  LDA #0
-  LDY #0
-  JSR CS_SetX
+  BEQ .move
+  JSR Fortress_Stop
+  LDA #$61
+  JSR $F446
+  LDA {CS_C1},x
+  CMP #10
+  BNE .count
+  LDA $05B8,x
+  BNE .count
   LDA #48
   JSR Egg_Near
-  BEQ Egg_Gravity
+  BEQ .move
+  JSR CS_DY
+  LDA #80
+  LDY #48
+  JSR CS_Within
+  BEQ .move
+.count:
   INC {CS_C1},x
   LDA {CS_C1},x
-  CMP #20
-  BCC Egg_Gravity
+  CMP #21
+  BCC .move
   LDA #0
   STA {CS_C1},x
   LDA #$80
@@ -288,7 +316,9 @@ Egg_Critter:
 +
   LDA #$67
   JSR $F446
-  JMP Egg_Gravity
+.move:
+  LDA #22
+  JMP Fortress_Gravity
 
 Egg_Bomb:
   LDA {CS_C1},x

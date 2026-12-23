@@ -224,6 +224,10 @@ Plains_InitialGfx:
 +
   JSR $DA05
   LDA $22
+  CMP #14
+  BNE +
+  JMP Balcony_Load
++
   CMP #1
   BNE +
   JMP Grass_LoadRain            ; Grasstown's rain copies (grasstown_fx.asm)
