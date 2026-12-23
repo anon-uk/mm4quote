@@ -2421,3 +2421,8 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 - The driver reads one note a frame: with 12 ticks a sixteenth (2.2 ticks a frame) pieces of 2 ticks made the pulse and triangle channels late. `straight_ahead.Channel.TRIPLETS` now sets which triplet length is tried first (unchanged by default; Grasstown and Eyes of Flame regenerate identically), and the tool refuses anything under 3 ticks.
 - Checks: every source note, added bass note and the solo heard at pitch on both passes; Mesen plays the NSF with the same 51,816 writes.
 - In the game it would need 12.6 KB (four 4 KB pages, a `$60B3` selector like Straight Ahead's).
+
+## 2026-12-23 (Claude): yesterday's finished changes pushed to main
+
+- User: "Can you push all the small changes you did yesterday?" `wip/combined` is now on main: music, Grasstown water, Mega Man's sprites and shots, the idle freeze, Running Hell's tool. The build is still e1500bab6a933c296c807205cf28fe16018057f1, the ROM the user has. Checks and known failures: `docs/HANDOFF_2026-12-22.md`.
+- Not on main: stage 2's new layout and tiles (`wip/h-plains`, `wip/h-tiles`) and the sprite checker (`wip/h-poses`), unfinished.
