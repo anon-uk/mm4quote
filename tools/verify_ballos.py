@@ -25,7 +25,7 @@ def verify_ballos():
         for _ in range(6):
             run.write(0x3C, 60).hold(26, 'right', 'a').hold(39, 'right')
         run.wait(40)  # during HP fill / seated intro
-        fields = (0x22, 0x317, 0x60EA, 0xBF, 0x0467, 0x0347, 0x038F, 0x056F)
+        fields = (0x22, 0x317, 0x60F8, 0xBF, 0x0467, 0x0347, 0x038F, 0x056F)
         run.write(0x3C, 60).read('intro', *fields)
         run.wait(220).write(0x3C, 60).snap('p1').read('p1', *fields)
 

@@ -60,7 +60,8 @@ def verify_stage(stage, name, buttons, walk_frames):
         # All six samples span a nametable boundary. No repeated disk
         # should appear at either edge as the camera moves.
         assert len({im.crop((36,38,248,74)).tobytes() for im in scrolling}) == 1
-        assert min(scrolling[0].getpixel((71,56))[:3]) > 235
+        r,g,b = scrolling[0].getpixel((71,56))[:3]
+        assert r > 235 and g > 200 and b < 200, (r,g,b)      # cream like the source moon, not white
         for top in (80,128,144,176):
             assert len({im.crop((36,top,230,top+16)).tobytes() for im in shots}) > 1, top
         assert len({im.crop((36,20,230,60)).tobytes() for im in shots}) == 1

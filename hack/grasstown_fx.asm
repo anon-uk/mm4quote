@@ -240,21 +240,44 @@ Balcony_Tick:
   BEQ .done
   CPX #$DD
   BCS .done
+  LDA $F9
+  CMP #22                       ; the last hill covers the whole sun
+  BCS .done
   LDY #0
 .draw:
+  LDA $F9
+  CMP #21
+  BCC .show
+  LDA $FC
+  CMP Balcony_Sun+4,y           ; from this scroll position on the hill is in front of this tile
+  BCS .next
+.show:
   LDA Balcony_Sun,y
   STA $0200,x
+  LDA Balcony_Sun+1,y
+  STA $0201,x
+  LDA Balcony_Sun+2,y
+  STA $0202,x
+  LDA Balcony_Sun+3,y
+  STA $0203,x
   INX
-  INY
-  CPY #36
+  INX
+  INX
+  INX
+.next:
+  TYA
+  CLC
+  ADC #5
+  TAY
+  CPY #45
   BNE .draw
   STX $97
 .done:
   RTS
-Balcony_Sun:
-  db 43,$F6,2,59, 43,$F7,2,67, 43,$F8,2,75
-  db 51,$F9,2,59, 51,$FA,2,67, 51,$FB,2,75
-  db 59,$FC,2,59, 59,$FD,2,67, 59,$FE,2,75
+Balcony_Sun:                    ; y, tile, attributes, x, scroll in page 21 (hill tops there: tools/doctor_fortress.py)
+  db 43,$F6,2,59,222, 43,$F7,2,67,214, 43,$F8,2,75,206
+  db 51,$F9,2,59,222, 51,$FA,2,67,214, 51,$FB,2,75,206
+  db 59,$FC,2,59,190, 59,$FD,2,67,182, 59,$FE,2,75,174
 
 Balcony_Load:
   LDA $1F
@@ -362,3 +385,36 @@ Balcony_Lo:
 Balcony_Size:
   db 64,128,0,0,0
   warnpc $8C00
+
+; Boss shutters ($3F:$E682 opens, $E751 closes) draw at one height a stage ($B570/$B57C).
+; Sanctuary has two heights: its first shutter (camera pages 9-10) stands four rows below the
+; second, so the opening was drawn on the wall above it. Called in place of their JSR Sound_Play,
+; once the first row is queued in $0780. $E814-$E83F is MM4 filler, never read.
+bank $3F
+org $E6C6
+  JSR Door_Row
+org $E793
+  JSR Door_Row
+org $E814
+Door_Row:
+  JSR Sound_Play
+  LDA $22
+  CMP #15
+  BNE .done
+  LDA $F9
+  CMP #12
+  BCS .done
+  INC $0780                     ; four rows down is +$100
+  LDX $0782                     ; opening writes two tiles a row (1), closing one (0)
+  INC $0784,x
+  TXA
+  ASL
+  TAX                           ; (clears the carry)
+  LDA $03
+  ADC #$10                      ; and two attribute rows
+  STA $03
+  ORA #$C0
+  STA $0789,x
+.done:
+  RTS
+  warnpc $E841                  ; bass samples (dmc_bass.asm)

@@ -70,3 +70,9 @@ sessions (HTTP 403, session policy). Claude sent the tested cleanup ROM (SHA1
   3e04271c24f45cbaedba9dffd3b765e053f153da. Protected opening-to-clear and
   unprotected opening-to-living-boss (18HP) pass in Mesen. The helper now passes
   Mesen its explicit timeout instead of inheriting the100-second default.
+
+- Doctor stages' colours (2026-12-23): `tools/source_palette.py` holds every palette of stages 12-15, their enemies and
+  bosses, with the source shades each NES colour stands for (CIELAB match); change colours there, not in the converters.
+  Boss RAM is `$60F5-$60F8`; `$60E7-$60F4` belong to the Wire/Balloon count and the bass channel. Opening shutters draw the
+  metatiles at `$B572-$B575`. Check: `python3 -I tools/verify_doctor_crystal.py` (Mesen). `test_doctor_*`, `test_egg_*`,
+  `test_ballos_sprites`, `test_sanctuary_music` and `verify_ballos` need plain `python3` (no `-I`).

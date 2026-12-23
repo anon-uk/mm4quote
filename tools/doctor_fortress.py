@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 from misery_stage import encode
 from nes_palette import NES
+from source_palette import BACKGROUND, best
 from egg_corridor import representatives
 from test_egg_corridor import reachable
 
@@ -202,15 +203,11 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
             m = meta_map[key] = next(free_meta)
             y, x = divmod(src_id, 16)
             rgb = art[16 * y:16 * y + 16, 16 * x:16 * x + 16]
-            options = [3] if kind == 3 else ([0, 1] if kind == 1 else [0, 1, 2])
-            best = None
-            for p in options:
-                cols = np.array([NES[c] for c in palettes[p]], dtype=int)
-                err = ((rgb[:, :, None, :] - cols) ** 2).sum(axis=3)
-                score = int(err.min(axis=2).sum())
-                if best is None or score < best[0]:
-                    best = (score, p, err.argmin(axis=2).astype(np.uint8))
-            _, pal, pixels = best
+            # Sanctuary's palette 2 holds the red banners and skulls. Elsewhere 2 is the backdrop.
+            options = [3] if kind == 3 and stage != 15 else ([0, 1, 2] if stage == 15 else [0, 1])
+            pal, pixels = best(BACKGROUND[stage], rgb, options)
+            if stage == 14 and pal == 1:
+                pixels[rgb.max(axis=2) == 0] = 1     # the dark haze behind the slopes, not black
             if backdrop is not None:
                 # Composite transparent PrtWhite pixels onto the local fog.
                 # Preserve the dark outlines inside the columns and statues.
@@ -218,8 +215,6 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
                 pixels = np.digitize(rgb.mean(axis=2),[60,105,155]).astype('u1')
                 clear = rgb.max(axis=2) == 0
                 pixels[clear] = fog_shade(backdrop,pal,(16,16))[clear]
-            if name == 'Jail' and kind == 1 and pal == 0:
-                pixels = np.digitize(rgb.mean(axis=2), [6, 26, 65]).astype(np.uint8)
             meta_rgb[m] = rgb.mean(axis=(0, 1))
         table[1024 + m] = (kind << 4) | pal
         for q in range(4):
@@ -228,6 +223,10 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
             if src_id < 0 or (stage == 14 and 256 <= src_id < 512):
                 sky_patterns.add(tiles[m,q])
         return m
+
+    def see_through(t):
+        y, x = divmod(t, 16)
+        return int((art[16 * y:16 * y + 16, 16 * x:16 * x + 16].max(axis=2) == 0).sum())
 
     # Convert custom pre-boss grid to metatile IDs.
     full_meta = np.zeros((16, total_screens * 16), dtype=np.uint8)
@@ -248,7 +247,7 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
                 k = cse2_kind(attr[t])
                 if t == 0 and bg_fn is not None:
                     full_meta[y, x] = get_meta(bg_fn(x % 16, y), 0, 'arena' if stage==14 and x>=128 and y<5 else None)
-                elif stage == 14 and k == 0 and y < 12:
+                elif stage == 14 and (k == 0 or y < 9 and see_through(t) >= 60):
                     full_meta[y, x] = get_meta(t,k,sum(row <= y for row in FOG_ROWS))
                 else:
                     full_meta[y, x] = get_meta(t, k)
@@ -341,6 +340,15 @@ def pack_stage(emit, stage, s, chrdata, palettes, name, grid, boss_pages,
                 assert pm == om, (name, idx, om, pm)
             assert (table[1024 + om] >> 4) == (table[1024 + pm] >> 4), (name, idx, om, pm)
 
+    # An opening shutter shows four metatiles, bottom row first, then their palettes ($3F:$E682). Every shutter
+    # is in a page's last column in rows 8-11 (Sanctuary's second in 4-7, the same pattern): show the backdrop
+    # that belongs there, repeating every 8 columns at most, not MM4's own door frame.
+    door = []
+    for y in (11, 10, 9, 8):
+        cells = [m for m in map(int, full_meta[y, 7::8]) if table[1024 + m] >> 4 == 0]
+        door.append(max(sorted(set(cells)), key=cells.count))
+    emit(bank, 0xB572, door)
+    emit(bank, 0xB578, [(table[1024 + m] & 3) << (2 if i % 2 else 6) for i, m in enumerate(door)])
     emit(bank, 0xA000, table + bytes(m for b in chosen_blocks for m in b))
     emit(bank, 0xA900, layout)
     print(f'{name}: {len(chosen)}/{len(slots)} CHR, {len(chosen_blocks)}/256 blocks, {total_screens} screens')

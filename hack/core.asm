@@ -326,6 +326,24 @@ Core_Title:
   LDA #$01                      ; -> Core_Title49
   JMP Quote_Bank49
 Core_Guard:
+  ; The Doctor's Red Crystal ($BB, $0468 = 3) hovers in front of him and only shows where he goes:
+  ; shots pass it, instead of bouncing off as they do from his bats and waves (same type). On the
+  ; stack: Quote_FarCall's return, $F6, Core_DamageHook's, then $3A:$8150; $81B1 there = no hit.
+  LDA $0300,x
+  CMP #$BB
+  BNE +
+  LDA $0468,x
+  CMP #3
+  BNE +
+  TXA
+  TAY
+  TSX
+  LDA #$B1
+  STA $0106,x
+  TYA
+  TAX
+  RTS
++
   LDA #$00                      ; -> Doc_HealGuard (docrobot.asm) -> Mario_Guard (mario.asm)
   LDY #$46
   JMP Quote_BankY

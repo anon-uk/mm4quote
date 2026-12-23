@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from misery_stage import encode
 from nes_palette import NES
+from source_palette import BACKGROUND, EGGS, TWINS, best
 
 SOURCE = Path('CSE2/game_english/data/Stage')
 
@@ -100,17 +101,10 @@ def build_corridor(emit, stage, chrdata, palettes):
         kind = 0 if m in wall else {0:0,1:0,0x40:0,0x41:1,0x42:3}[attr[m]]
         y,x = divmod(m,16)
         rgb = art[16*y:16*y+16,16*x:16*x+16]
-        options = [3] if kind==3 else [0,1,2]
-        def quantize(p):
-            colors = np.array([NES[c] for c in palettes[p]],int)
-            errors = ((rgb[:,:,None,:]-colors)**2).sum(axis=3)
-            return errors.min(axis=2).sum(),p,errors.argmin(axis=2)
-        _,pal,pixels = min(map(quantize,options))
+        # The red digits on the plates share the spikes' palette.
+        pal,pixels = best(BACKGROUND[12], rgb, [3] if kind==3 else [1,3] if m in shell else [0,1,3])
         if m in wall:
             pal,pixels = 2,wall[m]
-        if m in shell:
-            pal = 2
-            pixels = np.digitize(rgb.mean(axis=2),[25,145,210])
         table[1024+m] = 16*kind+pal
         for q in range(4):
             r,c = q//2*8,q%2*8
@@ -149,6 +143,10 @@ def build_corridor(emit, stage, chrdata, palettes):
     emit(44,0xA900,[i&255 for i in layout])
     emit(44,0xAE80,bytes(m for b in unique[256:] for m in b))
     emit(44,0xB400,np.packbits(np.array(layout)>=256,bitorder='little'))
+    # What an opening shutter shows, bottom row first, then the palettes: the backdrop (see doctor_fortress.py)
+    door = [EGG_WALL[4*(y%4)+303%4] for y in (11,10,9,8)]
+    emit(44,0xB572,door)
+    emit(44,0xB578,[(table[1024+m]&3)<<(2 if i%2 else 6) for i,m in enumerate(door)])
     emit(44,0xB530,[0x22,0x30,0x30])
     emit(44,0xB540,[255]*16)
     emit(44,0xB550,[0,0,1])
@@ -185,23 +183,19 @@ def encounters(emit):
         data.extend(v&255 for v in values)
     spikes = Image.open(SOURCE/"PrtEggs.pbm").convert("RGB")
     sprites = {}
-    corr_pals = {
-        2: np.array([NES[c] for c in (0x0F, 0x0C, 0x1C, 0x30)], dtype=int),
-        3: np.array([NES[c] for c in (0x0F, 0x17, 0x27, 0x38)], dtype=int),
-    }
     from doctor_sprites import sprite_choices, vertical_choices, pack_poses, fit_tiles
     poses = []
     def sprite(idx,left,top,w,h,pal):
         assert idx == len(poses)
         sheet = spikes if idx in (3,4) else projectile if 10<=idx<=15 else image
-        cols = corr_pals[pal]
         def quantize(rgb):
-            d = ((rgb[:,:,None,:]-cols[1:])**2).sum(axis=3).argmin(axis=2)+1
-            px = np.where(rgb.max(2)==0,0,d).astype('u1')
+            _,px = EGGS[pal-2].match(rgb)
             tile,flip = min((v.tobytes(),flag) for v,flag in
                             [(px,0),(px[:,::-1],64),(px[::-1],128),(px[::-1,::-1],192)])
             return tile,pal|flip
         rgb = np.array(sheet.crop((left,top,left+w,top+h)),int)
+        if idx in (1,2):                       # the critter's shadow, or its brighter body would swallow it
+            rgb[(rgb==(0x25,0x6b,0x63)).all(axis=2)] = (0x04,0x42,0x46)
         poses.append(sprite_choices(rgb,quantize,h//2)+vertical_choices(rgb,quantize,h//2))
 
     def store_frame(idx,parts):
@@ -236,7 +230,7 @@ def encounters(emit):
     assert len(data)<=0xB00 and len(patterns)<=96
     emit(0x5D,0xAD00,data)
     emit(0x42,0x9800,b''.join(patterns))
-    emit(40,0xBA6C,[15,0x0C,0x1C,0x30,15,0x17,0x27,0x38])
+    emit(40,0xBA6C,[*EGGS[0].nes,*EGGS[1].nes])
     emit(40,0xBA80,[0x42,6,0x98,0x1A,255])
 
 
@@ -249,8 +243,6 @@ def twin_dragons(emit):
     arr = np.asarray(Image.open(SOURCE.parent/'Npc/NpcTwinD.pbm').convert('RGB'), dtype=int)
     patterns = {}
     data = bytearray()
-    pal2 = np.array([NES[c] for c in (0x0F, 0x07, 0x17, 0x27)], dtype=int)
-    pal3 = np.array([NES[c] for c in (0x0F, 0x16, 0x27, 0x37)], dtype=int)
 
     seen_rec = {}
     def put(table, key, values):
@@ -271,9 +263,7 @@ def twin_dragons(emit):
         else:
             has_mouth = ((sub[:,:,0] > 180) & (sub[:,:,1] < 130)).any()
             pidx = 3 if has_mouth else 2
-        cols = pal3 if pidx == 3 else pal2
-        d = ((sub[:,:,None,:] - cols[1:])**2).sum(axis=3).argmin(axis=2) + 1
-        px = np.where(mask, 0, d).astype(np.uint8)
+        px = np.where(mask, 0, TWINS[pidx-2].match(sub)[1]).astype(np.uint8)
         tile = encode(px)
         if tile not in patterns and len(patterns) == 96:
             tile = min(patterns, key=lambda other: sum((a^b).bit_count() for a,b in zip(tile,other)))
@@ -320,7 +310,7 @@ def twin_dragons(emit):
     assert len(data) <= 0x4C0 and len(patterns) <= 96, (len(patterns), len(data))
     emit(0x5D, 0xB340, data)
     emit(0x55, 0x8B00, b''.join(patterns))
-    emit(41, 0xBD51, [15, 7, 0x17, 0x27, 15, 0x16, 0x27, 0x37, 0x55, len(patterns), 0x8B, 0x1A, 255])
+    emit(41, 0xBD51, [*TWINS[0].nes, *TWINS[1].nes, 0x55, len(patterns), 0x8B, 0x1A, 255])
     for i, (center, radius) in enumerate([(128,88),(111,62)]):
         angle = np.arange(256)*np.pi/128
         emit(0x56, 0xAC00+i*256, np.rint(center+radius*(np.cos(angle) if not i else np.sin(angle))).astype('u1'))

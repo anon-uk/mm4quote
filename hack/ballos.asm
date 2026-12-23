@@ -23,8 +23,8 @@ org $E0BE                       ; $C4 sprite bank
 bank $79
 org $B900
 ; RAM:
-;   $60EA = Ballos_Phase (0=P1 humanoid, 1=P2 stone, 2=P3 roll+eyes, 3=P4 crimson)
-;   $60E7 = shared screen-shake timer (-> $FA)
+;   BALLOS_PHASE (doctor_boss.asm) = (0=P1 humanoid, 1=P2 stone, 2=P3 roll+eyes, 3=P4 crimson)
+;   DR_QUAKE = shared screen-shake timer (-> $FA)
 ;   $0468,x = act_no, $0480,x = act_wait, $0498,x = count1, $04B0,x = count2/vx_hi
 ;   $04C8,x = vy_hi, $04E0,x = prev_hp/vy_lo, $04F8,x = angle/y_sub, $0510,x = 50 Hz clock
 Ballos_Init:
@@ -40,8 +40,8 @@ Ballos_Init:
   LDA #0
   STA $BF
   STA $FA
-  STA $60E7
-  STA $60EA
+  STA {DR_QUAKE}
+  STA {BALLOS_PHASE}
   STA $0408,x
   STA $0468,x
   STA $0480,x
@@ -89,16 +89,16 @@ Ballos_Fill:
   RTS
 
 Ballos_Tick:
-  ; Screen shake ($60E7 -> $FA)
-  LDA $60E7
+  ; Screen shake ({DR_QUAKE} -> $FA)
+  LDA {DR_QUAKE}
   BEQ .noq
-  DEC $60E7
-  LDA $60E7
+  DEC {DR_QUAKE}
+  LDA {DR_QUAKE}
   AND #2
   STA $FA
 .noq:
   ; Sync displayed HP bar ($BF) in Phases 1-3 (buffered +32)
-  LDA $60EA
+  LDA {BALLOS_PHASE}
   CMP #3
   BEQ .clock
   LDA $0450,x
@@ -121,7 +121,7 @@ Ballos_Tick:
 .next_phase:
   JMP Ballos_AdvancePhase
 .dispatch:
-  LDA $60EA
+  LDA {BALLOS_PHASE}
   BEQ .go_p1
   CMP #1
   BEQ .go_p2
@@ -141,17 +141,17 @@ Ballos_Tick:
 Ballos_AdvancePhase:
   JSR Ballos_ClearSubs
   LDA #20
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
-  INC $60EA
+  INC {BALLOS_PHASE}
   LDA #0
   STA $0468,x
   STA $0480,x
   STA $0498,x
   STA $04C8,x
   STA $04F8,x
-  LDA $60EA
+  LDA {BALLOS_PHASE}
   CMP #1
   BEQ .to_p2
   CMP #2
@@ -233,7 +233,7 @@ Ballos_P1:
   CMP #50
   BNE .int_chk
   LDA #30
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
   LDA #$01                      ; glowing/awakening pose
@@ -366,7 +366,7 @@ Ballos_P1:
   RTS
 .rh_wall:
   LDA #10
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
   LDA #1
@@ -402,7 +402,7 @@ Ballos_P1:
   STA $0378,x
 .v_slam:
   LDA #12
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
   JSR Ballos_SpawnWaves
@@ -489,7 +489,7 @@ Ballos_P2:
   LDA #136
   STA $0378,x
   LDA #14
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
   JSR Ballos_SpawnSkull
@@ -634,7 +634,7 @@ Ballos_P3:
 .corner:
   STA $0468,x
   LDA #10
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JMP Sound_Play
 .set_x3:
@@ -833,7 +833,7 @@ Ballos_BoneTick:
 
 Ballos_SpawnBolt:
   STA $0F
-  LDA $60EA
+  LDA {BALLOS_PHASE}
   CMP #3
   LDA #$09
   BCC +
@@ -941,7 +941,7 @@ Ballos_EyeTick:
   LDA $0317
   CMP #$C4
   BNE .ekill
-  LDA $60EA
+  LDA {BALLOS_PHASE}
   CMP #2
   BNE .ekill
   LDA $04F8+$17
@@ -1151,5 +1151,5 @@ Ballos_Sin:
   db 0,7,14,20,25,30,33,35,36,35,33,30,25,20,14,7
   db 0,249,242,236,231,226,223,221,220,221,223,226,231,236,242,249
 Ballos_P2Pal:
-  db $0F,$02,$00,$27, $0F,$06,$16,$27
+  db $0F,$07,$17,$27, $0F,$06,$16,$30          ; tools/source_palette.py BALLOS_P2
   warnpc $B000

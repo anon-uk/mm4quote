@@ -4,13 +4,13 @@ from math import cos, sin, tau
 import numpy as np
 from PIL import Image
 from misery_stage import encode
-from nes_palette import NES
+from source_palette import ACTORS, best
 
 # CHR sources in free PRG ranges. The arena overlays replace these on entry.
 SETS = {
-    13: (0x42,0x90,[15,7,0x16,0x30,15,0,0x10,0x30]),
-    14: (0x41,0x9A,[15,0,0x10,0x30,15,6,0x16,0x30]),
-    15: (0x5B,0x8A,[15,6,0x16,0x37,15,7,0x27,0x30]),
+    13: (0x42,0x90,ACTORS[13][0].nes+ACTORS[13][1].nes),
+    14: (0x41,0x9A,ACTORS[14][0].nes+ACTORS[14][1].nes),
+    15: (0x5B,0x8A,ACTORS[15][0].nes+ACTORS[15][1].nes),
 }
 
 
@@ -58,10 +58,7 @@ def build_actors(emit):
                     rgb = frame[dy:dy+8,dx:dx+8]
                     if not rgb.any() and w != 32:
                         continue
-                    mask = rgb.max(axis=2)>0
-                    dist = ((rgb[:,:,None,None,:]-colors)**2).sum(axis=4)
-                    p = dist[mask].min(2).sum(0).argmin()
-                    pixels = np.where(mask,dist[:,:,p].argmin(2)+1,0)
+                    p,pixels = best(ACTORS[stage],rgb,(0,1))
                     tile = encode(pixels)
                     idx = patterns.setdefault(tile,len(patterns))
                     parts.append((160+idx,2+p,dy-(anchor or h//2),dx-w//2))
@@ -72,7 +69,6 @@ def build_actors(emit):
         put(0xBE00,key,[count-1,delay,*frames])
 
     for stage,(bank,page,pal) in SETS.items():
-        colors = np.array([NES[c] for c in pal],int).reshape(2,4,3)[:,1:]
         patterns = {}
         if stage == 13:
             for i in range(3):
@@ -109,7 +105,7 @@ def build_actors(emit):
             assert len(patterns)<=86
             disk = Image.open('CSE2/game_english/data/bkFog.pbm').convert('RGB')
             pixels = np.asarray(disk.crop((73,49,105,81)).resize((24,24))).mean(2)
-            disk_tiles = (pixels>190).astype('u1')*3
+            disk_tiles = (pixels>190).astype('u1')*2      # the moon's cream, not Ravil's white
             data = data.ljust(86*16,b'\0') + b''.join(
                 encode(disk_tiles[y:y+8,x:x+8]) for y in range(0,24,8) for x in range(0,24,8))
         emit(bank,page*256,data.ljust(1536,b'\0'))

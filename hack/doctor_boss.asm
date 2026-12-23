@@ -1,4 +1,9 @@
 ; Replace the machine, its leg and second form. Keep native $BC -> $C0.
+; RAM ($60E7-$60F4 are the Wire's use count, its saved copy and the bass channel; both bosses once wrote over them):
+define DR_QUAKE $60F5           ; screen shake, shared with Ballos
+define DR_TX    $60F6           ; the Red Crystal's target: the Doctor, or where he will reappear
+define DR_TY    $60F7
+define BALLOS_PHASE $60F8
 bank $3A
 org $866E                       ; AI banks ($BB/$BC, $C0)
   db $4F,$4F
@@ -44,7 +49,7 @@ DoctorStart:
   LDA #0
   STA $BF
   STA $FA
-  STA $60E7
+  STA {DR_QUAKE}
   STA $0408,x
   STA $0468,x
   STA $0480,x
@@ -61,9 +66,9 @@ DoctorStart:
   BEQ .transform
   LDA #176
   STA $0378,x
-  STA $60E9
+  STA {DR_TY}
   LDA $0330,x
-  STA $60E8
+  STA {DR_TX}
   JSR DoctorSpawnCrystal
   LDA #$50
   JMP {Obj_SetAnim}
@@ -141,9 +146,9 @@ DoctorTick:
   JMP DoctorWarp
 +
   LDA $0330,x                   ; gSuperXpos / gSuperYpos for Red Crystal
-  STA $60E8
+  STA {DR_TX}
   LDA $0378,x
-  STA $60E9
+  STA {DR_TY}
   LDA $0300,x
   CMP #$C0
   BNE +
@@ -325,7 +330,7 @@ DoctorWarp:
   CMP #$C0
   BNE .wait                     ; Form 1 already picked target & vanished at tick 10
 .blank:
-  JSR DoctorPickTarget          ; set ($60E8, $60E9) now so Red Crystal telegraphs teleport
+  JSR DoctorPickTarget          ; set ({DR_TX}, {DR_TY}) now so Red Crystal telegraphs teleport
   LDA #$6F
   BNE .pose
 .wait:
@@ -336,9 +341,9 @@ DoctorWarp:
   BNE .appear
   LDA #$90
   STA $0528,x
-  LDA $60E8
+  LDA {DR_TX}
   STA $0330,x
-  LDA $60E9
+  LDA {DR_TY}
   STA $0378,x
   JSR DoctorFace
   LDA $0300,x
@@ -615,7 +620,7 @@ MuscleJump:
   BCC MuscleReturn
 MuscleLand:
   LDA #12                       ; SetQuake(10) -> 12 NTSC frames
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
   LDA #168
@@ -944,12 +949,12 @@ DoctorTiles:
   warnpc $B200                  ; Running Hell v2 occupies $4F:$B200-$B5FF
 
 org $B700
-; Screen-shake driver ($60E7 timer -> MM4 vertical scroll jitter $FA).
+; Screen-shake driver ({DR_QUAKE} timer -> MM4 vertical scroll jitter $FA).
 DoctorQuake:
-  LDA $60E7
+  LDA {DR_QUAKE}
   BEQ .done
-  DEC $60E7
-  LDA $60E7
+  DEC {DR_QUAKE}
+  LDA {DR_QUAKE}
   AND #2
   STA $FA
 .done:
@@ -991,7 +996,7 @@ MuscleShock:
   CMP #96
   BCS .ret
   LDA #12
-  STA $60E7
+  STA {DR_QUAKE}
   LDA #$2B
   JSR Sound_Play
   LDA $3C                       ; respect player invincibility
@@ -1079,6 +1084,15 @@ DoctorSpawnCrystal:
 DoctorCrystalP2:
   TXA
   PHA
+  LDY #7                        ; the beast's own sprite palettes 2 and 3
+-
+  LDA $B9F8,y                   ; tools/doctor_boss.py DOCTOR[1]
+  STA $0618,y
+  STA $0638,y
+  DEY
+  BPL -
+  LDA #$FF
+  STA $18
   LDX #22
 .lp:
   LDA $0300,x
@@ -1108,12 +1122,12 @@ DoctorPickTarget:
   AND #$7F
   CLC
   ADC #56
-  STA $60E8
+  STA {DR_TX}
   LDA $95
   AND #$1F
   CLC
   ADC #80                       ; Random(5,7)*16 -> Y in 80..111
-  STA $60E9
+  STA {DR_TY}
   RTS
 .p2:
   LDA $0330
@@ -1125,7 +1139,7 @@ DoctorPickTarget:
   BCC +
   LDA #220
 +
-  STA $60E8
+  STA {DR_TX}
   LDA $0378
   SEC
   SBC #32
@@ -1135,16 +1149,16 @@ DoctorPickTarget:
 +
   LDA #64
 .sy:
-  STA $60E9
+  STA {DR_TY}
   RTS
-  warnpc $BA00
+  warnpc $B9F9
 
 org $BB00
-; 1-to-1 CSE2 ActNpc257 Red Crystal: accelerates +/-$24/f (clamped +/-$01B0) toward ($60E8, $60E9).
+; 1-to-1 CSE2 ActNpc257 Red Crystal: accelerates +/-$24/f (clamped +/-$01B0) toward ({DR_TX}, {DR_TY}).
 DoctorCrystal:
-  ; X axis acceleration toward $60E8 (strict < / > like ActNpc257)
+  ; X axis acceleration toward {DR_TX} (strict < / > like ActNpc257)
   LDA $0330,x
-  CMP $60E8
+  CMP {DR_TX}
   BEQ .xmove
   BCS .xdec
   LDA $04B0,x
@@ -1196,9 +1210,9 @@ DoctorCrystal:
   LDA $0330,x
   ADC $04C8,x
   STA $0330,x
-  ; Y axis acceleration toward $60E9 (strict < / > like ActNpc257)
+  ; Y axis acceleration toward {DR_TY} (strict < / > like ActNpc257)
   LDA $0378,x
-  CMP $60E9
+  CMP {DR_TY}
   BEQ .ymove
   BCS .ydec
   LDA $04E0,x
