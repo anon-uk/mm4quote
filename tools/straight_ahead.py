@@ -239,11 +239,12 @@ def dynamics(ev):
 
 class Channel(music.Channel):
     """adds ties between events (style name ending in ~) and lengths of 2, 4, 8 and 16 ticks (triplets)"""
+    TRIPLETS = (2, 4, 8, 16)                            # which is tried first; a piece shorter than a frame makes its channel late
     def __init__(self, kind): super().__init__(kind); self.tied = False
     def note(self, pitch, ticks):
         parts = []
         if ticks % 3:                                   # one triplet length, the rest in ordinary ones
-            t = next(t for t in ((ticks,) if ticks in (2, 4, 8, 16) else (2, 4, 8, 16)) if t <= ticks and (ticks - t) % 3 == 0)
+            t = next(t for t in ((ticks,) if ticks in (2, 4, 8, 16) else self.TRIPLETS) if t <= ticks and (ticks - t) % 3 == 0)
             parts = [({2: 1, 4: 2, 8: 3, 16: 4}[t], None)]; ticks -= t
         parts += music.split_ticks(ticks)
         on = bool(pitch) and str(self.style).endswith("~")

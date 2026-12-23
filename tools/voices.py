@@ -98,9 +98,9 @@ def pack(ev, kind, styles, a, b, setup, unit):
             else: out.cmd(0x0E + lv, more, ("J", top), 0)
     write(best(0, n, 4, True)[1]); return out.b
 
-def encode(label, parts, noise, base, room, tempo, intro, loop, unit=48):
-    """-> (song bytes, channel starts); intro and loop in sixteenths"""
-    T = 6; styles = {**PULSE, **TRI, **noise}; blob = []; starts = []
+def encode(label, parts, noise, base, room, tempo, intro, loop, unit=48, T=6, more={}):
+    """-> (song bytes, channel starts); intro and loop in sixteenths of T ticks; more: styles beside PULSE and TRI"""
+    styles = {**PULSE, **TRI, **more, **noise}; blob = []; starts = []
     for st in {e[3] for ev in parts.values() for e in ev}: styles[st] = SA.style(styles, st)
     music.DIFF_STYLES = True
     for name, ev in parts.items():

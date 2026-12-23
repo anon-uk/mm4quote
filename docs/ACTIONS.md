@@ -2414,3 +2414,10 @@ The Doctor 1 arena uses the CSE2 NpcTwinD sheet. In hack/twin_dragons.asm the tw
 - User: "can make the song "running hell" for NES? the one from cave story". `tools/running_hell.py` arranges CSE2 `Hell.org` for MM4's driver with the fifth channel: one channel for each part (see its header). Song 2,358 bytes, bass 274; it writes an NSF and a listening copy of the ROM, and the build does not use it.
 - Checks: every source note (2,041 over two passes) heard at pitch; the NSF's writes equal the driver's; Mesen plays the NSF with the same 35,129 writes. Three notes flagged as not in the source are the added echo. Part levels within about 5 dB of the source's balance.
 - To put it in a stage: a free track header, 2.4 KB for the song and 0.3 KB for the bass, a row in `Bass_Songs` (`hack/dmc_bass.asm`). Which stage is the user's decision.
+
+## 2026-12-23 (Claude): Running Hell, version 2 (NSF and MP3 only)
+
+- User on version 1: "Sounds too rigid"; then "Add your own creative spin". `tools/running_hell.py` keeps every source note and adds swing, accents, bends, drops, vibrato, a gallop, bass octaves, ghost notes and fills, a half-time stretch and an eight-bar solo (list in its header). Loop 768 sixteenths; song 12,616 bytes, bass 444.
+- The driver reads one note a frame: with 12 ticks a sixteenth (2.2 ticks a frame) pieces of 2 ticks made the pulse and triangle channels late. `straight_ahead.Channel.TRIPLETS` now sets which triplet length is tried first (unchanged by default; Grasstown and Eyes of Flame regenerate identically), and the tool refuses anything under 3 ticks.
+- Checks: every source note, added bass note and the solo heard at pitch on both passes; Mesen plays the NSF with the same 51,816 writes.
+- In the game it would need 12.6 KB (four 4 KB pages, a `$60B3` selector like Straight Ahead's).
