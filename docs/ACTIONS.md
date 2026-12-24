@@ -2619,3 +2619,14 @@ Remaining differences and checks for the next pass
 - ROM: `mm4quote.nes` SHA1 2304ed8c5ea51baaefa6e8467f16ebb0cbbc0599; debug (and wire) 46312d8c9ca4d8c810cc5c1fc0d21f70b4ff8676.
 - Passed on it, Mesen: verify_agents (all), verify_debug_rom, verify_stage_list 3, verify_wire_swing, test_mesen; CPU: agents_sfx, wire_sfx, mario_sfx, music, boss_pages, save, shovel, madforest, docrobot; check.sh.
 - Open: up to 9 sprites on a line for some frames in `compact`, `git merge`, `git push -f`; the difficulty has not been judged by a person; verify_doc_joins and verify_docrobot still expect Doc Gemini/Spark; the rest of the stage as listed in DATACENTER_STAGE.md.
+
+## 2026-12-24 (Claude): PROMPT, the AI agents' weapon
+- User: "Now time to figure out what the weapon drop is going to be"; of three proposals: "Do prompt". Built in slot 8 (Ring Man's); table and limits in docs/DATACENTER_STAGE.md, "Weapon".
+- Code: `hack/prompt.asm`, `hack/prompt_fire.asm` (bank $78: $AF9E, $BA80-$BBFE, $BFB9; sprites in $B880-$B9FF and $BE30; icon $BF30), tile page bank $03 $AC00 (Ring Boomerang's; Doc Robot's ring is copied from vanilla, not from there). Object type $08. `Wpn_DmgBank` gives slot 8 the buster's table; the multipliers are in `Wpn_DamageMod` (`Prompt_Mult`). Wpn_ShotHit uses Wpn_NoDeflect to make room.
+- Menu: PROMPT with a terminal icon (sprite tiles $02/$03/$12/$13 of cut weapons); weapon get: YOU GOT PROMPT; Sel_ClearCut leaves $B8 alone; the debug ROM owns it.
+- Found while testing: a knee-high rack used up the subagent's one wall (steps up to 36 px are free now); the third Fast Mode bolt fell off the screen from its middle (32 px apart, was 40).
+- Tests: new `tools/verify_prompt.py`; verify_menu_names, verify_debug_rom know slot 8; verify_agents can be imported without running.
+- ROM: `mm4quote.nes` SHA1 b6b305a5dd47cfe72dc850b6cd2af90e8ad31ae1; debug 56e81a1496506df9154e32783d2f8e44f44a24bf.
+- Passed on it, Mesen: verify_prompt, verify_menu_names (but Doc Shadow's palette line: its colours cycle, the same on the ROM before), verify_debug_rom, verify_vk_whip, verify_shield_transitions, verify_bat_fetch, verify_weapon_get (toad drill pharaoh dive), verify_wire_swing, verify_agents fight and menu, verify_stage_list, test_mesen; CPU: save, music, shovel, mario_sfx, madforest, boss_pages, agents_sfx, wire_sfx, misery_packing, docrobot; check.sh.
+- Failing as before: test_boss_health (Misery padding), verify_misery_weapon and verify_docrobot_weapon (their fixtures; checked: the same on the ROM before), verify_pile_drive, verify_weapon_charge (slot 13). Not run: test_game, verify_ballos, the other verify_*.
+- Open: damage and energy have not been judged by a person; the weapon uses MM4's own sounds; the agents have no weakness.

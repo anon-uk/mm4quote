@@ -62,6 +62,8 @@ org $8761
 bank $3C                        ; Mega Man's colours by weapon ($3C:$9B03, 4 bytes each): slot 7
 org $9B03+4*7                   ; = CV3's whip palette 0 ($08 outline; $37/$26 swapped to match
   db $0F, $08, $37, $26         ; tools/weapon_gfx.py's tiles)
+org $9B03+4*8                   ; slot 8 (PROMPT): a terminal, grey with green
+  db $0F, $0F, $2A, $00
 bank $3C                        ; Player_FireWeapon by $A0: slots 4, 9 and 13; 11 (Mario)
 bank $39
 org $8D72                       ; weapon get: the weapon's name (WGet_Weapon, bank $78)
@@ -91,6 +93,8 @@ org $9CAE
   db $03
 org $9CC0                       ; Mario (cursor 4): tiles $08/$09/$18/$19 (Ring's), palette 0
   db 111, $08, $00, 32, 111, $09, $00, 40, 119, $18, $00, 32, 119, $19, $00, 40
+org $9CD0                       ; the AI agents (cursor 5): tiles $02/$03/$12/$13 (Bright's, Pharaoh's, Skull's), palette 3
+  db 127, $02, $03, 32, 127, $03, $03, 40, 135, $12, $03, 32, 135, $13, $03, 40
 org $9CF0                       ; Trevor / Vampire Killer (cursor 8): tiles $0C/$0D/$1C/$1D, palette 2
   db 47, $0C, $02, 144, 47, $0D, $02, 152, 55, $1C, $02, 144, 55, $1D, $02, 152
 org $9D00                       ; Doc Robot (cursor 9): tiles $0A/$0B/$1A/$1B (Dust's), palette 2
@@ -174,6 +178,8 @@ Wpn_DmgBank:
   LDA $11
   CMP #$04
   BEQ .misery
+  CMP #$08                      ; PROMPT: the buster's (Wpn_DamageMod multiplies it)
+  BEQ .buster
   CMP #$0D                      ; Doc Robot's: the buster's (Wpn_DamageMod then uses the
   BNE .bank                     ; table of the MM4 weapon each shot copies), but the Skull
   LDA $0510,y                   ; Barrier keeps Skull's
@@ -211,10 +217,7 @@ Wpn_Pierce:
 ; ($3A:817A clink, $3A:830C hit; was JSR Obj_DeleteY, Y = the shot): slot 4's shots are
 ; and slot 13's are handled in bank $78 (MBat_Hit / DocW_Hit)
 Wpn_ShotHit:
-  LDA $A0
-  CMP #$04
-  BEQ +
-  CMP #$0D
+  JSR Wpn_NoDeflect             ; Z = slot 4 or 13
   BEQ +
   JMP code_3FFCCF
 +
@@ -398,6 +401,10 @@ Wpn_Fire78:
   CMP #$07
   BNE +
   JMP VK_Fire
++
+  CMP #$08
+  BNE +
+  JMP PR_Fire
 +
   RTS
 
@@ -1907,7 +1914,7 @@ Menu_Names:
   CPY #95
   BNE .glyph
   JSR Menu_Icons
-  LDX #$04
+  LDX #$05
 .name:
   STX $0F
   LDY MenuName_Slot,x
@@ -1983,17 +1990,27 @@ Menu_Icons:
 +
   DEX
   BNE .chunk
+  LDA $01                       ; then PROMPT's, which lies apart
+  CMP #PromptIcon_Data>>8
+  BEQ +
+  LDA #PromptIcon_Data
+  STA $00
+  LDA #PromptIcon_Data>>8
+  STA $01
+  LDX #$04
+  BNE .chunk
++
   PLA
   STA $01
   PLA
   STA $00
   RTS
 MenuName_Slot:
-  db $04, $09, $0B, $0D, $07
+  db $04, $09, $0B, $0D, $07, $08
 MenuName_Len:
-  db 10, 11, 11, 6, 8
+  db 10, 11, 11, 6, 8, 6
 MenuName_Off:
-  db 0, 10, 21, 32, 38
+  db 0, 10, 21, 32, 38, 46
 ; The weapons' own names, as on the weapon get screen. Menu font: A $0D B $42 D $34 E $46
 ; G $0B H $0C I $0A K $7F L $35 M $39 N $37 O $70 P $36 R $47 S $44 T $45 U $43 . $1C
 ; blank $00; uploaded with the menu (MenuY_Queue): Y $1B, and C $74 F $75 V $76 W $77
@@ -2005,6 +2022,7 @@ MenuName_Text:
   db $75, $0A, $47, $46, $00, $75, $35, $70, $77, $46, $47          ; FIRE FLOWER
   db $34, $1C, $44, $36, $0A, $37                                   ; D.SPIN
   db $76, $1C, $7F, $0A, $35, $35, $46, $47                         ; V.KILLER
+  db $36, $47, $70, $39, $36, $45                                   ; PROMPT
 MenuY_Queue:                    ; 5 records of 19 bytes: PPU address, count, 16 bytes
   db $01, $B0, $0F
   db $00, $66, $66, $3C, $18, $18, $18, $00   ; Y, plane 0 (the font's colour 1)
@@ -2024,6 +2042,7 @@ MenuY_Queue:                    ; 5 records of 19 bytes: PPU address, count, 16 
 MenuY_QueueEnd:                 ; (Menu_Names: CPY #95 = its length)
 
   incsrc ../hack/gen/menu_icons.asm
+  incsrc ../hack/prompt_fire.asm      ; the AI agents' PROMPT (slot 8): its trigger
 Wpn78End:
   warnpc $B000                  ; $B000-$B64F: Misery's weapon sprites (weapon_gfx.asm)
 
@@ -2046,7 +2065,7 @@ WGet_Rush:                      ; $39:8E5D: was LDY #9 / (stage 2: +0, else +1) 
   BEQ WGet_Print
   INY
 WGet_Print:                     ; Y = MM4's text entry
-  LDX #$06
+  LDX #$07
 -
   TYA
   CMP WGet_Entry,x
@@ -2062,17 +2081,19 @@ WGet_Print:                     ; Y = MM4's text entry
   STA $03
   JMP $928D                     ; code_399281 after its table lookup
 WGet_Entry:
-  db 2, 3, 4, 7, 8, 9, 10
+  db 2, 3, 4, 7, 8, 9, 10, 5
 WGet_Lo:
-  db WGet_R2, WGet_R3, WGet_R4, WGet_R7, WGet_R8, WGet_R9, WGet_R10
+  db WGet_R2, WGet_R3, WGet_R4, WGet_R7, WGet_R8, WGet_R9, WGet_R10, WGet_R5
 WGet_Hi:
-  db WGet_R2>>8, WGet_R3>>8, WGet_R4>>8, WGet_R7>>8, WGet_R8>>8, WGet_R9>>8, WGet_R10>>8
+  db WGet_R2>>8, WGet_R3>>8, WGet_R4>>8, WGet_R7>>8, WGet_R8>>8, WGet_R9>>8, WGet_R10>>8, WGet_R5>>8
 WGet_R2:                       ; BLACK WIND
   db $21, $8F, $81, $8B, $80, $82, $8A, $9A, $96, $88, $8D, $83, $FF
 WGet_R3:                       ; SHOVEL DROP
   db $21, $8F, $92, $87, $8E, $95, $84, $8B, $9A, $83, $91, $8E, $8F, $FF
 WGet_R4:                       ; FIRE FLOWER
   db $21, $8F, $85, $88, $91, $84, $9A, $85, $8B, $8E, $96, $84, $91, $FF
+WGet_R5:                       ; PROMPT
+  db $21, $8F, $8F, $91, $8E, $8C, $8F, $93, $FF
 WGet_R7:                       ; VAMPIRE KILLER
   db $21, $8F, $95, $80, $8C, $8F, $88, $91, $84, $9A, $8A, $88, $8B, $8B, $84, $91, $FF
 WGet_R8:                       ; D.SPIN (user, 2026-12-18; was DOC ROULETTE)
@@ -2220,6 +2241,8 @@ Wpn_DamageMod:
 .mario:
   CMP #$0D
   BEQ .doc
+  CMP #$08
+  BEQ .prompt
   CMP #$0B
   BNE .guard
   LDY $10                       ; Mario's fireballs: x charge level
@@ -2239,6 +2262,21 @@ Wpn_DamageMod:
   JMP Doc_HealGuard
 .none:
   RTS
+.prompt:                        ; PROMPT: spawn x2, strike x4, orbit x3 (its slot is the command); Ballos as above
+  LDA $0300,x
+  CMP #$C4
+  BEQ .guard
+  LDY $10
+  LDA Prompt_Mult-1,y
+  TAY
+  LDA #$00
+  CLC
+-
+  ADC $12
+  DEY
+  BNE -
+  STA $12
+  JMP .guard
 .doc:                           ; Doc Robot's shots: the copied MM4 weapon's own damage
   LDA $0300,x                   ; (bank $20 + its index), else the buster's
   CMP #$C4
@@ -2286,4 +2324,6 @@ DocW_WBank:                      ; kind -> $20 + MM4 weapon index
   db $2B, $28, $27, $29, $2A, $2D, $2A
 Wpn_Ballos:                     ; by weapon slot ($A0), buster 2: he has 31 points in each of his four phases
   db 2,2,2,2,2,2,2,4,2,3,2,3,2,2
+Prompt_Mult:
+  db 2, 4, 3
 Wpn46End:

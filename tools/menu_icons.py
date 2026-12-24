@@ -1,4 +1,4 @@
-"""Pause-menu icons of the four new boss weapons (user, 2026-12-18: "give the appropriate
+"""Pause-menu icons of the new boss weapons (user, 2026-12-18: "give the appropriate
 icons"). Writes hack/gen/menu_icons.asm (bank $78 data, uploaded by Menu_Names in
 hack/weapons_mm.asm while the menu is open) and build/shots/menu_icons.png (preview).
 
@@ -8,6 +8,7 @@ is on it, four sprites over them in one of the menu's fixed sprite palettes. Eac
   Misery (slot 4, BLACK WIND):   a ring of small orbs, like her shield    sprite palette 3
   Shovel Knight (9, SHOVEL DROP): a shovel                               sprite palette 1
   Mario (11, FIRE FLOWER):       a fire flower                           sprite palette 0
+  The AI agents (8, PROMPT):     a terminal window                       sprite palette 3
   Doc Robot (13, DOC ROULETTE):  a roulette wheel (a random weapon)      sprite palette 2
 Tiles: BG = MM4's icon tiles of the same slot; sprites = Toad's / Drill's own, Mario and Doc
 take the removed Ring Boomerang's and Dust Crusher's (MM4 mirrors one tile for Pharaoh and
@@ -103,6 +104,23 @@ WHIP = ["................",
         "33..............",
         "................"]
 
+PROMPT = [".22222222222222.",
+          "2222222222222222",
+          "2121212222222222",
+          "2222222222222222",
+          "2..............2",
+          "2..............2",
+          "2..33..........2",
+          "2...33.........2",
+          "2....33........2",
+          "2.....33.......2",
+          "2....33........2",
+          "2...33.........2",
+          "2..33..11111...2",
+          "2......11111...2",
+          "2..............2",
+          ".22222222222222."]
+
 # slot: (name, grid, sprite palette, sprite tiles TL, BG tiles TL / BL, grey map of 1-3)
 ICONS = [
     (4, "misery", ring(), 3, 0x04, (0x2A, 0x3A), {"1": 1, "2": 3, "3": 2}),
@@ -110,6 +128,8 @@ ICONS = [
     (9, "shovel", SHOVEL, 1, 0x06, (0x4C, 0x5C), {"1": 1, "2": 1, "3": 2}),
     (11, "mario", FLOWER, 0, 0x08, (0x4A, 0x5A), {"1": 1, "2": 3, "3": 2}),
     (13, "doc", wheel(), 2, 0x0A, (0x52, 0x62), {"1": 1, "2": 2, "3": 3}),
+    # last: its data lies apart (PromptIcon_Data). Sprite tiles of the mirrored icons that are gone (Bright, Pharaoh, Skull)
+    (8, "prompt", PROMPT, 3, 0x02, (0x48, 0x58), {"1": 1, "2": 2, "3": 1}),
 ]
 
 
@@ -132,13 +152,15 @@ def main():
          "MenuIcon_Data:"]
     for slot, name, g, pal, sp, (bg_t, bg_b), cmap in ICONS:
         assert len(g) == 16 and all(len(r) == 16 for r in g), name
+        if name == "prompt":
+            L += ["MenuIcon_End:", "org $BF30                       ; after bank $78's pointer tables", "PromptIcon_Data:"]
         for ty, bgid, spid in ((0, bg_t, sp), (1, bg_b, sp + 0x10)):
             for addr, cm in ((bgid * 16, cmap), (0x1000 + spid * 16, None)):
                 data = tile(g, 0, ty, cm) + tile(g, 1, ty, cm)
                 L.append(f"  db ${addr >> 8:02X}, ${addr & 255:02X}   ; {name} {'BG' if cm else 'sprite'} row {ty}")
                 for i in range(0, 32, 16):
                     L.append("  db " + ", ".join(f"${v:02X}" for v in data[i:i + 16]))
-    L.append("MenuIcon_End:")
+    L += ["  warnpc $BFB9", "org MenuIcon_End"]
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w").write("\n".join(L) + "\n")
     print("wrote", OUT)

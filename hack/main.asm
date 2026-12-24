@@ -48,6 +48,7 @@ incsrc ../hack/gen/madforest_gfx.asm   ; Castlevania III Mad Forest & Trevor spr
 incsrc ../hack/madforest_enemies.asm   ; Mad Forest enemies, MM4 side: proxy types (bank $45)
 incsrc ../hack/madforest_cv3.asm       ; CV3's own enemy code for it (banks $7B/$7C, bridge in $41)
 incsrc ../hack/trevor.asm              ; Trevor Belmont boss (bank $45, type $83/$87)
+incsrc ../hack/prompt.asm              ; PROMPT, the AI agents' weapon (slot 8, bank $78)
 incsrc ../hack/vampire_killer.asm      ; Vampire Killer boss weapon (slot 7, bank $4A)
 incsrc ../hack/music_ste.asm       ; expansion song reader, after song definitions
 incsrc ../hack/wire_sfx.asm

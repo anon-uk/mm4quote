@@ -84,5 +84,6 @@ def menu():
 DC_MOVING = (0x5F, 0x90)                                # the background's moving tiles
 
 names = {'fight': fight, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
-for n in sys.argv[1:] or names: names[n]()
-sys.exit(1 if fails else 0)
+if __name__ == '__main__':
+    for n in sys.argv[1:] or names: names[n]()
+    sys.exit(1 if fails else 0)

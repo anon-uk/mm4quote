@@ -8,7 +8,7 @@ are too big"; "an original stage layout too".
 
 **State, 2026-12-24: the fight is in the ROM (`hack/agents.asm`), see the next section; it decides where it differs from the design below.** The stage's rooms and
 enemies are in but not finished (enemy sprites wait for the user's word); choosing the stage in the debug ROM's list starts in the hall before the boss.
-Not done: weapon, stage select, intro, credits, saves, the stage's own music. The normal ROM cannot reach the stage yet.
+The weapon is done (below). Not done: stage select, intro, credits, saves, the stage's own music. The normal ROM cannot reach the stage yet.
 
 ## The fight as built
 - **Energy:** 42 = 3 x 14. Every agent has its own full bar, in its colour, that fills when its name is typed (`Dc_BarDraw`). An agent always faces Mega Man.
@@ -110,9 +110,20 @@ their screen.
 
 Drops as MM4's. Charged shots go through Runners. Limits: at most 5 enemies on a screen, 3 sprites wide in a line beside Mega Man.
 
-## Weapon (P)
-**FORK**, slot 8 (Ring's): sends out a small subagent that runs along the floor, climbs one wall and hits up to three enemies; 2 energy, one at a time. Charged: three, one after
-another, 5 energy. Weak against it: to be decided with the damage tables; the agents' own weakness: Pile Drive (it breaks the hops) (P).
+## Weapon: PROMPT (in the ROM)
+Slot 8 (`$B8`), chosen by the user on 2026-12-24 over a weapon with only the subagent and one with closing walls. `hack/prompt.asm` (objects), `hack/prompt_fire.asm`
+(trigger), art in `tools/weapon_gfx.py` (`prompt_art`), menu icon in `tools/menu_icons.py`. One command from each agent, by the D-pad when B is let go:
+
+| Input | Command | What it does | Units | Damage |
+|---|---|---|---|---|
+| B | `spawn` | a subagent runs at 2 px a frame for up to 150 frames, falls off edges, climbs steps (up to 36 px, as many as come) and one higher wall; ends at the second | 1 | buster x2 |
+| Up + B | `strike` | a bolt falls through the whole screen, walls too, 48 px ahead | 2 | x4 |
+| Down + B | `orbit` | three stars circle outward to 26 px round Mega Man, 44 frames, and go with him | 2 | x3 |
+| full charge, let go | Fast Mode | orbit (72 frames), after 8 frames strike three times, 32 px further each, after 16 a subagent at 3 px a frame | 6 | the same |
+
+Each command is there once at a time. Nothing stops them; an enemy is hit again when its hit flash is over. No boss is weak to it. Ballos loses 2, as to most weapons.
+Beating the agents gives it ("YOU GOT PROMPT"); the stage select no longer clears `$B8`. Test: `tools/verify_prompt.py`.
+Limits: beside Gemini on the floor there are up to 11 sprites on a line, so the subagent is partly not drawn there (it still hits). It sinks in Mario's quicksand.
 
 ## Room in the ROM
 | Need | Where |
@@ -127,5 +138,5 @@ other readers of these banks.
 1. Arena and fight, reachable from the debug stage list. Mesen: every command seen, dodged by script and hit by script; the three parts empty in turn;
    no more than 8 sprites a line for longer than a blink; death and retry in each step.
 2. Stage and subagents. Mesen: each state of each enemy by its own fixture; a controller-only run from start to the door.
-3. Stage select picture and name (AGENTS), intro, weapon, credits entry, battery save, fortress condition (six bosses instead of five).
+3. Stage select picture and name (AGENTS), intro, credits entry, battery save, fortress condition (six bosses instead of five).
 4. Music: a new song or an existing one, user's choice.

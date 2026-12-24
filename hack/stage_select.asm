@@ -50,11 +50,12 @@ Shovel_IntroType:
 org $9457                       ; unused weapon-name bytes, before Misery's name
 Guest_IntroTypes:
   db $81,$DE,$DF,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81
-; the cut bosses' weapons (Ring 8, Dust $0A, Bright $0C) are never owned; stage 6's
-; Vampire Killer (slot 7, $B7) is live.
+; the cut bosses' weapons (Dust $0A, Bright $0C) are never owned; stage 6's Vampire
+; Killer (slot 7, $B7) and stage 4's PROMPT (slot 8, $B8: hack/prompt.asm) are live.
 Sel_ClearCut:
   LDA #0
-  STA $B8
+  NOP
+  NOP
   STA $BA
   STA $BC
   JMP $8495                     ; code_398495

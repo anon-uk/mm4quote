@@ -5,6 +5,8 @@
   bank $79 $8200: Vampire Killer's page (slot 7, weapon set entry $28:$BBF3): Castlevania III's
           chain / morning star whip tiles ($46-$53 of CHR bank $01; 8x16 halves, colours 2<->3
           swapped so Mega Man's VK palette $08/$37/$26 gives CV3's sprite palette 0 $08/$26/$37)
+  bank $03 $AC00: PROMPT's page (slot 8, the AI agents' weapon; MM4's Ring Boomerang page, set $35):
+          the subagent, a zigzag of lightning, two stars. Sprites and anims in bank $78's gaps (PR_ROOM)
   bank $4A $A200-, $B800-$BFFF: the whip's sprites/anims (object type $07: sprite bank $4A)
   bank $78 $B000-$BFFF: sprites, offset sets and anims in MM4's format (tools/mm4spr.py)
           for object types $0E (bats, Doc's shots) and $0F (shield): sprite bank $78.
@@ -195,8 +197,85 @@ def vk_sprites():
     return sprites, anims
 
 
-def tables(bank, start, limit, sprs, anims):
-    """MM4 sprite/offset-set/anim data at start (below limit) + pointer table entries."""
+# --- PROMPT (slot 8): `spawn` (a subagent, 16x8, as in the agents' fight), `strike` (a falling bolt),
+# `orbit` (three stars circling outward). Colours: 1 black, 2 light, 3 body of Mega Man's palette 0.
+PR_SUB = ["................", "....22..........", "....22..........", ".....1..........",
+          "....11111111....", "..112222222311..", ".12222222233331.", ".12112211233331.",
+          "1221122112333331", "1221122112333331", "1222222223333331", ".13322223333331.",
+          "..111111111111.."]
+PR_FEET = [["..131.....131...", ".1331....1331...", ".111.....111...."],
+           ["....131.131.....", "...1331.1331....", "...111...111...."]]
+PR_BOLT = ["...32222", "...32222", "..322222", "..32222.", ".322222.", ".32222..", "322222..", "32222..."]
+PR_JAG = (0, -3, -6, -6, -3, 0, 0, -3)   # the zigzag's x by segment; its slope goes left, left, left, right ...
+PR_STARS = [["...22...", "...22...", "..2222..", "22222222", "22222222", "..2222..", "...22...", "...22..."],
+            ["2......2", ".22..22.", ".222222.", "..2222..", "..2222..", ".222222.", ".22..22.", "2......2"]]
+PR_RUN_AT, PR_CLIMB_AT = (-12, -8), (-8, -4)   # (y, x) of the picture from the object
+PR_ANIM = {"run": 0x12, "bolt": 0x13, "grow": 0x14, "climb": 0x15, "poof": 0x16, "spin": 0x17}
+PR_SID = 0x68                       # up to $7F (an offset set is twice the sprite's number)
+PR_ROOM = [(0xB880, 0xBA00), (0xBE30, 0xBF00)]      # between bank $78's pointer tables
+PR_RADII, PR_TURN = (8, 11, 14, 17, 20, 23), 8      # the stars go out over 6 steps, then turn: 120 degrees in 8 steps
+
+
+def turned(g):                      # a quarter turn clockwise: the feet to the left, on the wall
+    return ["".join(g[len(g) - 1 - y][x] for y in range(len(g))) for x in range(len(g[0]))]
+
+
+def prompt_art():
+    tiles, sprs, anims, sid = [], {}, {}, PR_SID
+
+    def add(pcs):
+        nonlocal sid
+        sprs[sid] = pcs
+        sid += 1
+        return sid - 1
+    subs = [PR_SUB + f for f in PR_FEET]
+
+    def quarters(g, at):            # a 16x16 picture, its top left corner at `at`; equal tiles once
+        pcs = []
+        for y in (0, 8):
+            for x in (0, 8):
+                t = [r[x:x + 8] for r in g[y:y + 8]]
+                if t not in tiles: tiles.append(t)
+                pcs.append((0x90 + tiles.index(t), 0, at[0] + y, at[1] + x))
+        return add(pcs)
+    run = [quarters(g, PR_RUN_AT) for g in subs]
+    climb = [quarters(turned(g), PR_CLIMB_AT) for g in subs]
+    bolt = 0x90 + len(tiles)
+    tiles.append(PR_BOLT)
+    star = 0x90 + len(tiles)
+    tiles.extend(PR_STARS)
+    # the bolt: 64 px of zigzag with a star at its tip, mint and white in turn (palette 1: 2 = white)
+    left = [1, 1, 1, 0, 0, 0, 1, 1]
+    bolts = [add([(bolt, pal | (0 if left[k] else 0x40), -32 + 8 * k, (PR_JAG[k] if not f else -6 - PR_JAG[k]) - 1) if not f else
+                  (bolt, pal | (0x40 if left[k] else 0), -32 + 8 * k, -PR_JAG[k] - 7) for k in range(8)] + [(star, 0, 30, -4)])
+             for f, pal in ((0, 0), (1, 1))]
+    step = 2 * math.pi / 3 / PR_TURN
+
+    def ring(r, k):
+        return add([(star + k % 2, k % 2, round(r * math.sin(a)) - 4, round(r * math.cos(a)) - 4)
+                    for a in (k * step + j * 2 * math.pi / 3 - math.pi / 2 for j in range(3))])
+    grow = [ring(r, k - len(PR_RADII)) for k, r in enumerate(PR_RADII)]
+    spin = [ring(26, k) for k in range(PR_TURN)]
+    poof = [add([(star + 1, 0, -4, -4)])]
+    anims.update({PR_ANIM["run"]: (3, run), PR_ANIM["climb"]: (3, climb), PR_ANIM["bolt"]: (1, bolts),
+                  PR_ANIM["grow"]: (1, grow), PR_ANIM["spin"]: (1, spin), PR_ANIM["poof"]: (7, poof)})
+    assert sid <= 0x80 and len(tiles) <= 16
+    return b"".join(tile(r) for r in tiles).ljust(256, b"\0"), sprs, anims
+
+
+def tables(bank, start, limit, sprs, anims, more=()):
+    """MM4 sprite/offset-set/anim data at start (below limit; then in the rooms `more`) + pointer table entries."""
+    if more:
+        rooms, out = [(start, limit), *more], []
+        parts = [("s", k, v) for k, v in sprs.items()] + [("a", k, v) for k, v in anims.items()]
+        size = lambda p: 2 + 6 * len(p[2]) if p[0] == "s" else 2 + len(p[2][1])
+        for a, b in rooms:
+            now, left = [], b - a
+            for q in list(parts):
+                if size(q) <= left: now.append(q); parts.remove(q); left -= size(q)
+            out += tables(bank, a, b, {k: v for t, k, v in now if t == "s"}, {k: v for t, k, v in now if t == "a"})
+        assert not parts, "PROMPT's sprites do not fit"
+        return out
     data, ptrs = [], {}
 
     def put(lo, idx, b):
@@ -237,12 +316,16 @@ def emit():
         L.append("  db " + ", ".join(f"${v:02X}" for v in page[i:i + 16]))
     L += tables(0x78, DATA, DEFS, {**sprites(), **dspr}, {**ANIMS, **danim})
     L += tables(0x4A, VK_DATA, DEFS, *vk_sprites())
+    ppage, pspr, panim = prompt_art()
+    L += tables(0x78, *PR_ROOM[0], pspr, panim, PR_ROOM[1:])
+    L += ["bank $03", "org $AC00"] + ["  db " + ", ".join(f"${v:02X}" for v in ppage[i:i + 16]) for i in range(0, 256, 16)]
     L += ["", f"define MS_ANIM_SHIELD ${ANIM_SHIELD:02X}", f"define MS_ANIM_BAT ${ANIM_BAT:02X}",
           f"define MS_ANIM_BURST ${ANIM_BURST:02X}",
           f"define MS_ANIM_RING5_PREV ${ANIM_RING[5] - 1:02X}", f"define MS_ANIM_RING1 ${ANIM_RING[1]:02X}"]
     L += [f"define VK_ANIM_{k.upper()} ${a:02X}" for k, a in VK_ANIM.items()]
     L += [f"define VK_REACH_{k.upper()} {r}" for k, r in VK_REACH.items()]
     L += [f"define VK_LIFE {sum(VK_TIMING) + (0 if VK_WIND["chain"] else 1)}", f"define VK_HIT {VK_TIMING[-1]}"]
+    L += [f"define PR_ANIM_{k.upper()} ${a:02X}" for k, a in PR_ANIM.items()]
     L += [f"define DOC_ANIM_{k.upper()} ${a:02X}" for k, (d, a) in DOC_ANIMS.items()]
     open(OUT, "w").write("\n".join(L) + "\n")
 

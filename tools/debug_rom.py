@@ -5,7 +5,7 @@ Byte patch, bank $49 (core.asm's Core_Title49, run when a title option is chosen
 game, password or CONTINUE): its JSR Sound_Play becomes JSR Dbg_AllWeapons, at $9F80 in
 the free end of the bank, which sets $B1-$BD (weapon and Rush/Eddie energy, bit 7 = owned)
 to $9C except for Wire ($B5), then plays the sound as before. A continued game saves them too. The stage
-select then clears the cut bosses' slots (7, 8, $0A, $0C: hack/stage_select.asm).
+select then clears the cut bosses' slots ($0A, $0C: hack/stage_select.asm).
 A stage list (user, 2026-12-23): Select on the stage select opens it, Up/Down and A or Start go to any
 of the 16 stages; Select + Start inside a stage goes back to the stage select (hack/debug_stages.asm).
     python3 -I tools/debug_rom.py [--with-wire] [in.nes] [out.nes]
