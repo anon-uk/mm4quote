@@ -86,8 +86,11 @@ Core_DamageHook:
 Core_MenuClose:
   JSR $DA05                     ; code_3EDA05
   LDA $22
+  CMP #$04                      ; the data centre: the room's area (datacenter_anim.asm)
+  BEQ .room
   CMP #$02
   BNE +
+.room:
   LDA #$04                      ; -> Plains: the complete current room (plains.asm)
   JMP Plains_Far
 +

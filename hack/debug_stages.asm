@@ -107,7 +107,7 @@ org $C731
 
 ; ---- bank $50 (at $A000), free space
 bank $50
-org $A22F
+org $A231
 Dbg_Start:
   LDA $16
   AND #$20

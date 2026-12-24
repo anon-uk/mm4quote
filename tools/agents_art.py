@@ -13,6 +13,8 @@ MAIN = [(1, {7: 1}), (BODY, {1: 1, 2: 2, 3: 3})]       # Clawd, Codex: black com
 STAR = [(BODY, {1: 1, 2: 2, 3: 3}), (PART, {4: 1, 5: 2, 6: 3})]
 # palette 3 of each agent, then the star's moods (it has no face): calm, red, yellow
 COLOURS = [(0x16, 0x26, 0x37), (0x11, 0x21, 0x30), (0x11, 0x16, 0x2A), (0x16, 0x26, 0x06), (0x27, 0x38, 0x17)]
+# the arena in each agent's colours: floor and walls, the wall of conduits (hack/datacenter_anim.asm Dc_Tint)
+ROOM = [((0x17, 0x27, 0x37), (0x07, 0x17, 0x37)), ((0x01, 0x11, 0x31), (0x0C, 0x02, 0x21)), ((0x03, 0x13, 0x33), (0x04, 0x14, 0x34))]
 TEXT = ['wake agents', 'clawd', 'codex', 'gemini', 'spawn 3', 'rm floor', 'strike --all', 'git push -f', 'starfall', 'orbit 6', 'done', 'exit 1',
         'drop --all', 'compact', 'grep -r', 'git merge', 'ping 6', 'sine', 'fast mode', 'Usage Quota', '  Reached.']
 

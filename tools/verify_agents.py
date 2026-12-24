@@ -1,11 +1,11 @@
 """The AI agents (stage 4's boss, hack/agents.asm) in Mesen.
-    python3 -I tools/verify_agents.py [fight | cmd0 ... cmd11 | fast | hurt | menu]      without an argument: all of them (~8 min)
+    python3 -I tools/verify_agents.py [fight | tint | cmd0 ... cmd11 | fast | hurt | menu]      without an argument: all of them (~8 min)
 fight: each agent's own energy (14) is shot empty, the next one comes with a full bar, they look at Mega Man, the win, the red last words.
 fast: at half of its energy an agent says so and gives two commands in a row, three with 3 or less left. cmdN: a command runs to its end and the agent comes
 back. hurt: fire and lightning hurt only where they are drawn. menu: the debug ROM's list starts the stage in the room before the door;
 a pause gives every pattern back; a death leads back to that room.
 """
-import os, sys
+import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from mesen import Run, ST_TELEPORT, ST_STAND
 STATE, STEP, HP, ON, ORDER, POS, WHO, BASE, HOPS, ALT, WAVE, MASK = 0x497, 0x527, 0x467, 0x7D00, 0x7D01, 0x7D04, 0x7D05, 0x7D06, 0x7D07, 0x7D0B, 0x7D15, 0x7D17
@@ -41,6 +41,19 @@ def face():
         for i, (x, bx) in enumerate(((40, 128), (210, 128))): r.write(0x30, 0).write(0x330, x).write(0x347, bx).write(HOPS, 3).until(STATE, 4, limit=300).write(0x330, x).until(STATE, 5, limit=100).read(f'd{i}', 0x53F, 0x330, 0x347).until(STATE, 3, limit=300)
         z = done(r, f'face {who}')
         if not (z.timeout or z.code): d = [z.reads[f'd{i}'] for i in (0, 1)]; check(f'face {who}: turns round with Mega Man', (d[0][0] ^ d[1][0]) & 0x40, d)
+def tint():
+    from agents_art import ROOM
+    r = enter().wait(2); P = [0x600 + k for k in (1, 2, 3, 9, 10, 11)]; r.read('before', *P).snap('before')
+    for i in range(3):
+        r.until(STATE, 1, limit=1500, what='its name').wait(16).read(f'dark{i}', *P).until(STATE, 3, limit=1500, what='on stage').write(HOPS, 9).read(f't{i}', WHO, *P).snap(f'{i}')
+        if not i: r.tap('start', after=90).tap('start', after=120).read('menu', WHO, *P).snap('after the menu').write(0x30, 0)
+        if i < 2: r.write(0xB0, 0x9C).until(STATE, 3, limit=900).write(HP, 28 - 14 * i).write(0xBF, 28 - 14 * i).until(STATE, 12, limit=300, what='out')
+    z = done(r, 'colours')
+    if z.timeout or z.code: return
+    z.save_grid('build/shots/agents_colours.png', 3); want = lambda v: [c for q in ROOM[v[0]] for c in q]
+    check("colours: the room starts in the stage's own", z.reads['before'] == [0x00, 0x10, 0x30, 0x0C, 0x1C, 0x31], z.reads['before'])
+    for i in range(3): v = z.reads[f't{i}']; check(f'colours: agent {v[0]} has the room in its own', v[1:] == want(v), v); check(f'colours: agent {v[0]}, through black', z.reads[f'dark{i}'].count(0x0F) >= 3, z.reads[f'dark{i}'])
+    v = z.reads['menu']; check('colours: they stay after the menu', v[1:] == want(v), v)
 def fast():
     for hp, n in ((28 + 7, 2), (28 + 3, 3)):
         r = enter(0); r.prefix.append('emu.addEventCallback(function() emu.write(0xB0, 0x9C, emu.memType.nesInternalRam) end, emu.eventType.endFrame)')      # his energy stays full
@@ -78,12 +91,12 @@ def menu():
     r.tap('a', after=30); there('start'); r.hold(150, 'right').until(ON, 0xA5, limit=900).until(STATE, 3, limit=1500).chr('a', 0, 0x1000).write(0xB0, 0x9C).hold(5, 'start').wait(60).hold(5, 'start').wait(50).chr('b', 0, 0x1000)
     r.write(0xB0, 0x81); there('again'); z = done(r, 'menu')
     if z.timeout or z.code: return
+    moving = {n + i for n, t in json.loads(open('hack/gen/datacenter_stage.json').read())['parts'].values() for i, v in enumerate(t) if len(v) > 1}     # the background's moving tiles
     a, b = z.chr['a'][:0x1000], z.chr['b'][:0x1000]; same = [k for k in range(256) if bytes(a[16 * k:16 * k + 16]) != bytes(b[16 * k:16 * k + 16])]
     print('  start', z.reads['start'], 'again', z.reads['again']); check('menu: stage 4, the room before the door', z.reads['start'][0] == 4 and z.reads['start'] == z.reads['again'])
-    check('menu: the pause gives every pattern back', not [k for k in same if not DC_MOVING[0] <= k < DC_MOVING[1]], same)
-DC_MOVING = (0x5F, 0x90)                                # the background's moving tiles
+    check('menu: the pause gives every pattern back', not [k for k in same if k not in moving], same)
 
-names = {'fight': fight, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
+names = {'tint': tint, 'fight': fight, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
 if __name__ == '__main__':
     for n in sys.argv[1:] or names: names[n]()
     sys.exit(1 if fails else 0)

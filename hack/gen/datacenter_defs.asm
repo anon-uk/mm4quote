@@ -57,11 +57,9 @@ define AG_CHR0_N $11
 define AG_CHR1_N $29
 define AG_CHR2_N $2B
 define AG_CHR3_N $37
-define AG_PIPE $2B
-define AG_FLAME $61
-define AG_FLAME2 $62
-define AG_FLAME_HI $06
-define AG_FLAME_LO $10
+define AG_PIPE $27
+define AG_FLAME $5F
+define AG_FLAME2 $60
+define AG_FLAME_HI $05
+define AG_FLAME_LO $F0
 define AG_BAR $A0
-define DC_MOVE_LO $30
-define DC_MOVE_HI $06

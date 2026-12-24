@@ -133,7 +133,7 @@ Shield_TransStart:
   RTS
 Plains_Horizontal:
   JSR Shadow_Open
-  JSR Shield_TransStart
+  JSR Dc_TransStart             ; (the data centre's tiles, datacenter_anim.asm, then Shield_TransStart)
   JSR {Room_Pal}
   LDA $22
   CMP #2
@@ -240,9 +240,9 @@ Plains_InitialGfx:
   BNE .rts
   JMP Plains_LoadRoomCHR
 .rts:
-  RTS
+  JMP Dc_InitGfx                ; the data centre (stage 4, datacenter_anim.asm)
 Plains_Trans:
-  JSR Shield_TransStart
+  JSR Dc_TransStart
   JSR {Room_Pal}
   LDA $22
   CMP #2
@@ -321,7 +321,7 @@ Plains_LoadRoomCHR:
   PLA
   TAX
 .done:
-  JMP Plains_SplitUnlock
+  JMP Dc_Unlock                 ; (stage 4: the data centre's tiles after a pause; then Plains_SplitUnlock)
 
 ; the transition is over: the new room's palette back
 Plains_End:

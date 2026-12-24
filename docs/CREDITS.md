@@ -49,7 +49,7 @@ are in it. The Way Back Home plays through (docs/MUSIC.md).
   to line 97. A test that skips the ride does not show it: look at the real ending too.
 - `$A000` = 0 (two nametables) is set by the ride; the engine sets it itself.
 - Bank 0 holds art, so a list of tiles ends with `$FF`, not 0.
-- `$50:$A22F-$A500` is empty in the normal ROM but is the debug ROM's stage list.
+- `$50:$A231-$A500` is empty in the normal ROM but is the debug ROM's stage list.
 
 ## The last screen: "Created with help from these three AI's"
 MM4's own scene stays as it is (stars, Eddie, PRESENTED BY CAPCOM; the CAPCOM text and its code are untouched). When its last

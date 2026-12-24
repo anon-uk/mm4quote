@@ -36,6 +36,7 @@ define AG_FAST $7D1F            ; fast mode: 1 on, 2 and announced
 define AG_CHAIN $7D20           ; commands still to come
 define AG_SIDE $7D21
 incsrc ../hack/gen/agents_sfx_defs.asm
+define AG_TINT $7D23            ; the room takes the agent's colours: frames left (Dc_Tint)
 define AG_END $7D22             ; the last words: how far
 define AG_FLOOR 180             ; feet 12 below
 define AG_TOP 36                ; the prompt
@@ -569,6 +570,8 @@ Ag_Open:                        ; 0: "wake agents"
   RTS
 Ag_ToName:
   JSR Ag_Next
+  LDA #28
+  STA {AG_TINT}
   LDA {AG_WHO}
   CLC
   ADC #1
@@ -1171,7 +1174,7 @@ Ag_Attack:
   STA $01
   JMP ($0000)
 .bank:
-  db $24,$62,$24,$5E, $5E,$4C,$4C,$24, $4C,$24,$24,$24
+  db $10,$62,$10,$5E, $5E,$4C,$4C,$10, $4C,$10,$10,$10
 .lo:
   db At_Spawn,At_Burn,At_Drop,At_Compact, At_Strike,At_Push,At_Grep,At_Merge, At_Stars,At_Orbit,At_Ping,At_Sine
 .hi:
@@ -2310,9 +2313,9 @@ At_Compact:
 incsrc ../hack/gen/agents_strike.asm
   warnpc $8C01
 
-; ---- the commands in the gaps of the stage's own banks (its map: $24, unused metatiles; its sprites: $4C)
-bank $24
-org $8048
+; ---- the commands in the gaps of the stage's own banks (its sprites: $4C)
+bank $10                        ; behind the stage's tiles (tools/datacenter_stage.py POOLS)
+org $9280
 At_Spawn:                       ; spawn 3 (4): marks, then subagents out of them, never more than two at a time (8 sprites a line)
   LDA #2
   LDY #3
@@ -2394,8 +2397,6 @@ At_Alive:                       ; until they are gone, or their time is over
   JMP Ag_Done
 .rts:
   RTS
-  warnpc $8101
-org $8148
 At_Orbit:                       ; orbit 6: six stars of eight places round the middle, wider and wider
   LDA $0510,x
   BNE .run
@@ -2451,8 +2452,6 @@ At_Orbit:                       ; orbit 6: six stars of eight places round the m
 .rts:
   RTS
 
-  warnpc $8201
-org $8248
 At_Drop:                        ; drop --all: arrows light up under the ceiling and fall, every other one on Mega Man
   LDA $0510,x
   BNE .run
@@ -2496,8 +2495,6 @@ At_Drop:                        ; drop --all: arrows light up under the ceiling 
   JMP $F6BE
 .rts:
   RTS
-  warnpc $8301
-org $8348
 At_Merge:                       ; git merge: two blocks at a time, from both sides
   LDA $0510,x
   BNE .run
@@ -2542,8 +2539,6 @@ At_Merge:                       ; git merge: two blocks at a time, from both sid
   JMP Ag_SubAim
 .rts:
   RTS
-  warnpc $8401
-org $8448
 At_Ping:                        ; ping 6: stars out of the prompt, straight at Mega Man
   LDA $0510,x
   BNE .run
@@ -2587,8 +2582,6 @@ At_Ping:                        ; ping 6: stars out of the prompt, straight at M
   JMP $F6BE
 .rts:
   RTS
-  warnpc $8501
-org $8824
 At_Sine:                        ; sine: a snake of stars through the room
   LDA $0510,x
   BNE .run
@@ -2638,9 +2631,9 @@ At_Sine:                        ; sine: a snake of stars through the room
   JMP $F6BE
 .rts:
   RTS
-  warnpc $8901
+  warnpc $9701
 bank $4C
-org $8F20
+org $8F50
 At_Push:                        ; git push -f: blocks along the floor
   LDA $0510,x
   BNE .run

@@ -9,7 +9,7 @@
 #   res = r.go()            # res.shots: [(label, PIL image)], res.reads: {label: [values]}
 #
 # CLI:  python3 -I tools/mesen.py bright [--rom build/vanilla.nes] [--out build/shots/mesen_bright.png]
-import io, os, re, subprocess, sys, tempfile, time
+import atexit, io, os, re, shutil, subprocess, sys, tempfile, time
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -121,6 +121,18 @@ class Result:
         return path
 
 
+_own = {}
+def own_copy(rom):
+    """MESEN_OWN=1: this process plays a copy of the ROM, and so has a battery save of its own: several tests can run side by side."""
+    if not os.environ.get("MESEN_OWN") or str(rom) in _own.values(): return rom
+    if str(rom) not in _own:
+        stem = f"own{os.getpid()}_{os.path.basename(str(rom))}"; new = os.path.join(ROOT, "build", stem); shutil.copyfile(os.path.join(ROOT, str(rom)), new); _own[str(rom)] = new
+        def tidy(files=(new, os.path.join(ROOT, "tools", "mesen", "Saves", stem[:-4] + ".sav"))):
+            for f in files:
+                if os.path.exists(f): os.remove(f)
+        atexit.register(tidy)
+    return _own[str(rom)]
+
 class Run:
     def __init__(self, rom="build/mm4quote.nes", fresh_save=False, zero_ram=False):
         """fresh_save: delete Mesen's battery save for this ROM first, so it boots cold
@@ -129,6 +141,7 @@ class Run:
         zero_ram: power on with RAM all zeros for this run, like cynes (Mesen's default
         power-on RAM is random, which can shift MM4's frame counter by a frame from run
         to run)."""
+        rom = own_copy(rom)
         self.rom, self.steps, self.zero_ram = os.path.abspath(rom), [], zero_ram
         self.prefix = []
         if fresh_save:

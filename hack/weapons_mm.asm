@@ -237,7 +237,7 @@ Wpn_NoDeflect:
 +
   RTS
 Wpn_Fixed3EEnd:
-  warnpc $DF5F
+  warnpc $DF60                  ; (exact fit)
 
 bank $3A
 org $80A0                       ; Obj_UpdateAll: was CMP #$04 (Rain Flush's screen-wide rain,

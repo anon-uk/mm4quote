@@ -482,14 +482,36 @@ org $D2D7
   LDA $21
   RTS
 Egg_StandardBlock:
-  LDA $01
-  CLC
-  ADC #$A5
-  STA $01
-  RTS
+  JMP Dc_Block
 Egg_ExtendedBlock:
   JMP Egg_Block
   warnpc $D2FD
+
+org $D1CB                       ; MM4: metatiles 9 and $8C of stage 4 are Ring Man's vanishing floors. Nobody's now
+  CMP #$FF
+
+; The data centre (stage 4) has two block tables: screens' layouts from $AD00 on (The Core, the gate, the arena)
+; number their blocks from $AF00, all others and every other stage from $A500. The code lies in the unplayed bytes
+; between two bass samples (gen/dmc_bass.asm: the first ends at $E850, the next begins at $E880).
+bank $3F
+org $E854
+Dc_Block:
+  LDA $22
+  CMP #4
+  BNE .native
+  LDA $21
+  CMP #$AD
+  BCC .native
+  LDA #$AF
+  BNE +
+.native:
+  LDA #$A5
++
+  CLC
+  ADC $01
+  STA $01
+  RTS
+  warnpc $E881
 
 bank $2C
 org $B340

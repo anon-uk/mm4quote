@@ -2,7 +2,8 @@
 Design: docs/DATACENTER_STAGE.md; art and map: tools/datacenter_art.py; code: hack/datacenter.asm, hack/agents.asm.
 
   bank $24                 map: metatiles, blocks, screens, rooms, enemies, palettes (the weapon table at $B700 stays)
-  $5A:$A200-$B1FF          background tiles, then pictures 1 and 2 of the moving ones; $2D:$B800 picture 3
+  $5A:$A200-$B1FF          background tiles: what all areas share, the loading bay's, the server hall's
+  $10:$8000-$97FF          the other areas' tiles and the moving tiles' pictures 1-3 (also POOLS)
   $4C:$A100-$B0FF          sprite tiles: the stage's enemies, then the three agents
   bank $31                 sprite tables ($B800-$BFFF) and lists ($A9C0-$B0FF)
 
@@ -16,8 +17,10 @@ import datacenter_art as D
 import datacenter_sprites as P
 from datacenter_art import art
 
-LAST = (0x2D, 0xB800)
-SPARE = (0x2D, 0xBB00, 0xC000)                          # after it
+# room for tiles besides BG_CHR: bank $10 held pictures of cut stages that no list of tiles loads any more (sets $0A and $0C of bank $29 still name $9800-$9CFF;
+# the code of hack/datacenter_anim.asm lies at $9D00), padding of MM4's, code's end
+POOLS = [(0x10, 0x8000, 0x9280), (0x2D, 0xB800, 0xBB00), (0x1C, 0xAC70, 0xB000)]
+SPARE = (0x2D, 0xBB00, 0xC000)
 STAGE, BANK, BG_CHR, SPR_CHR, SPR_BANK = 4, 0x24, (0x5A, 0xA200), (0x4C, 0xA100, 0xB100), 0x31
 OUT, DEFS = Path('hack/gen/datacenter_stage.asm'), Path('hack/gen/datacenter_defs.asm')
 ANIM = Path('hack/gen/datacenter_anim.asm')
@@ -25,13 +28,10 @@ OVERLAY = 0x27                                          # bank $29's set for the
 # tiles $E0-$FF change with the area: the Cooler's, or the Guard's. Sets no other room uses, and their places in bank $29
 SWAP = {'heavy': (0x06, 0xB913), 'guard': (0x08, 0xB931)}
 
-# ---- colours: four areas. Palettes 0 steel, 1 racks, 2 the far wall, 3 power; the arena: 1 fire, 3 the terminal
-AREAS = {'bay':  [(0x0F, 0x00, 0x10, 0x30), (0x0F, 0x01, 0x11, 0x2A), (0x0F, 0x0C, 0x01, 0x1C), (0x0F, 0x07, 0x27, 0x38)],
-         'duct': [(0x0F, 0x0C, 0x1C, 0x3C), (0x0F, 0x00, 0x10, 0x29), (0x0F, 0x0B, 0x0A, 0x2B), (0x0F, 0x07, 0x27, 0x38)],
-         'core': [(0x0F, 0x00, 0x10, 0x30), (0x0F, 0x04, 0x14, 0x2C), (0x0F, 0x0C, 0x03, 0x13), (0x0F, 0x07, 0x27, 0x38)],
-         'term': [(0x0F, 0x00, 0x10, 0x30), (0x0F, 0x16, 0x27, 0x38), (0x0F, 0x0C, 0x1C, 0x31), (0x0F, 0x10, 0x2A, 0x30)]}
-AREA = dict(zip(AREAS, range(4)))
-ROOM_AREA = ['bay', 'bay', 'bay', 'duct', 'duct', 'duct', 'duct', 'core', 'core', 'term']
+# ---- colours: tools/datacenter_art.py; the arena: 1 fire, 3 the terminal
+AREAS = D.AREAS
+AREA = dict(zip(AREAS, range(5)))
+ROOM_AREA = ['bay', 'hall', 'hall', 'duct', 'duct', 'duct', 'duct', 'core', 'core', 'term']
 # rooms as MM4 has them: $20 goes on to the right, $40 entered downwards, $80 entered upwards, $10 behind a door
 ROOM_FLAGS = [0x20, 0x80, 0xA0, 0x40, 0x60, 0x40, 0x40, 0x60, 0x30, 0x30]
 
@@ -67,48 +67,60 @@ FLAME = [art('........ ........ ...o.... ...o..o. .o.oo.o. .ooo+oo. .oo++oo. oo+
          art('........ .o...... .o....o. .oo.o.oo ..o.ooo. .oo.o+o. .oo++oo. .oo++ooo oo+#+++o oo+##++o o++##+oo o+###+oo o+####o. o+####oo ++####+o ++####+o')]
 
 class Tiles:
-    """tiles that never change, then the moving ones (their four pictures follow each other after the last tile in the ROM)"""
-    def __init__(self): self.t = [bytes(16)]; self.at = {bytes(16): 0}; self.m = []
-    def add(self, t, own=False):
-        c = encode(t)
-        if own or c not in self.at:
-            self.t.append(c); self.at.setdefault(c, len(self.t) - 1); return len(self.t) - 1
-        return self.at[c]
-    def moving(self, ts):
-        c = tuple(encode(t) for t in ts)
-        if len(set(c)) == 1: return self.add(ts[0])
-        if c not in self.m: self.m.append(c)
-        return 1000 + self.m.index(c)
+    """the background tiles by area. add() gives a token; place() then gives every token its number:
+    0 blank | what two areas share, the moving ones first | region A: bay, cooling plant or arena | region B: server hall or core; in each area the moving ones first"""
+    REGION = {'bay': 0, 'duct': 0, 'term': 0, 'hall': 1, 'core': 1}
+    def __init__(self): self.tok = []; self.at = {}; self.area = None
+    def new(self, data, own=False):
+        k = (self.area, data)
+        if own or k not in self.at: self.tok.append((self.area, data, own)); self.at.setdefault(k, len(self.tok) - 1); return len(self.tok) - 1
+        return self.at[k]
+    def add(self, t, own=False): return self.new((encode(t),), own)
+    def moving(self, ts): c = tuple(encode(t) for t in ts); return self.new(c[:1] if len(set(c)) == 1 else c)
     def block(self, *b): return tuple(self.moving([p[y:y + 8, x:x + 8] for p in b]) for y in (0, 8) for x in (0, 8))
+    def place(self):
+        """-> number of every token, {part: (first number, moving, [tiles])}"""
+        where = {}
+        for a, d, own in self.tok:
+            if not own and d != (bytes(16),): where.setdefault(d, []).append(a)
+        both = [d for d, a in where.items() if len(set(a)) > 1]; parts = {'all': [d for d in both if len(d) > 1] + [d for d in both if len(d) == 1]}
+        for a in self.REGION: mine = [(d, own, i) for i, (b, d, own) in enumerate(self.tok) if b == a and d != (bytes(16),) and (own or d not in both)]; parts[a] = [(d, i if own else None) for d, own, i in sorted(mine, key=lambda m: len(m[0]) == 1)]
+        first = {'all': 1}; a0 = 1 + len(parts['all']); b0 = a0 + max(len(parts[a]) for a in self.REGION if not self.REGION[a]); size = b0 + max(len(parts[a]) for a in self.REGION if self.REGION[a])
+        print('background tiles:', {k: (len(v), sum(len(d if k == 'all' else d[0]) > 1 for d in v)) for k, v in parts.items()}, 'region A at', a0, 'B at', b0, 'end', size); assert size <= 256
+        num = {('all', d): 1 + i for i, d in enumerate(parts['all'])}
+        for a in self.REGION:
+            first[a] = (a0, b0)[self.REGION[a]]
+            for i, (d, own) in enumerate(parts[a]): num[own if own is not None else (a, d)] = first[a] + i
+        ids = [0 if d == (bytes(16),) and not own else num[i] if own else num.get(('all', d)) or num[a, d] for i, (a, d, own) in enumerate(self.tok)]
+        return ids, {k: (first[k], [d if k == 'all' else d[0] for d in v]) for k, v in parts.items()}
 
 SOLID, LADDER, TOP, SPIKE, DOOR = 0x10, 0x20, 0x40, 0x30, 0x50
 
 def build():
-    T = Tiles(); BS = [D.blocks(f) for f in range(D.FRAMES)]; B = BS[0]; mt = {}; mts = []; ends = {}
+    T = Tiles(); BS = [D.blocks(f) for f in range(D.FRAMES)]; B = BS[0]; mt = {}; mts = []
     pic = lambda n: T.block(*[b[n][1] for b in BS])
-    for name in D.MOVES: pic(name); ends[name] = len(T.m)
     def meta(tiles, attr):
         k = (*tiles, attr)
         if k not in mt: mt[k] = len(mts); mts.append(k)
         return mt[k]
-    meta((0, 0, 0, 0), 0)
+    T.area = 'bay'; blank = T.add(np.zeros((8, 8), 'u1')); meta((blank,) * 4, 0)
+    for a in Tiles.REGION:                              # the sparks move in every area
+        T.area = a
+        for name in ('spark0', 'spark1')[:2 * (T.area != 'term')] + ('door',): pic(name)
     door = (*pic('door'), DOOR)
     jamb = np.zeros((16, 16), 'u1'); jamb[:, 1:3] = jamb[:, 13:15] = 1; jamb[:, 1] = jamb[:, 13] = 2; jamb[7::8, 3:13] = 1
     lintel = jamb.copy(); lintel[0:2] = 2; lintel[2] = 1
+    for T.area in ('term', 'core'): T.block(jamb); T.block(lintel)      # the arena's door too
     opened, opened_top = (*T.block(jamb), SOLID | 2), (*T.block(lintel), SOLID | 2)
     screens, enemies, rooms = [], [], []
     for r, (name, way, scr) in enumerate(D.ROOMS):
         g = np.hstack([D.screen(s) for s, _ in scr]); h, w = g.shape; arena = r == len(D.ROOMS) - 1
-        rooms.append((ROOM_FLAGS[r] | (len(scr) - 1), AREA[ROOM_AREA[r]]))
+        T.area = ROOM_AREA[r]; rooms.append((ROOM_FLAGS[r] | (len(scr) - 1), AREA[ROOM_AREA[r]]))
         cells = np.zeros((16, w), int)
-        for y in range(h):
+        for y in range(0 if arena else h):
             for x in range(w):
-                c = g[y, x]; above = g[y - 1, x] if y else c; flag = 0
-                if c == '#': n, flag = 'floor' if above != '#' else 'under', SOLID
-                elif c == 'R': n, flag = 'racktop' if above != 'R' else 'rack', SOLID
-                elif c in '.B': n = D.behind(D.THEME[name[0]], x, y)
-                elif c == 'H': n, flag = 'ladder', TOP if above != 'H' and y else LADDER
-                else: n = D.NAMES[c]; flag = {'W': SOLID, 'D': SOLID, '^': SPIKE, '|': DOOR}[c]
+                c = g[y, x]; above = g[y - 1, x] if y else c; n = D.block(g, D.THEME[name[0]], x, y)
+                flag = {'.': 0, 'B': 0, '^': SPIKE, '|': DOOR, 'H': TOP if above != 'H' and y else LADDER}.get(c, SOLID)
                 if c == 'H' and y == 0: flag = LADDER
                 pal = B[n][0]; cells[y, x] = meta(pic(n), flag | pal) if c != '|' else -1 if x == w - 1 else -2 - (g[y - 1, x] != '|')
         cells[15] = cells[14]
@@ -116,8 +128,8 @@ def build():
             for a, x, y in D.actors(text): enemies.append((len(screens) + i, a, x, y))
         screens += [cells[:, i * 16:i * 16 + 16] for i in range(len(scr))]
     # the arena, drawn by hand: cells of 2 x 2 tiles
-    n = np.zeros((30, 32), int); a = np.zeros((16, 16), int); wall, duct, floor, under = map(pic, ('wall', 'duct', 'floor', 'under'))
-    pipes = [T.add(conduit(), True) for _ in range(14)]; side = [T.block(*[np.hstack([panel(k, f), panel(k, f)]) for f in range(D.FRAMES)])[::2] for k in range(2)]; ends['panel'] = len(T.m)
+    n = np.full((30, 32), T.add(np.zeros((8, 8), 'u1'))); empty = n[0, 0]; a = np.zeros((16, 16), int); wall, duct, floor, under = map(pic, ('hall.wall', 'duct', 'hall.floor', 'hall.under'))
+    pipes = [T.add(conduit(), True) for _ in range(14)]; side = [T.block(*[np.hstack([panel(k, f), panel(k, f)]) for f in range(D.FRAMES)])[::2] for k in range(2)]
     text = {c: T.add(glyph(c, 2), True) for c in FONT}; done = {c: T.add(glyph(c, 3), True) for c in 'done'}
     W = {}
     for k in ('title', 'dots', 'left', 'right', 'under'):
@@ -139,29 +151,31 @@ def build():
     for y in range(12): put(0, y, wall, SOLID); put(15, y, wall, SOLID)
     for x in range(1, 15): put(x, 0, duct, SOLID)
     for x in range(16): put(x, 12, floor, SOLID); put(x, 13, under, SOLID); put(x, 14, under, SOLID)
-    n[2, 8:24] = W['title']; n[2, 8] = W['dots']; n[3:6, 9:23] = 0; n[3:6, 8] = W['left']; n[3:6, 23] = W['right']; n[6, 8:24] = W['under']; n[7, 8:24] = 0
+    n[2, 8:24] = W['title']; n[2, 8] = W['dots']; n[3:6, 9:23] = empty; n[3:6, 8] = W['left']; n[3:6, 23] = W['right']; n[6, 8:24] = W['under']; n[7, 8:24] = empty
     a[1:4, 4:12] = 3
     last = np.zeros((16, 16), int)
     for y in range(15):
         for x in range(16): last[y, x] = meta((n[y * 2, x * 2], n[y * 2, x * 2 + 1], n[y * 2 + 1, x * 2], n[y * 2 + 1, x * 2 + 1]), a[y, x])
     attr = [int(a[10, 2 * k] & 3 | (a[10, 2 * k + 1] & 3) << 2 | (a[11, 2 * k] & 3) << 4 | (a[11, 2 * k + 1] & 3) << 6) for k in range(8)]
     last[15] = last[14]; last[8, 0] = -3; last[9:12, 0] = -2; screens[-1] = last
-    first = len(T.t); fix = lambda v: first + v - 1000 if v >= 1000 else v; mts = [(*map(fix, m[:4]), m[4]) for m in mts]; n = np.vectorize(fix)(n)
-    assert len(mts) < 0xFC, len(mts); assert first + len(T.m) <= 256, (first, len(T.m))
+    ids, parts = T.place(); fix = lambda v: ids[v]; n = np.vectorize(fix)(n); final = {}; turn = []
+    for m in mts: turn.append(final.setdefault((*map(fix, m[:4]), m[4]), len(final)))
+    mts = list(final); assert len(mts) < 0xFC, len(mts); screens = [np.vectorize(lambda v: turn[v] if v >= 0 else v)(q) for q in screens]
+    text, done, W = ({k: fix(v) for k, v in q.items()} for q in (text, done, W)); pipes, flames = map(fix, pipes), map(fix, flames); pipes, flames = list(pipes), list(flames)
     special = {-1: 0xFF, -2: 0xFE, -3: 0xFD}
     screens = [np.vectorize(lambda v: special.get(v, v))(s) for s in screens]
-    full = mts + [(0,) * 5] * (0xFD - len(mts)) + [opened_top, opened, door]
-    blocks, layouts, which = [], [], []
-    for s in screens:
-        lay = []
+    full = mts + [(0,) * 5] * (0xFD - len(mts)) + [(*map(fix, m[:4]), m[4]) for m in (opened_top, opened, door)]
+    tables, layouts = ([], []), []                      # two block tables: screens 0-15, then the rest (Dc_Block, hack/egg_corridor.asm)
+    for i, s in enumerate(screens):
+        lay = []; blocks = tables[i > 15]
         for y in range(0, 16, 2):
             for x in range(0, 16, 2):
                 b = tuple(int(v) for v in s[y:y + 2, x:x + 2].ravel())
                 if b not in blocks: blocks.append(b)
                 lay.append(blocks.index(b))
-        layouts.append(lay); which.append(len(layouts) - 1)
-    assert len(blocks) <= 256 and len(layouts) <= 32
-    return dict(first=first, moving=len(T.m), ends=ends, tiles=T.t + [m[f] for f in range(D.FRAMES) for m in T.m], mts=full, used=len(mts), blocks=blocks, layouts=layouts, which=which, rooms=rooms, enemies=enemies, screens=screens, text=text, done=done, pipes=pipes, flames=flames, arena=n, attr=attr, window=W)
+        layouts.append(lay)
+    which = list(range(len(screens))); assert len(tables[0]) <= 256 and len(tables[1]) <= 128 and len(layouts) <= 24, [len(t) for t in tables]
+    return dict(parts=parts, mts=full, used=len(mts), tables=tables, layouts=layouts, which=which, rooms=rooms, enemies=enemies, screens=screens, text=text, done=done, pipes=pipes, flames=flames, arena=n, attr=attr, window=W)
 
 # ---- sprites: tools/datacenter_sprites.py. MM4's unflipped set is the left-facing one
 BLANK8 = bytes(64)
@@ -196,7 +210,7 @@ class Sheet:
         self.cuts[key] = out; return [(t, p, y - ay, x - ax) for t, p, y, x in out]
 class Lists:
     """MM4's sprite tables in bank SPR_BANK: sprites $B800/$BA00, offsets $BC00/$BD00, animations $BE00/$BF00"""
-    def __init__(self): self.mem = {}; self.pools = [[0xA9C0, 0xB100], [0xA700, 0xA900], [0xB850, 0xBA00], [0xBA50, 0xBC00], [0xBCA0, 0xBD00], [0xBDA0, 0xBE00], [0xBE40, 0xBF00], [0xBF40, 0xC000]]; self.known = {}; self.sprites = self.anims = 0; self.names = {}
+    def __init__(self): self.mem = {}; self.pools = [[0xA9C0, 0xAF50], [0xA700, 0xA900], [0xB850, 0xBA00], [0xBA50, 0xBC00], [0xBCA0, 0xBD00], [0xBDA0, 0xBE00], [0xBE40, 0xBF00], [0xBF40, 0xC000]]; self.known = {}; self.sprites = self.anims = 0; self.names = {}
     def put(self, table, high, i, data):
         data = bytes(v & 255 for v in data)
         if data not in self.known:
@@ -257,14 +271,26 @@ def emit(st, preview=None):
     recs.append((len(st['screens']) - 1, 216, 0, 0x79)); recs.sort()
     L.append(f'bank ${BANK:02X}')
     for q in range(5): at(0xA000 + q * 256, [m[q] for m in st['mts']])
-    at(0xA500, [v for b in st['blocks'] for v in b] + [0] * (4 * (256 - len(st['blocks']))))
+    at(0xA500, [v for b in st['tables'][0] for v in b] + [0] * (4 * (256 - len(st['tables'][0])))); at(0xAF00, [v for b in st['tables'][1] for v in b])
     at(0xA900, [v for l in st['layouts'] for v in l])
     at(0xB100, [r[k] if i < len(recs) else 255 for k in range(4) for i in range(128) for r in (recs[i] if i < len(recs) else None,)])
     at(0xB300, [sum(r[0] < s for r in recs) for s in range(48)]); at(0xB500, st['which'] + [0] * (48 - len(st['which'])))
-    n = len(st['rooms']); at(0xB530, [f for f, _ in st['rooms']] + [0] * (16 - n)); at(0xB540, [255] * 16); at(0xB550, [p for _, p in st['rooms']] + [0] * (16 - n)); at(0xB560, [SWAP['guard' if any(a == 'rev' for _, t in scr for a, _, _ in D.actors(t)) else 'heavy'][0] for _, _, scr in D.ROOMS[:-1]] + [OVERLAY] + [0] * (16 - n))
+    n = len(st['rooms']); assert len(AREAS) <= 7; at(0xB530, [f for f, _ in st['rooms']] + [0] * (16 - n)); at(0xB540, [255] * 16); at(0xB550, [p for _, p in st['rooms']] + [0] * (16 - n)); at(0xB560, [SWAP['guard' if any(a == 'rev' for _, t in scr for a, _, _ in D.actors(t)) else 'heavy'][0] for _, _, scr in D.ROOMS[:-1]] + [OVERLAY] + [0] * (16 - n))
     at(0xB590, [v for pal in AREAS.values() for v in [x for p in pal for x in p] + [0] * 4])
-    keep = st['first'] + 3 * st['moving']; chr_ = b''.join(st['tiles'][:keep]); assert len(chr_) <= 0x1000, hex(len(chr_)); at(BG_CHR[1], chr_ + bytes(0x1000 - len(chr_)), BG_CHR[0])
-    at(LAST[1], b''.join(st['tiles'][keep:]), LAST[0])    # the fourth picture lies elsewhere: the Doctor's tiles begin at $5A:$B200
+    parts = st['parts']; image = [bytes(16)] * 256      # what the stage's set loads: the shared tiles, the bay, the hall
+    for k in ('all', 'bay', 'hall'):
+        for i, d in enumerate(parts[k][1]): image[parts[k][0] + i] = d[0]
+    at(BG_CHR[1], b''.join(image), BG_CHR[0]); pools = [list(p) for p in POOLS]; put = {}
+    def store(name, data):                              # -> bank and address at $8000
+        p = min((p for p in pools if p[2] - p[1] >= len(data)), key=lambda p: p[2] - p[1]); put[name] = (p[0], p[1]); at(p[1], data, p[0]); p[1] += len(data)
+    for k in ('duct', 'core', 'term'): store((k, 0), b''.join(d[0] for d in parts[k][1]))
+    for k in ('bay', 'hall'): put[k, 0] = (BG_CHR[0], BG_CHR[1] - 0x2000 + 16 * parts[k][0])
+    for k in parts:
+        m = [d for d in parts[k][1] if len(d) > 1]
+        for f in range(1, D.FRAMES):
+            if m: store((k, f), b''.join(d[f] for d in m))
+        if k == 'all': put[k, 0] = (BG_CHR[0], BG_CHR[1] - 0x2000 + 16 * parts[k][0])
+    put = {k: (b, a - 0x2000 if a >= 0xA000 else a) for k, (b, a) in put.items()}
     S = Lists(); sheets = stage_sprites(S); import agents_art; boss = agents_art.build(S, Sheet)
     spot = SPR_CHR[1]; places = []
     for i, tiles in enumerate((*[k.t + [np.zeros((8, 8), 'u1')] * (k.room - len(k.t)) for k in sheets], *boss['pages'])):
@@ -284,7 +310,7 @@ def emit(st, preview=None):
     assert places[0] & 255 == 0
     at(0xB964, pal('cool', 'warm') + [BG_CHR[0], 0x10, page(BG_CHR[1]), 0x00, 0x00, 0x0A, 0x80, 0x10, 0x04, 0x01, 0x93, 0x19, SPR_CHR[0], 0x06, page(places[0]), 0x1A, 0xFF], 0x28)
     for k, i in (('heavy', 1), ('guard', 2)): at(SWAP[k][1], pal('cool', 'warm') + [SPR_CHR[0], 0x20, page(places[i]), 0x1E, 0xFF], 0x29)
-    at(0xBB93, [BG_CHR[0], 0x08, page(BG_CHR[1]), 0x00], 0x28)      # the pause menu puts these back
+    at(0xBB93, [BG_CHR[0], 0x08, page(BG_CHR[1]), 0x00], 0x28)      # the pause menu puts these back (then hack/datacenter_anim.asm the room's own)
     # the arena: palettes and (kept for a pause) the tiles every agent uses
     at(0xBB5A, agents_art.PALETTES + [0x00, 0x10, 0x88, 0x18, 0xFF], 0x29)
     cp = [(sum((f & 15) + 1 for f, _ in st['rooms'][:r]), r, 0, st['rooms'][r][1]) for r in (4, 8)]
@@ -299,33 +325,45 @@ def emit(st, preview=None):
          f'define AG_CHR_BANK ${SPR_CHR[0]:02X}', *(f'define AG_CHR{i} ${p - 0x2000:04X}' for i, p in enumerate(places[3:])), f'define AG_CHR3_BANK ${SPARE[0]:02X}', *(f'define AG_CHR{i}_N ${len(t):02X}' for i, t in enumerate(boss['pages'])),
          f'define AG_PIPE ${st["pipes"][0]:02X}', f'define AG_FLAME ${st["flames"][0]:02X}', f'define AG_FLAME2 ${st["flames"][1]:02X}', f'define AG_FLAME_HI ${st["flames"][0] >> 4:02X}', f'define AG_FLAME_LO ${st["flames"][0] << 4 & 255:02X}', *(f'define AG_{k} ${v:02X}' for k, v in boss['defs'].items())]
     DEFS.write_text('\n'.join(d) + '\n')
-    # hack/datacenter_anim.asm: per area up to 8 moving tiles a frame
-    e = st['ends']; ks = list(e); begin = lambda k: e[ks[ks.index(k) - 1]] if ks.index(k) else 0
-    span = {'bay': [(0, e['screen'])], 'duct': [(0, e['tray']), (begin('fan0'), e['pipe'])], 'core': [(0, e['far2']), (begin('core'), e['core'])], 'term': [(begin('panel'), e['panel'])]}
-    lists, where = [], {}
-    for a in AREAS:
-        where[a] = len(lists)
-        for x, y in span[a]: lists += [(k, min(8, y - k)) for k in range(x, y, 8)]
-        lists.append((0, 0))
-    base = [BG_CHR[1] + 16 * (st['first'] + st['moving'] * f) for f in range(3)] + [LAST[1]]; to = 16 * st['first']; r16 = lambda n, v: [f'{n}Lo:', row([x & 255 for x in v]), f'{n}Hi:', row([x >> 8 for x in v])]
-    ANIM.write_text('\n'.join(['; generated by tools/datacenter_stage.py', 'Dc_AnimRoom:', row(where[a] for a in ROOM_AREA), 'Dc_AnimWait:', row(D.PERIOD[a] for a in ROOM_AREA), 'Dc_AnimCount:', row(16 * n for _, n in lists),
-        *r16('Dc_Anim', [16 * k for k, _ in lists]), *r16('Dc_AnimFrom', base), 'Dc_AnimBank:', row([BG_CHR[0]] * 3 + [LAST[0]])]) + '\n')
-    d += [f'define DC_MOVE_LO ${to & 255:02X}', f'define DC_MOVE_HI ${to >> 8:02X}']; DEFS.write_text('\n'.join(d) + '\n')
+    # hack/datacenter_anim.asm: the areas' tiles; up to 4 moving ones a frame
+    vents, base = [], 0                                 # screen, first block, row: two blocks wide
+    for _, _, scr in D.ROOMS:
+        for i, (text, _) in enumerate(scr): vents += [(base + i, int(v[1]), int(v[3])) for v in map(str.split, text.split(';')) if v[0] == 'V']
+        base += len(scr)
+    names = list(AREAS); r16 = lambda n, v: [f'{n}Lo:', row([x & 255 for x in v]), f'{n}Hi:', row([x >> 8 for x in v])]; entries, lists, where = [], [], []
+    for k in parts:
+        m = sum(len(d) > 1 for d in parts[k][1])
+        for x in range(0, m, 4): entries.append((k, x, min(4, m - x)))          # 4 and a change of colours (charging, a hit) fit into vertical blank; 7 tiles alone don't
+    for a in names: where.append(len(lists)); lists += [i for i, e in enumerate(entries) if e[0] == a or e[0] == 'all' and a != 'term'] + [255]
+    order = [k for k in parts if any(e[0] == k for e in entries)]; src = [put[k, f] for k in order for f in range(D.FRAMES)]; assert all(where[i + 1] - w <= 16 for i, w in enumerate(where[:-1])); blob = [put[a, 0] for a in names]
+    ANIM.write_text('\n'.join(['; generated by tools/datacenter_stage.py', 'Dc_RoomArea:', row([AREA[a] for a in ROOM_AREA] + [0] * (16 - n)), 'Dc_Region:', row(0x2A * Tiles.REGION[a] for a in names), 'Dc_AnimWait:', row(D.PERIOD[a] for a in names),
+        'Dc_ListAt:', row(where), 'Dc_List:', row(lists), 'Dc_Count:', row(16 * e[2] for e in entries), 'Dc_To:', row(parts[k][0] + x for k, x, _ in entries), 'Dc_In:', row(x for _, x, _ in entries), 'Dc_Part:', row(4 * order.index(k) for k, _, _ in entries), *r16('Dc_From', [a for _, a in src]), 'Dc_FromBank:', row(b for b, _ in src),
+        'Dc_VentAt:', row(v[0] for v in vents), 'Dc_VentX0:', row(v[1] * 16 for v in vents), 'Dc_VentX1:', row(v[1] * 16 + 32 for v in vents), 'Dc_VentTop:', row(v[2] * 16 - 104 for v in vents), f'Dc_VentCount:', row([len(vents) - 1]),
+        'Dc_Tints:', *(row([*a, *b]) for a, b in agents_art.ROOM),
+        *r16('Dc_Blob', [a for _, a in blob]), 'Dc_BlobBank:', row(b for b, _ in blob), 'Dc_BlobN:', row(len(parts[a][1]) for a in names), *r16('Dc_BlobTo', [16 * parts[a][0] for a in names])]) + '\n')
+    DEFS.write_text('\n'.join(d) + '\n')
     tab = lambda name, v: [f'{name}:'] + [row(v[i:i + 16]) for i in range(0, len(v), 16)]
     words = agents_art.words(st['text'], st['done']); back = st['arena'][22:24, 2:30].ravel().tolist()
     part = lambda name, *t: Path(f'hack/gen/agents_{name}.asm').write_text('\n'.join(['; generated by tools/datacenter_stage.py for hack/agents.asm', *(v for x in t for v in x)]) + '\n')
     part('data', words, tab('Ag_Sine', [round(255 * np.sin(k * np.pi / 128)) for k in range(128)]))
     part('burn', tab('Ag_FloorBack', back), tab('Ag_FloorAttr', st['attr']), tab('Ag_FlameArt', b''.join(encode(f[k:k + 8]) for f in FLAME for k in (0, 8))))
     part('strike', tab('Ag_PipeArt', b''.join(encode(conduit(k)) for k in range(3))))
-    Path('hack/gen/datacenter_stage.json').write_text(json.dumps(dict(rooms=st['rooms'], enemies=recs, checkpoints=cp, tiles=len(st['tiles']), metatiles=st['used'], sprites=S.names, agent_chr=[(SPARE[0] if i == 3 else SPR_CHR[0], p, len(t)) for i, (p, t) in enumerate(zip(places[3:], boss['pages']))]), default=int) + '\n')
-    print(f"data centre: {len(st['screens'])} screens, {st['first']} tiles + {st['moving']} moving (ROM left {0x1000 - 16 * (st['first'] + 3 * st['moving'])}), {st['used']} metatiles, {len(st['blocks'])} blocks, {len(recs)} objects; enemies {[len(k.t) for k in sheets]} tiles, agents {[len(t) for t in boss['pages']]}, "
+    Path('hack/gen/datacenter_stage.json').write_text(json.dumps(dict(rooms=st['rooms'], enemies=recs, checkpoints=cp, parts={k: (v[0], [[t.hex() for t in d] for d in v[1]]) for k, v in parts.items()}, metatiles=st['used'], sprites=S.names, agent_chr=[(SPARE[0] if i == 3 else SPR_CHR[0], p, len(t)) for i, (p, t) in enumerate(zip(places[3:], boss['pages']))]), default=int) + '\n')
+    print(f"data centre: {len(st['screens'])} screens, tile ROM left {[p[2] - p[1] for p in pools]}, {st['used']} metatiles, {[len(t) for t in st['tables']]} blocks, {len(recs)} objects; enemies {[len(k.t) for k in sheets]} tiles, agents {[len(t) for t in boss['pages']]}, "
           f"{S.sprites} sprites, {S.anims} animations, list bytes left {[p[1] - p[0] for p in S.pools]}, sprite CHR left {SPR_CHR[2] - spot}")
     return S, sheets, boss
 
 def draw(st):
     """the map from the converted data"""
-    px = np.array([[[(b[y] >> (7 - x) & 1) | (b[y + 8] >> (7 - x) & 1) << 1 for x in range(8)] for y in range(8)] for b in st['tiles']], 'u1'); out = []; s = 0
+    images = {}
+    for a in AREAS:
+        t = [bytes(16)] * 256
+        for k in ('all', a):
+            for i, d in enumerate(st['parts'][k][1]): t[st['parts'][k][0] + i] = d[0]
+        images[a] = t
+    pixels = lambda tiles: np.array([[[(b[y] >> (7 - x) & 1) | (b[y + 8] >> (7 - x) & 1) << 1 for x in range(8)] for y in range(8)] for b in tiles], 'u1'); out = []; s = 0
     for flags, area in st['rooms']:
+        px = pixels(images[list(AREAS)[area]])
         for _ in range((flags & 15) + 1):
             g = st['screens'][s]; im = np.zeros((240, 256, 3), 'u1'); pal = list(AREAS.values())[area]
             for y in range(15):

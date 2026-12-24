@@ -79,7 +79,7 @@ with open("build/debug_stages_text.asm", "w") as f:
         "Dbg_Row:", db([e[0] * 8 - 1 for e in LIST]), "Dbg_Arrow:", db([0x40, 0x60, 0x70, 0x78, 0x70, 0x60, 0x40, 0] + [0] * 8),
         "Dbg_Hint0:", db([0x23, 0x87, len(hint) - 1, *hint, 0xFF]), "Dbg_HintEnd:", "Dbg_Text:", *text]) + "\n")
 peek = lambda bank, a, n: rom[16 + bank * 0x2000 + (a & 0x1FFF):][:n]
-assert not any(peek(0x50, 0xA22F, 0xA500 - 0xA22F)), "the stage list's space in bank $50 isn't free"
+assert not any(peek(0x50, 0xA231, 0xA500 - 0xA231)), "the stage list's space in bank $50 isn't free"
 assert peek(0x39, 0x80B4, 3).hex() == "2059e2" and peek(0x39, 0x80BD, 3).hex() == "203782" and peek(0x39, 0x8C7C, 4).hex() == "a530c907"
 for b in (0x3E, 0x7E): assert peek(b, 0xC731, 15).hex() == "a93c85f52037ffa93020bef6200096"
 part = OUT + ".part"
