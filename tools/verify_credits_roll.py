@@ -83,8 +83,9 @@ def part(k):
                         'print("LINE " .. emu.getState()["ppu.scanline"]) end end, emu.callbackType.write, 0x2001, 0x2001)')
         r.wait(300 + k * STEP * COUNT)
         for i in range(COUNT):
+            r.read(f'd{i}', *W.values()).wait(2)
             for q in 'ab': r.read(f'{q}{i}', *W.values(), *range(SROW, SROW + 16), *range(SON, SON + 16)).snap(f'{q}{i}').wait(1)
-            r.wait(STEP - 2)
+            r.read(f'c{i}', *W.values()).wait(STEP - 4)
         res = r.go(timeout=110)
     assert not res.timeout, res.timeout
     lines = [int(l[5:]) for l in res.log.split('\n') if l.startswith('LINE ')]
@@ -92,7 +93,8 @@ def part(k):
     shots = dict(res.shots); exact = still = 0; seen, wrong, places = set(), [], []
     for i in range(COUNT):
         s, now, shot = res.reads[f'a{i}'], res.reads[f'b{i}'], np.array(shots[f'b{i}'])
-        if not any(s[21:37]) or s[:5] != now[:5] and (s[1] or now[1]) or s[1] or now[1] or s[3] != now[3]: continue   # sliding, or over
+        before, after = res.reads[f'd{i}'], res.reads[f'c{i}']      # around a slide the bottom lines are black
+        if before[1] or after[1] or before[4] != now[4] or after[3] != now[3] or not any(s[21:37]) or s[:5] != now[:5] and (s[1] or now[1]) or s[1] or now[1] or s[3] != now[3]: continue   # sliding, or over
         still += 1; rows = sorted(v - 256 if v > 127 else v for v, on in zip(s[5:21], s[21:37]) if on)
         best = None
         for n in range(model.rows + 1):

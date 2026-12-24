@@ -1,14 +1,14 @@
-; The four-boss stage select (user, 2026-10-30): Shovel Knight (Drill's slot), Misery
-; (Toad's), Mario (Pharaoh's), Doc Robot (Skull's). Bright, Ring, Dust and Dive Man are cut:
-; they count as beaten ($A9 bits $71, set before the stage select draws), so MM4 blanks
-; their portraits, drops their overlay sprites and opens the fortress after the other
-; four; their grid slots are not selectable.
+; The stage select: Shovel Knight (Drill's slot), Misery (Toad's), Mario (Pharaoh's), Doc Robot
+; (Skull's), Trevor Belmont (Dive's), the AI agents (Ring's: tools/agents_select.py). Bright and
+; Dust Man are cut: they count as beaten ($A9 bits $21, set before the stage select draws), so MM4
+; blanks their portraits, drops their overlay sprites and opens the fortress after the other six;
+; their grid slots are not selectable.
 ; Portraits, names, overlays, palettes, intro names, credits: tools/stage_select.py ->
 ; hack/gen/stage_select.asm. The stage select's metatiles are shared and full, so the
 ; portraits and names are written straight to the PPU (screen off) once MM4 has drawn the
 ; screen (after code_3982FF, the all-bosses check). Shovel Knight's intro pose:
 ; tools/shovel_intro.py. Letters: A = $80 ... Z = $99, space $9A (MM4's font).
-define CUT_BOSSES $31           ; Bright 0, Ring 4, Dust 5 (stage 6 is Trevor Belmont / Mad Forest)
+define CUT_BOSSES $21           ; Bright 0, Dust 5
 
 bank $3F
 org Plains_FixedEnd             ; 8 bytes left before code_3FE261's RTS
@@ -23,8 +23,8 @@ org $80A5                       ; stage select: JSR code_398495 (draw)
   JSR Shovel_SelectPre
 org $80B4                       ; stage select, after drawing: JSR code_3982FF
   JSR Shovel_SelectStub
-org $8870                       ; grid slot -> stage: Ring cut ($80), stage 6 active ($06)
-  db $80, $06
+org $8870                       ; grid slot -> stage: the agents, Trevor
+  db $04, $06
 org $8875
   db $80
 org $8878
@@ -49,13 +49,20 @@ Shovel_IntroType:
   warnpc $9418                  ; preserve Doc Robot portrait overlay
 org $9457                       ; unused weapon-name bytes, before Misery's name
 Guest_IntroTypes:
-  db $81,$DE,$DF,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81,$81
+  db $81,$DE,$DF,$81,$81,$81,$81,$81
 ; the cut bosses' weapons (Dust $0A, Bright $0C) are never owned; stage 6's Vampire
 ; Killer (slot 7, $B7) and stage 4's PROMPT (slot 8, $B8: hack/prompt.asm) are live.
+; A game saved (or a password) from before stage 4 had its boss says it is beaten, but there is no PROMPT:
+; the agents are waiting, unless that game is in the fortress already ($AA).
 Sel_ClearCut:
+  LDA $B8
+  ORA $AA
+  BNE +
+  LDA $A9
+  AND #$EF
+  STA $A9
++
   LDA #0
-  NOP
-  NOP
   STA $BA
   STA $BC
   JMP $8495                     ; code_398495
@@ -79,8 +86,8 @@ bank $49
 org $881B                       ; Quote49_Table entry 9
   JMP Shovel_SelectNames
 org Core49End
-; Write Select_Writes (gen) with the screen off: groups of [PPU hi, lo, count-1, bytes]
-; chunks, each group skipped when its $A9 mask says that boss is beaten.
+; Write Select_Writes (gen), then the agents' two lists, with the screen off: groups of [PPU hi, lo,
+; count-1, bytes] chunks, each group skipped when its $A9 mask says that boss is beaten.
 Shovel_SelectNames:
   TXA
   PHA
@@ -90,8 +97,8 @@ Shovel_SelectNames:
   STA $00
   LDA #Select_Writes>>8
   STA $01
-.group:
-  JSR .get
+Sel_Group:
+  JSR Sel_Get
   CMP #$FF
   BEQ .done
   AND $A9
@@ -101,23 +108,23 @@ Shovel_SelectNames:
   LDA ($00),y
   CMP #$FE
   BNE +
-  JSR .get
-  JMP .group
+  JSR Sel_Get
+  JMP Sel_Group
 +
-  JSR .get
+  JSR Sel_Get
   LDX $02
   BNE +
   STA $2006
 +
-  JSR .get
+  JSR Sel_Get
   LDX $02
   BNE +
   STA $2006
 +
-  JSR .get
+  JSR Sel_Get
   STA $03
 -
-  JSR .get
+  JSR Sel_Get
   LDX $02
   BNE +
   STA $2007
@@ -128,17 +135,8 @@ Shovel_SelectNames:
   BNE -
   JMP .chunk
 .done:
-  ; Upload Trevor Belmont's 4x4 portrait tiles ($50-$5F -> PPU $0500) + name + portrait
-  LDA #$05
-  STA $2006
-  LDA #$00
-  STA $2006
-  LDY #$00
--
-  LDA Trevor_PortraitCHR,y
-  STA $2007
-  INY
-  BNE -
+  JMP Sel_NextList              ; the agents' lists, then Trevor's tiles
+Sel_Rest:
   ; Name "TREVOR" at $212D
   LDA #$21
   STA $2006
@@ -193,7 +191,7 @@ Shovel_SelectNames:
   PLA
   TAX
   RTS
-.get:                           ; A = next byte
+Sel_Get:                           ; A = next byte
   LDY #$00
   LDA ($00),y
   INC $00
@@ -203,7 +201,7 @@ Shovel_SelectNames:
   RTS
 Trevor_SelName:
   db $93,$91,$84,$95,$8E,$91    ; TREVOR
-incsrc ../hack/gen/stage_select.asm   ; (last in bank $49: it switches to banks $39 / $1B)
+incsrc ../hack/gen/stage_select.asm   ; (bank $49 up to the bass samples at $8FF6, tools/straight_ahead.py; then banks $39 / $1B)
 
 ; Ending roll call (bank $1B, Drill Man's record at $8CEF, 40 bytes; lo/hi pointers $8E26/$8E2E):
 ; number line kept, SHOVEL KNIGHT at MM4's name position, credit YACHT CLUB.
@@ -225,3 +223,36 @@ org $94E6                       ; entry 13, lo / hi
   db $DF
 org $94FE
   db $93
+
+incsrc ../hack/gen/agents_select.asm  ; after everything it changes: the agents' portrait, name, introduction
+
+bank $49
+org $9280
+; The list at $00/$01 has ended: go on with the next one ($04 is not safe from the NMI here, so by its page).
+Sel_NextList:
+  LDY #Select_Agents1>>8
+  LDX #Select_Agents1
+  LDA $01
+  CMP #Select_Agents0>>8
+  BEQ +
+  CMP #Select_Agents1>>8
+  BEQ .trevor
+  LDY #Select_Agents0>>8
+  LDX #Select_Agents0
++
+  STY $01
+  STX $00
+  JMP Sel_Group
+.trevor:                        ; Trevor Belmont's 4x4 portrait tiles ($50-$5F -> PPU $0500)
+  LDA #$05
+  STA $2006
+  LDA #$00
+  STA $2006
+  TAY
+-
+  LDA Trevor_PortraitCHR,y
+  STA $2007
+  INY
+  BNE -
+  JMP Sel_Rest
+  warnpc $9301

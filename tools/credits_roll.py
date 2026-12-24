@@ -17,25 +17,27 @@ WHITE = 0x30
 
 # (bank, address in the $A000 window, bytes): room nothing else uses, zero before this runs.
 # $1B: MM4's roll call and its list of names, replaced by this. The others: gaps behind code.
-CAST_ROOM = [(0x1B, 0xACF1, 0xADCE - 0xACF1), (0x1B, 0xB55D, 571), (0x1B, 0xA340, 0xA483 - 0xA340)]     # in META's bank
+CAST_ROOM = [(0x1B, 0xACF1, 0xAE36 - 0xACF1), (0x1B, 0xB55D, 0xB656 - 0xB55D), (0x1B, 0xA340, 0xA483 - 0xA340)]     # in META's bank
 ROOM = [(0x4D, 0xA4C0, 330), (0x54, 0xBED1, 303), (0x5F, 0xA588, 500), (0x45, 0xBD88, 632), (0x46, 0xA68A, 370), (0x45, 0xAE9D, 350),
         (0x50, 0xBACB, 305), (0x45, 0xA6DC, 288), (0x50, 0xA6D1, 268), (0x63, 0xBE90, 368), (0x41, 0xB2E5, 280),
         (0x44, 0xAC33, 460), (0x4E, 0xBEC1, 319), (0x6D, 0xA76E, 450), (0x41, 0xAB07, 248), (0x6F, 0xBF30, 208), (0x5C, 0xA814, 236)]
-STOCK = ((0x1B, 0xAC4B, 0xADCE - 0xAC4B), *CAST_ROOM[1:])                # held MM4's data, not zeros
+STOCK = (0x1B, 0xAC4B, 0xAE36 - 0xAC4B), (0x1B, 0xB55D, 571), CAST_ROOM[2]     # held MM4's data, not zeros ($B656-: tools/ai_thanks.py)
 
 # sprite palettes by first use: three colours, black is transparent (the screen is black)
 PAL = {'s0': (0x1C, 0x2C, 0x0F), 's1': (0x02, 0x27, 0x30), 's2': (0x1A, 0x0A, 0x10), 's3': (0x27, 0x36, 0x16),
        'trevor': (0x08, 0x26, 0x37), 'doc': (0x15, 0x27, 0x0F), 'skin': (0x30, 0x37, 0x16),
        'coat': (0x05, 0x10, 0x17), 'cave': (0x11, 0x1B, 0x30), 'green': (0x1A, 0x2A, 0x30),
-       'bone': (0x16, 0x25, 0x26), 'ballos': (0x07, 0x17, 0x22), 'robe': (0x16, 0x1A, 0x27), 'mega': (0x2C, 0x11, 0x0F)}
-SLOT = {'s0': 0, 's1': 1, 's2': 2, 's3': 3, 'trevor': 0, 'doc': 1, 'skin': 2, 'coat': 3, 'cave': 1, 'green': 3,
-        'bone': 0, 'ballos': 3, 'robe': 0, 'mega': 1}
+       'bone': (0x16, 0x25, 0x26), 'ballos': (0x07, 0x17, 0x22), 'robe': (0x16, 0x1A, 0x27), 'mega': (0x2C, 0x11, 0x0F),
+       'ai': (0x16, 0x27, 0x2A)}
+SLOT = {'s0': 0, 's1': 1, 's2': 2, 's3': 3, 'trevor': 0, 'doc': 0, 'skin': 2, 'coat': 3, 'cave': 1, 'green': 3,
+        'bone': 0, 'ballos': 3, 'robe': 0, 'mega': 1, 'ai': 3}
 USES = {'SHOVEL': ('s0', 's1'), 'MISERY': ('s1', 's2'), 'MARIO': ('s3',), 'TREVOR': ('trevor',), 'DOCROBOT': ('doc', 'skin'),
         'DOCTOR': ('coat', 'skin'), 'JELLY': ('cave',), 'CRITTER': ('cave',), 'FROG': ('cave',), 'TROOPA': ('skin',),
         'BRO': ('green',), 'DIVEDRAKE': ('green',), 'BEETO': ('bone',), 'SKELETON': ('bone',),
-        'BALLOS': ('ballos', 'robe', 'skin'), 'ETANK': ('mega',), 'MEGAMAN': ('mega', 'skin')}
+        'BALLOS': ('ballos', 'robe', 'skin'), 'ETANK': ('mega',), 'MEGAMAN': ('mega', 'skin'),
+        'AGENTS': ('mega', 'ai')}
 
-TWO_LINES = ('SHOVEL', 'TREVOR', 'DOCROBOT', 'DOCTOR', 'MARIO')          # the character is beside the middle of two
+TWO_LINES = ('SHOVEL', 'AGENTS', 'TREVOR', 'DOCROBOT', 'DOCTOR', 'MARIO')          # the character is beside the middle of two
 
 # The roll. ('text', column, line, character or None, rows until the next), ('picture', name), ('out',), ('wait', rows)
 R, N = 19, 22                                           # columns of text on the right; beside a big character
@@ -47,6 +49,7 @@ def roll(thanks):
            T('MISERY', 4, N, 'MISERY'), ('picture', 'GRASSTOWN', 0), T('STUDIO', 2, N), T('PIXEL', 12, N),
            T('MARIO', 4, N, 'MARIO'), ('picture', 'DESERT', 0), T('NINTENDO', 14, N),
            T('TREVOR', 2, N, 'TREVOR'), T('BELMONT', 4, N), ('picture', 'FOREST', 0), T('KONAMI', 14, N),
+           ('out', 9), T('AI', 2, N, 'AGENTS'), T('AGENTS', 4, N), T('ANTHROPIC', 2, N), T('GOOGLE', 2, N), T('OPENAI', 12, N),
            T('DOC', 2, N, 'DOCROBOT'), T('ROBOT', 4, N), ('picture', 'SHADOW', 0), T('CAPCOM', 14, N),
            T('THE', 2, N, 'DOCTOR'), T('DOCTOR', 6, N), ('picture', 'EGG', 12),
            T('JELLY', 5, N, 'JELLY'), ('picture', 'GRASSTOWN', 0), T('CRITTER', 5, N, 'CRITTER'), T('FROG', 6, N, 'FROG'),

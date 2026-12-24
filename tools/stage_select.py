@@ -182,7 +182,7 @@ def emit(groups, overlays):
                 out += [(a + o) >> 8, (a + o) & 255, len(part) - 1] + list(part)
         out.append(0xFE)
         db(L, out)
-    L += ["  db $FF", "  warnpc $9E00", "", "bank $39"]
+    L += ["  db $FF", "  warnpc $8FF7", "", "bank $39"]
     ptr_lo, ptr_hi = 0x8C3F, 0x8C47                      # MM4's overlay list pointers, by stage
     for name, (at, ov) in overlays.items():
         st = SLOTS[name]["stage"]

@@ -105,7 +105,7 @@ Select_Writes:
   db $23,$37,$05,$9A,$9A,$9A,$9A,$9A,$9A,$23,$57,$05,$9A,$9A,$9A,$9A
   db $9A,$9A,$23,$DB,$01,$44,$11,$FE
   db $FF
-  warnpc $9E00
+  warnpc $8FF7
 
 bank $39
 org $93EF                       ; shovel: overlay sprites (y, tile, attr, x)

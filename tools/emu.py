@@ -22,9 +22,9 @@ PAD = {"a": 0x80, "b": 0x40, "select": 0x20, "start": 0x10,   # same bits as MM4
 STAGES = {"ring": ("up", "left"), "dive": ("up",), "trevor": ("up",), "skull": ("up", "right"),
           "pharaoh": ("left",), "bright": ("right",),
           "toad": ("down", "left"), "drill": ("down",), "dust": ("down", "right")}
-# Three bosses (Bright, Ring, Dust) are cut; Dive (stage 6) is Trevor Belmont / Mad Forest.
+# Two bosses (Bright, Dust) are cut; Ring (stage 4) is the AI agents / data centre, Dive (stage 6) Trevor Belmont / Mad Forest.
 KEPT = ("toad", "drill", "pharaoh", "dive", "skull")
-CUT = {"bright": 0, "ring": 4, "dust": 5}
+CUT = {"bright": 0, "dust": 5}
 for _name in CUT: STAGES[_name] = STAGES["drill"]
 ST_TELEPORT, ST_STAND = 0x0A, 0x00          # player state $30
 BOSS_HP = 0xBF

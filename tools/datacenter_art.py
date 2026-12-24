@@ -209,7 +209,7 @@ def populate(img, text, ox=0, oy=0):
     for a, x, y in actors(text):
         X, Y = ox + x * 16, oy + y * 16 + 16
         pic = {'run': (P.runner, 0, 16), 'crawl': (P.crawler, 4, None), 'scout': (P.scout, 4, 17), 'rev': (P.reviewer, 5, 28), 'fork': (P.rack, 4, 32), 'heavy': (P.heavy, 8, 32), 'cable': (P.chain, 6, 22)}.get(a)
-        if pic: paste(img, pic[0](), (*PAL['cool'], *PAL['warm']), X - pic[1], oy + y * 16 if pic[2] is None else Y - pic[2])
+        if pic: paste(img, pic[0](), (*PAL['cool'], *PAL['warm'], 0x2A, 0x27, 0x16), X - pic[1], oy + y * 16 if pic[2] is None else Y - pic[2])
         if a in ('hp', 'etank', 'check'):
             c = {'hp': (0x30, 0x16), 'etank': (0x21, 0x30), 'check': (0x2A, 0x0F)}[a]; img[Y - 14:Y - 1, X + 2:X + 14] = RGB[c[0]]; img[Y - 11:Y - 4, X + 5:X + 11] = RGB[c[1]]
 
