@@ -65,7 +65,40 @@ Dc_InitGfx:                     ; the end of Plains_InitialGfx, A = the stage
   CMP #4
   BNE .rts
   LDA #2
-  BNE Dc_To10
+  JSR Dc_To10
+  LDA $46                       ; a start in one of the Guards' rooms: his patterns, which else come with the change of rooms
+  CMP #{DC_VENT_ROOM}
+  BEQ +
+  CMP #7
+  BNE .rts
++
+  LDA #8                        ; their set in bank $29 (SWAP in tools/datacenter_stage.py)
+  STA $50
+  LDA $F6
+  PHA
+  LDA #$4C
+  STA $F6
+  JSR $FF37
+  LDA $2002
+  LDA #$1E
+  STA $2006
+  LDY #0
+  STY $2006
+  STY $00
+  LDA #{DC_GUARD_PAGE}
+  STA $01
+  LDX #2
+-
+  LDA ($00),y
+  STA $2007
+  INY
+  BNE -
+  INC $01
+  DEX
+  BNE -
+  PLA
+  STA $F6
+  JMP $FF37
 .rts:
   RTS
 Dc_Unlock:                      ; the end of Plains_LoadRoomCHR

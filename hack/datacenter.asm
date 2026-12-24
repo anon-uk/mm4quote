@@ -796,6 +796,7 @@ Rev_Guard:
   LDA #0
   LDY #90
   JSR Dc_State
+  LDA #0                        ; (Dc_State leaves the time in A)
   LDY #$80
   JSR Dc_Speed
   LDA #{DCA_REV}
@@ -1076,6 +1077,7 @@ Heavy_Walk:
   LDA #0
   LDY #90
   JSR Dc_State
+  LDA #0
   LDY #$50
   JSR Dc_Speed
   LDA #{DCA_HEAVY}
@@ -1166,6 +1168,7 @@ Cable_Init:
   STA $05A0,x
   LDA $0378,x
   STA $0498,x
+  STA $04F8,x                   ; the height it is on its way to
   JSR Dc_Face
   LDA #3
   LDY #0
@@ -1175,6 +1178,15 @@ Cable_Init:
   JMP Dc_Speed
 Cable_Tick:
   INC $0468,x
+  LDA $0498,x
+  CMP $04F8,x
+  BEQ .there
+  BCS .higher
+  INC $0498,x
+  BCC .there
+.higher:
+  DEC $0498,x
+.there:
   LDA $0468,x
   LSR
   LSR
@@ -1204,7 +1216,7 @@ Cable_Tick:
   BCS .set
   LDA #40
 .set:
-  STA $0498,x
+  STA $04F8,x
   JSR $F6AB
   JMP $F4F6
 .rts:
@@ -1212,4 +1224,4 @@ Cable_Tick:
 Cable_Wave:
   db 0,2,4,6,8,10,11,12,12,12,11,10,8,6,4,2,0,$FE,$FC,$FA,$F8,$F6,$F5,$F4,$F4,$F4,$F5,$F6,$F8,$FA,$FC,$FE
 Dc_CodeEnd:
-  warnpc $AA00
+  warnpc $A7B1                  ; hack/agents.asm goes on from here

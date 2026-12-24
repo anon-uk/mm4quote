@@ -24,8 +24,8 @@ def assemble(parts, w, h):
 
 # ---- Runner, 16 x 16, blue: the smallest. Two legs with knees and boots under a dome
 RUNNER = """
-........oo......
-........kk......
+......kook......
+.......kk.......
 ....kkkkkkkk....
 ...kwwbbbbbbk...
 ..kwwbbbbbbbbk..
@@ -40,8 +40,8 @@ RUNNER = """
 STEPS = ["""
 ...kbbkkkkbbk...
 ..kbbk....kbbk..
-.koook...koook..
-.kkkkk...kkkkk..
+..kook....kook..
+.kkkkk....kkkkk.
 """, """
 ....kbbkkbbk....
 ....kbbk.kbook..
@@ -55,30 +55,64 @@ def runner(step=0, look='open'):
     if look == 'tired': a = over(a, 2, 7, 'kkkkkk GGkkGG')
     return np.vstack([a, rows(STEPS[step])])
 
-# ---- Crawler, 24 x 16, green: flat dome, four jointed legs from its back. On the ceiling the legs go up to it, on the floor down.
-# Legs and body never share a line, so it needs 4 sprites on each
-CRAWLER = rows("""
-..kkkkkkkkkkkk..
-.kwwggggggggggk.
-kwggggggggggggkk
-kkkkkkkkkkkkgggk
-kkOkkkkOkkkkkggk
-kkOOkkOOkkkkkggk
-.kkkkkkkkkkkggk.
-..kkkkkkkkkkkk..
+# ---- Crawler, 24 x 16, green: a spider. A round body between four arched legs: out of its side, up to the knee, down to the foot.
+# Under the ceiling the legs are upside down, the face is not
+CRAWLER = mir("""
+..kkkk
+.kwggg
+kwgggg
+kwgggg
+kkkkkk
+kkOOkk
+kkOkkk
+kkkkkk
+.kgggg
+..kkkk
 """)
-# hanging, left side: the outer leg goes out from the dome, bends and grips the ceiling; the inner one goes straight up
-OUTER = [rows('kkkk.... kwbk.... .kbk.... .kbbk... ..kbbk.. ...kbbk. ....kbbk ....kbbk'), rows('..kkkk.. ..kwbk.. ...kbk.. ..kbbk.. ..kbk... ..kbbk.. ...kbbkk ....kbbk')]
-INNER = [rows('kkkk kwbk kwbk .kbk .kbk .kbk .kbk .kbk'), rows('.kkkk .kwbk .kwbk .kbk. .kbk. kbk.. kbk.. kbk..'.replace(' kbk..', ' .kbk.'))]
+LEGS = [rows("""
+........
+..kkk...
+.kwwbk..
+.kwkbbk.
+kwbkkbbk
+kwbk.kbb
+kbk...kk
+kbk.kkkk
+kbk.kwbb
+kbkkwbkk
+kbkkwbk.
+kbkkbk..
+kwk.kbk.
+kwk.kbk.
+kk..kwwk
+....kkkk
+"""), rows("""
+...kkk..
+..kwwbk.
+.kwbkbbk
+.kwbkkbb
+.kbk..kb
+.kbk...k
+..kbk...
+..kbkkkk
+..kbkkbb
+..kbkwbk
+..kbkwbk
+..kbkbk.
+..kwkbk.
+.kwwkbk.
+.kkkkwwk
+....kkkk
+""")]
 def crawler_parts(f=0, eye='open', hang=True):
     b = CRAWLER
-    if eye == 'shut': b = over(b, 2, 4, 'kkkkkkk OOkkkOO')
-    if eye == 'wide': b = over(b, 1, 3, 'OOOkkOOO OkOkkOkO OOOkkOOO')
-    legs = [(OUTER[f], 0), (OUTER[1 - f][:, ::-1], 16), (INNER[1 - f], 7), (INNER[f][:, ::-1], 17 - INNER[f].shape[1])]
-    return [*[(m if hang else m[::-1], x, 0 if hang else 8) for m, x in legs], (b, 4, 8 if hang else 0)]
+    if eye == 'shut': b = over(b, 2, 5, 'kkkkkkkk OOkkkkOO')
+    if eye == 'wide': b = over(b, 2, 4, 'OOkkkkOO OOkkkkOO OOkkkkOO')
+    legs = [(LEGS[f], 0), (LEGS[1 - f][:, ::-1], 16)]
+    return [(b, 6, 5 if hang else 3), *[(m[::-1] if hang else m, x, 0) for m, x in legs]]
 def crawler(*a, **k): return assemble(crawler_parts(*a, **k), 24, 16)
 
-# ---- Scout, 24 x 16, white: a flying eye; mast and rotor on top, two skids under its belly
+# ---- Scout, 24 x 16, white: a flying eye; mast and rotor on top, under its belly two claws around the packet it will drop
 SCOUT = """
 ........................
 ...........kk...........
@@ -94,10 +128,16 @@ SCOUT = """
 .....kkkkkkkkkwwbbk.....
 .....kbwwwwwwwwbbbk.....
 ......kkbbbbbbbbkk......
-......kokkkkkkkok.......
-.....kook....kook.......
+......kkkkkkkkkkkk......
+.....kook......kook.....
+....kook........kook....
+....kok..........kok....
+.....kok........kok.....
 """
 def scout(f=0, lit=False):
+    return assemble(scout_parts(f, lit), 24, 24)
+def scout_parts(f=0, lit=False): return [(scout_body(f, lit), 0, 0), *([] if lit else [(packet(), 8, 15)])]     # lit: it has let go
+def scout_body(f=0, lit=False):
     a = over(rows(SCOUT), 2 if f == 0 else 6, 0, 'wwwwwwwwbbwwwwwwwwww' if f == 0 else 'bbbbbwwbbbbb')
     if lit: a = over(a, 6, 7, 'kGGGGGk GGGGGGG GGwwwGG kGGGGGk')
     return a
@@ -124,32 +164,34 @@ GUARD = """
 .......krrrrrrrrrrrk....
 .......krrrrrrrrrrrk....
 .......kkkkkkkkkkkkk....
-.......kbbbkkkkbbbbk....
-.......krrrrrrrrrrrk....
-........krrrkkkrrrk.....
-........krrrk.krrrk.....
-........kbbbk.kbbbk.....
-.......kbbbbk.kbbbbk....
-......kwbbbbkkwbbbbk....
-......kkkkkkkkkkkkkk....
+.......kbbbbooobbbbk....
+.......krrrrrkrrrrrk....
+.......krrrrkkkrrrrk....
+.......kbbbk...kbbbk....
+.......kbbbk...kbbbk....
+......kwbbbbk.kwbbbbk...
+......kbbbbbk.kbbbbbk...
+......kkkkkkk.kkkkkkk...
 """
 ARM_HOLD = rows("""
-.....kkkk.
-....kwbbbk
-....kbbbbk
-....kbbbbk
-kkkkkbbbk.
-kwwbbbbbk.
-kwbbbbbk..
-kkkkkkk...
+......kkkkk.
+.....koooook
+.....koooork
+kkkk.kooorrk
+kwwkkkorrrk.
+kwwbbbbkkk..
+kwwbbbbbk...
+kkkkkkkkk...
 """)
 ARM_THROW = rows("""
-.kk.......kkkk.
-kwwk.....kwbbbk
-kwbbkkkkkkbbbbk
-kwwbbbbbbbbbbbk
-kbbbbbbbbbbbbk.
-.kkkkkkkkkkkk..
+.............kkkkk..
+............koooook.
+.kk.kk......koooork.
+kwwkwwkkkkkkkooorrk.
+kwwwwbbbbbbbbkorrk..
+.kwwwbbbbbbbbbkkk...
+..kwwkkkkkkkkk......
+...kk...............
 """)
 SHIELD = rows("""
 kkkkkkkkkkk
@@ -170,7 +212,7 @@ kwkkkkkkkbk
 kwbbbbbbbbk
 kkkkkkkkkkk
 """)
-def reviewer_parts(open_=False): return [(ARM_THROW, 0, 12), (rows(GUARD), 0, 0)] if open_ else [(ARM_HOLD, 8, 13), (SHIELD, 0, 9), (rows(GUARD), 0, 0)]
+def reviewer_parts(open_=False): return [(ARM_THROW, 0, 12), (rows(GUARD), 0, 0)] if open_ else [(ARM_HOLD, 8, 12), (SHIELD, 0, 9), (rows(GUARD), 0, 0)]
 def guard_parts(open_=False): return [(reviewer(open_), 0, 0)]                       # whole: arm, shield and body share their sprites
 def reviewer(*a): return assemble(reviewer_parts(*a), 24, 28)
 

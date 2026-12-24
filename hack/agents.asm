@@ -182,7 +182,7 @@ Dc_BarDraw:                     ; the energy of the agent on stage, in its colou
   warnpc $A001
 
 bank {DC_BANK}
-org $A790                       ; (after Dc_CodeEnd, hack/datacenter.asm)
+org $A7B0                       ; (after Dc_CodeEnd, hack/datacenter.asm)
 incsrc ../hack/gen/agents_data.asm
   warnpc $AA01
 org $AA00
