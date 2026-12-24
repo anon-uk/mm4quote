@@ -50,3 +50,23 @@ are in it. The Way Back Home plays through (docs/MUSIC.md).
 - `$A000` = 0 (two nametables) is set by the ride; the engine sets it itself.
 - Bank 0 holds art, so a list of tiles ends with `$FF`, not 0.
 - `$50:$A22F-$A500` is empty in the normal ROM but is the debug ROM's stage list.
+
+## The last screen: "Created with help from these three AI's"
+MM4's own scene stays as it is (stars, Eddie, PRESENTED BY CAPCOM; the CAPCOM text and its code are untouched). When its last
+letter lies still the line is written below, then Clawd (Claude), the Codex pet and the Gemini star play their scene and go on
+waving until reset. `tools/ai_thanks.py` (last step of build.sh) + `hack/ai_thanks.asm`.
+- **Change it** in `tools/ai_thanks.py`: `PLAY` (880 frames once) and `WAVES` (420 frames, repeated) are lists of (frame, picture
+  or mood); `FRAMES` names the pictures; `MOODS` are the star's colours and speed (it has no face: colour is its mood); `SOUNDS`,
+  `SOUND_OF`, `MOOD_SOUND` the sounds. `--preview out.png` draws the pictures. `--text FONT.woff` sets the line again: Patrick Hand (SIL OFL,
+  Patrick Wagesreiter), size 14; only its pixels are in Git (`hack/gen/ai_thanks_text.txt`), not the font.
+- **All background, no sprites.** Text in free tiles of the font page, figures in tiles `$80-$FF` with six pages (CHR units
+  8-31, MMC3 register 1). A tile keeps its number over the pages, so a page can change while the figures stand. The same
+  numbers can therefore be another drawing on another page.
+- **Sounds** are written straight to the APU: the song has ended by then and MM4's driver leaves the registers alone. Envelopes,
+  sweeps and length counters end each sound. Waves after the first loop are silent (`QUIET`).
+- **Code**: stub and copier `$1B:$9656-$9797` (hole left by MM4's name list), two calls changed there (`$84A8`, `$864E`). The rest runs in RAM
+  `$7500-$7C7F`, state `$7CB0-$7CBC`. Every write to `$6000-$7FFF` during the scene was logged: besides these only `$60AF` and `$7D6E`, two scratch bytes of other code; no save data.
+- **Data** lies in unused parts of the Plains banks (`ROOM`): `$64:$A648`, `$67:$A638`, `$68:$A694`, `$6A:$A678` and `$AEC0-$B0FF` in
+  `$64-$6A`. **These are taken now**; the tool stops if they are not empty when it runs.
+- Check: `python3 -I tools/verify_ai_thanks.py 0..3` (Mesen, a quarter each: every pixel of every frame, every sound, all PPU
+  writes in the blank). Mesen sometimes hands over the previous screenshot; the check skips up to 3 of those and lists them.

@@ -67,7 +67,8 @@ cp "$DIS/mm4.nes" "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/expand.py "$OUT"
 [ -z "$VANILLA" ] && python3 -I tools/vk_damage_post.py "$OUT"   # after expand: bank $44
 [ -z "$VANILLA" ] && python3 -I tools/sanctuary_music.py "$OUT"
-[ -z "$VANILLA" ] && python3 -I tools/credits_roll.py "$OUT"   # last: finds its art in the ROM; the credits' text, characters and pictures
+[ -z "$VANILLA" ] && python3 -I tools/credits_roll.py "$OUT"   # finds its art in the ROM; the credits' text, characters and pictures
+[ -z "$VANILLA" ] && python3 -I tools/ai_thanks.py "$OUT"      # last, in room nothing else has taken: the three AIs under PRESENTED BY CAPCOM
 echo "built $OUT"
 shasum -a 1 "$OUT"
 

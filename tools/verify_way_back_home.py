@@ -26,13 +26,13 @@ def reference(n):
 r = Run(ROM, fresh_save=True).start_stage("pharaoh").wait(30)
 r.log_writes(0xCF, 0xCF).log_writes(0xDC, 0xE3).log_writes(0x4000, 0x4017).write(0x133, 1).write(0x134, 0).write(0x30, 0x13)
 for i in range(N := 34): r.wait(600).read(f"s{i:02}", 0x22, 0x60B3, 0x60EA, 0x60EB, 0x30).snap(f"{i}")
-res = r.go(timeout=110); assert not res.timeout, res.timeout
+res = r.go(timeout=240); assert not res.timeout and len(res.shots) == N, (res.timeout, len(res.shots))      # takes 90-115 s
 res.save_grid("build/shots/way_back_home.png", 8)
 import numpy as np
 from nes_palette import MESEN
 last = [np.array(res.shots[i][1]) for i in range(N - 3, N)]
-back = [float((s == np.array(MESEN)[0x0F]).all(2).mean()) for s in last]
-check("the scene after the roll is stars on black, all of the picture", min(back) > .97, [round(b, 3) for b in back])
+back = [float((s == np.array(MESEN)[0x0F]).all(2)[:90].mean()) for s in last]           # above PRESENTED BY; below: verify_ai_thanks
+check("the scene after the roll is stars on black, above the text", min(back) > .97, [round(b, 3) for b in back])
 asked = [(f, v) for f, a, v in res.writes if 0xDC <= a <= 0xE3 and v in (0x0B, 0x13, 0xF6, 0xF0)]
 starts = [f for f, v in asked if v == W.TRACK]
 check("the ending asks for the song once, never for MM4's $0B", len(starts) == 1 and not any(v == 0x0B for _, v in asked), asked)
