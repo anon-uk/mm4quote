@@ -6,7 +6,24 @@ entering the command prompt a command for an attack ... once the attack finishes
 prompt attack in-between ... One agent on stage at a time ... a data center with small subagent-like enemies"; "shrunk because they
 are too big"; "an original stage layout too".
 
-**State: design, art and map drawn (`tools/datacenter_art.py`: `map`, `sprites`, `check`). Nothing is in the ROM yet.** Numbers are per frame at
+**State, 2026-12-24: the fight is in the ROM (`hack/agents.asm`), see the next section; it decides where it differs from the design below.** The stage's rooms and
+enemies are in but not finished (enemy sprites wait for the user's word); choosing the stage in the debug ROM's list starts in the hall before the boss.
+Not done: weapon, stage select, intro, credits, saves, the stage's own music. The normal ROM cannot reach the stage yet.
+
+## The fight as built
+- **Energy:** 42 = 3 x 14. Every agent has its own full bar, in its colour, that fills when its name is typed (`Dc_BarDraw`). An agent always faces Mega Man.
+- **Commands**, four each, never the same twice running (`AG_CMD` 0-11): Clawd `spawn 3`, `rm floor`, `drop --all`, `compact`; Codex `strike --all`,
+  `git push -f`, `grep -r`, `git merge`; Gemini `starfall`, `orbit 6`, `ping 6`, `sine`.
+- **`compact`** (replaced `fork bomb`, which the user found too easy): an arrow shows a place in the other half of the room, two walls of four blocks close in on it, then the gap
+  wanders for four seconds and stands still 14 frames before it turns. Walls cannot be shot or jumped over. Four blocks, not five: with both bars five need more than 64 sprites.
+- **Fast mode** at 7 of 14 or less: at once to the prompt, "fast mode", two commands in a row, three with 3 or less. Commands: gaps and warnings three eighths shorter
+  (`Ag_Beat`), half as many again of everything (`Ag_More`), quicker cursors, blocks, subagents and orbit. Outside: a hop less, always its small attack, Clawd runs at 3.4, Codex throws two.
+- **The end:** "Usage Quota Reached." in red (`Ag_Quota`, driven by `Dc_Bar`: the explosion takes every object slot).
+- **Sounds:** 28, ids $57-$72, `tools/agents_sfx.py`; player and data are copied to RAM $7900-$7CFF and $7E00-$7EFF when the fight begins.
+  Never put anything of this stage at $7D6E: bank $45 (Mad Forest) clears it in every stage. That broke Codex's cursor sound and hung the sound driver.
+- **Tests (Mesen):** `python3 -I tools/verify_agents.py [fight cmd0-cmd11 fast face hurt menu]`; CPU: `python3 -I tools/test_agents_sfx.py`.
+
+**The design: art and map drawn (`tools/datacenter_art.py`: `map`, `sprites`, `check`).** Numbers are per frame at
 60 fps and are starting values, to be tuned in the ROM. Proposals of Claude's, not asked for by the user, are marked (P).
 
 ## The fight

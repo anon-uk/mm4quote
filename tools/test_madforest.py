@@ -36,8 +36,8 @@ def spawn_ids(r, bank):
         ids.append(rd(r, bank, 0xB280 + i))
     return ids
 other_maps = set()
-for bank in list(range(0x20, 0x30)) + list(range(0x64, 0x6E)):    # stages 0-15, Plains rooms
-    if bank != 0x26: other_maps |= set(spawn_ids(ROM, bank))
+for bank in list(range(0x20, 0x30)) + list(range(0x64, 0x6E)):    # stages 0-15 (5 has no map: hack/datacenter.asm, agents.asm), Plains rooms
+    if bank not in (0x25, 0x26): other_maps |= set(spawn_ids(ROM, bank))
 
 def code_creates(t):
     """LDA #t then STA $0300,x / $0300,y / $03xx within a few bytes, outside bank $45"""

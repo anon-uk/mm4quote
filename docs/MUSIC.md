@@ -218,3 +218,8 @@ Own arrangements from CSE2's Organya files for the NES channels; nobody has judg
 - Each generator's head comment says what is from the source and what was added.
 - The songs' data is spread over free ends of banks; `tools/boss_pages.py` (`FREE`) hands out free space too. Before adding to
   either, check both lists: they collided once (`$27:$BAB1`).
+
+## Sound effects of the AI agents' fight (2026-12-24)
+Ids $57-$72, made by `tools/agents_sfx.py` (names, priorities and curves there), passed on by `hack/wire_sfx.asm` to a player in RAM ($7900) that the fight loads
+(`Ag_LoadSfx`, banks $6B-$6D at $8EC0). They exist only during that fight. Each is a placeholder rest for MM4's driver plus a register stream for `Mario_SfxFrame`.
+A placeholder with channel mask 0 makes MM4's driver loop for ever, so the player refuses one. Test: `python3 -I tools/test_agents_sfx.py [out.wav]`.

@@ -3,7 +3,7 @@
 ;   stage 0 (Bright's, cut) Doc Needle, 4 (Ring's, cut) Doc Gemini, 5 (Dust's, cut) Doc Spark,
 ;   7 (Doc Robot's own slot) Doc Shadow, whose arena holds the Doc Robot fight.
 ; 2026-12-17 (user): Doc Robot's stage is Doc Shadow's alone; Plains_Start no longer redirects
-; to stage 0, so the chain hand-off below is unreachable (kept until the stage data is reclaimed).
+; to stage 0 (and Doc Gemini and Doc Spark are gone since 2026-12-24: stage 4 is the data centre), so the chain hand-off below is unreachable (kept until the stage data is reclaimed).
 ; Formerly: choosing Doc Robot started stage 0. Entering a chain stage's end
 ; arena moves on to the next stage through MM4's own stage restart (state $11: the stage
 ; reloads at checkpoint $1F, no life lost). $60DB (battery RAM, free) = 1 once the chain has
@@ -18,7 +18,7 @@ DocChain_Tick:                  ; every frame (Plains_WaterTick); X free
   BNE +
   JMP Shadow_StageTick
 +
-  LDX #2
+  LDX #0
 -
   LDA DocChain_Stage,x
   CMP $22

@@ -58,12 +58,12 @@ rom[select+0x1472:select+0x147B] = bytes.fromhex("4a 4a 4a 4a 29 07 09 08 60")
 rom[select+0xF3] = 3
 # The stage list: its text and stages, then hack/debug_stages.asm over the copy.
 LIST = ((4, "GRASSTOWN", "MISERY", 1), (5, "PLAINS", "SHOVEL KNIGHT", 2), (6, "DESERT", "MARIO", 3),
-        (7, "MAD FOREST", "TREVOR", 6), (8, "DOC SHADOW", "DOC ROBOT", 7),
-        (10, "COSSACK 1", "", 8), (11, "COSSACK 2", "", 9), (12, "COSSACK 3", "", 10), (13, "COSSACK 4", "", 11),
-        (15, "EGG CORRIDOR", "DOCTOR 1", 12), (16, "LAST CAVE", "DOCTOR 2", 13), (17, "BALCONY", "DOCTOR 3", 14),
-        (18, "SANCTUARY", "DOCTOR 4", 15),
-        (21, "DOC NEEDLE", "", 0), (22, "DOC GEMINI", "", 4), (23, "DOC SPARK", "", 5))
-assert sorted(e[3] for e in LIST) == list(range(16))
+        (7, "MAD FOREST", "TREVOR", 6), (8, "DOC SHADOW", "DOC ROBOT", 7), (9, "DATA CENTER", "AGENTS", 4),
+        (11, "COSSACK 1", "", 8), (12, "COSSACK 2", "", 9), (13, "COSSACK 3", "", 10), (14, "COSSACK 4", "", 11),
+        (16, "EGG CORRIDOR", "DOCTOR 1", 12), (17, "LAST CAVE", "DOCTOR 2", 13), (18, "BALCONY", "DOCTOR 3", 14),
+        (19, "SANCTUARY", "DOCTOR 4", 15),
+        (22, "DOC NEEDLE", "", 0))
+assert sorted(e[3] for e in LIST) == [s for s in range(16) if s != 5]
 def tiles(text): return [0x10 if c == " " else 0xF0 + int(c) - 1 if c.isdigit() else 0x80 + ord(c) - 65 for c in text]
 def db(v): return "  db " + ",".join(f"${x:02X}" for x in v)
 def line(row, col, text): return db([0x20 + row * 32 // 256, (row * 32 + col) % 256, *tiles(text), 0xFF])
@@ -71,7 +71,7 @@ text = [line(2, 10, "STAGE LIST")]
 for row, name, boss, _ in LIST:
     text.append(line(row, 4, name))
     if boss: text.append(line(row, 18, boss))
-text += [line(20, 4, "UNUSED"), line(25, 4, "A GO   B BACK"), line(26, 4, "IN A STAGE  SELECT START"), db([0xFF])]
+text += [line(21, 4, "UNUSED"), line(25, 4, "A GO   B BACK"), line(26, 4, "IN A STAGE  SELECT START"), db([0xFF])]
 hint = tiles("SELECT  STAGE LIST")
 os.makedirs("build", exist_ok=True)
 with open("build/debug_stages_text.asm", "w") as f:

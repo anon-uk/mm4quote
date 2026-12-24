@@ -41,6 +41,15 @@ Dbg_Loop:
   BCS +
   JMP $809D                     ; draw the stage select again
 +
+  LDA $22                       ; the data centre: at its last checkpoint, the room before the agents (user, 2026-12-24)
+  CMP #4
+  BNE +
+  LDA #2
+  STA $1F
+  LDA $A9                       ; and not yet beaten: otherwise nobody is there
+  AND #$EF
+  STA $A9
++
   LDA #$02                      ; as $80E9: save the game, then start the stage without the boss's introduction
   JSR $DEF4
   JMP $80F7
@@ -230,8 +239,14 @@ Dbg_List:
 +
   INC $10
 .moved:
-  LDA $10
-  AND #$0F
+  LDA $10                       ; round at both ends
+  BPL +
+  LDA #Dbg_Row-Dbg_Stage-1
++
+  CMP #Dbg_Row-Dbg_Stage
+  BCC +
+  LDA #0
++
   STA $10
   LDA #$2E
   JSR {Play_Sound}

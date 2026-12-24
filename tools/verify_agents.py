@@ -1,0 +1,88 @@
+"""The AI agents (stage 4's boss, hack/agents.asm) in Mesen.
+    python3 -I tools/verify_agents.py [fight | cmd0 ... cmd11 | fast | hurt | menu]      without an argument: all of them (~8 min)
+fight: each agent's own energy (14) is shot empty, the next one comes with a full bar, they look at Mega Man, the win, the red last words.
+fast: at half of its energy an agent says so and gives two commands in a row, three with 3 or less left. cmdN: a command runs to its end and the agent comes
+back. hurt: fire and lightning hurt only where they are drawn. menu: the debug ROM's list starts the stage in the room before the door;
+a pause gives every pattern back; a death leads back to that room.
+"""
+import os, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from mesen import Run, ST_TELEPORT, ST_STAND
+STATE, STEP, HP, ON, ORDER, POS, WHO, BASE, HOPS, ALT, WAVE, MASK = 0x497, 0x527, 0x467, 0x7D00, 0x7D01, 0x7D04, 0x7D05, 0x7D06, 0x7D07, 0x7D0B, 0x7D15, 0x7D17
+CMD, TEXT, FILL, FAST, CHAIN, SLOT = 0x7D0E, 0x7D0F, 0x7D1E, 0x7D1F, 0x7D20, 23
+fails = []
+def check(what, ok, more=''):
+    print(('PASS ' if ok else 'FAIL ') + what, more if not ok else ''); fails.extend([] if ok else [what])
+def enter(first=None):
+    r = Run(fresh_save=True).start_stage('ring', checkpoint=2).write(0xA9, 0x21).wait(10).hold(150, 'right').until(ON, 0xA5, limit=900, what='the agents')
+    if first is not None:
+        for i, v in enumerate([first] + [k for k in range(3) if k != first]): r.write(ORDER + i, v)
+    return r
+TEXTS = (4, 5, 12, 13, 6, 7, 14, 15, 8, 9, 16, 17)
+def command(c): return enter(c // 4).until(STATE, 3, limit=1200).write(HOPS, 0).until(STATE, 9, limit=600).write(CMD, c).write(TEXT, TEXTS[c]).until(STATE, 10, limit=300, what=f'command {c}')
+def done(r, what):
+    z = r.go(timeout=110); check(what + ': runs', not (z.timeout or z.code), (z.timeout, z.code)); return z
+
+def fight():
+    r = enter()
+    for i, hp in enumerate((29, 15, 1)):
+        r.until(STATE, 3, limit=1500).read(f'p{i}', POS, WHO, *range(ORDER, ORDER + 3)).read(f'f{i}', HP, BASE, FILL).write(0x30, 0).write(0x330, 40).wait(2).write(HP, hp).write(0xBF, hp).write(FAST, 2).write(HOPS, 9)      # (it would leave for the prompt)
+        for _ in range(80): r.write(0xB0, 0x9C).hold(3, 'b').hold(3)
+        r.read(f'e{i}', 0xBF, POS)
+    z = done(r.until(0x30, 8, limit=1200, what='the win').wait(100).read('red', 0x60E, TEXT).snap('quota'), 'fight')
+    if z.timeout or z.code: return
+    p = [z.reads[f'p{i}'] for i in range(3)]; check('fight: one after another, each once', [v[0] for v in p] == [0, 1, 2] and sorted(v[1] for v in p) == [0, 1, 2] and all(v[1] == v[2 + v[0]] for v in p), p)
+    f = [z.reads[f'f{i}'] for i in range(3)]; check('fight: each starts with 14 of its own (less the shots still in the air), the bar full', f[0][0] == 42 and all(10 <= v[0] - v[1] <= 14 for v in f) and all(v[2] == 14 for v in f), f)
+    e = [z.reads[f'e{i}'][0] for i in range(3)]; check('fight: a part never takes from the next', 14 < e[0] <= 28 and 0 < e[1] <= 14 and e[2] == 0, e)
+    check('fight: "Usage Quota Reached." in red', z.reads['red'] == [0x16, 20], z.reads['red'])
+def face():
+    for who in range(3):
+        r = enter(who).until(STATE, 3, limit=1200)
+        for i, (x, bx) in enumerate(((40, 128), (210, 128))): r.write(0x30, 0).write(0x330, x).write(0x347, bx).write(HOPS, 3).until(STATE, 4, limit=300).write(0x330, x).until(STATE, 5, limit=100).read(f'd{i}', 0x53F, 0x330, 0x347).until(STATE, 3, limit=300)
+        z = done(r, f'face {who}')
+        if not (z.timeout or z.code): d = [z.reads[f'd{i}'] for i in (0, 1)]; check(f'face {who}: turns round with Mega Man', (d[0][0] ^ d[1][0]) & 0x40, d)
+def fast():
+    for hp, n in ((28 + 7, 2), (28 + 3, 3)):
+        r = enter(0); r.prefix.append('emu.addEventCallback(function() emu.write(0xB0, 0x9C, emu.memType.nesInternalRam) end, emu.eventType.endFrame)')      # his energy stays full
+        r.until(STATE, 3, limit=1200).write(HP, hp).write(0xBF, hp).until(STATE, 14, limit=900, what='fast mode').read('m', FAST, TEXT)
+        for i in range(n):
+            r.until(STATE, 9, limit=900, what=f'command {i}').read(f'c{i}', CMD, CHAIN).until(STATE, 10, limit=300)
+        z = done(r.until(STATE, 11, limit=900, what='done'), f'fast at {hp - 28}')
+        if z.timeout or z.code: continue
+        c = [z.reads[f'c{i}'] for i in range(n)]
+        check(f'fast at {hp - 28}: said, {n} commands in a row, never the same twice running', z.reads['m'][1] == 18 and [v[1] for v in c] == list(range(n - 1, -1, -1)) and all(x[0] != y[0] for x, y in zip(c, c[1:])), (z.reads['m'], c))
+def cmd(c):
+    r = command(c)
+    for i in range(6): r.write(0xB0, 0x9C).wait(20).read(f'n{i}', *[0x300 + k for k in range(8, 23)])
+    for i in range(5): r.write(0xB0, 0x9C).wait(50)      # (longer, and he dies)
+    z = done(r.write(0xB0, 0x9C).until(STATE, 3, limit=900, what='the agent again').read('left', *[0x300 + k for k in range(8, 23)]), f'command {c}')
+    if z.timeout or z.code: return
+    check(f'command {c}: makes something', any(t in (0x9A, 0x56) for i in range(6) for t in z.reads[f'n{i}'])); check(f'command {c}: takes it away', not any(t in (0x9A, 0x56) for t in z.reads['left']))
+def hurt():
+    for c, places in ((1, (40, 80, 112, 144, 176, 216)), (4, (30, 50, 100, 120, 150))):
+        r = command(c).until(STEP, 1, limit=60)
+        for x in places: r.write(WAVE, 0).write(0x330, x).write(0xB0, 0x9C).until(STEP, 2, limit=200).wait(3).read(f'x{x}', 0x330, MASK).wait(17).read(f'h{x}', 0xB0).until(STEP, 3, limit=200).write(0x30, 0).wait(2)
+        z = done(r, ('fire', 'lightning')[c // 4])
+        if z.timeout or z.code: continue
+        for x in places:
+            at, m = z.reads[f'x{x}']; lost = z.reads[f'h{x}'][0] < 0x9C
+            near = [abs(at - v) for i, v in enumerate((40, 80, 112, 144, 176, 216)) if m >> i + 1 & 1] if c == 1 else [abs(at - 28 - 16 * k) for k in range(m, 14, 3)]
+            if min(near) < 8: check(f'{("fire", "lightning")[c // 4]}: hurts at {x}', lost, (at, m))
+            if min(near) > 24: check(f'{("fire", "lightning")[c // 4]}: safe at {x}', not lost, (at, m))
+def menu():
+    r = Run('build/mm4quote_debug.nes', fresh_save=True).wait(60 * 14)
+    for _ in range(2): r.tap('start', after=90)
+    r.wait(96).tap('select', after=30)
+    for _ in range(5): r.tap('down', after=6)
+    there = lambda n: r.until(0x30, ST_TELEPORT, limit=3000, what=n).until(0x30, ST_STAND, limit=900, what=n).wait(20).read(n, 0x22, 0xF9)
+    r.tap('a', after=30); there('start'); r.hold(150, 'right').until(ON, 0xA5, limit=900).until(STATE, 3, limit=1500).chr('a', 0, 0x1000).write(0xB0, 0x9C).hold(5, 'start').wait(60).hold(5, 'start').wait(50).chr('b', 0, 0x1000)
+    r.write(0xB0, 0x81); there('again'); z = done(r, 'menu')
+    if z.timeout or z.code: return
+    a, b = z.chr['a'][:0x1000], z.chr['b'][:0x1000]; same = [k for k in range(256) if bytes(a[16 * k:16 * k + 16]) != bytes(b[16 * k:16 * k + 16])]
+    print('  start', z.reads['start'], 'again', z.reads['again']); check('menu: stage 4, the room before the door', z.reads['start'][0] == 4 and z.reads['start'] == z.reads['again'])
+    check('menu: the pause gives every pattern back', not [k for k in same if not DC_MOVING[0] <= k < DC_MOVING[1]], same)
+DC_MOVING = (0x5F, 0x90)                                # the background's moving tiles
+
+names = {'fight': fight, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
+for n in sys.argv[1:] or names: names[n]()
+sys.exit(1 if fails else 0)

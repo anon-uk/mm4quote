@@ -4,12 +4,14 @@ define PAGES_DOCTOR1 $16
 define PAGES_DOCTOR2 $24
 define PAGES_BALLOS1 $3A
 define PAGES_BALLOS2 $58
-define PAGES_ENDING $66
-Page_Units:                     ; the Doctor, Ballos, the Red Ogre
+define PAGES_AGENTS $66
+define PAGES_ENDING $78
+Page_Units:                     ; the Doctor, Ballos, the Red Ogre, the agents
   db $0B,$0D,$0D,$07,$07,$07,$07,$08,$07,$0A,$0A,$07,$07,$07,$09,$07
   db $08,$08,$08,$08,$09,$09,$09,$09,$07,$07,$07,$0A,$0A,$0B,$0C,$0C
   db $0F,$0F,$0F,$07,$08,$08,$08,$09,$09,$0A,$0A,$0B,$0B,$0B,$07,$07
   db $07,$09,$0A,$0B,$0C,$0D,$09,$07,$07,$07,$0E,$0E,$0F,$0F,$0E,$07
+  db $08,$08,$08,$08,$08,$09,$09,$09,$09,$09,$0A,$0A
 Page_RamEnd:
   warnpc $BD18                  ; $72F8
 org $BE00
@@ -20,4 +22,6 @@ Page_Data:                      ; type, table, fixed tiles (bank, address), then
   db $93,$0C,$51,$F3,$95,$0D,$42,$00,$93,$00,$C4,$20,$6F,$00,$9B,$08
   db $42,$30,$95,$09,$63,$00,$9B,$0A,$27,$E0,$9A,$0B,$48,$00,$8A,$0C
   db $48,$40,$8C,$0D,$4B,$80,$82,$00,$C4,$20,$27,$00,$9E,$0E,$32,$C0
-  db $89,$0F,$32,$80,$8C,$00,$FF,$00,$05,$00,$8A,$07,$05,$00,$8C,$00
+  db $89,$0F,$32,$80,$8C,$00,$8B,$40,$4C,$00,$89,$08,$4C,$10,$8A,$09
+  db $4C,$A0,$8C,$0A,$2D,$00,$9B,$00,$FF,$00,$05,$00,$8A,$07,$05,$00
+  db $8C,$00

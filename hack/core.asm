@@ -247,6 +247,8 @@ Core_Bar:
   LDA $0130,x
   BPL .rts
   AND #$7F
+  CMP #$0E                      ; the agents draw their own (agents.asm)
+  BEQ .rts
   TAY
   LDA $00B0,y
   AND #$7F

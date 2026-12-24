@@ -21,6 +21,10 @@ Plains_WaterTick:
   JMP Grass_Tick
 +
   LDA $22
+  CMP #4                        ; the data centre (stage 4): lights, cables, fans (datacenter_anim.asm)
+  BNE +
+  JMP Dc_Bar                    ; the agents' energy, then Dc_Anim (agents.asm)
++
   CMP #3                        ; Mario's desert (stage 3): SMB3's animated ? blocks and
   BNE +                         ; quicksand (tools/mario_desert_reskin.py, Desert_Anim)
   JMP Desert_Anim

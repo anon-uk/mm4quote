@@ -42,7 +42,14 @@ Wire_SfxPlay:
 .done:
   RTS
 .other:
+  CMP #$57
+  BCC +
+  CMP #$73                      ; $57-$72: the AI agents', in RAM (agents.asm)
+  BCC .agents
++
   JMP Mario_SfxPlay
+.agents:
+  JMP $7900
   warnpc $AA00
 org $AA00
 Wire_SfxHold:

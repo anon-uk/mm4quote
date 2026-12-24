@@ -1,5 +1,6 @@
 """Adapt CSE2 terrain to the four fortress routes, retaining MM4 collision."""
 from pathlib import Path
+import json
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
@@ -8,7 +9,7 @@ from misery_stage import encode, vanilla
 from nes_palette import NES
 from egg_corridor import build_corridor, encounters, twin_dragons
 from doctor_boss import doctor_boss
-from boss_pages import Pages, SpriteBank
+from boss_pages import AGENTS, Pages, SpriteBank
 from ballos_sprites import ballos_boss
 from doctor_map import build_map
 from source_palette import BACKGROUND
@@ -183,6 +184,10 @@ doctor_boss(emit, pages)
 ballos_boss(emit, pages)
 # The scene after Ballos: MM4's Doctor and the DANGER sign from MM4's own tiles (its sprite set 3, tiles $A0-$FF at $05:$AA00).
 # Type $FF: nothing to page afterwards; the tiles go to the unit that is mapped then (7).
+# The AI agents (stage 4): tiles from tools/datacenter_stage.py, a page each
+agents = json.loads(Path('hack/gen/datacenter_stage.json').read_text())
+places = [(bank,address & 255,(address >> 8)-0x20) for bank,address,_ in agents['agent_chr']]
+pages.load('AGENTS',0x8B,places[0],places[1:],8,AGENTS,[[v for k,v in agents['sprites'].items() if k.split('_')[0] == who and '_' in k] for who in ('CLAWD','CODEX','STAR')])
 pages.load('ENDING',0xFF,(5,0,0x8A),[(5,0,0x8C)],7,0,[[]])
 pages.write()
 build_actors(emit, enemies)

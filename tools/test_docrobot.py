@@ -38,8 +38,8 @@ class GraphicsCPU(CPU):
 import json
 import mm3stage
 STAGES=json.load(open('hack/gen/docrobot_stages.json'))
-CHAIN=[(n,STAGES[n]) for n in ('needle','gemini','spark','shadow')]
-assert [v['slot'] for _,v in CHAIN]==[0,4,5,7]
+CHAIN=[(n,STAGES[n]) for n in ('needle','shadow')]      # 4 is the data centre now, 5 has no stage
+assert [v['slot'] for _,v in CHAIN]==[0,7]
 # graphics: each chain stage's set loads its MM3 BG CHR (256 tiles), the same as MM3's own two
 # 2 KB BG banks when the MM3 ROM is present (tools/mm3_rom.sh)
 for name,v in CHAIN:
@@ -81,7 +81,7 @@ print("PASS checkpoint rows: MM3's own two checkpoints per stage")
 # and the chain's own arrival at stage 7 are kept; the checkpoint's room comes from the table
 cp=lambda n,k: STAGES[n]['checkpoints'][k][1]
 for stage,checkpoint,buttons,chain,want in ((7,0,0,0,(7,0,0)),(7,0,32,0,(7,2,cp('shadow',1))),(7,1,0,0,(7,1,cp('shadow',0))),
-        (7,0,0,1,(7,0,0)),(0,1,0,0,(0,1,cp('needle',0))),(4,2,0,0,(4,2,cp('gemini',1))),(5,1,0,0,(5,1,cp('spark',0)))):
+        (7,0,0,1,(7,0,0)),(0,1,0,0,(0,1,cp('needle',0)))):
     c=CPU(banks=(0x50,0x27));c.ram[0x22]=stage;c.ram[0x1F]=checkpoint;c.ram[0x16]=buttons;c.sram[0xDB]=chain
     c.ram[0x2B]=0x99
     c.stubs[0xC457]=lambda cpu:None
@@ -90,7 +90,7 @@ for stage,checkpoint,buttons,chain,want in ((7,0,0,0,(7,0,0)),(7,0,32,0,(7,2,cp(
 c=CPU(banks=(0x50,0x21));c.ram[0x22]=1;c.ram[0x1F]=1;c.ram[0x2B]=0x99;c.stubs[0xC457]=lambda cpu:None
 c.call(SYM['Plains_Start']);assert c.ram[0x2B]==0x99
 print('PASS Doc Robot starts at Doc Shadow (one stage); checkpoints, Select shortcut, chain arrival; native stages untouched')
-for (name,v),nxt in zip(CHAIN,(4,5,7,None)):
+for (name,v),nxt in zip(CHAIN,(7,None)):
     for room,fc,state,fire in ((v['arena'],0,0,True),(v['arena'],1,0,False),(v['arena'],0,3,False),(v['arena']-1,0,0,False)):
         c=CPU(banks=(0x50,v['bank']));c.ram[0x22]=v['slot'];c.ram[0x2B]=0x20|room;c.ram[0xFC]=fc;c.ram[0x30]=state;c.sram[0xDB]=0
         c.call(SYM['DocChain_Tick'])
@@ -142,7 +142,8 @@ for aid in range(0x70):
     raw=m0f.rd(q+2,n)
     assert all((rd(p+2+i)==0)==(raw[i]==0) for i in range(n)),hex(aid)
 print('PASS native boss animations keep MM4 counts, durations and reachable frames')
-assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==VANILLA[0x3F*B+0xFA:0x3F*B+0x100]
+code=bytearray(VANILLA[0x3F*B+0xFA:0x3F*B+0x100]);code[3]=0xFF                      # hack/datacenter.asm: stage 4 is an ordinary one
+assert ROM[0x3F*B+0xFA:0x3F*B+0x100]==bytes(code)
 print('PASS fixed code following reclaimed unused sprite entries is intact')
 
 
