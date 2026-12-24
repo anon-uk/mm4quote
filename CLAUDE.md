@@ -87,4 +87,5 @@ sessions (HTTP 403, session policy). Claude sent the tested cleanup ROM (SHA1
 - Credits roll (Cave Story's way of rolling, this game's content): `docs/CREDITS.md`, `tools/credits_roll.py` (contents; run by `build.sh`),
   `hack/credits_roll.asm`; check `python3 -I tools/verify_credits_roll.py [0/1]` (Mesen) and `verify_way_back_home.py` (the ending as played). Last screen (three AI mascots under PRESENTED BY CAPCOM): `tools/ai_thanks.py` +
   `hack/ai_thanks.asm`, data in the free parts of banks `$64-$6A`; check `python3 -I tools/verify_ai_thanks.py 0..3` (Mesen), notes in docs/CREDITS.md.
+- Planned, not in the ROM: data centre stage with the three AI agents as boss: docs/DATACENTER_STAGE.md, art and map `tools/datacenter_art.py` (`map`, `sprites`, `check`).
 - The debug ROM has a stage list: Select on the stage select; Select + Start in a stage goes back (`hack/debug_stages.asm`).

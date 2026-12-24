@@ -2603,3 +2603,8 @@ Remaining differences and checks for the next pass
 - Passed on it: verify_ai_thanks 0-3, verify_way_back_home, verify_credits_roll 0, verify_debug_rom, test_mesen (Mesen); test_game; the CPU tests except the known test_boss_health "Misery native intro padding"; check.sh. On the build before the arm was redrawn: verify_credits_roll 1; a reset on the last screen starts the game normally.
 - Plains (its banks hold the data now): verify_plains, _scenery, _climbs and _route --clear fail in places. The scenery failure (screen 09) is the same on 5f1ccae8; the others are failures listed here before, not repeated on 5f1ccae8.
 - verify_way_back_home once ended without its last screenshots: it needs up to 115 s and was given 110. Now 240, and it says so when shots are missing.
+
+## 2026-12-24 (Claude): data centre stage and the AI agents' boss fight, design only
+- User's idea: the three AI agents as a normal stage boss, one on stage at a time, health bar in three parts, a command prompt at the top of the arena they jump into to type an attack; a data centre stage with subagent enemies; then: the bosses have to be smaller; an original stage layout.
+- Done: docs/DATACENTER_STAGE.md (fight, commands, enemy AI, rooms, ROM room, order of work) and `tools/datacenter_art.py` (sprites at Mega Man's size, blocks, 21 screens; `check` finds every room crossable by its movement model). An animated mock-up of the fight went to the user as MP4: drawn by a script, not the game.
+- Nothing is in the ROM; both ROMs are unchanged. Waiting for the user's word on look, slot (Ring Man's proposed) and weapon.

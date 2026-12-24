@@ -1,0 +1,114 @@
+# Data centre stage and the AI agents' boss fight (design)
+
+User, 2026-12-24: "another normal stage boss ... the three AI agents as the boss with the boss health bar being divided evenly into
+three parts ... at the top of the boss room is a command prompt ... hops around at different height intervals until hopping and
+entering the command prompt a command for an attack ... once the attack finishes the agent comes back ... a small non command
+prompt attack in-between ... One agent on stage at a time ... a data center with small subagent-like enemies"; "shrunk because they
+are too big"; "an original stage layout too".
+
+**State: design, art and map drawn (`tools/datacenter_art.py`: `map`, `sprites`, `check`). Nothing is in the ROM yet.** Numbers are per frame at
+60 fps and are starting values, to be tuned in the ROM. Proposals of Claude's, not asked for by the user, are marked (P).
+
+## The fight
+- **Slot (P):** Ring Man's (stage 4), cut and unreachable. Bright Man's (0) stays free for the street brawler idea.
+- **Size:** about 24 x 24 pixels (Clawd 24 x 16, Codex 24 x 21, the star 24 x 24), Mega Man's size. Three sprites wide instead of four, so agent,
+  Mega Man (3) and two more fit the NES's 8 sprites on a line.
+- **Health:** 30 = 3 x 10, three parts in the agents' colours (31, the other bosses' number, does not divide by three). A part's agent
+  leaves when it is empty. Damage beyond it is lost, so one charged shot never hits two agents.
+- **Order (P):** shuffled at each try, so no agent is always first or last.
+
+### One round
+| Step | What | Frames |
+|---|---|---|
+| 1 Arrive | drops out of the prompt to the side Mega Man is not on; cannot hurt until its feet leave the window | ~50 |
+| 2 Hops, 2 or 3 | low / middle / high, see below; never the same height three times | 45-75 each |
+| 3 Small attack | once per round, after hop 1 or 2 | 40-90 |
+| 4 Hop, 1 or 2 | as 2 | |
+| 5 Into the prompt | crouches 20 frames, jumps in; cannot be hit once inside | 64 |
+| 6 Command | typed letter by letter, 5 frames each: the warning, always readable before anything happens | 40-60 |
+| 7 Attack | agent away, Mega Man dodges | 130-260 |
+| 8 "done" | window flashes, 26 frames later step 1. After landing the agent rests 30 frames: the best moment to hit it | 56 |
+
+**Hops.** Gravity 0.25 as Mega Man's. The crouch before a hop tells its height:
+| Hop | Speed up | Height | In the air | Crouch | Answer |
+|---|---|---|---|---|---|
+| low | 3.4 | 23 px | 27 | 8 | jump over |
+| middle | 4.9 | 48 px | 39 | 14 | step back, shoot the landing |
+| high | 6.4 | 82 px | 51 | 20 | run or slide under |
+
+Target of a hop: Mega Man's place when the crouch starts (not followed in the air), at most 80 px away, kept 24 px off the walls. Within
+40 px of a wall and Mega Man closer than 48 px: always a high hop over him, so nobody gets stuck in a corner. After each landing 12 frames of rest.
+
+**Tired and angry.** With 4 or less of its 10 left an agent rests 6 frames instead of 12, and its commands use the second numbers below.
+
+### Commands and small attacks
+| Agent | Small attack | Command 1 | Command 2 |
+|---|---|---|---|
+| Clawd | crab run: eyes narrow 18 frames, runs sideways 104 px at 2.6. Jump over | `spawn 3`: three subagents drop from marked places, walk at 0.8 and turn at walls. 1 HP, may drop energy. Ends when all are gone or after 300 frames (4 of them) | `rm floor`: three stretches of floor, 32 px each, blink 60 frames, then burn for 70. Always 48 px safe in a row. Twice (three times) |
+| Codex | cursor: throws a `>` at 2.4 at chest height; it turns after 55 frames. Jump twice, or duck under by sliding | `strike --all`: lightning in 5 of 14 columns, marked top and bottom 46 frames, 22 frames of bolt; then other columns, always one free within 32 px (three times) | `git push -f`: blocks slide in along the floor at 1.6, one or two high, 64 px or more apart. Three (five) |
+| Gemini star | shards: 14 frames of red, then three to each side at 0, 12 and 31 degrees. Stand between or jump | `starfall`: the lights go down (palette only), 11 stars fall slanted at 0.7 / 1.7, one each 14 frames, never on top of each other (both slants) | `orbit 6`: six stars circle the middle and widen from 16 to 104 px in 180 frames, with a gap of two stars that turns with them (faster) |
+
+- The two commands alternate, the first is chosen at random.
+- The star has no face (user): it spins all the time, faster in the air; its colour is its mood: own colours calm, red before an attack, yellow when
+  it arrives, white when hit.
+- **Changing agents:** its part empty, it flashes 30 frames, everything it made disappears, it goes into the prompt, `exit 1`. The next name is typed, the
+  next agent drops out. The third one ends the fight with MM4's own explosion and victory.
+- While the prompt is empty (steps 1-5) shots pass in front of it; it is scenery.
+
+### How it fits the NES
+- Agents one at a time: one page of 64 sprite tiles per agent with the way of `hack/boss_pages.asm`; palette 3 changes with the agent, palette 2 stays
+  the energy bar's (its three colours are the three parts), subagents and shards use it too.
+- Lightning is background: each of the 14 columns of the arena is one repeated tile, so a bolt is the change of a tile's picture (16-32 bytes
+  a column, five columns fit one frame). Text and window are background as on the last screen. Burning floor and `starfall`'s dark: tile pictures and palette.
+- Objects at the worst moment: `spawn` 4 x 4 sprites, `push` 4 blocks x 4, `starfall` 8 x 1, `orbit` 6 x 1. All below 64 with Mega Man and bars.
+
+## The stage
+21 screens, original layout. `python3 -I tools/datacenter_art.py map out.png` draws it, `check` proves each room can be crossed with jumps of 3
+blocks up and across, slides and ladders, without any item.
+
+| Room | Screens | Idea |
+|---|---|---|
+| 1 Loading bay | 3 | first Runners alone, then one on a rack; first pit; a Crawler over the ladder |
+| 2 Riser | 1, up | ledges; Crawlers drop when Mega Man passes below |
+| 3 Server hall | 5 | jumps over racks with Scouts above; first Fork Rack with a high place to shoot from; cache blocks over sparks; first Reviewer |
+| 4 Cold drop | 1, down | slide under a duct; **checkpoint** |
+| 5 Cooling duct | 4 | choice: slide low (health) or walk above with a Scout; short jumps under sparks; Runners coming down stairs; E-tank for a full jump |
+| 6 Free fall | 2, down | fall and steer, sparks always visible before the jump |
+| 7 The core | 3 | two enemies at a time: Reviewer covers Runner, Scouts over cache blocks, Fork Rack behind a Reviewer |
+| 8 Gate, 9 Terminal | 1 + 1 | door, second checkpoint (P), arena |
+
+**Cache blocks** come and go in a fixed order: 80 frames there, blinking the last 20, the next one appears 30 before it goes. All in view at once.
+
+## The subagents
+Three things for all: they show what they are about to do for at least 14 frames, never act off the screen, and wake only when Mega Man is on
+their screen.
+
+| Enemy | HP | Touch | Behaviour |
+|---|---|---|---|
+| **Runner** 16 x 12 | 1 | 2 | **Patrol** at 0.5, turns at walls and edges. Mega Man in front, within 80 px and 16 px of height: **notice**, stops 16 frames with eyes wide. **Run** at 1.6 for up to 64 frames; does stop at edges. **Out of breath** 40 frames, then patrol. Behind its back it does not see |
+| **Crawler** 16 x 10 | 1 | 3 | **Wait** under the ceiling, follows Mega Man's X at 0.4 up to 24 px from its place. Within 12 px in X: legs let go one after another, 14 frames, **drops** at up to 4. Lands, 20 frames dazed, then it is a Runner. |
+| **Scout** 16 x 14 | 2 | 2 | **Hovers** with a wave of 6 px, drifts towards the place 40 px beside and 56 px above Mega Man, speed-up 0.03, at most 0.9. Within 12 px of it for 20 frames: its light turns on, 18 frames, **drops a packet** straight down (1.0, gravity 0.15). Then **leaves** upwards 32 px for 60 frames. A hit makes it swing back 40 frames |
+| **Reviewer** 24 x 18 | 3 | 4 | Shield in front: shots from there bounce off. **Guards** 90 frames, turns with 24 frames of delay. **Rejects**: puts the shield down 20 frames, throws the marked page in an arc at Mega Man's place (48 px high), 30 frames open. Open to shots from behind, above and while the shield is down. Pushes one block forward if Mega Man stays more than 112 px away |
+| **Fork Rack** 16 x 29 | 6 | 2 | Stands. Lights run up 40 frames, door opens 20 frames (only then it takes damage), lets out a **Runner** towards Mega Man. At most 2 of its own alive; then it waits. Destroying it does not destroy them. Off the screen it does nothing, so the room never fills |
+
+Drops as MM4's. Charged shots go through Runners. Limits: at most 5 enemies on a screen, 3 sprites wide in a line beside Mega Man.
+
+## Weapon (P)
+**FORK**, slot 8 (Ring's): sends out a small subagent that runs along the floor, climbs one wall and hits up to three enemies; 2 energy, one at a time. Charged: three, one after
+another, 5 energy. Weak against it: to be decided with the damage tables; the agents' own weakness: Pile Drive (it breaks the hops) (P).
+
+## Room in the ROM
+| Need | Where |
+|---|---|
+| Map, blocks, screens | bank `$24` (Doc Gemini's leftovers; keep the weapon table at `$B700`) |
+| Background tiles, 4 KB | `$5A:$A200` (Doc Gemini's) |
+| Code and sprites, about 8 KB | bank `$25` below `$B700` and `$4C:$A100` (Doc Spark's leftovers) |
+Doc Gemini and Doc Spark have not been reachable since Doc Robot's stage was cut to one, apart from the debug ROM's stage list. Before use: search for
+other readers of these banks.
+
+## Order of work and proof
+1. Arena and fight, reachable from the debug stage list. Mesen: every command seen, dodged by script and hit by script; the three parts empty in turn;
+   no more than 8 sprites a line for longer than a blink; death and retry in each step.
+2. Stage and subagents. Mesen: each state of each enemy by its own fixture; a controller-only run from start to the door.
+3. Stage select picture and name (AGENTS), intro, weapon, credits entry, battery save, fortress condition (six bosses instead of five).
+4. Music: a new song or an existing one, user's choice.
