@@ -2630,3 +2630,13 @@ Remaining differences and checks for the next pass
 - Passed on it, Mesen: verify_prompt, verify_menu_names (but Doc Shadow's palette line: its colours cycle, the same on the ROM before), verify_debug_rom, verify_vk_whip, verify_shield_transitions, verify_bat_fetch, verify_weapon_get (toad drill pharaoh dive), verify_wire_swing, verify_agents fight and menu, verify_stage_list, test_mesen; CPU: save, music, shovel, mario_sfx, madforest, boss_pages, agents_sfx, wire_sfx, misery_packing, docrobot; check.sh.
 - Failing as before: test_boss_health (Misery padding), verify_misery_weapon and verify_docrobot_weapon (their fixtures; checked: the same on the ROM before), verify_pile_drive, verify_weapon_charge (slot 13). Not run: test_game, verify_ballos, the other verify_*.
 - Open: damage and energy have not been judged by a person; the weapon uses MM4's own sounds; the agents have no weakness.
+
+## 2026-12-24 (Claude): three songs in the ROM, agents' health, debug list, sprite flicker
+- User: "Put those in the rom and pass me the new rom" (data centre theme, stage select, stage start); "a buster shot does twice damage, their health value should be normal"; "There seems to be a lot of graphical glitches"; "Pass me the new rom".
+- Songs: docs/MUSIC.md, last section. The first build hung on the stage select (the song reader took longer than a frame); fixed with a look-up table.
+- Agents: 31 health each, a buster shot takes 1 (`hack/agents.asm`, verify_agents `shot`).
+- Debug ROM: its centre-portrait code lay on bank $39 $9472, which holds the agents' name since 090aa7e; stage select and stages were garbled. It is `Dbg_Pick` in `hack/debug_stages.asm` now. No ROM with this fault was sent.
+- Flicker: the data centre's enemies used too many sprites on a line. Less now, not gone: DATACENTER_STAGE.md, "Sprites per line". The user did not say which glitches they mean.
+- Tests corrected: verify_prompt climb (new loading bay), verify_boss_health (buster 1, was Quote's Polar Star 4), verify_datacenter_rooms 8.
+- ROM sent: `mm4quote.nes` SHA1 47a4e9324d8d1d0b79b3d9bee1e7cef71160e007; debug 4ef4782367ca4882c87fed77f7fdc3e21e120a10.
+- test_docrobot expected Ring Man's slot always beaten; corrected (stage 4 has been playable since 090aa7e).

@@ -1,4 +1,5 @@
 """The data centre's sprites. The enemies are one family, sizes of the same subagent: a dome, a black visor with lit eyes, limbs with joints.
+The PPU draws 8 sprites on a line: what is lit (green, orange, red) stays within 8 pixels of width wherever it can (Sheet.thin counts it).
 Every one is built from both of the stage's sprite palettes and looks to the left. Pixels:
   . clear   cool palette: k black, b blue, w white   warm palette: r red, o orange, g green
 A cell of 8 x 8 with colours of both becomes two hardware sprites (tools/datacenter_stage.py, Sheet.cut)."""
@@ -40,12 +41,12 @@ RUNNER = """
 STEPS = ["""
 ...kbbkkkkbbk...
 ..kbbk....kbbk..
-..kook....kook..
+..kwbk....kwbk..
 .kkkkk....kkkkk.
 """, """
 ....kbbkkbbk....
-....kbbk.kbook..
-...koook.kkook..
+....kbbk.kbbbk..
+...kwbbk.kkwbk..
 ...kkkkk..kkk...
 """]
 def runner(step=0, look='open'):
@@ -252,11 +253,10 @@ kkkkkkkkkkkk
 ..kkkk......
 """
 def rack_parts(state=0):
-    """0 asleep, 1 its lamps run, 2 open: a Runner's eyes inside. Lamps and face lie on the cabinet's black, one row of two sprites each"""
-    lamp = {0: 'gg.g......o.gg..', 1: 'gggggggggggggg..', 2: 'rr.r......r.rr..'}[state]
-    face = {0: '..gg........gg.. ..gg........gg.. ................ ................ ....gggggggg....', 1: '..g..........g.. ..gg........gg.. ..gg........gg.. ................ ....gggggggg.... .....gggggg.....',
-            2: 'oooooooooooooooo ................ oooooooooooooooo ................ ................ ....gg....gg.... ....gg....gg.... ....gg....gg....'}[state]
-    return [(rows(lamp), 5, 4), (rows(lamp), 5, 20), (rows(lamp), 5, 24), (rows(face), 4, 10 if state < 2 else 8), (mir(RACK), 0, 0)]
+    """0 asleep, 1 its lamps run, 2 open: a Runner's eyes inside. Lamps and face lie on the cabinet's black and are 8 wide: one sprite a line"""
+    lamp = {0: 'GG.G..O.', 1: 'GGGGGGGG', 2: 'RR.R..RR'}[state]
+    face = {0: 'GG....GG GG....GG ........ ........ .GGGGGG.', 1: 'G......G GG....GG GG....GG ........ GGGGGGGG .GGGGGG.', 2: 'OOOOOOOO ........ OOOOOOOO ........ ........ .GG..GG. .GG..GG. .GG..GG.'}[state]
+    return [(rows(lamp), 5, 4), (rows(lamp), 5, 20), (rows(face), 8, 10 if state < 2 else 8), (mir(RACK), 0, 0)]
 def rack(state=0): return assemble(rack_parts(state), 24, 32)
 
 # ---- Cooler, 32 x 32, orange: the big brother. Its chest is a fan; shoulders, piston arms, hammers for fists.
@@ -316,7 +316,7 @@ kwwwwwwwwwwbbbbk
 LINK = [rows('..kkkk.. .kwwbbk. kwbbbbbk kwbbbbbk kbbbbbbk kbbbbbbk .kbbbbk. ..kkkk..'), rows('..kkkk.. .kwwwwk. kwwwwwbk kwwwwwbk kwwwwwbk kwwwwbbk .kbbbbk. ..kkkk..')]
 TAIL = rows('kkkkk... kwwwkkkk kwbbkwwk kwbbkkkk kbbbkwwk kkkkkkkk')
 def swing(k, f): return int(round(4.5 * np.sin(k * .85 - f * np.pi / 2) * min(1, k / 2)))
-def chain_parts(f=0): return [(over(PLUG, 3, 5, 'kkkkkk GGkkGG') if f == 3 else PLUG, 0, 7), *[(LINK[k % 2], 7 + k * 6, 9 + swing(k, f)) for k in range(1, 4)], (TAIL, 31, 10 + swing(4, f))]
+def chain_parts(f=0): return [(PLUG, 0, 7), *[(LINK[k % 2], 7 + k * 6, 9 + swing(k, f)) for k in range(1, 4)], (TAIL, 31, 10 + swing(4, f))]
 def chain(f=0): return assemble(chain_parts(f), 40, 25)
 
 # ---- what they throw, and the cache block

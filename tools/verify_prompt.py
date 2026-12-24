@@ -44,11 +44,11 @@ def use():
     check('nothing without energy; the last units are enough for Fast Mode', not any(seen(z, 'none', 4, k) for k in (1, 2, 3)) and seen(z, 'low', 4, 3) and z.reads['lowcost'] == [0x80], z.reads['lowcost'])
 def climb():
     r = choose(Run(fresh_save=True).start_stage('ring', 0, 4).wait(60)).hold(3, 'right').wait(12); fire(r)
-    for f in range(80): r.read(f'c{f}', TYPE(1), X(1), Y(1), STATE(1), ANIM(1)).wait(1)
+    for f in range(150): r.read(f'c{f}', TYPE(1), X(1), Y(1), STATE(1), ANIM(1)).wait(1)
     z = go(r, 'climb')
     if z.timeout or z.code: return
-    v = [z.reads[f'c{f}'] for f in range(80)]; v = [p for p in v if p[0] == 8 and p[1] > 100]; ups = sum(1 for p, q in zip(v, v[1:]) if p[3] == 0 and q[3] == 1)
-    check('climb: over both racks (16 and 32 px) and on', ups == 2 and min(p[2] for p in v) < 156 and max(p[1] for p in v) > 240, (ups, v[::6]))
+    v = [z.reads[f'c{f}'] for f in range(150)]; v = [p for p in v if p[0] == 8]; top = lambda a, b: min((p[2] for p in v if a <= p[1] < b), default=255)      # racks: 32 px high at X 112, 48 at 176
+    check('climb: over both racks (32 and 48 px) and on', 140 < top(116, 144) < 156 and top(180, 224) < 140 and max(p[1] for p in v) > 235, (top(116, 144), top(180, 224), v[::6]))
 def boss():
     mm = None
     for go2 in (0, 1):
@@ -78,7 +78,7 @@ def pause():
 def get():
     import verify_agents as A
     r = A.enter().write(0xB8, 0)
-    for hp in (29, 15, 1):
+    for hp in (63, 32, 1):
         r.until(A.STATE, 3, limit=1500).write(0x30, 0).write(0x330, 40).wait(2).write(A.HP, hp).write(0xBF, hp).write(A.FAST, 7)
         for _ in range(60): r.write(0xB0, 0x9C).hold(3, 'b').hold(3)
     r.until(0xB8, 0x9C, limit=3000, what='the weapon')

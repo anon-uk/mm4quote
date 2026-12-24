@@ -48,13 +48,10 @@ assert not any(bank[off:off + len(code)]), "Dbg_AllWeapons' space in bank $49 is
 rom[base + off:base + off + len(code)] = code
 rom[base + jsr + 1:base + jsr + 3] = bytes([DBG & 0xFF, DBG >> 8])
 # Center portrait. A selects Doctor, B and Select supply the stage index.
-# Use the spare bytes after Sel_ClearCut, then skip the castle cutscene.
+# (Dbg_Pick is in hack/debug_stages.asm; the bytes after Sel_ClearCut it used are the game's since the agents' portrait.)
 select = 16 + 0x39 * 0x2000
 assert rom[select+0xE1:select+0xE7] == bytes.fromhex("a4 a9 c0 ff d0 d9")
 assert rom[select+0xF2:select+0xF4] == bytes.fromhex("b0 0a")
-rom[select+0xE1:select+0xE7] = bytes.fromhex("a5 16 4a 20 72 94")
-# LDA buttons / LSR x5 / AND #7 / ORA #8 / RTS (last 9 bytes at $9472)
-rom[select+0x1472:select+0x147B] = bytes.fromhex("4a 4a 4a 4a 29 07 09 08 60")
 rom[select+0xF3] = 3
 # The stage list: its text and stages, then hack/debug_stages.asm over the copy.
 LIST = ((4, "GRASSTOWN", "MISERY", 1), (5, "PLAINS", "SHOVEL KNIGHT", 2), (6, "DESERT", "MARIO", 3),

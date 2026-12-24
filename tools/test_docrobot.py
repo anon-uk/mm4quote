@@ -102,7 +102,7 @@ print("PASS the chain: a stage's arena, the door's pan over, Quote standing -> t
       " Doc Shadow's arena stays (Doc Robot's fight)")
 c=CPU(banks=(0x39,0x27));c.sram[0xDB]=1;c.ram[0xA9]=0
 c.stubs[0x8495]=lambda cpu:None
-c.call(SYM['Shovel_SelectPre']);assert c.sram[0xDB]==0 and c.ram[0xA9]&0x31==0x31 and c.ram[0xA9]&0x40==0
+c.call(SYM['Shovel_SelectPre']);assert c.sram[0xDB]==0 and c.ram[0xA9]&0x21==0x21 and c.ram[0xA9]&0x50==0      # Bright and Dust are cut; Ring's slot is the data centre
 print('PASS the stage select starts the chain over')
 
 def rd(a):return ROM[0x51*B+(a&8191)]

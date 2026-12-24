@@ -26,7 +26,7 @@ for stage in sys.argv[1:] or KEPT:
  rows=[res.reads.get(f'h{f}',[]) for f in range(900)]
  live=[v for v in rows if len(v)==3 and len(full)==4 and v[2]==full[2]]
  hits=[a[1]-b[1] for a,b in zip(live,live[1:]) if b[1]<a[1]]
- check(f'{stage}: real collisions subtract normal 4-HP Polar Star damage',bool(hits) and all(d==4 for d in hits[:-1]) and 0<hits[-1]<=4,hits)
+ check(f'{stage}: a buster shot takes 1',bool(hits) and all(d==1 for d in hits),hits)
  check(f'{stage}: active boss bar follows real HP without five-bit wrapping',bool(live) and all(v[0]&31==v[1] for v in live))
 print('all passed' if not fails else f'{fails} FAILED',flush=True)
 sys.exit(bool(fails))

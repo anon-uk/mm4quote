@@ -9,7 +9,7 @@ Design: docs/DATACENTER_STAGE.md; art and map: tools/datacenter_art.py; code: ha
 
     python3 -I tools/datacenter_stage.py [preview OUT.png]
 """
-import json, os, sys
+import itertools, json, os, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
@@ -187,6 +187,34 @@ class Sheet:
             if q.tobytes() in self.at: return self.at[q.tobytes()], f
         self.at[c.tobytes()] = self.first + len(self.t); self.t.append(c.copy()); assert len(self.t) <= self.room, 'too many tiles'
         return self.at[c.tobytes()], 0
+    def thin(self, s, ax, ay, layers):
+        """as cut, but first of all with as few sprites on a line as can be: the PPU draws eight, the rest of a line is left out, and enemies share the floor's
+        lines with Mega Man. Every row of 8 lines is covered from its left edge on; all heights of the rows are tried, for both palettes together"""
+        s = np.asarray(s); key = s.tobytes(), s.shape, repr(layers), 'thin'
+        if key not in self.cuts:
+            H = s.shape[0]; ways = []
+            for pal, colours in layers:
+                m = np.select([s == v for v in colours], list(colours.values()), 0).astype('u1')
+                if not m.any(): continue
+                q = np.pad(m, ((7, 8), (0, 8))); found = []
+                forms = lambda c: {k.tobytes() for k in (c, c[:, ::-1], c[::-1], c[::-1, ::-1])}
+                for dy in range(8):
+                    cells = []; new = set()
+                    for y in range(dy, H + 7, 8):
+                        if not q[y:y + 8].any(): continue
+                        r = np.pad(q[y:y + 8], ((0, 0), (8, 0))); rows_ = []
+                        for dx in range(8):                 # of the places with the fewest sprites the one with the fewest new tiles
+                            row = [(r[:, x:x + 8], y - 7, x - 8) for x in range(dx, r.shape[1] - 7, 8) if r[:, x:x + 8].any()]
+                            fresh = {min(forms(c)) for c, _, _ in row if not forms(c) & self.at.keys()} - new
+                            rows_.append((len(row), len(fresh), dx, row, fresh))
+                        n = min(rows_, key=lambda v: v[:3]); cells += n[3]; new |= n[4]
+                    line = np.zeros(H + 15, int)
+                    for _, y, _ in cells: line[y + 7:y + 15] += 1
+                    found.append((line, 3 * len(new) + 2 * len(cells), pal, cells))
+                ways.append(found)
+            best = min(itertools.product(*ways), key=lambda w: (max(sum(v[0] for v in w)), sum(v[1] for v in w)))
+            self.cuts[key] = [(t, pal | f, int(y), int(x)) for _, _, pal, cells in best for c, y, x in cells for t, f in (self.tile(c.copy()),)]
+        return [(t, p, y - ay, x - ax) for t, p, y, x in self.cuts[key]]
     def cut(self, s, ax, ay, layers, grid=None):
         """-> [(tile, attribute, y, x)]; ax, ay: the object's place in the picture; layers: [(palette, {value in the picture: colour 1-3})].
         Of all grids over a layer it takes the one with the fewest new tiles and sprites; grid 0 keeps the sprites of all pictures in the same places,
@@ -231,14 +259,16 @@ SIX = [(WARM, {4: 1, 5: 2, 6: 3, 7: 3, 8: 2, 9: 1}), (COOL, {1: 1, 2: 2, 3: 3, 7
 def stage_sprites(L):
     """-> the tiles that are always there, the Cooler's, the Guard's"""
     S = Sheet(0xA0, 64); H, G = Sheet(0xE0, 32), Sheet(0xE0, 32); c = lambda s, ax=None, ay=None, S=S: L.sprite(S.cut(s, np.shape(s)[1] // 2 if ax is None else ax, np.shape(s)[0] - 8 if ay is None else ay, SIX))
+    thin = lambda s, ax, ay, S=S: L.sprite(S.thin(s, ax, ay, SIX))
     def parts(ps, ax, ay, S=S, grid=None): return L.sprite([t for m, x, y in ps for t in S.cut(m, ax - x, ay - y, SIX, grid)])
-    a, b = c(P.runner()), c(P.runner(1)); L.anim('RUN_WALK', 9, [a, b, a, b, a, b, c(P.runner(0, 'blink')), b]); L.anim('RUN_DASH', 3, [a, b]); L.anim('RUN_SEES', 0, [c(P.runner(0, 'wide'))]); L.anim('RUN_TIRED', 0, [c(P.runner(0, 'tired'))])
-    bug = lambda *a, ay=8: parts(P.crawler_parts(*a), 12, ay)
-    a, b = bug(0, 'open', False), bug(1, 'open', False); L.anim('BUG_WALK', 7, [a, b]); L.anim('BUG_DASH', 3, [a, b]); L.anim('BUG_SEES', 0, [bug(0, 'wide', False)]); L.anim('BUG_TIRED', 0, [bug(0, 'shut', False)])
+    for q in ((0, 'open', False), (1, 'open', False), (0, 'wide', False), (0,), (1,)): S.thin(P.crawler(*q), 12, 8, SIX)      # first: then all fit in 64 tiles
+    run = lambda *a: thin(P.runner(*a), 8, 8); a, b = run(), run(1); L.anim('RUN_WALK', 9, [a, b, a, b, a, b, run(0, 'blink'), b]); L.anim('RUN_DASH', 3, [a, b]); L.anim('RUN_SEES', 0, [run(0, 'wide')]); L.anim('RUN_TIRED', 0, [run(0, 'blink')])
+    bug = lambda *a, ay=8: thin(P.crawler(*a), 12, ay)
+    a, b = bug(0, 'open', False), bug(1, 'open', False); L.anim('BUG_WALK', 7, [a, b]); L.anim('BUG_DASH', 3, [a, b]); L.anim('BUG_SEES', 0, [bug(0, 'wide', False)]); L.anim('BUG_TIRED', 0, [a])
     hang = [bug(0), bug(1)]; L.anim('CRAWL', 15, hang); L.anim('CRAWL_LEGS', 3, hang); L.anim('CRAWL_FALL', 0, [b])
     L.anim('SCOUT', 2, [parts(P.scout_parts(f), 12, 8) for f in (0, 1)]); L.anim('SCOUT_LIT', 2, [parts(P.scout_parts(f, True), 12, 8) for f in (0, 1)])
-    L.anim('REV', 0, [parts(P.guard_parts(), 13, 16, G)]); L.anim('REV_OPEN', 0, [parts(P.guard_parts(True), 13, 16, G)])
-    f = [parts(P.rack_parts(k), 12, 16) for k in range(3)]; L.anim('FORK', 0, f[:1]); L.anim('FORK_LIT', 4, f[:2]); L.anim('FORK_OPEN', 0, f[2:])
+    L.anim('REV', 0, [thin(P.reviewer(), 13, 16, G)]); L.anim('REV_OPEN', 0, [thin(P.reviewer(True), 13, 16, G)])
+    f = [thin(P.rack(k), 12, 16) for k in range(3)]; L.anim('FORK', 0, f[:1]); L.anim('FORK_LIT', 4, f[:2]); L.anim('FORK_OPEN', 0, f[2:])
     h = lambda *a: parts(P.heavy_parts(*a), 16, 16, H); L.anim('HEAVY', 7, [h(0), h(1, 'down', 'open', 1)] * 3 + [h(0, 'down', 'shut'), h(1, 'down', 'open', 1)]); L.anim('HEAVY_UP', 3, [h(k, 'up', 'mad') for k in (0, 1)]); L.anim('HEAVY_SLAM', 3, [h(k, 'slam', 'mad') for k in (0, 1)])
     L.anim('CABLE', 5, [parts(P.chain_parts(k), 14, 14) for k in range(4)])
     L.anim('PACKET', 0, [c(P.packet(), 4, 4)]); L.anim('PAGE', 0, [c(P.page(), 4, 4, G)]); L.anim('SURGE', 2, [c(P.surge(k), 4, 0, H) for k in (0, 1)])

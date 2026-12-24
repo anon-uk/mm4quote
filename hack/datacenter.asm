@@ -928,7 +928,7 @@ Rev_Throw:                      ; 48 pixels high, 39 frames, to Mega Man's place
 .none:
   RTS
 
-; ---- Fork Rack: its lights run, its door opens (only then it can be hurt), a Runner comes out; two of its own at most
+; ---- Fork Rack: its lights run, its door opens (only then it can be hurt), a Runner comes out; one of its own at a time (8 sprites on a line)
 Fork_Init:
   LDA #Fork_Tick
   STA $0588,x
@@ -961,7 +961,7 @@ Fork_Tick:
   JSR Fork_Count
   LDY #40
   LDA $00
-  CMP #2
+  CMP #1
   BCS .later
   LDA #1
   JSR Dc_State

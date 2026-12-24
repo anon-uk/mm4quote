@@ -1,6 +1,6 @@
 """The AI agents (stage 4's boss, hack/agents.asm) in Mesen.
     python3 -I tools/verify_agents.py [fight | tint | cmd0 ... cmd11 | fast | hurt | menu]      without an argument: all of them (~8 min)
-fight: each agent's own energy (14) is shot empty, the next one comes with a full bar, they look at Mega Man, the win, the red last words.
+fight: each agent's own energy (31, a buster shot takes 1) is shot empty, the next one comes with a full bar, they look at Mega Man, the win, the red last words.
 fast: at half of its energy an agent says so and gives two commands in a row, three with 3 or less left. cmdN: a command runs to its end and the agent comes
 back. hurt: fire and lightning hurt only where they are drawn. menu: the debug ROM's list starts the stage in the room before the door;
 a pause gives every pattern back; a death leads back to that room.
@@ -25,16 +25,26 @@ def done(r, what):
 
 def fight():
     r = enter()
-    for i, hp in enumerate((29, 15, 1)):
+    for i, hp in enumerate((63, 32, 1)):
         r.until(STATE, 3, limit=1500).read(f'p{i}', POS, WHO, *range(ORDER, ORDER + 3)).read(f'f{i}', HP, BASE, FILL).write(0x30, 0).write(0x330, 40).wait(2).write(HP, hp).write(0xBF, hp).write(FAST, 2).write(HOPS, 9)      # (it would leave for the prompt)
         for _ in range(80): r.write(0xB0, 0x9C).hold(3, 'b').hold(3)
         r.read(f'e{i}', 0xBF, POS)
     z = done(r.until(0x30, 8, limit=1200, what='the win').wait(100).read('red', 0x60E, TEXT).snap('quota'), 'fight')
     if z.timeout or z.code: return
     p = [z.reads[f'p{i}'] for i in range(3)]; check('fight: one after another, each once', [v[0] for v in p] == [0, 1, 2] and sorted(v[1] for v in p) == [0, 1, 2] and all(v[1] == v[2 + v[0]] for v in p), p)
-    f = [z.reads[f'f{i}'] for i in range(3)]; check('fight: each starts with 14 of its own (less the shots still in the air), the bar full', f[0][0] == 42 and all(10 <= v[0] - v[1] <= 14 for v in f) and all(v[2] == 14 for v in f), f)
-    e = [z.reads[f'e{i}'][0] for i in range(3)]; check('fight: a part never takes from the next', 14 < e[0] <= 28 and 0 < e[1] <= 14 and e[2] == 0, e)
+    f = [z.reads[f'f{i}'] for i in range(3)]; check('fight: each starts with 31 of its own (less the shots still in the air), the bar full', f[0][0] == 93 and all(27 <= v[0] - v[1] <= 31 for v in f) and all(v[2] == 31 for v in f), f)
+    e = [z.reads[f'e{i}'][0] for i in range(3)]; check('fight: a part never takes from the next', 31 < e[0] <= 62 and 0 < e[1] <= 31 and e[2] == 0, e)
     check('fight: "Usage Quota Reached." in red', z.reads['red'] == [0x16, 20], z.reads['red'])
+def shot():
+    """an uncharged shot takes 1 of 31, as on the other bosses"""
+    r = enter().until(STATE, 3, limit=1500).write(0x30, 0).write(0x330, 40).write(HOPS, 9).read('n0', HP, 0xBF)
+    for i in range(1, 25):
+        r.write(0xB0, 0x9C).write(HOPS, 9).hold(2, 'b').wait(12)
+        r.read(f'n{i}', HP, 0xBF)
+    z = done(r.snap('shot'), 'shot')
+    if z.timeout or z.code: return
+    v = [z.reads[f'n{i}'] for i in range(25)]; d = [a[0] - b[0] for a, b in zip(v, v[1:])]
+    check('shot: an uncharged shot takes 1', max(d) == 1 and sum(d) >= 2 and all(a == b for a, b in v), v)
 def face():
     for who in range(3):
         r = enter(who).until(STATE, 3, limit=1200)
@@ -47,7 +57,7 @@ def tint():
     for i in range(3):
         r.until(STATE, 1, limit=1500, what='its name').wait(16).read(f'dark{i}', *P).until(STATE, 3, limit=1500, what='on stage').write(HOPS, 9).read(f't{i}', WHO, *P).snap(f'{i}')
         if not i: r.tap('start', after=90).tap('start', after=120).read('menu', WHO, *P).snap('after the menu').write(0x30, 0)
-        if i < 2: r.write(0xB0, 0x9C).until(STATE, 3, limit=900).write(HP, 28 - 14 * i).write(0xBF, 28 - 14 * i).until(STATE, 12, limit=300, what='out')
+        if i < 2: r.write(0xB0, 0x9C).until(STATE, 3, limit=900).write(HP, 62 - 31 * i).write(0xBF, 62 - 31 * i).until(STATE, 12, limit=300, what='out')
     z = done(r, 'colours')
     if z.timeout or z.code: return
     z.save_grid('build/shots/agents_colours.png', 3); want = lambda v: [c for q in ROOM[v[0]] for c in q]
@@ -55,15 +65,15 @@ def tint():
     for i in range(3): v = z.reads[f't{i}']; check(f'colours: agent {v[0]} has the room in its own', v[1:] == want(v), v); check(f'colours: agent {v[0]}, through black', z.reads[f'dark{i}'].count(0x0F) >= 3, z.reads[f'dark{i}'])
     v = z.reads['menu']; check('colours: they stay after the menu', v[1:] == want(v), v)
 def fast():
-    for hp, n in ((28 + 7, 2), (28 + 3, 3)):
+    for hp, n in ((62 + 15, 2), (62 + 6, 3)):
         r = enter(0); r.prefix.append('emu.addEventCallback(function() emu.write(0xB0, 0x9C, emu.memType.nesInternalRam) end, emu.eventType.endFrame)')      # his energy stays full
         r.until(STATE, 3, limit=1200).write(HP, hp).write(0xBF, hp).until(STATE, 14, limit=900, what='fast mode').read('m', FAST, TEXT)
         for i in range(n):
             r.until(STATE, 9, limit=900, what=f'command {i}').read(f'c{i}', CMD, CHAIN).until(STATE, 10, limit=300)
-        z = done(r.until(STATE, 11, limit=900, what='done'), f'fast at {hp - 28}')
+        z = done(r.until(STATE, 11, limit=900, what='done'), f'fast at {hp - 62}')
         if z.timeout or z.code: continue
         c = [z.reads[f'c{i}'] for i in range(n)]
-        check(f'fast at {hp - 28}: said, {n} commands in a row, never the same twice running', z.reads['m'][1] == 18 and [v[1] for v in c] == list(range(n - 1, -1, -1)) and all(x[0] != y[0] for x, y in zip(c, c[1:])), (z.reads['m'], c))
+        check(f'fast at {hp - 62}: said, {n} commands in a row, never the same twice running', z.reads['m'][1] == 18 and [v[1] for v in c] == list(range(n - 1, -1, -1)) and all(x[0] != y[0] for x, y in zip(c, c[1:])), (z.reads['m'], c))
 def cmd(c):
     r = command(c)
     for i in range(6): r.write(0xB0, 0x9C).wait(20).read(f'n{i}', *[0x300 + k for k in range(8, 23)])
@@ -96,7 +106,7 @@ def menu():
     print('  start', z.reads['start'], 'again', z.reads['again']); check('menu: stage 4, the room before the door', z.reads['start'][0] == 4 and z.reads['start'] == z.reads['again'])
     check('menu: the pause gives every pattern back', not [k for k in same if k not in moving], same)
 
-names = {'tint': tint, 'fight': fight, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
+names = {'tint': tint, 'fight': fight, 'shot': shot, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
 if __name__ == '__main__':
     for n in sys.argv[1:] or names: names[n]()
     sys.exit(1 if fails else 0)

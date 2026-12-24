@@ -13,6 +13,8 @@ incsrc ../hack/gen/last_battle.asm ; Ballos (stage 15's boss): Last Battle (tool
 incsrc ../hack/gen/music_grasstown.asm ; virtual $F000-$FFFF
 incsrc ../hack/gen/music_mad_forest.asm ; Mad Forest (CV3), stage 6 (track $05): $60B3 = 7
 incsrc ../hack/gen/heros_end.asm ; Hero's End, the Doctor map (track $44): $60B3 = 7, page $F
+define MMU_SONG 13              ; $60B3 for the next three
+incsrc ../hack/gen/mmu_music.asm ; the data centre, stage select and boss introduction (tools/mmu_music.py): $60B3 = 13
 incsrc ../hack/gen/way_back_home.asm ; the credits' song (track $13): song 7's $Dxxx and $Exxx pages
 
 bank $1E

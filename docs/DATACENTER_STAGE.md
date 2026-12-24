@@ -6,22 +6,28 @@ entering the command prompt a command for an attack ... once the attack finishes
 prompt attack in-between ... One agent on stage at a time ... a data center with small subagent-like enemies"; "shrunk because they
 are too big"; "an original stage layout too".
 
-**State, 2026-12-24: the fight is in the ROM (`hack/agents.asm`), see the next section; it decides where it differs from the design below.** The stage's rooms and
-enemies are in but not finished (enemy sprites wait for the user's word); choosing the stage in the debug ROM's list starts in the hall before the boss.
-The weapon is done (below). Not done: stage select, intro, credits, saves, the stage's own music. The normal ROM cannot reach the stage yet.
+**State, 2026-12-24: all of it is in the ROM.** The stage is top left on the stage select (portrait, introduction, credits, saves, weapon, own music:
+`tools/mmu_music.py`). The debug ROM's stage list starts it in the hall before the boss. Not done: a route from the start to the boss door played by
+controller alone (the Server Hall is the open part; rooms, transitions, pauses and every screen's enemies are checked one by one). The fight's section decides
+where it differs from the design below.
+
+**Sprites per line (2026-12-24, open):** the PPU draws 8 sprites on a line. `Sheet.thin` in `tools/datacenter_stage.py` cuts an enemy so that it needs as few as can be
+(Runner 3, Crawler 4, Fork Rack 4, Guard 5; were 4, 5, 7, 5); a Fork Rack has one Runner out at a time. Measured with Mega Man standing still, frames of 600 with more than
+8 on some line, before -> after: screen 2 518 -> 305, 6 at least 481 -> 388, 9 470 -> 266, 12 481 -> 306, 14 536 -> 306; still 582 in screens 3 and 18. Left to do: fewer enemies on one
+height there, the Guard, Scout and Cable. Also open: the hall before the boss turns from purple to teal when its door opens, while it is still on the screen.
 
 ## The fight as built
-- **Energy:** 42 = 3 x 14. Every agent has its own full bar, in its colour, that fills when its name is typed (`Dc_BarDraw`). An agent always faces Mega Man.
+- **Energy:** 93 = 3 x 31, 31 as on the other bosses; a buster shot takes 1. Every agent has its own full bar, in its colour, that fills when its name is typed (`Dc_BarDraw`). An agent always faces Mega Man.
 - **Commands**, four each, never the same twice running (`AG_CMD` 0-11): Clawd `spawn 3`, `rm floor`, `drop --all`, `compact`; Codex `strike --all`,
   `git push -f`, `grep -r`, `git merge`; Gemini `starfall`, `orbit 6`, `ping 6`, `sine`.
 - **`compact`** (replaced `fork bomb`, which the user found too easy): an arrow shows a place in the other half of the room, two walls of four blocks close in on it, then the gap
   wanders for four seconds and stands still 14 frames before it turns. Walls cannot be shot or jumped over. Four blocks, not five: with both bars five need more than 64 sprites.
-- **Fast mode** at 7 of 14 or less: at once to the prompt, "fast mode", two commands in a row, three with 3 or less. Commands: gaps and warnings three eighths shorter
+- **Fast mode** at 15 of 31 or less: at once to the prompt, "fast mode", two commands in a row, three with 6 or less. Commands: gaps and warnings three eighths shorter
   (`Ag_Beat`), half as many again of everything (`Ag_More`), quicker cursors, blocks, subagents and orbit. Outside: a hop less, always its small attack, Clawd runs at 3.4, Codex throws two.
 - **The end:** "Usage Quota Reached." in red (`Ag_Quota`, driven by `Dc_Bar`: the explosion takes every object slot).
 - **Sounds:** 28, ids $57-$72, `tools/agents_sfx.py`; player and data are copied to RAM $7900-$7CFF and $7E00-$7EFF when the fight begins.
   Never put anything of this stage at $7D6E: bank $45 (Mad Forest) clears it in every stage. That broke Codex's cursor sound and hung the sound driver.
-- **Tests (Mesen):** `python3 -I tools/verify_agents.py [fight cmd0-cmd11 fast face hurt menu]`; CPU: `python3 -I tools/test_agents_sfx.py`.
+- **Tests (Mesen):** `python3 -I tools/verify_agents.py [fight shot tint cmd0-cmd11 fast face hurt menu]`; CPU: `python3 -I tools/test_agents_sfx.py`.
 
 **The design: art and map drawn (`tools/datacenter_art.py`: `map`, `sprites`, `check`).** Numbers are per frame at
 60 fps and are starting values, to be tuned in the ROM. Proposals of Claude's, not asked for by the user, are marked (P).
@@ -30,8 +36,9 @@ The weapon is done (below). Not done: stage select, intro, credits, saves, the s
 - **Slot (P):** Ring Man's (stage 4), cut and unreachable. Bright Man's (0) stays free for the street brawler idea.
 - **Size:** about 24 x 24 pixels (Clawd 24 x 16, Codex 24 x 21, the star 24 x 24), Mega Man's size. Three sprites wide instead of four, so agent,
   Mega Man (3) and two more fit the NES's 8 sprites on a line.
-- **Health:** 30 = 3 x 10, three parts in the agents' colours (31, the other bosses' number, does not divide by three). A part's agent
-  leaves when it is empty. Damage beyond it is lost, so one charged shot never hits two agents.
+- **Health:** 31 for each agent, as on every other boss, each with its own bar scaled to 28 units like theirs (user, 2026-12-24: it had
+  been 14 on a 28-unit bar, so a buster shot took two units). A buster shot takes 1. Damage beyond an agent's own is lost, so one
+  charged shot never hits two agents. Fast Mode from 15 down; three commands in a row from 6 down.
 - **Order (P):** shuffled at each try, so no agent is always first or last.
 
 ### One round

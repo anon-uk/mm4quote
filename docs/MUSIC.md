@@ -223,3 +223,16 @@ Own arrangements from CSE2's Organya files for the NES channels; nobody has judg
 Ids $57-$72, made by `tools/agents_sfx.py` (names, priorities and curves there), passed on by `hack/wire_sfx.asm` to a player in RAM ($7900) that the fight loads
 (`Ag_LoadSfx`, banks $6B-$6D at $8EC0). They exist only during that fight. Each is a placeholder rest for MM4's driver plus a register stream for `Mario_SfxFrame`.
 A placeholder with channel mask 0 makes MM4's driver loop for ever, so the player refuses one. Test: `python3 -I tools/test_agents_sfx.py [out.wav]`.
+
+## Data centre, stage select, stage start (Claude, 2026-12-24)
+The user's three Mega Man Unlimited recordings (Yokuman's stage, stage select, stage start; not committed), written down as scores: `tools/datacenter_music.py`
+(stage 4, track `$02`) and `tools/mmu_music.py` (tracks `$10` and `$0F`), which also places all three -> `hack/gen/mmu_music.asm`.
+- **Reader:** `$60B3` = 13, `hack/mmu_music.asm` (bank `$1E`, old data of track `$02`). The songs share one line of addresses from `$C000`, cut into 11 pieces in
+  free places of banks `$1D/$1F` (old songs no table points at) and `$48/$59/$5E/$60`; 213 bytes are left. `Bass_Songs` moved to `$1E:$95C0`.
+- **Read cost matters.** The first version searched the pieces from the front, as Last Battle's reader does: 23000 cycles in the worst frame of the stage select,
+  the next interrupt came inside that one, and the game hung. `Mmu_Page` looks the piece up. Last Battle still searches (its worst frame is the heaviest of all songs).
+- **`$0D v` is a pitch slide**, not a vibrato: towards the new note in a straight line of the period, v / 2 timer steps a frame from C3 to B3 (timer 452-904), half
+  of that in each octave above; at most 127. A tied note with `$0D 0` keeps the OLD pitch: slide, or strike the note again. Toms, scoops, the zap and the
+  yoku block's sound are such slides (`datacenter_music.fall`).
+- **Tests:** `python3 -I tools/test_mmu_music.py [--baseline old.nes [part/of]]` (CPU: every note against the scores; other tracks unchanged),
+  `python3 -I tools/verify_mmu_music.py` (Mesen: from the title by controller, the notes and their frames, past the loop, pause, buster).

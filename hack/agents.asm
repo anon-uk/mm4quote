@@ -1,7 +1,7 @@
 ; The three AI agents, the data centre's boss (stage 4). Design: docs/DATACENTER_STAGE.md. Pictures: tools/agents_art.py.
 ; One agent at a time comes out of the command prompt, hops, makes a small attack, jumps back in, and a command is typed.
-; Each agent has its own energy, 14, and its own bar. At half of it: fast mode, two or three commands in a row.
-; One object, type $8B: 42 HP, 14 for each agent; while a command runs it waits, hidden, in the prompt.
+; Each agent has its own energy, 31 like the other bosses (user, 2026-12-24), and its own bar. At half of it: fast mode, two or three commands in a row.
+; One object, type $8B: 93 HP, 31 for each agent; while a command runs it waits, hidden, in the prompt.
 ; What it makes: type $9A ($0510 = kind, below); Clawd's subagents are type $56 (the Crawler's) with their own code.
 define T_AG $8B
 define T_SUB $9A
@@ -9,7 +9,7 @@ define AG_ON $7D00              ; $A5 while the fight is on
 define AG_ORD $7D01             ; the agents' order (3): 0 Clawd, 1 Codex, 2 the star
 define AG_POS $7D04             ; which of them it is now (0-2)
 define AG_WHO $7D05
-define AG_BASE $7D06            ; its part of the energy ends here: 28, 14, 0
+define AG_BASE $7D06            ; its part of the energy ends here: 62, 31, 0
 define AG_HOPS $7D07            ; hops left in this round
 define AG_AT $7D08              ; the small attack comes when so many are left
 define AG_LAST $7D09            ; the last hop's height, and how often in a row
@@ -141,7 +141,19 @@ Dc_BarDraw:                     ; the energy of the agent on stage, in its colou
   BCC +
   LDA {AG_FILL}
 +
-  ASL                           ; 14 -> 28 units, four a tile
+  TAY                           ; 31 -> 28 units (as Core_Scale31), four a tile
+  CPY #21
+  BCC +
+  SBC #1
++
+  CPY #11
+  BCC +
+  SBC #1
++
+  CPY #2
+  BCC +
+  SBC #1
++
   STA $00
   LDA #$48
   STA $02
@@ -271,7 +283,7 @@ Ag_Tired:                       ; carry clear = fast mode, half of its energy or
   LDA $0450,x
   SEC
   SBC {AG_BASE}
-  CMP #8
+  CMP #16
   RTS
 Ag_Hide:
   LDA $0528,x
@@ -460,7 +472,7 @@ Ag_Init:
   STA {AG_ALT},y
   DEY
   BPL -
-  LDA #42
+  LDA #93
   STA $0450,x
   STA $BF
   JSR Ag_LoadSfx
@@ -494,7 +506,7 @@ Ag_Next:                        ; the agent whose turn it is
   LDY #0
   JMP Ag_Pose
 .base:
-  db 28,14,0
+  db 62,31,0
 
 Ag_Tick:
   LDA $0480,x                   ; states 2-8: it can be hit. Not below its own part of the energy
@@ -583,10 +595,10 @@ Ag_Name:                        ; 1: its name, then its energy fills
   JSR Ag_Type
   BCC .rts
   LDA {AG_FILL}
-  CMP #14
+  CMP #31
   BEQ .full
   LDA $95
-  AND #3
+  AND #1
   BNE .rts
   INC {AG_FILL}
   LDA #$29
@@ -1020,11 +1032,11 @@ Ag_Leap:                        ; 8
 +
   LDA {AG_FAST}
   BEQ .choose
-  LDY #1                        ; fast mode: two commands in a row, three when it has 3 left
+  LDY #1                        ; fast mode: two commands in a row, three when it has 6 left
   LDA $0450,x
   SEC
   SBC {AG_BASE}
-  CMP #4
+  CMP #7
   BCS +
   INY
 +

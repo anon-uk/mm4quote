@@ -78,7 +78,19 @@ Dbg_Leave:                      ; the end of a stage ($8003)
   JSR {Set_Banks}
   JSR $8EDE                     ; as the game over screen's STAGE SELECT: energy full, no checkpoint
   JMP $809D
+Dbg_Pick:                       ; the centre portrait's castle stage from the buttons held with it (A Doctor, B, Select)
+  LSR
+  LSR
+  LSR
+  LSR
+  AND #$07
+  ORA #$08
+  RTS
   warnpc $81C1
+org $80E1
+  LDA $16
+  LSR
+  JSR Dbg_Pick
 org $8C7C                       ; LDA $30 / CMP #$07
   JMP Dbg_Leave
   NOP

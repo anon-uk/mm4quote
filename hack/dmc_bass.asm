@@ -206,24 +206,15 @@ Final_Try:                      ; A = $60B3
   BNE +
   JMP Final_Read
 +
+  CMP #{MMU_SONG}               ; the data centre, stage select and boss introduction (hack/mmu_music.asm)
+  BNE +
+  JMP Mmu_Read
++
   CMP #8
   JMP Fortress_Song
 Final_Map:                      ; (in this bank: the caller's code is in the window being switched)
   STY $8001
   JMP Fortress_Mapped
-Hero_Init:                      ; Running_Init, then: Hero's End (tools/heros_end.py) is in Mad Forest's table row
-  JSR Running_Init
-  LDA $C1
-  CMP #{HERO_HEADER_LO}
-  BNE +
-  LDA $C2
-  CMP #{HERO_HEADER_HI}
-  BNE +
-  LDA #7
-  STA $60B3
-+
-  LDA #0
-  RTS
   warnpc $9B01
 
 org $8000
@@ -238,16 +229,6 @@ org $C37D
   JMP $C3A9
 
 incsrc ../hack/gen/dmc_bass.asm ; samples ($3F:$E840-$EEBF), note tables ($1E:$9600), then on at $3F:$EEC0
-Bass_Songs:                     ; header address, stream bank, stream address (tools/dmc_bass.py emit)
-  db {BASS_GRASS_HL},{BASS_GRASS_HH},{BASS_GRASS_BANK},{BASS_GRASS_LO},{BASS_GRASS_HI}
-  db {BASS_EYES_HL},{BASS_EYES_HH},{BASS_EYES_BANK},{BASS_EYES_LO},{BASS_EYES_HI}
-  db {BASS_MMZ3_HL},{BASS_MMZ3_HH},{BASS_MMZ3_BANK},{BASS_MMZ3_LO},{BASS_MMZ3_HI}
-  db {BASS_AHEAD_HL},{BASS_AHEAD_HH},{BASS_AHEAD_BANK},{BASS_AHEAD_LO},{BASS_AHEAD_HI}
-  db {BASS_CAVE_HL},{BASS_CAVE_HH},{BASS_CAVE_BANK},{BASS_CAVE_LO},{BASS_CAVE_HI}
-  db {BASS_MADF_HL},{BASS_MADF_HH},{BASS_MADF_BANK},{BASS_MADF_LO},{BASS_MADF_HI}  ; the bass drum only
-  db $33,$9A,$61,$00,$B6        ; Running Hell v2
-  db {BASS_BALLOS_HL},{BASS_BALLOS_HH},{BASS_BALLOS_BANK},{BASS_BALLOS_LO},{BASS_BALLOS_HI}  ; Last Battle
-Bass_SongsEnd:
 Pad_Read:
   LDY #4
   JSR .once
@@ -298,3 +279,21 @@ Pad_Read:
   STA $15
   RTS
   warnpc $EF41                  ; the bass drum sample (tools/dmc_bass.py KICK_AT)
+
+bank $1E
+org $95C0                       ; old data of track $02, after hack/mmu_music.asm
+Bass_Songs:                     ; header address, stream bank, stream address (tools/dmc_bass.py emit)
+  db {BASS_GRASS_HL},{BASS_GRASS_HH},{BASS_GRASS_BANK},{BASS_GRASS_LO},{BASS_GRASS_HI}
+  db {BASS_EYES_HL},{BASS_EYES_HH},{BASS_EYES_BANK},{BASS_EYES_LO},{BASS_EYES_HI}
+  db {BASS_MMZ3_HL},{BASS_MMZ3_HH},{BASS_MMZ3_BANK},{BASS_MMZ3_LO},{BASS_MMZ3_HI}
+  db {BASS_AHEAD_HL},{BASS_AHEAD_HH},{BASS_AHEAD_BANK},{BASS_AHEAD_LO},{BASS_AHEAD_HI}
+  db {BASS_CAVE_HL},{BASS_CAVE_HH},{BASS_CAVE_BANK},{BASS_CAVE_LO},{BASS_CAVE_HI}
+  db {BASS_MADF_HL},{BASS_MADF_HH},{BASS_MADF_BANK},{BASS_MADF_LO},{BASS_MADF_HI}  ; the bass drum only
+  db $33,$9A,$61,$00,$B6        ; Running Hell v2
+  db {BASS_BALLOS_HL},{BASS_BALLOS_HH},{BASS_BALLOS_BANK},{BASS_BALLOS_LO},{BASS_BALLOS_HI}  ; Last Battle
+  db {BASS_DATACENTRE_HL},{BASS_DATACENTRE_HH},{BASS_DATACENTRE_BANK},{BASS_DATACENTRE_LO},{BASS_DATACENTRE_HI}  ; the bass drum only, as the next two
+  db {BASS_SELECT_HL},{BASS_SELECT_HH},{BASS_SELECT_BANK},{BASS_SELECT_LO},{BASS_SELECT_HI}
+  db {BASS_START_HL},{BASS_START_HH},{BASS_START_BANK},{BASS_START_LO},{BASS_START_HI}
+Bass_SongsEnd:
+  warnpc $9601
+bank $3F
