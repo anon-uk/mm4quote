@@ -54,7 +54,7 @@ for s in (23, 11):
 if "--static" not in A:
     from mesen import Run, ST_TELEPORT
     room = [r for r in range(16) for _ in range((vstage[0x1530 + r] & 15) + 1)]; data = open(PATH, "rb").read()
-    at = 16 + 0x7E * 8192 + 0x8A7 + 1 * 8 + 1 * 4                    # $C8A7: stage * 8 + checkpoint * 4: page, room
+    at = 16 + 0xFE * 8192 + 0x8A7 + 1 * 8 + 1 * 4                    # $C8A7: stage * 8 + checkpoint * 4: page, room
     for s in only or SCREENS:
         p = f"build/_water{os.getpid()}.nes"; b = bytearray(data); b[at], b[at + 1] = s, room[s]; open(p, "wb").write(b)
         q = Run(rom=p, fresh_save=True); q.start_stage("toad", checkpoint=1); q.steps.pop(); q.wait(90)                  # not until he stands

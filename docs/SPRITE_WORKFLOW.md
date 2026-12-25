@@ -808,6 +808,7 @@ I ran steps 1, 2 and the conversion in memory, without writing files. I did not 
 | `$22`, `$95`, `$97` | stage, frame counter, next free OAM byte |
 | `$F2`, `$F5`, `$F6` | last `$8000` select, PRG bank at `$8000`, at `$A000` |
 | `$EA` | nonzero: screen off |
+| `$6D00-$6FFF` | MM4's sprite loop, OAM clear and energy bars, unrolled (`hack/draw_fast.asm`); objects with a special case go on in MM4's loop at `$DDC3` |
 | `$7100-$72F7`, `$72F8-$72FF` | paging code and variables |
 | `$7300-$74A1` | shot-copy code and tables |
 | `$7F00-$7FFF` | split IRQ, NMI and Wire hooks, rain variables |

@@ -1,21 +1,22 @@
-; The data centre's enemies (stage 4; design: docs/DATACENTER_STAGE.md, map and pictures: tools/datacenter_stage.py).
-; Bank $25 (Dust Man's cut stage; its weapon table at $B700 stays). Map IDs and types nothing else creates:
-;   $3B/$50 Runner  $3C/$56 Crawler  $3E/$58 Scout  $3F/$59 Reviewer  $44/$5E Fork Rack  $47/$61 and $4A/$65 cache blocks
-;   $32/$43 Cooler (large)  $5D/$91 Cable (flies)
-;   $4D/$70 what they throw: a packet ($0510 = 0), a page (1), a surge along the floor (2)
-; Per object: $0480 state, $0468 frames left, $0510 kind or helper; the rest is noted at each enemy.
+; The data centre's enemies (stage 4; design: docs/DATACENTER_STAGE.md, drawn in tools/datacenter_foes.py, placed in tools/datacenter_art.py).
+; Code: bank $82; sprite tables: bank $81, lists bank $80 (tools/datacenter_stage.py). Map IDs and types nothing else creates:
+;   $3B/$50 Bug, and the small ones   $3C/$58 Dolly   $3E/$59 Orchestrator, $5E its subagents   $3F/$91 Captcha   $5D/$91 Cursor
+;   $32/$43 Twin Orchestrators (mini-boss)   $47/$61 and $4A/$65 cache blocks   $70 what belongs to them ($0510 = kind)
+; Type $56 is the agents' (hack/agents.asm), as is bank $25.
+; Per object: $0480 state, $0468 frames left; the rest is noted at each enemy.
 incsrc ../hack/gen/datacenter_defs.asm
 define DC_BANK $25
-define T_RUN   $50
+define FO_BANK $82
 define T_CRAWL $56
-define T_SCOUT $58
-define T_REV   $59
-define T_FORK  $5E
+define T_BUG   $50
+define T_DOLLY $58
+define T_ORCH  $59
+define T_SUB   $5E
+define T_AIR   $91              ; Captcha, Cursor
+define T_BAL   $43              
 define T_CACHE2 $61
 define T_CACHE1 $65
 define T_SHOT  $70
-define T_HEAVY $43
-define T_CABLE $91
 
 ; ---- Ring Man's own machinery in stage 4: the platforms that come and go (metatiles 9 and $8C), his ring in the boss intro
 bank $3E
@@ -28,219 +29,257 @@ bank $39
 org $9030
   db $FF
 
-; ---- tables, one line each: map ID 3B 3C 3D(Trevor) 3E 3F, 44, 47, 4A
+; ---- the map IDs: flags (bit 3: lives on for 48 pixels past the edge of the screen), type, what it touches | its box, picture, energy
 bank $38
-org $817F+$32
+org $817F+$3B
   db $98
+org $820F+$3B
+  db {T_BUG}
+org $829F+$3B
+  db $C2
+org $832F+$3B
+  db {DCA_BUG}
+org $83BF+$3B
+  db 3
+org $844F+$3B
+  db 0
+org $817F+$3C
+  db $98
+org $820F+$3C
+  db {T_DOLLY}
+org $829F+$3C
+  db $D3
+org $832F+$3C
+  db {DCA_DOLLY3}
+org $83BF+$3C
+  db 6
+org $844F+$3C
+  db 0
+org $817F+$3E
+  db $98
+org $820F+$3E
+  db {T_ORCH}
+org $829F+$3E
+  db $D0
+org $832F+$3E
+  db {DCA_ORCH}
+org $83BF+$3E
+  db 6
+org $844F+$3E
+  db 0
+org $817F+$3F
+  db $90
+org $820F+$3F
+  db {T_AIR}
+org $829F+$3F
+  db $D0
+org $832F+$3F
+  db {DCA_CAPT0}
+org $83BF+$3F
+  db 5
+org $844F+$3F
+  db 0
 org $817F+$5D
   db $98
-org $817F+$3B                   ; (bit 3: lives on for 48 pixels past the edge of the screen)
-  db $98,$90
-org $817F+$3E
-  db $98,$98
-org $817F+$44
-  db $98
-org $817F+$47
-  db $93
-org $817F+$4A
-  db $93
-org $820F+$32
-  db {T_HEAVY}
 org $820F+$5D
-  db {T_CABLE}
-org $820F+$3B
-  db {T_RUN},{T_CRAWL}
-org $820F+$3E
-  db {T_SCOUT},{T_REV}
-org $820F+$44
-  db {T_FORK}
-org $820F+$47
-  db {T_CACHE2}
-org $820F+$4A
-  db {T_CACHE1}
-org $829F+$32
-  db $CD
+  db {T_AIR}
 org $829F+$5D
-  db $C2
-org $829F+$3B                   ; what it touches, | its box
-  db $C0,$C0
-org $829F+$3E
-  db $C0,$82
-org $829F+$44
-  db $8D
-org $829F+$47
-  db $02
-org $829F+$4A
-  db $00
-org $832F+$32
-  db {DCA_HEAVY}
+  db $50
 org $832F+$5D
-  db {DCA_CABLE}
-org $832F+$3B                   ; animation
-  db {DCA_RUN_WALK},{DCA_CRAWL}
-org $832F+$3E
-  db {DCA_SCOUT},{DCA_REV}
-org $832F+$44
-  db {DCA_FORK}
-org $832F+$47
-  db {DCA_CACHE2}
-org $832F+$4A
-  db {DCA_CACHE1}
-org $83BF+$32
-  db 8
+  db {DCA_CURSOR}
 org $83BF+$5D
-  db 4
-org $83BF+$3B                   ; energy
-  db 1,1
-org $83BF+$3E
-  db 2,3
-org $83BF+$44
-  db 6
-org $83BF+$47
-  db 1
-org $83BF+$4A
-  db 1
-org $844F+$32
-  db 0
+  db 3
 org $844F+$5D
   db 0
-org $844F+$3B
-  db 0,0
-org $844F+$3E
-  db 0,0
-org $844F+$44
+org $817F+$32
+  db $94
+org $820F+$32
+  db {T_BAL}
+org $829F+$32
+  db $13
+org $832F+$32
+  db {DCA_TWIN0}
+org $83BF+$32
+  db 16
+org $844F+$32
   db 0
+org $817F+$47
+  db $93
+org $820F+$47
+  db {T_CACHE2}
+org $829F+$47
+  db $02
+org $832F+$47
+  db {DCA_CACHE2}
+org $83BF+$47
+  db 1
 org $844F+$47
   db 0
+org $817F+$4A
+  db $93
+org $820F+$4A
+  db {T_CACHE1}
+org $829F+$4A
+  db $00
+org $832F+$4A
+  db {DCA_CACHE1}
+org $83BF+$4A
+  db 1
 org $844F+$4A
   db 0
-
+; ---- the types: bank and start of the code, what a touch costs, an ordinary explosion, sprite tables
 bank $3A
-org $85B3+{T_HEAVY}
-  db {DC_BANK}
-org $85B3+{T_CABLE}
-  db {DC_BANK}
-org $85B3+{T_RUN}
-  db {DC_BANK}
-org $85B3+{T_CRAWL}
-  db {DC_BANK}
-org $85B3+{T_SCOUT}
-  db {DC_BANK},{DC_BANK}
-org $85B3+{T_FORK}
-  db {DC_BANK}
+org $85B3+{T_BUG}
+  db {FO_BANK}
+org $8683+{T_BUG}
+  db Bug_Init
+org $8753+{T_BUG}
+  db Bug_Init>>8
+org $8413+{T_BUG}
+  db 2
+org $84E3+{T_BUG}
+  db 0
+org $85B3+{T_DOLLY}
+  db {FO_BANK}
+org $8683+{T_DOLLY}
+  db Dolly_Init
+org $8753+{T_DOLLY}
+  db Dolly_Init>>8
+org $8413+{T_DOLLY}
+  db 4
+org $84E3+{T_DOLLY}
+  db 0
+org $85B3+{T_ORCH}
+  db {FO_BANK}
+org $8683+{T_ORCH}
+  db Orch_Init
+org $8753+{T_ORCH}
+  db Orch_Init>>8
+org $8413+{T_ORCH}
+  db 3
+org $84E3+{T_ORCH}
+  db 0
+org $85B3+{T_SUB}
+  db {FO_BANK}
+org $8683+{T_SUB}
+  db Sub_Init2
+org $8753+{T_SUB}
+  db Sub_Init2>>8
+org $8413+{T_SUB}
+  db 2
+org $84E3+{T_SUB}
+  db 0
+org $85B3+{T_AIR}
+  db {FO_BANK}
+org $8683+{T_AIR}
+  db Air_Init
+org $8753+{T_AIR}
+  db Air_Init>>8
+org $8413+{T_AIR}
+  db 3
+org $84E3+{T_AIR}
+  db 0
+org $85B3+{T_BAL}
+  db {FO_BANK}
+org $8683+{T_BAL}
+  db Bal_Init
+org $8753+{T_BAL}
+  db Bal_Init>>8
+org $8413+{T_BAL}
+  db 4
+org $84E3+{T_BAL}
+  db 0
 org $85B3+{T_CACHE2}
-  db {DC_BANK}
-org $85B3+{T_CACHE1}
-  db {DC_BANK}
-org $85B3+{T_SHOT}
-  db {DC_BANK}
-org $8683+{T_HEAVY}
-  db Heavy_Init
-org $8683+{T_CABLE}
-  db Cable_Init
-org $8683+{T_RUN}
-  db Run_Init
-org $8753+{T_HEAVY}
-  db Heavy_Init>>8
-org $8753+{T_CABLE}
-  db Cable_Init>>8
-org $8753+{T_RUN}
-  db Run_Init>>8
-org $8683+{T_CRAWL}
-  db Crawl_Init
-org $8753+{T_CRAWL}
-  db Crawl_Init>>8
-org $8683+{T_SCOUT}
-  db Scout_Init,Rev_Init
-org $8753+{T_SCOUT}
-  db Scout_Init>>8,Rev_Init>>8
-org $8683+{T_FORK}
-  db Fork_Init
-org $8753+{T_FORK}
-  db Fork_Init>>8
+  db {FO_BANK}
 org $8683+{T_CACHE2}
   db Cache_Init
 org $8753+{T_CACHE2}
   db Cache_Init>>8
+org $8413+{T_CACHE2}
+  db 0
+org $84E3+{T_CACHE2}
+  db 0
+org $85B3+{T_CACHE1}
+  db {FO_BANK}
 org $8683+{T_CACHE1}
   db Cache_Init
 org $8753+{T_CACHE1}
   db Cache_Init>>8
-org $8683+{T_SHOT}
-  db Packet_Tick
-org $8753+{T_SHOT}
-  db Packet_Tick>>8
-org $8413+{T_HEAVY}
-  db 4
-org $8413+{T_CABLE}
-  db 3
-org $8413+{T_RUN}               ; what a touch costs
-  db 2
-org $8413+{T_CRAWL}
-  db 3
-org $8413+{T_SCOUT}
-  db 2,4
-org $8413+{T_FORK}
-  db 2
-org $8413+{T_CACHE2}
-  db 0
 org $8413+{T_CACHE1}
   db 0
+org $84E3+{T_CACHE1}
+  db 0
+org $85B3+{T_SHOT}
+  db {FO_BANK}
+org $8683+{T_SHOT}
+  db Shot_Init
+org $8753+{T_SHOT}
+  db Shot_Init>>8
 org $8413+{T_SHOT}
-  db 2
-org $84E3+{T_HEAVY}
+  db 3
+org $84E3+{T_SHOT}
   db 0
-org $84E3+{T_CABLE}
-  db 0
-org $84E3+{T_RUN}               ; an ordinary explosion
-  db 0
+org $85B3+{T_CRAWL}
+  db {DC_BANK}
+org $8683+{T_CRAWL}
+  db Mini_Tick
+org $8753+{T_CRAWL}
+  db Mini_Tick>>8
+org $8413+{T_CRAWL}
+  db 3
 org $84E3+{T_CRAWL}
   db 0
-org $84E3+{T_SCOUT}
-  db 0,0
-org $84E3+{T_FORK}
-  db 0
-
 bank $3F
-org $DFFA+{T_HEAVY}
-  db {DC_SPR_BANK}
-org $DFFA+{T_CABLE}
-  db {DC_SPR_BANK}
-org $DFFA+{T_RUN}
-  db {DC_SPR_BANK}
+org $DFFA+{T_BUG}
+  db {FO_SPR_BANK}
+org $DFFA+{T_DOLLY}
+  db {FO_SPR_BANK}
+org $DFFA+{T_ORCH}
+  db {FO_SPR_BANK}
+org $DFFA+{T_SUB}
+  db {FO_SPR_BANK}
+org $DFFA+{T_AIR}
+  db {FO_SPR_BANK}
+org $DFFA+{T_BAL}
+  db {FO_SPR_BANK}
+org $DFFA+{T_CACHE2}
+  db {FO_SPR_BANK}
+org $DFFA+{T_CACHE1}
+  db {FO_SPR_BANK}
+org $DFFA+{T_SHOT}
+  db {FO_SPR_BANK}
 org $DFFA+{T_CRAWL}
   db {DC_SPR_BANK}
-org $DFFA+{T_SCOUT}
-  db {DC_SPR_BANK},{DC_SPR_BANK}
-org $DFFA+{T_FORK}
-  db {DC_SPR_BANK}
-org $DFFA+{T_CACHE2}
-  db {DC_SPR_BANK}
-org $DFFA+{T_CACHE1}
-  db {DC_SPR_BANK}
-org $DFFA+{T_SHOT}
-  db {DC_SPR_BANK}
 
-bank {DC_BANK}
+bank {FO_BANK}
 org $A000
 ; ---- shared
-Dc_State:                       ; A = the new state, Y = its frames
+Fo_State:                       ; A = the new state, Y = its frames
   STA $0480,x
   TYA
   STA $0468,x
-Dc_Rts:
+Fo_Rts:
   RTS
-Dc_Face:                        ; towards Mega Man
+Fo_Tick:                        ; A, Y = the routine for every frame from now on (low, high)
+  STA $0588,x
+  TYA
+  STA $05A0,x
+  RTS
+Fo_Face:                        ; towards Mega Man
   JSR $F4DC
   JMP $F4F6
-Dc_Speed:                       ; Y = 1/256 pixels a frame, A = whole ones
+Fo_Speed:                       ; Y = 1/256 pixels a frame, A = whole ones
   STA $03C0,x
   TYA
   STA $03A8,x
   RTS
-Dc_Fall:                        ; one frame of falling, feet 8 below the middle; carry = on the floor
+Fo_Still:                       ; its legs stand still too
+  LDA #0
+  STA $0540,x
+  STA $0570,x
+  RTS
+Fo_Fall:                        ; one frame of falling, feet 8 below the middle; carry = on the floor
   LDY #$0E
-Dc_FallY:
   LDA $99
   PHA
   LDA #$40
@@ -249,9 +288,27 @@ Dc_FallY:
   PLA
   STA $99
   RTS
-; walk on; carry = a wall or the end of the floor (feet 8 below the middle)
-Dc_Walk:
-  LDA $0330,x                   ; the floor 7 pixels ahead
+; walk on; carry = a wall or the end of the floor
+Fo_Walk16:                      ; feet 16 below the middle, 32 wide
+  LDA $0378,x
+  PHA
+  CLC
+  ADC #8
+  STA $0378,x
+  LDA #12
+  LDY #$24
+  JSR Fo_Go
+  PLA
+  STA $0378,x
+  RTS
+Fo_Walk:                        ; feet 8 below the middle, 16 wide
+  LDA #6
+  LDY #$20
+Fo_Go:                          ; A = so far ahead + 1 there must be a floor, Y = MM4's points for walls
+  STA $0E
+  TYA
+  PHA
+  LDA $0330,x
   PHA
   LDA $0348,x
   PHA
@@ -259,13 +316,13 @@ Dc_Walk:
   LSR
   LDA $0330,x
   BCC .left
-  ADC #6                        ; (carry set)
+  ADC $0E                       ; (carry set)
   STA $0330,x
   BCC .look
   INC $0348,x
   BCS .look
 .left:
-  SBC #6                        ; (carry clear)
+  SBC $0E                       ; (carry clear)
   STA $0330,x
   BCS .look
   DEC $0348,x
@@ -279,12 +336,14 @@ Dc_Walk:
   LDA $10
   AND #$10
   BEQ .edge
-  LDY #$20
+  PLA
+  TAY
   JMP $F3ED
 .edge:
+  PLA
   SEC
   RTS
-Dc_InFront:                     ; carry set = Mega Man is on the side it looks to; A = how far
+Fo_InFront:                     ; carry set = Mega Man is on the side it looks to; A = how far
   JSR $F6E6
   STA $00
   LDA #0
@@ -298,304 +357,115 @@ Dc_InFront:                     ; carry set = Mega Man is on the side it looks t
 .yes:
   SEC
   RTS
-
-; ---- Runner: patrols; sees Mega Man in front of it, stares, sprints, is out of breath
-Run_Init:
-  JSR Dc_Face
-  LDA #Run_Tick
-  STA $0588,x
-  LDA #Run_Tick>>8
-  STA $05A0,x
-Run_Patrol:                     ; around the place where it starts, $0498
-  LDA $0330,x
-  STA $0498,x
-  LDA #0
-  TAY
-  JSR Dc_State
-  LDY #$80
-  JSR Dc_Speed
-  LDA #{DCA_RUN_WALK}
-  JMP Run_Anim
-Run_Tick:
-  JSR Dc_Fall
-  BCS +
-  RTS
-+
-  LDA $0480,x
-  BEQ .patrol
-  DEC $0468,x
-  CMP #2
-  BCC .stare
-  BEQ .sprint
-  LDA $0468,x                   ; 3: out of breath
-  BNE .rts
-  JMP Run_Patrol
-.stare:
-  LDA $0468,x
-  BNE .rts
-  LDA #2
-  LDY #64
-  JSR Dc_State
-  LDA #1
-  LDY #$9A
-  JSR Dc_Speed
-  LDA #{DCA_RUN_DASH}
-  JMP Run_Anim
-.sprint:
-  LDA $0468,x
-  BEQ Run_Tired
-  JSR Dc_Walk
-  BCS Run_Tired
-.rts:
-  RTS
-.patrol:
-  JSR Dc_InFront
-  BCC .on
-  CMP #80
-  BCS .on
+Fo_Sees:                        ; carry set = in front, nearer than $0E, and no higher or lower than $0F
+  JSR Fo_InFront
+  BCC .no
+  CMP $0E
+  BCS .no
   JSR $F6D7
-  CMP #17
-  BCS .on
-  LDA #1
-  LDY #16
-  JSR Dc_State
-  LDA #{DCA_RUN_SEES}
-  JMP Run_Anim
-.on:
-  JSR Dc_Walk
-  BCS .turn
-  JSR Run_Strayed
-  BCC .rts
-.turn:
-  JMP $F6AB                     ; turn round
-Run_Tired:
-  LDA #40
-Run_Rest:                       ; A = for how long
-  TAY
-  LDA #3
-  JSR Dc_State
-  LDA #{DCA_RUN_TIRED}
-  JMP Run_Anim
-
-Run_Anim:                       ; $0510 = 4: a Crawler that has come down, it has the same pictures of its own
-  CLC
-  ADC $0510,x
-  JMP $F446
-
-; ---- Crawler: hangs, follows Mega Man a little way ($0498/$04B0 = its place), lets go above him, then is a Runner
-Crawl_Init:
-  LDA #Crawl_Tick
-  STA $0588,x
-  LDA #Crawl_Tick>>8
-  STA $05A0,x
-  LDA $0330,x
-  STA $0498,x
-  LDY #$66
-  LDA #0
-  JMP Dc_Speed
-; carry set = 40 (Dc_Strayed: A) pixels or more from $0498 and going on away from it
-Run_Strayed:
-  LDA #40
-Dc_Strayed:
-  STA $0F
-  LDA $0330,x
-  SEC
-  SBC $0498,x
-  LDY $0420,x
-  DEY
-  BEQ Dc_Far
-  EOR #$FF
-  CLC
-  ADC #1
-Dc_Far:
-  BMI .no                       ; on the way back
   CMP $0F
+  BCS .no
+  SEC
   RTS
 .no:
   CLC
   RTS
-Crawl_Tick:
-  LDA $0480,x
-  BEQ .wait
-  CMP #1
-  BEQ .legs
-  LDA $03F0,x                   ; falls, 4 pixels a frame at most
-  BPL +
-  CMP #$FC
-  BCS +
-  LDA #$FC
-  STA $03F0,x
+Fo_Boom:                        ; X blows up, as if shot
   LDA #0
-  STA $03D8,x
-+
-  JSR Dc_Fall
-  BCC .rts
-  LDA #{T_RUN}
-  STA $0300,x
-  LDA #4
-  STA $0510,x
-  LDA #Run_Tick
-  STA $0588,x
-  LDA #Run_Tick>>8
+  STA $0408,x
+  STA $0450,x
   STA $05A0,x
-  JSR Dc_Face
-  LDA #20
-  JMP Run_Rest
-.legs:
-  DEC $0468,x
-  BNE .rts
-  LDA #2
-  STA $0480,x
-  JSR $F324
-  LDA #{DCA_CRAWL_FALL}
+  STA $05B8,x
+  LDA $0528,x                   ; nothing to stand on
+  AND #$FC
+  STA $0528,x
+  LDA #$9D
+  STA $0300,x
+  LDA #$27
+  JSR $F6BE
+  LDA #$19
   JMP $F446
-.wait:
-  LDA $0378
-  CMP $0378,x
-  BCC .rts                      ; he is above it
-  JSR $F6E6
-  CMP #12
-  BCS .follow
-  LDA #1
-  LDY #14
-  JSR Dc_State
-  LDA #{DCA_CRAWL_LEGS}
-  JMP $F446
-.follow:
-  CMP #96
-  BCS .rts
-  JSR $F4DC
-  LDA $0330,x                   ; not further than 24 pixels from its place
-  SEC
-  SBC $0498,x
-  LDY $0420,x
-  DEY
-  BEQ +
-  EOR #$FF
-  CLC
-  ADC #1
+Fo_BoomY:                       ; the same for Y
+  TXA
+  PHA
+  TYA
+  TAX
+  JSR Fo_Boom
+  TXA
+  TAY
+  PLA
+  TAX
+  RTS
+Fo_Shot:                        ; A = picture, Y = kind: a new object at X's place, slot Y; carry set = no room
+  STA $0F
+  STY $0E
+  JSR $FB6C
+  BCC +
+  RTS
 +
-  BMI .go                       ; on the way back
-  CMP #24
-  BCS .rts
-.go:
-  LDY #$20
-  JMP $F3ED
+  LDA $0F
+  JSR $F452
+  LDA $0E
+  STA $0510,y
+  LDA #{T_SHOT}
+Fo_New:                         ; A = the type of the new object Y
+  STA $0300,y
+  LDA #0
+  STA $05A0,y
+  STA $05B8,y
+  STA $03A8,y
+  STA $03C0,y
+  STA $03D8,y
+  STA $03F0,y
+  STA $0318,y
+  STA $0360,y
+  STA $0408,y
+  LDA #1
+  STA $0450,y
+  LDA #$FF
+  STA $0438,y
+  LDA $0528,y                   ; lives on a little past the edge
+  ORA #8
+  STA $0528,y
+  LDA $0420,x
+  STA $0420,y
+  TXA
+  STA $04F8,y                   ; whose it is
+  CLC
+  RTS
+; what belongs to them. Kind ($0510): 0 a crate falls  1 the Captcha's light  2 a bolt  3 the lock on the hatch  4 a note  5 the Cursor's corners
+Shot_Init:
+  LDY $0510,x
+  LDA .lo,y
+  STA $0588,x
+  LDA .hi,y
+  STA $05A0,x
+  RTS
+.lo:
+  db Crate_Tick,Light_Tick,Foe_Bolt_Tick,Hatch_Tick,Note_Tick,Aim_Tick
+.hi:
+  db Crate_Tick>>8,Light_Tick>>8,Foe_Bolt_Tick>>8,Hatch_Tick>>8,Note_Tick>>8,Aim_Tick>>8
+Crate_Tick:                     ; thrown, gone at the floor
+  LDA $99
+  PHA
+  LDA #$30
+  STA $99
+  JSR $F2A7
+  PLA
+  STA $99
+  JSR $F413
+  LDY #$02
+  JSR $D2FC
+  LDA $10
+  AND #$10
+  BEQ .rts
+  LDA $03F0,x
+  BMI .gone
 .rts:
   RTS
-
-; ---- Scout: hovers beside and above Mega Man, drops a packet, goes up and away. Speeds $0498/$04B0 (x), $04C8/$04E0 (y)
-; signed, 1/256 pixels; $04F8 = energy a frame ago; $0510 = frames near its place
-Scout_Init:
-  LDA #Scout_Tick
-  STA $0588,x
-  LDA #Scout_Tick>>8
-  STA $05A0,x
-  LDA $0450,x
-  STA $04F8,x
-  RTS
-Scout_Tick:
-  LDA $0450,x
-  CMP $04F8,x
-  STA $04F8,x
-  BCS .unhurt
-  LDY #3                        ; hit: swings back
-  TYA
-  LDY #40
-  JSR Dc_State
-  LDA #0
-  STA $0510,x
-  STA $0498,x
-  JSR $F6E6
-  LDA #1
-  BCC +
-  LDA #$FE
-+
-  STA $04B0,x
-  LDA #{DCA_SCOUT}
-  JSR $F446
-.unhurt:
-  LDA $0480,x
-  BEQ .hover
-  DEC $0468,x
-  CMP #2
-  BCC .light
-  BEQ .leave
-  LDA $0468,x                   ; 3: back from a hit
-  BNE .move
-  STA $0480,x
-.move:
-  JMP Scout_Move
-.leave:
-  LDA $0468,x
-  BNE +
-  STA $0480,x
-+
-  LDA #24
-  STA $01                       ; up, away from him
-  JSR Scout_Side
-  JMP Scout_Steer
-.light:
-  LDA $0468,x
-  BEQ +
-  JMP Scout_Brake
-+
-  LDA #2
-  LDY #60
-  JSR Dc_State
-  LDA #{DCA_SCOUT}
-  JSR $F446
-  JMP Scout_Drop
-.hover:
-  LDA $95                       ; a wave of 6 pixels
-  AND #$20
-  BEQ +
-  LDA #6
-+
-  STA $01
-  LDA $0378
-  SEC
-  SBC #62
-  BCS +
-  LDA #24
-+
-  ADC $01
-  STA $01
-  JSR Scout_Side
-  LDA $0330,x                   ; near its place?
-  SEC
-  SBC $00
-  JSR Dc_Abs
-  CMP #14
-  BCS .far
-  LDA $0378,x
-  SEC
-  SBC $01
-  JSR Dc_Abs
-  CMP #14
-  BCS .far
-  INC $0510,x
-  LDA $0510,x
-  CMP #20
-  BCC Scout_Steer
-  LDA #0
-  STA $0510,x
-  LDA #1
-  LDY #18
-  JSR Dc_State
-  LDA #{DCA_SCOUT_LIT}
-  JSR $F446
-.far:
-Scout_Steer:                    ; to $00, $01
-  LDA $0330,x
-  CMP $00
-  LDY #0
-  JSR Scout_Push
-  LDA $0378,x
-  CMP $01
-  LDY #1
-  JSR Scout_Push
-Scout_Move:
+.gone:
+  JMP $DC00
+Foe_Bolt_Tick:                      ; straight on, through walls. $0498/$04B0 x speed, $04C8/$04E0 y speed, signed
   LDA $0498,x
   CLC
   ADC $0318,x
@@ -616,410 +486,1957 @@ Scout_Move:
   STA $0360,x
   LDA $04E0,x
   ADC $0378,x
-  CMP #16
-  BCC +
   STA $0378,x
-+
-  JMP Dc_Face
-Scout_Brake:                    ; stands still in the air while the light is on
-  LDA #0
-  STA $0498,x
-  STA $04B0,x
-  STA $04C8,x
-  STA $04E0,x
-  JMP Dc_Face
-Scout_Side:                     ; $00 = 24 pixels beside him, on the side it is on
-  JSR $F6E6
-  LDA #24
-  BCC +
-  LDA #$E8
-+
-  CLC
-  ADC $0330
-  STA $00
+  CMP #236
+  BCS .gone
+  CMP #6
+  BCC .gone
   RTS
-Dc_Abs:
+.gone:
+  JMP $DC00
+Fo_Aim:                         ; the bolt Y flies from X's place to where Mega Man is now, 2 pixels a frame along the longer way
+  TYA
+  PHA
+  JSR $F6E6
+  STA $02
+  LDA #0
+  ROL
+  STA $04                       ; 1 = right
+  JSR $F6D7
+  STA $03
+  LDA #0
+  ROL
+  STA $05                       ; 1 = down
+  PLA
+  TAY
+  LDA $02
+  CMP $03
+  BCS .wide
+  STA $06
+  LDA $03
+  STA $07
+  JSR Fo_Ratio
+  STA $0498,y
+  LDA #0
+  ROL
+  STA $04B0,y
+  LDA #2
+  STA $04E0,y
+  BNE .signs
+.wide:
+  STA $07
+  LDA $03
+  STA $06
+  JSR Fo_Ratio
+  STA $04C8,y
+  LDA #0
+  ROL
+  STA $04E0,y
+  LDA #2
+  STA $04B0,y
+.signs:
+  LDA $04
+  BNE +
+  SEC
+  SBC $0498,y                   ; (A = 0)
+  STA $0498,y
+  LDA #0
+  SBC $04B0,y
+  STA $04B0,y
++
+  LDA $05
+  BNE +
+  SEC
+  SBC $04C8,y
+  STA $04C8,y
+  LDA #0
+  SBC $04E0,y
+  STA $04E0,y
++
+  RTS
+Fo_Ratio:                       ; $06 / $07, not more than 1: carry and A = twice that in 1/256
+  LDA #0
+  STA $08
+  LDA $07
+  BEQ .none
+  TXA
+  PHA
+  LDX #8
+  LDA $06
+-
+  ASL
+  BCS .less
+  CMP $07
+  BCC .no
+.less:
+  SBC $07
+  SEC
+.no:
+  ROL $08
+  DEX
+  BNE -
+  PLA
+  TAX
+.none:
+  LDA $08
+  ASL
+  RTS
+
+; ---- Bug: crawls about. Three points of energy, an ordinary shot takes one: then it is two small ones. A charged one ends it
+Bug_Init:
+  JSR Fo_Face
+  LDY #$80
+  LDA #0
+  JSR Fo_Speed
+  LDA #Bug_Tick
+  LDY #Bug_Tick>>8
+  JMP Fo_Tick
+Bug_Tick:
+  LDA $0450,x
+  CMP #3
+  BCC .split
+  JSR Fo_Fall
+  BCC .rts
+  LDA $0468,x                   ; every 96 frames it stops for 24 and thinks
+  BNE +
+  LDA #120
+  STA $0468,x
++
+  DEC $0468,x
+  LDA $0468,x
+  CMP #24
+  BCC .stands
+  JSR Fo_Walk
+  BCC .rts
+  JMP $F6AB                     ; turn round
+.stands:
+  JMP Fo_Still
+.rts:
+  RTS
+.split:
+  JSR $FB6C
+  BCS +                         ; no room: just one
+  LDA #{DCA_LING}
+  JSR $F452
+  LDA #{T_BUG}
+  JSR Fo_New
+  LDA #1
+  JSR .small
++
+  TXA
+  TAY
+  LDA #{DCA_LING}
+  STA $0558,y
+  LDA #0
+  STA $0540,y
+  STA $0570,y
+  LDA #2
+.small:                         ; object Y runs off to side A
+  STA $0420,y
+  LSR
+  LDA $0528,y
+  AND #$BF
+  BCC +
+  ORA #$40
++
+  STA $0528,y
+  LDA #1
+  STA $0450,y
+  STA $03C0,y
+  LDA #$60
+  STA $03A8,y
+  LDA #3
+  STA $03F0,y
+  LDA #0
+  STA $03D8,y
+  STA $0480,y
+  LDA #16                       ; nothing hurts it so long
+  STA $0468,y
+  LDA #$8E
+  STA $0408,y
+  LDA #Ling_Tick
+  STA $0588,y
+  LDA #Ling_Tick>>8
+  STA $05A0,y
+  RTS
+Ling_Tick:
+  LDA $0468,x
+  BEQ .on
+  DEC $0468,x
+  BNE .on
+  LDA #$CE
+  STA $0408,x
+.on:
+  LDA $03F0,x
+  BMI .falls
+  JSR Fo_Fall                   ; on the way up: walls only
+  JMP .walls
+.falls:
+  JSR Fo_Fall
+  BCS .floor
+.walls:
+  LDY #$20
+  JSR $F3ED
+  BCC .rts
+  JMP $F6AB
+.floor:
+  JSR Fo_Walk
+  BCC .rts
+  LDA #2                        ; at a wall or an edge: a hop and back
+  STA $03F0,x
+  JMP $F6AB
+.rts:
+  RTS
+
+; ---- Dolly: $04F8 = crates left (energy - 3). Fewer crates: faster. None: it lies down and races
+Dolly_Init:
+  JSR Fo_Face
+  LDA #3
+  STA $04F8,x
+  LDA #Dolly_Tick
+  LDY #Dolly_Tick>>8
+  JSR Fo_Tick
+Dolly_Roll:
+  LDA #0
+  LDY #60
+  JSR Fo_State
+  LDY $04F8,x
+  LDA Dolly_Speed,y
+  TAY
+  LDA #0
+  JSR Fo_Speed
+Dolly_Look:
+  LDY $04F8,x
+  LDA .anim,y
+  JMP $F446
+.anim:
+  db {DCA_DOLLY_FLAT},{DCA_DOLLY1},{DCA_DOLLY2},{DCA_DOLLY3}
+Dolly_Speed:
+  db $00,$E0,$A0,$70
+Dolly_Tick:
+  LDA $0480,x
+  CMP #4
+  BCC +
+  JMP .flat
++
+  LDA $0450,x                   ; hit?
+  SEC
+  SBC #3
+  BCC +
+  BNE .has
++
+  JMP .down
+.has:
+  CMP $04F8,x
+  BEQ .same
+  STA $04F8,x
+  JSR Dolly_Crate
+  JSR Dolly_Look
+.same:
+  LDA $0468,x
+  BEQ +
+  DEC $0468,x
++
+  LDA $0480,x
+  BEQ .rolls
+  CMP #2
+  BCC .winds
+  BEQ .rams
+  JSR Fo_Still
+  LDA $0468,x                   ; 3: a rest
+  BNE .rts
+  JSR Fo_Face
+  JMP Dolly_Roll
+.winds:                         ; stands and looks at him
+  JSR Fo_Still
+  LDA $0468,x
+  BNE .rts
+  LDA #2
+  LDY #70
+  JSR Fo_State
+  LDY $04F8,x
+  LDA .fast,y
+  TAY
+  LDA #1
+  JMP Fo_Speed
+.rams:
+  LDA $0468,x
+  BEQ .rest
+  JSR Fo_Walk16
+  BCC .rts
+.rest:
+  LDA #3
+  LDY #36
+  JMP Fo_State
+.rolls:
+  LDA $0468,x
+  BNE .on
+  LDA #104
+  STA $0E
+  LDA #40
+  STA $0F
+  JSR Fo_Sees
+  BCC .on
+  LDA #1
+  LDY #22
+  JMP Fo_State
+.on:
+  JSR Fo_Walk16
+  BCC .rts
+  JMP $F6AB
+.rts:
+  RTS
+.fast:
+  db $00,$C0,$80,$40
+.down:                          ; the last crate is gone
+  LDA #0
+  STA $04F8,x
+  JSR Dolly_Crate
+  LDA #$CC
+  STA $0408,x
+  LDA #4
+  LDY #26
+  JSR Fo_State
+  JSR Fo_Face
+  JMP Dolly_Look
+.flat:
+  DEC $0468,x
+  CMP #5
+  BEQ .races
+  JSR Fo_Still
+  LDA $0468,x
+  BNE .rts
+  JSR Fo_Face
+  LDA #5
+  LDY #0
+  JSR Fo_State
+  LDA #2
+  LDY #$20
+  JMP Fo_Speed
+.races:
+  JSR Fo_Walk16
+  BCC .rts
+  LDA #4
+  LDY #20
+  JMP Fo_State
+Dolly_Crate:                    ; one flies off behind it
+  LDA #{DCA_CRATE}
+  LDY #0
+  JSR Fo_Shot
+  BCS .none
+  LDA $0378,x
+  SEC
+  SBC #20
+  STA $0378,y
+  LDA $0420,x
+  EOR #3
+  STA $0420,y
+  LDA #1
+  STA $03C0,y
+  LDA #3
+  STA $03F0,y
+.none:
+  RTS
+
+; ---- Orchestrator: floats about $0498 (page $04F8), $04C8, $04E0 = how far it has come. Its state is the order: 0 charge, 1 into a wall, 2 jump at him
+Orch_Init:
+  LDA $0378,x
+  STA $04C8,x
+  LDA $0330,x
+  STA $0498,x
+  LDA $0348,x
+  STA $04F8,x
+  LDA #Orch_Tick
+  LDY #Orch_Tick>>8
+  JSR Fo_Tick
+  LDA #1                        ; begins with the wall
+  JSR Orch_Order
+  LDA #0
+  JSR Orch_Call
+  LDA #1
+Orch_Call:                      ; a subagent; A = 0 the lower one of the wall, 1 the upper one
+  PHA
+  JSR $FB6C
+  BCS .none
+  LDA #{DCA_SUB}
+  JSR $F452
+  LDA #{T_SUB}
+  JSR Fo_New
+  LDA #$CE
+  STA $0408,y
+  PLA
+  STA $0510,y
+  RTS
+.none:
+  PLA
+  RTS
+Orch_Order:
+  TAY
+  LDA .time,y
+  STA $0468,x
+  TYA
+  STA $0480,x
+  LDA .look,y
+  JMP $F446
+.time:
+  db 150,110,60
+.look:
+  db {DCA_ORCH},{DCA_ORCH_UP},{DCA_ORCH_UP}
+Orch_Tick:                      ; floats in a wide figure eight: 40 pixels to either side, 10 up and down
+  JSR Fo_Face
+  INC $04E0,x
+  LDA $04E0,x
+  TAY
+  LDA Orch_Sine,y
+  PHA
+  CLC
+  ADC $0498,x
+  STA $0330,x
+  PLA
+  AND #$80
+  BEQ +
+  LDA #$FF
++
+  ADC $04F8,x
+  STA $0348,x
+  LDA $04E0,x
+  ASL
+  TAY
+  LDA Orch_Sine,y               ; / 4
+  CMP #$80
+  ROR
+  CMP #$80
+  ROR
+  CLC
+  ADC $04C8,x
+  STA $0378,x
+  DEC $0468,x
+  BNE .rts
+  LDY $0480,x
+  INY
+  CPY #3
+  BCC +
+  LDY #0
++
+  TYA
+  JSR Orch_Order
+  LDA $0480,x
+  CMP #1
+  BNE .rts
+  LDA #0                        ; those who are missing come back
+  JSR Orch_Has
+  BCS +
+  LDA #0
+  JSR Orch_Call
++
+  LDA #1
+  JSR Orch_Has
+  BCS .rts
+  LDA #1
+  JMP Orch_Call
+.rts:
+  RTS
+Orch_Sine:
+  db $00,$01,$02,$03,$04,$05,$06,$07,$08,$09,$0A,$0B,$0C,$0D,$0D,$0E
+  db $0F,$10,$11,$12,$13,$14,$15,$15,$16,$17,$18,$19,$19,$1A,$1B,$1C
+  db $1C,$1D,$1E,$1E,$1F,$20,$20,$21,$21,$22,$22,$23,$23,$24,$24,$25
+  db $25,$25,$26,$26,$26,$27,$27,$27,$27,$27,$28,$28,$28,$28,$28,$28
+  db $28,$28,$28,$28,$28,$28,$28,$27,$27,$27,$27,$27,$26,$26,$26,$25
+  db $25,$25,$24,$24,$23,$23,$22,$22,$21,$21,$20,$20,$1F,$1E,$1E,$1D
+  db $1C,$1C,$1B,$1A,$19,$19,$18,$17,$16,$15,$15,$14,$13,$12,$11,$10
+  db $0F,$0E,$0D,$0D,$0C,$0B,$0A,$09,$08,$07,$06,$05,$04,$03,$02,$01
+  db $00,$FF,$FE,$FD,$FC,$FB,$FA,$F9,$F8,$F7,$F6,$F5,$F4,$F3,$F3,$F2
+  db $F1,$F0,$EF,$EE,$ED,$EC,$EB,$EB,$EA,$E9,$E8,$E7,$E7,$E6,$E5,$E4
+  db $E4,$E3,$E2,$E2,$E1,$E0,$E0,$DF,$DF,$DE,$DE,$DD,$DD,$DC,$DC,$DB
+  db $DB,$DB,$DA,$DA,$DA,$D9,$D9,$D9,$D9,$D9,$D8,$D8,$D8,$D8,$D8,$D8
+  db $D8,$D8,$D8,$D8,$D8,$D8,$D8,$D9,$D9,$D9,$D9,$D9,$DA,$DA,$DA,$DB
+  db $DB,$DB,$DC,$DC,$DD,$DD,$DE,$DE,$DF,$DF,$E0,$E0,$E1,$E2,$E2,$E3
+  db $E4,$E4,$E5,$E6,$E7,$E7,$E8,$E9,$EA,$EB,$EB,$EC,$ED,$EE,$EF,$F0
+  db $F1,$F2,$F3,$F3,$F4,$F5,$F6,$F7,$F8,$F9,$FA,$FB,$FC,$FD,$FE,$FF
+Orch_Has:                       ; carry set = its subagent A lives, in slot Y
+  STA $00
+  STX $01
+  LDY #$17
+-
+  LDA $0300,y
+  CMP #{T_SUB}
+  BNE .next
+  LDA $04F8,y
+  CMP $01
+  BNE .next
+  LDA $0510,y
+  CMP $00
+  BNE .next
+  SEC
+  RTS
+.next:
+  DEY
+  CPY #7
+  BNE -
+  CLC
+  RTS
+
+; ---- its subagents: $04F8 = the Orchestrator, $0510 = 0 or 1. State 0 follows orders, 1 in the air, 2 no one left to follow
+Sub_Init2:
+  LDA #Work_Tick
+  LDY #Work_Tick>>8
+  JSR Fo_Tick
+  JSR Fo_Face
+  LDA #1
+  LDY #$40
+  JMP Fo_Speed
+Work_Look:                      ; A = its picture, if it isn't that already
+  CMP $0558,x
+  BEQ .rts
+  JMP $F446
+.rts:
+  RTS
+Work_Tick:
+  LDA $0480,x
+  CMP #2
+  BNE +
+  JMP Work_Panic
++
+  LDY $04F8,x
+  LDA $0300,y
+  CMP #{T_ORCH}
+  BEQ .leader
+  CMP #{T_BAL}
+  BEQ .leader
+  LDA #$CE
+  STA $0408,x
+  LDA #2                        ; the Orchestrator is gone
+  LDY #130
+  JSR Fo_State
+  LDA $0510,x                   ; one this way, one that way
+  CLC
+  ADC #1
+  STA $0420,x
+  JSR $F4F6
+  LDA #{DCA_SUB_X}
+  JMP $F446
+.leader:
+  LDA $0480,x
+  BEQ .orders
+  LDA $03F0,x                   ; in the air
+  BMI .falls
+  JSR Work_Fall
+  JMP .air
+.falls:
+  JSR Work_Fall
+  BCC .air
+  LDA #0
+  STA $0480,x
+.air:
+  JMP Work_Glide
+.orders:
+  LDA $0480,y
+  CMP #1
+  BEQ Work_Wall
+  PHA
+  LDA #$CE
+  STA $0408,x
+  JSR Work_Fall
+  PLA
+  BCS +
+  RTS
++
+  TAY
+  BNE .jump
+  LDA $95                       ; charge
+  AND #31
+  BNE +
+  JSR Fo_Face
++
+  LDA #{DCA_SUB}
+  JSR Work_Look
+  JSR Work_Walk
+  BCC .rts
+  JMP $F6AB
+.jump:                          ; the lower one at once, the other half a second later
+  LDY $04F8,x
+  LDA $0468,y
+  LDY $0510,x
+  CMP .when,y
+  BNE .rts
+  JSR Fo_Face
+  LDA #1
+  STA $0480,x
+  LDA #5
+  STA $03F0,x
+  LDA #0
+  STA $03D8,x
+  LDA #{DCA_SUB_ARMS}
+  JMP $F446
+.when:
+  db 50,24
+.rts:
+  RTS
+Work_Wall:                      ; 26 pixels in front of the Orchestrator, one on top of the other: shots bounce off
+  LDA $0330,y
+  STA $00
+  LDA $0420,y
+  LSR
+  LDA $00
+  BCC .left
+  ADC #25
+  JMP +
+.left:
+  SBC #25
++
+  STA $00
+  SEC
+  SBC $0330,x
   BPL +
   EOR #$FF
   CLC
   ADC #1
 +
-  RTS
-; carry set = past the place: speed - 8, else + 8, at most $E6 (0.9) either way. Y = 0 x, 1 y
-Scout_Push:
-  TXA
-  PHA
-  PHP
-  CPY #0
-  BEQ +
-  TXA
-  CLC
-  ADC #$30                      ; the y speeds are $30 further on
-  TAX
-+
-  PLP
-  BCS .back
-  LDA $0498,x
-  ADC #8
-  STA $0498,x
-  LDA $04B0,x
-  ADC #0
-  STA $04B0,x
-  BMI .done
-  BNE .most
-  LDA $0498,x
-  CMP #$E6
-  BCC .done
-.most:
-  LDA #0
-  STA $04B0,x
-  LDA #$E6
-  STA $0498,x
-.done:
-  PLA
-  TAX
-  RTS
-.back:
-  LDA $0498,x
-  SBC #8
-  STA $0498,x
-  LDA $04B0,x
-  SBC #0
-  STA $04B0,x
-  BPL .done
-  CMP #$FF
-  BNE .least
-  LDA $0498,x
-  CMP #$1A
-  BCS .done
-.least:
-  LDA #$FF
-  STA $04B0,x
-  LDA #$1A
-  STA $0498,x
-  BNE .done
-Scout_Drop:
-  LDA #{DCA_PACKET}
-  JSR Dc_Shot
-  BCS .none
-  LDA $0378,x
-  CLC
-  ADC #10
-  STA $0378,y
-  LDA #$FF                      ; down 1.0, to him 0.75
-  STA $03F0,y
-  LDA #$C0
-  STA $03A8,y
-.none:
-  RTS
-; a thing thrown: A = its picture; carry set = no room. It flies towards Mega Man; Y = its slot
-Dc_Shot:
-  STA $0F
-  JSR $FB6C
+  CMP #12
+  BCC .there
+  LDA #$CE
+  STA $0408,x
+  LDA $0330,x                   ; on the way there
+  CMP $00
+  LDA #1
   BCC +
-  RTS
-+
-  LDA $0F
-  JSR $F452
-  LDA #{T_SHOT}
-Dc_New:                         ; A = the type of the new object Y
-  STA $0300,y
-  LDA #0
-  STA $05A0,y
-  STA $05B8,y
-  STA $03A8,y
-  STA $03C0,y
-  STA $03D8,y
-  STA $03F0,y
-  STA $0318,y
-  STA $0360,y
-  LDA #1
-  STA $0450,y
-  LDA #$FF
-  STA $0438,y
-  LDA #$BA                      ; touches; a small box
-  STA $0408,y
-  JSR $F6E6
-  LDA #1
-  BCS +
   LDA #2
 +
-  STA $0420,y
-  CLC
-  RTS
-Packet_Tick:                    ; and pages: thrown, gravity 0.15 or 0.25, gone at the floor
+  STA $0420,x
+  JSR $F4F6
+  JSR Work_Fall
+  LDA #{DCA_SUB}
+  JSR Work_Look
+  JMP Work_Glide
+.there:                         ; from here on they keep step with it, a pixel a frame
+  LDA $00
+  CMP $0330,x
+  BEQ .same
+  BCC .back
+  INC $0330,x
+  BNE .same
+.back:
+  DEC $0330,x
+.same:
+  LDA $0420,y
+  STA $0420,x
+  JSR $F4F6
+  LDA #$8E
+  STA $0408,x
+  LDA #{DCA_SUB_ARMS}
+  JSR Work_Look
   LDA $0510,x
-  CMP #2
-  BNE .thrown
-  DEC $0468,x                   ; a surge: runs along the floor to a wall or an edge
-  BEQ .gone
-  JSR Dc_Walk
-  BCC .run
-.gone:
-  JMP $DC00
-.run:
+  BEQ .lower
+  LDA $04F8,x                   ; is there one to stand on?
+  TAY
+  STX $02
+  TAX
+  LDA #0
+  JSR Orch_Has
+  LDX $02
+  BCC .lower
+  LDA $0378,y
+  SEC
+  SBC #15
+  CMP $0378,x
+  BCS .rts                      ; it is up there
+  LDA $0378,x
+  SBC #1                        ; (carry clear: 2)
+  STA $0378,x
+  LDA #0
+  STA $03F0,x
+  STA $03D8,x
+.rts:
   RTS
-.thrown:
+.lower:
+  JMP Work_Fall
+Work_Panic:                     ; runs to and fro, bumps into things, falls down in the end
+  DEC $0468,x
+  BNE +
+  JMP Fo_Boom
++
+  JSR Work_Fall
+  BCC .rts
+  LDA $95
+  AND #31
+  CMP $0468,x
+  BEQ .turn
+  JSR Work_Walk
+  BCC .rts
+.turn:
+  JMP $F6AB
+.rts:
+  RTS
+
+; Their floor and walls. The twins' room is flat from the lock to the wall: no need to ask for its blocks, 900 cycles less for each of them
+define TWIN_ROOM 6
+Work_Fall:                      ; as Fo_Fall
+  LDA $2B
+  CMP #{TWIN_ROOM}
+  BEQ +
+  JMP Fo_Fall
++
+  LDA $03F0,x
+  BEQ .rests
+  BPL .falls
+.rests:
+  LDA $0378,x
+  CMP #184
+  BCS .floor
+.falls:
   LDA $99
   PHA
-  LDA $0510,x
-  BNE .page
-  LDA #$26
-  BNE +
-.page:
   LDA #$40
-+
   STA $99
   JSR $F2A7
   PLA
   STA $99
+  LDA $03F0,x
+  BPL .air
+  LDA $0378,x
+  CMP #184
+  BCC .air
+.floor:
+  LDA #184
+  STA $0378,x
+  LDA #0
+  STA $03D8,x
+  STA $03F0,x
+  SEC
+  RTS
+.air:
+  CLC
+  RTS
+Work_Walk:                      ; as Fo_Walk
+  LDA $2B
+  CMP #{TWIN_ROOM}
+  BEQ Work_Flat
+  JMP Fo_Walk
+Work_Glide:                     ; as $F3ED
+  LDA $2B
+  CMP #{TWIN_ROOM}
+  BEQ Work_Flat
+  LDY #$20
+  JMP $F3ED
+Work_Flat:
+  LDA $0420,x
+  LSR
+  LDA $0330,x
+  BCC .left
+  CMP #230
+  BCS .wall
+  BCC .go
+.left:
+  CMP #74
+  BCC .wall
+.go:
   JSR $F413
-  LDY #$02
+  CLC
+  RTS
+.wall:
+  SEC
+  RTS
+
+; ---- the two in the air: which one it is, its picture tells
+Air_Init:
+  LDA $0558,x
+  CMP #{DCA_CAPT0}
+  BEQ Capt_Init
+  JMP Cur_Init
+
+; ---- Captcha: state 0 its eye is open and its light looks for Mega Man ($0510 = the light's slot): who moves in it is shot at, who stands still
+; ticks off its squares ($04C8 = 0-8, $0498 = frames to the next). State 1: all ticked, the eye is shut, now it can be hurt. State 2: it shoots.
+; $04B0 = frames he moved, $04E0, $04F8 = where he was a frame ago
+Capt_Init:
+  LDA #Capt_Tick
+  LDY #Capt_Tick>>8
+  JSR Fo_Tick
+Capt_Open:
+  LDA #0
+  STA $04B0,x
+  STA $04C8,x
+  STA $0498,x
+  LDY #0
+  JSR Fo_State
+  LDA #$90
+  STA $0408,x
+  JSR Capt_Look
+  LDA #{DCA_LIGHT}
+  LDY #1
+  JSR Fo_Shot
+  BCS +
+  TYA
+  STA $0510,x
++
+  RTS
+Capt_Look:
+  LDA $04C8,x
+  CLC
+  ADC #{DCA_CAPT0}
+  CMP $0558,x
+  BEQ .rts
+  JMP $F446
+.rts:
+  RTS
+Capt_Tick:
+  LDA $0480,x
+  BEQ .open
+  DEC $0468,x
+  CMP #1
+  BEQ .shut
+  LDA $0468,x                   ; 2: three bolts
+  BEQ Capt_Open
+  AND #15
+  CMP #8
+  BNE .rts
+  LDA #{DCA_BOLT}
+  LDY #2
+  JSR Fo_Shot
+  BCS .rts
+  LDA #$BA
+  STA $0408,y
+  LDA #$2F
+  JSR $F6BE
+  JMP Fo_Aim
+.shut:
+  LDA $0468,x
+  BEQ Capt_Open
+.rts:
+  RTS
+.open:
+  LDY $0510,x                   ; its light is on him?
+  LDA $0300,y
+  CMP #{T_SHOT}
+  BNE .dark
+  LDA $0330,y
+  SEC
+  SBC $0330
+  BPL +
+  EOR #$FF
+  CLC
+  ADC #1
++
+  CMP #12
+  BCS .dark
+  LDA $0330
+  CMP $04E0,x
+  BNE .moved
+  LDA $0378
+  CMP $04F8,x
+  BNE .moved
+  INC $0498,x
+  LDA $0498,x
+  CMP #9
+  BCC .was
+  LDA #0
+  STA $0498,x
+  INC $04C8,x
+  LDA #$2E                      ; tick
+  JSR $F6BE
+  JSR Capt_Look
+  LDA $04C8,x
+  CMP #8
+  BCC .was
+  JSR Capt_Dark
+  LDA #1
+  LDY #170
+  JSR Fo_State
+  LDA #$D0
+  STA $0408,x
+  LDA #{DCA_CAPT_SHUT}
+  JMP $F446
+.moved:
+  INC $04B0,x
+  LDA $04B0,x
+  CMP #10
+  BCC .was
+  JSR Capt_Dark
+  LDA #0
+  STA $04C8,x
+  JSR Capt_Look
+  LDA #2
+  LDY #60
+  JSR Fo_State
+  LDA #$2D
+  JMP $F6BE
+.dark:
+  LDA #0
+  STA $04B0,x
+.was:
+  LDA $0330
+  STA $04E0,x
+  LDA $0378
+  STA $04F8,x
+  RTS
+Capt_Dark:                      ; the light goes out
+  LDY $0510,x
+  LDA #1
+  STA $0468,y
+  RTS
+Light_Tick:                     ; $04F8 = its Captcha. Goes to Mega Man, 1 pixel a frame, if he is within 112 pixels of the Captcha, else back
+  LDY $04F8,x
+  LDA $0468,x
+  BNE .quit
+  LDA $0300,y
+  CMP #{T_AIR}
+  BEQ +
+.quit:
+  JMP $DC00
++
+  LDA $0330,y
+  STA $00
+  LDA $0348,y
+  STA $01
+  LDA $0330
+  SEC
+  SBC $00
+  STA $02
+  LDA $0348
+  SBC $01
+  BEQ .right
+  CMP #$FF
+  BNE .home
+  LDA $02
+  CMP #$90
+  BCC .home
+  BCS .him
+.right:
+  LDA $02
+  CMP #112
+  BCS .home
+.him:
+  LDA $0330
+  STA $00
+  LDA $0348
+  STA $01
+.home:
+  LDA $0330,x
+  SEC
+  SBC $00
+  STA $02
+  LDA $0348,x
+  SBC $01
+  BMI .plus
+  ORA $02
+  BEQ .height
+  LDA $0330,x
+  BNE +
+  DEC $0348,x
++
+  DEC $0330,x
+  JMP .height
+.plus:
+  INC $0330,x
+  BNE .height
+  INC $0348,x
+.height:                        ; at his height, slowly
+  LDA $0378,x
+  CMP $0378
+  BEQ .rts
+  BCS .up
+  INC $0378,x
+  INC $0378,x
+.up:
+  DEC $0378,x
+.rts:
+  RTS
+
+; ---- Cursor: $0480 = 0 waits, 1 aims: four corners ($04C8 = their slot) go to Mega Man, $0498 = how long they have had him, 2 locked on: it flies to where
+; he was, 3 has him by the head: up to $04E0, then along to $04B0, then lets go ($0498 = how often he pressed jump, left or right: ten
+; times free him), 4 rests as an hourglass, 5 he wasn't there: it looks around with a question mark.
+; Who slides or climbs can't be aimed at. It hurts no one itself
+define CUR_OVER 15              ; the hand is so far above his middle
+define CUR_LOCK 36
+define CUR_FREE 10
+Cur_Init:
+  LDA #Cur_Tick
+  LDY #Cur_Tick>>8
+  JSR Fo_Tick
+  LDA $0528,x                   ; never mirrored
+  AND #$BF
+  STA $0528,x
+Cur_Wait:
+  LDA #0
+  STA $0480,x
+  LDA #{DCA_CURSOR}
+  JMP $F446
+Cur_Tick:
+  LDA $0480,x
+  BEQ .waits
+  CMP #2
+  BCC .aims
+  BEQ .flies
+  CMP #3
+  BNE +
+  JMP Cur_Holds
++
+  DEC $0468,x
+  BEQ Cur_Wait
+.rts:
+  RTS
+.flies:
+  JMP Cur_Flies
+.waits:
+  LDA $0528,x                   ; on the screen, and he is near?
+  BPL .rts
+  LDA $95
+  AND #7
+  BNE +
+  LDA $95                       ; up and down
+  AND #32
+  BEQ .down
+  DEC $0378,x
+  BNE +
+.down:
+  INC $0378,x
++
+  LDA $30                       ; not while he is beamed in or on a ladder
+  CMP #3
+  BCS .rts
+  JSR $F6E6
+  CMP #104
+  BCS .rts
+  LDA #{DCA_AIM}
+  LDY #5
+  JSR Fo_Shot
+  BCS .rts
+  TYA
+  STA $04C8,x
+  LDA #0
+  STA $0498,x
+  LDA #1
+  LDY #240
+  JSR Fo_State
+  LDA #$2D
+  JMP $F6BE
+.aims:
+  DEC $0468,x
+  BNE +
+  JMP Cur_Rest
++
+  LDA $0498,x
+  CMP #{CUR_LOCK}
+  BCC .float
+  LDA #2
+  LDY #14
+  JSR Fo_State
+  LDA #$29
+  JSR $F6BE
+  LDA #{DCA_CURSOR_HAND}
+  JMP $F446
+.float:                         ; it comes along, a pixel a frame
+  LDA $0378
+  SEC
+  SBC #42
+  BCS +
+  LDA #0
++
+  CMP #24
+  BCS +
+  LDA #24
++
+  CMP $0378,x
+  BEQ .side
+  BCC .up
+  INC $0378,x
+  BNE .side
+.up:
+  DEC $0378,x
+.side:
+  JSR $F6E6
+  BCC .left
+  CMP #36
+  BCS Cur_Right
+  RTS
+.left:
+  CMP #36
+  BCS Cur_Left
+  RTS
+Cur_Right:
+  INC $0330,x
+  BNE +
+  INC $0348,x
++
+  RTS
+Cur_Left:
+  LDA $0330,x
+  BNE +
+  DEC $0348,x
++
+  DEC $0330,x
+  RTS
+Aim_Tick:                       ; $04F8 = its cursor
+  LDY $04F8,x
+  LDA $0300,y
+  CMP #{T_AIR}
+  BNE .gone
+  TXA
+  CMP $04C8,y
+  BNE .gone
+  LDA $0480,y
+  CMP #1
+  BEQ .follow
+  CMP #2
+  BNE .gone
+  RTS                           ; locked: it stays where it is
+.gone:
+  JMP $DC00
+.follow:
+  LDA $0378
+  CMP $0378,x
+  BEQ .side
+  BCC .up
+  INC $0378,x
+  BNE .side
+.up:
+  DEC $0378,x
+.side:                          ; five pixels in four frames; he runs a little faster
+  JSR .step
+  LDA $95
+  AND #3
+  BNE +
+  JSR .step
++
+  LDY $04F8,x
+  JSR $F6E6
+  CMP #11
+  BCS .lost
+  JSR $F6D7
+  CMP #14
+  BCS .lost
+  LDA $30
+  CMP #2
+  BCS .lost
+  LDA $0498,y
+  CLC
+  ADC #1
+  STA $0498,y
+  CMP #{CUR_LOCK}
+  BEQ .has
+  AND #7
+  BNE .rts
+  LDA #$2E                      ; tick
+  JMP $F6BE
+.has:
+  LDA #{DCA_AIM_LOCKED}
+  JMP $F446
+.lost:
+  LDA $0498,y
+  BEQ .rts
+  LDA $95
+  LSR
+  BCC .rts
+  LDA $0498,y
+  SBC #1
+  STA $0498,y
+.rts:
+  RTS
+.step:
+  JSR $F6E6
+  BCC +
+  BEQ .rts
+  JMP Cur_Right
++
+  JMP Cur_Left
+Cur_Flies:                      ; after a moment, to the corners, 5 pixels a frame
+  LDA $0468,x
+  BEQ +
+  DEC $0468,x
+  RTS
++
+  LDA #5
+  STA $02
+  LDY $04C8,x
+.pixel:
+  LDA #0
+  STA $03
+  LDA $0330,x
+  CMP $0330,y
+  BNE .across
+  LDA $0348,x
+  CMP $0348,y
+  BEQ .height
+.across:
+  INC $03
+  LDA $0330,x
+  CMP $0330,y
+  LDA $0348,x
+  SBC $0348,y
+  BCS +
+  JSR Cur_Right
+  JMP .height
++
+  JSR Cur_Left
+.height:
+  LDA $0378,y
+  SEC
+  SBC #{CUR_OVER}
+  CMP $0378,x
+  BEQ .next
+  INC $03
+  BCC +
+  INC $0378,x
+  BNE .next
++
+  DEC $0378,x
+.next:
+  LDA $03
+  BEQ .there
+  DEC $02
+  BNE .pixel
+  RTS
+.there:
+  JSR $F6E6                     ; is he still here?
+  CMP #15
+  BCS Cur_Lost
+  LDA $0378
+  SEC
+  SBC $0378,y
+  CLC
+  ADC #18
+  CMP #37
+  BCS Cur_Lost
+  LDA $30
+  CMP #2
+  BCS Cur_Lost
+  LDA $3C
+  BEQ Cur_Grab
+Cur_Lost:
+  LDA #5
+  LDY #120
+  JSR Fo_State
+  LDA #$2E
+  JSR $F6BE
+  LDA #{DCA_CURSOR_LOST}
+  JMP $F446
+Cur_Rest:
+  LDA #4
+  LDY #110
+  JSR Fo_State
+  LDA #{DCA_CURSOR_BUSY}
+  JMP $F446
+Cur_Grab:
+  LDA $0348                     ; where to? Two places in each room
+  LDY #6
+-
+  CMP .screen,y
+  BEQ +
+  DEY
+  BPL -
+  LDY #7
++
+  LDA $95
+  AND #4
+  BEQ +
+  TYA
+  ORA #8
+  TAY
++
+  LDA .x,y
+  STA $04B0,x
+  LDA .y,y
+  STA $04E0,x
+  LDA #0
+  STA $0498,x
+  STA $0510,x
+  JSR Cur_ToHim
+  LDA #3
+  LDY #220
+  JSR Fo_State
+  LDA #$2B
+  JSR $F6BE
+  LDA #{DCA_CURSOR_GRAB}
+  JMP $F446
+.screen:
+  db 1,3,9,11,12,14,17
+.x:                             ; over the contacts, or back where he came from
+  db 128,216,216,176, 24,208,104,128
+  db  24, 24,152, 24, 56, 88, 24, 24
+.y:
+  db  72, 72,100,124,100,140, 76, 72
+  db 100,140,112,124, 64,180, 76, 72
+Cur_ToHim:                      ; the hand to his head; he hangs still
+  LDA $0330
+  STA $0330,x
+  LDA $0348
+  STA $0348,x
+  LDA $0378
+  SEC
+  SBC #{CUR_OVER}
+  STA $0378,x
+  LDA #1
+  STA $30
+  LDA #0
+  STA $03D8
+  STA $03F0
+.rts:
+  RTS
+Cur_Holds:
+  LDA $30                       ; hurt or worse
+  CMP #2
+  BCC +
+  JMP Cur_Rest
+.free:
+  JMP .drop
++
+  DEC $0468,x
+  BEQ .free
+  LDA $14                       ; he struggles: jump, left, right
+  AND #$83
+  BEQ +
+  INC $0498,x
+  LDA $0498,x
+  CMP #{CUR_FREE}
+  BCS .free
+  LDY #2                        ; it shakes
+  LSR
+  BCC .shake
+  LDY #$FE
+.shake:
+  TYA
+  CLC
+  ADC $0330,x
+  STA $0330,x
+  LDA #$2E
+  JSR $F6BE
++
+  LDA $0330,x                   ; whatever he did himself: he is at the hand
+  STA $0330
+  LDA $0348,x
+  STA $0348
+  LDA $0378,x
+  CLC
+  ADC #{CUR_OVER}
+  STA $0378
+  SEC                           ; up, 2 pixels a frame, till it is high enough or something is above him
+  SBC #2
+  CMP $04E0,x
+  BCC .along
+  STA $0378
+  LDX #0
+  LDY #1
   JSR $D2FC
+  LDX $EB
   LDA $10
   AND #$10
-  BEQ .rts
-  LDA $03F0,x
-  BPL .rts                      ; (a page may rise through a ceiling)
-  JMP $DC00
-.rts:
-  RTS
-
-; ---- Reviewer: a page as a shield. $0510 = frames Mega Man has been behind it
-Rev_Init:
-  JSR Dc_Face
-  LDA #Rev_Tick
-  STA $0588,x
-  LDA #Rev_Tick>>8
-  STA $05A0,x
-Rev_Guard:
-  LDA #0
-  LDY #90
-  JSR Dc_State
-  LDA #0                        ; (Dc_State leaves the time in A)
-  LDY #$80
-  JSR Dc_Speed
-  LDA #{DCA_REV}
-  JMP $F446
-Rev_Tick:
-  LDY #0
-  JSR Dc_FallY
-  LDA $0480,x
-  BEQ .guard
-  CMP #2
-  BCC .down
-  BEQ .open
-  DEC $0468,x                   ; 3: pushes a block forward
-  BEQ .again
-  JSR Rev_Shield
-  JSR Dc_Walk12
-  BCC .rts
-.again:
-  JMP Rev_Guard
-.open:
-  DEC $0468,x
-  BEQ .again
-  RTS
-.down:
-  DEC $0468,x
-  BNE .rts
-  LDA #2
-  LDY #30
-  JSR Dc_State
-  JMP Rev_Throw
-.guard:
-  JSR Rev_Shield
-  JSR Dc_InFront
-  BCS .front
-  INC $0510,x
-  LDA $0510,x
-  CMP #24
-  BCC .wait
-  JSR Dc_Face
-.front:
-  LDA #0
-  STA $0510,x
-.wait:
-  DEC $0468,x
-  BNE .rts
-  JSR $F6E6
-  CMP #113
-  BCS .push
-  LDA #1
-  LDY #20
-  JSR Dc_State
-  LDA #$C2                      ; open
-  STA $0408,x
-  LDA #{DCA_REV_OPEN}
-  JMP $F446
-.push:
-  LDA #3
-  LDY #32
-  JMP Dc_State
-.rts:
-  RTS
-Rev_Shield:                     ; shots from behind and from above hurt it
-  LDY #$C2
-  JSR Dc_InFront
-  BCC +
-  LDA $0378
+  BEQ .him
+  INC $0378
+  INC $0378
+  JMP .along
+.him:
+  JMP Cur_ToHim
+.along:                         ; 1.5 pixels a frame, with MM4's own walls for him
+  LDA $04B0,x
+  SEC
+  SBC $0330
   CLC
-  ADC #32
-  CMP $0378,x
+  ADC #2
+  CMP #5
+  BCC .drop
+  LDY #1
+  LDA $0330
+  CMP $04B0,x
   BCC +
-  LDY #$82
+  INY
 +
   TYA
-  STA $0408,x
-  RTS
-Dc_Walk12:                      ; Dc_Walk for one whose feet are 12 below its middle
-  LDA $0378,x
+  STA $0420,x
+  LDA #1
+  LDY #$80
+  JSR Fo_Speed
+  LDA $0330
   PHA
-  CLC
-  ADC #4
-  STA $0378,x
-  JSR Dc_Walk
+  JSR $F37C
   PLA
-  STA $0378,x
-  RTS
-Rev_Throw:                      ; 48 pixels high, 39 frames, to Mega Man's place now
-  LDA #{DCA_PAGE}
-  JSR Dc_Shot
-  BCS .none
+  CMP $0330
+  BNE .him
+  INC $0510,x                   ; a wall
+  LDA $0510,x
+  CMP #6
+  BCC .him
+.drop:
+  JSR Cur_ToHim
+  LDA #$2D
+  JSR $F6BE
+  JMP Cur_Rest
+
+; ---- Twin Orchestrators (mini-boss), $0510 = 0 purple, 1 orange. They take turns: one conducts the subagent they share, the other sends six notes out that stop and drop in a random order, or swoops; every
+; fifth step they change sides. Each has its own 16 points and its own bar (Twin_Bars). Whoever is left does it all half as fast again, with two subagents.
+; $0480 = the order its subagents see (0 charge, 2 jump), $0468 = frames left of the step, $03D8 = step, $03F0 = what it does: 0 comes down, 1 conducts,
+; 2 notes, 3 swoops, 4 changes sides; $0498, $04C8 = where it floats, $03A8, $03C0 = where that is going, $04E0 = how far it has come in its figure eight,
+; $04B0 = how far its bar has filled, $04F8 = the other one's slot
+define TWIN_HP 16
+Bal_Init:
+  LDA $0510,x
+  BNE .both
+  LDA #{DCA_TWIN1}              ; the first one brings the other and the lock on the hatch
+  JSR .new
+  BCS .both
+  LDA #{T_BAL}
+  JSR Fo_New
   LDA #1
   STA $0510,y
-  LDA #4
-  STA $03F0,y
-  LDA #$E6
-  STA $03D8,y
-  JSR $F6E6                     ; speed = distance * 6.5 / 256
-  CMP #160
-  BCC +
-  LDA #160
-+
-  STA $00
-  LDA #0
-  STA $01
-  LDA $00
-  LSR
-  STA $02
-  ASL $00
-  ROL $01                       ; * 2
-  LDA $00
-  STA $03
-  LDA $01
-  STA $04
-  ASL $00
-  ROL $01                       ; * 4
-  LDA $00
-  CLC
-  ADC $03
-  STA $00
-  LDA $01
-  ADC $04
-  STA $01                       ; * 6
-  LDA $00
-  CLC
-  ADC $02
-  STA $03A8,y
-  LDA $01
-  ADC #0
-  STA $03C0,y
-.none:
-  RTS
-
-; ---- Fork Rack: its lights run, its door opens (only then it can be hurt), a Runner comes out; one of its own at a time (8 sprites on a line)
-Fork_Init:
-  LDA #Fork_Tick
-  STA $0588,x
-  LDA #Fork_Tick>>8
-  STA $05A0,x
-Fork_Close:
-  LDA #0
-  LDY #60
-  JSR Dc_State
-  LDA #$8D
-  STA $0408,x
-  LDA #{DCA_FORK}
-  JMP $F446
-Fork_Tick:
-  DEC $0468,x
-  BNE .rts
-  LDA $0480,x
-  BEQ .lights
-  CMP #1
-  BNE Fork_Close
-  LDA #2                        ; opens
-  LDY #40
-  JSR Dc_State
-  LDA #$CD
-  STA $0408,x
-  LDA #{DCA_FORK_OPEN}
-  JSR $F446
-  JMP Fork_Child
-.lights:
-  JSR Fork_Count
-  LDY #40
-  LDA $00
-  CMP #1
-  BCS .later
-  LDA #1
-  JSR Dc_State
-  LDA #{DCA_FORK_LIT}
-  JMP $F446
-.later:
+  LDA $0528,y                   ; (not to be seen before it has its place)
+  ORA #4
+  STA $0528,y
   TYA
+  STA $04F8,x
+  LDA #{DCA_LOCK}
+  LDY #3
+  JSR Fo_Shot
+  BCS .both
+  LDA #56
+  STA $0330,y
+  LDA #183
+  STA $0378,y
+  LDA #$93
+  STA $0528,y
+.both:
+  LDA $0528,x
+  AND #$FB
+  STA $0528,x
+  LDA #Twin_Tick
+  LDY #Twin_Tick>>8
+  JSR Fo_Tick
+  LDA #$13                      ; can't be hurt until its bar is full
+  STA $0408,x
+  LDA #{TWIN_HP}
+  STA $0450,x
+  LDA #0
+  STA $04B0,x
+  STA $03F0,x
+  STA $0480,x
   STA $0468,x
+  STA $03D8,x
+  LDY $0510,x
+  LDA .phase,y
+  STA $04E0,x
+  LDA .x,y
+  STA $0498,x
+  STA $03A8,x
+  LDA #24
+  STA $04C8,x
+  LDA #108
+  STA $03C0,x
+  JMP Twin_Place
+.new:
+  PHA
+  JSR $FB6C
+  PLA
+  BCS .rts
+  JSR $F452
+  CLC
 .rts:
   RTS
-Fork_Count:                     ; $00 = its Runners
+.phase:
+  db 0,128
+.x:
+  db 76,180,48,208
+Twin_Tick:
+  LDA $95                       ; Mega Man, the bars and one of the two are always drawn (boss_pages.asm), the rest takes turns
+  AND #1
+  CMP $0510,x
+  BEQ .mine
+  JSR Twin_Alone
+  BCC +
+.mine:
+  STX $72F8                     ; PG_SLOT
+  LDA #{T_BAL}
+  STA $72F9                     ; PG_TYPE
+  LDA #$FF
+  STA $72FA                     ; PG_STAGE: its tiles are not paged
++
+  JSR Twin_Step
+  JSR Twin_Alone
+  BCC .rts
+  LDA $95                       ; alone: every other frame counts twice
+  LSR
+  BCC .rts
+  JMP Twin_Step
+.rts:
+  RTS
+Twin_Alone:                     ; carry set = the other one is gone
+  LDY $04F8,x
+  LDA $0300,y
+  CMP #{T_BAL}
+  BNE .yes
+  CLC
+  RTS
+.yes:
+  SEC
+  RTS
+Twin_Step:
+  LDA $03F0,x
+  CMP #3
+  BCS +
+  JSR Fo_Face
++
+  INC $04E0,x
+  JSR Twin_Move
+  LDA $03F0,x
+  CMP #3                        ; swoops and changes sides at twice the speed
+  BCC +
+  JSR Twin_Move
++
+  JSR Twin_Place
+  LDA $03F0,x
+  BNE .fights
+  INC $0468,x                   ; comes down, the bar fills
+  LDA $0468,x
+  AND #3
+  BNE .rts
+  LDA $04B0,x
+  CMP #{TWIN_HP}
+  BEQ .begin
+  INC $04B0,x
+  LDA $0510,x
+  BNE .rts
+  LDA #$29
+  JMP $F6BE
+.rts:
+  RTS
+.begin:
+  LDA #$D3
+  STA $0408,x
   LDA #0
-  STA $00
-  TXA
-  ORA #$80
-  STA $01
+  JMP Twin_Next
+.fights:
+  CMP #2
+  BCC .conducts
+  BEQ .notes
+  CMP #3
+  BNE +
+  JMP .swoops
++
+  LDA $0468,x                   ; changes sides
+  CMP #70
+  BEQ .throw
+  CMP #40
+  BEQ .throw
+  JMP .on
+.conducts:
+  LDA $0468,x
+  CMP #120
+  BEQ +
+  JMP .on
++
+  JSR Twin_Alone                ; one subagent on the stage while there are two of them, then two
+  BCS +
+  JSR Twin_Share
+  JMP .on
++
+  LDA #0
+  JSR Twin_Call
+  LDA #1
+  JSR Twin_Call
+  JMP .on
+.notes:
+  LDA $0468,x
+  CMP #78
+  BEQ .halt
+  CMP #171                      ; six in a row, 16 frames apart
+  BCS .no
+  CMP #90
+  BCC .no
+  AND #15
+  CMP #10
+  BNE .no
+  JSR Twin_Note
+  BCS .no
+  LDA #170
+  SBC $0468,x                   ; (carry clear: 169 - that; / 16 = which one)
+  CLC
+  ADC #1
+  LSR
+  LSR
+  LSR
+  LSR
+  STA $0498,y
+  LDA $0498,x                   ; to the far side
+  ASL
+  LDA #1
+  BCC +
+  LDA #2
++
+  STA $0420,y
+
+.no:
+  JMP .on
+.halt:
+  JSR Twin_Halt
+  LDA #1
+  JSR Twin_Look
+  LDA #$2B
+  JSR $F6BE
+  JMP .on
+.throw:                         ; while they change sides: one straight down
+  JSR Twin_Note
+  BCS .no
+  LDA #2
+  STA $0480,y
+  JMP .on
+.swoops:
+  LDA $0468,x
+  CMP #90
+  BNE .back
+  LDA $0330                     ; to where he is now
+  CMP #48
+  BCS +
+  LDA #48
++
+  CMP #208
+  BCC +
+  LDA #208
++
+  STA $03A8,x
+  LDA #158
+  STA $03C0,x
+  LDA #2
+  JSR Twin_Look
+  LDA #$2B
+  JSR $F6BE
+  JMP .on
+.back:
+  CMP #38
+  BNE .on
+  LDA #124
+  STA $03C0,x
+  JSR Twin_Side
+  LDA #3
+  JSR Twin_Look
+.on:
+  DEC $0468,x
+  BEQ .next
+  RTS
+.next:
+  LDY $03D8,x
+  INY
+  CPY #10
+  BCC +
+  LDY #0
++
+  TYA
+Twin_Next:                      ; A = the step
+  STA $03D8,x
+  CLC
+  LDY $0510,x
+  BEQ +
+  ADC #10
++
+  TAY
+  LDA Twin_What,y
+  STA $03F0,x
+  TAY
+  LDA Twin_Order,y
+  STA $0480,x
+  LDA Twin_High,y
+  STA $03C0,x
+  CPY #4
+  BNE +
+  LDA $0510,x                   ; the orange one passes below
+  ASL
+  ASL
+  ASL
+  ASL
+  ASL
+  ADC #96
+  STA $03C0,x
++
+  LDA Twin_Looks,y
+  JSR Twin_Look
+  LDY $03D8,x
+  LDA Twin_Time,y
+  STA $0468,x
+  JSR Fo_Face
+Twin_Side:                      ; where it belongs: over there in the steps 4-8
+  LDA $03D8,x
+  SEC
+  SBC #4
+  CMP #5
+  LDA $0510,x
+  BCS +
+  EOR #1
++
+  TAY
+  LDA $03F0,x                   ; by the wall while it sends notes
+  CMP #2
+  BNE +
+  INY
+  INY
++
+  LDA Bal_Init.x,y
+  STA $03A8,x
+  RTS
+Twin_What:
+  db 1,3,1,2,4,1,2,1,3,4
+  db 2,1,3,1,4,3,1,2,1,4
+Twin_Time:                      ; by step, the same for both; longer where one of them sends notes
+  db 200,130,130,200,100,130,200,200,130,100
+Twin_Order:
+  db 0,2,0,0,0
+Twin_High:
+  db 0,104,128,116,0
+Twin_Looks:
+  db 0,1,0,3,3
+Twin_Look:                      ; A = 0 points, 1 conducts, 2 swoops, 3 points and is angry
+  LDY $0510,x
+  BEQ +
+  CLC
+  ADC #4
++
+  TAY
+  LDA .anim,y
+  CMP $0558,x
+  BEQ .rts
+  JMP $F446
+.rts:
+  RTS
+.anim:
+  db {DCA_TWIN0},{DCA_TWIN0_UP},{DCA_TWIN0_DIVE},{DCA_TWIN0_MAD},{DCA_TWIN1},{DCA_TWIN1_UP},{DCA_TWIN1_DIVE},{DCA_TWIN1_MAD}
+Twin_Share:                     ; the one there is follows whoever conducts now
   LDY #$17
 -
   LDA $0300,y
-  CMP #{T_RUN}
-  BNE +
-  LDA $04F8,y
-  CMP $01
-  BNE +
-  INC $00
-+
+  CMP #{T_SUB}
+  BNE .next
+  LDA $0480,y
+  CMP #2
+  BEQ .next
+  TXA
+  STA $04F8,y
+  RTS
+.next:
   DEY
   CPY #7
   BNE -
+  LDA #0
+  JMP Orch_Call
+Twin_Call:                      ; its subagent A, if that is missing
+  PHA
+  JSR Orch_Has
+  PLA
+  BCS .rts
+  JMP Orch_Call
+.rts:
   RTS
-Fork_Child:
-  JSR $FB6C
-  BCS .none
-  LDA #{DCA_RUN_WALK}
-  JSR $F452
-  LDA #{T_RUN}
-  JSR Dc_New
-  LDA #$C0
+Twin_Note:                      ; a new note: slot Y; carry set = no room
+  LDA #{DCA_NOTE}
+  LDY #4
+  JSR Fo_Shot
+  BCS .rts
+  LDA #$BA
   STA $0408,y
   LDA $0378,x
+  STA $04C8,y
+  LDA #0
+  STA $04E0,y
+  STA $04B0,y
+  LDA #$2F
+  JSR $F6BE
   CLC
-  ADC #8
-  STA $0378,y
-  TXA
-  ORA #$80
-  STA $04F8,y
-  LDA $0528,y
-  ORA #8
-  STA $0528,y
-.none:
+.rts:
+  RTS
+; the agents' "sine", lighter: six notes fly out along a wave. State 0 flies, 1 hangs there, trembles and waits for its turn ($0468), 2 drops.
+; $0498 = its number, $04B0 = how fast it drops (1/16 pixels), $04C8 = the middle of its wave, $04E0 = place on it
+Note_Tick:
+  JSR Note_Step
+  LDY $04F8,x                   ; one twin left: half as fast again, like it
+  LDA $04F8,y
+  TAY
+  LDA $0300,y
+  CMP #{T_BAL}
+  BEQ .rts
+  LDA $0300,x
+  CMP #{T_SHOT}
+  BNE .rts
+  LDA $95
+  LSR
+  BCS Note_Step
+.rts:
+  RTS
+Note_Step:
+  LDA $0480,x
+  BEQ .flies
+  CMP #1
+  BNE .drops
+  LDA $0468,x
+  CMP #14
+  BCS +
+  LSR                           ; it is next
+  LDA #1
+  BCC .tremble
+  LDA #$FF
+.tremble:
+  CLC
+  ADC $0330,x
+  STA $0330,x
++
+  DEC $0468,x
+  BNE .rts
+  INC $0480,x
+  LDA #0
+  STA $04B0,x
+  LDA #$2F
+  JMP $F6BE
+.rts:
+  RTS
+.drops:
+  LDA $04B0,x
+  CMP #72
+  BCS +
+  ADC #4
+  STA $04B0,x
++
+  LSR
+  LSR
+  LSR
+  LSR
+  CLC
+  ADC $0378,x
+  STA $0378,x
+  CMP #186
+  BCC .rts
+  JMP $DC00
+.flies:                         ; 2 pixels a frame to the far side; the first waits at the wall
+  LDA $0420,x
+  LSR
+  LDA $0330,x
+  BCS .right
+  CMP #22
+  BCC .wave
+  SBC #2
+  JMP .set
+.right:
+  CMP #234
+  BCS .wave
+  ADC #2
+.set:
+  STA $0330,x
+.wave:
+  LDA $04C8,x                   ; the wave lies in the middle of the room
+  CMP #112
+  BEQ .y
+  BCC .down
+  DEC $04C8,x
+  JMP .y
+.down:
+  INC $04C8,x
+.y:
+  LDA $04E0,x
+  CLC
+  ADC #5
+  STA $04E0,x
+  TAY
+  LDA Orch_Sine,y
+  CMP #$80
+  ROR
+  CLC
+  ADC $04C8,x
+  STA $0378,x
+  RTS
+Twin_Halt:                      ; all six are out: they stop, each gets its turn
+  LDA $04E0,x
+  CLC
+  ADC $95
+  ADC $0330
+  AND #7
+  STA $00
+  ASL
+  ADC $00
+  ASL
+  STA $00                       ; one of eight orders
+  STX $01
+  LDY #$17
+-
+  LDA $0300,y
+  CMP #{T_SHOT}
+  BNE .next
+  LDA $0510,y
+  CMP #4
+  BNE .next
+  LDA $04F8,y
+  CMP $01
+  BNE .next
+  LDA $0480,y
+  BNE .next
+  LDA #1
+  STA $0480,y
+  LDA $0498,y
+  CLC
+  ADC $00
+  TAX
+  LDA .turn,x
+  STA $0468,y
+.next:
+  DEY
+  CPY #7
+  BNE -
+  LDX $01
+  RTS
+.turn:                          ; frames until each of them drops
+  db 60,30,90,45,105,75, 105,45,75,30,60,90, 30,75,60,105,45,90, 90,60,30,75,105,45
+  db 45,105,60,90,30,75, 75,90,45,60,105,30, 60,105,30,90,75,45, 90,30,105,45,75,60
+
+Twin_Move:                      ; a pixel nearer to where it is going
+  LDA $0498,x
+  CMP $03A8,x
+  BEQ .y
+  BCC +
+  DEC $0498,x
+  JMP .y
++
+  INC $0498,x
+.y:
+  LDA $04C8,x
+  CMP $03C0,x
+  BEQ .rts
+  BCC +
+  DEC $04C8,x
+  RTS
++
+  INC $04C8,x
+.rts:
+  RTS
+Twin_Place:                     ; a figure eight, 20 pixels to either side, 5 up and down
+  LDY $04E0,x
+  LDA Orch_Sine,y
+  CMP #$80
+  ROR
+  CLC
+  ADC $0498,x
+  STA $0330,x
+  LDA $04E0,x
+  ASL
+  TAY
+  LDA Orch_Sine,y
+  CMP #$80
+  ROR
+  CMP #$80
+  ROR
+  CMP #$80
+  ROR
+  CLC
+  ADC $04C8,x
+  STA $0378,x
+  RTS
+Hatch_Tick:                     ; the lock on the way out: gone with the second twin
+  LDY #$17
+-
+  LDA $0300,y
+  CMP #{T_BAL}
+  BEQ .rts
+  DEY
+  CPY #7
+  BNE -
+  JMP Fo_Boom
+.rts:
   RTS
 
 ; ---- cache blocks: solid for 94 of 256 frames, the last 20 blinking; the next one comes 30 frames before. $0510 = its turn * 64
 Cache_Init:
   LDA #Cache_Tick
-  STA $0588,x
-  LDA #Cache_Tick>>8
-  STA $05A0,x
+  LDY #Cache_Tick>>8
+  JSR Fo_Tick
   LDA $0558,x
   STA $04F8,x                   ; its picture
   LDA $0330,x
@@ -1064,164 +2481,7 @@ Cache_Tick:
   LDA #$97                      ; hidden: nothing to stand on
   STA $0528,x
   RTS
-; ---- Cooler: walks slowly around its place $0498, lifts its fists and brings them down: a surge runs out on either side
-Heavy_Init:
-  LDA #Heavy_Tick
-  STA $0588,x
-  LDA #Heavy_Tick>>8
-  STA $05A0,x
-  LDA $0330,x
-  STA $0498,x
-  JSR Dc_Face
-Heavy_Walk:
-  LDA #0
-  LDY #90
-  JSR Dc_State
-  LDA #0
-  LDY #$50
-  JSR Dc_Speed
-  LDA #{DCA_HEAVY}
-  JMP $F446
-Heavy_Tick:
-  DEC $0468,x
-  LDA $0480,x
-  BEQ .walk
-  CMP #1
-  BEQ .up
-  LDA $0468,x                   ; 2: its fists are down
-  BEQ Heavy_Walk
-  RTS
-.up:
-  LDA $0468,x
-  BNE .rts
-  LDA #2
-  LDY #36
-  JSR Dc_State
-  LDA #{DCA_HEAVY_SLAM}
-  JSR $F446
-  LDA #$2B
-  JSR $F6BE
-  LDA #0
-  JSR Heavy_Surge
-  LDA #3
-  JMP Heavy_Surge
-.walk:
-  LDA $0468,x
-  BNE .on
-  JSR $F6E6
-  CMP #112
-  LDA #30
-  BCS .wait                     ; too far away
-  JSR Dc_Face
-  LDA #1
-  LDY #32
-  JSR Dc_State
-  LDA #{DCA_HEAVY_UP}
-  JMP $F446
-.wait:
-  STA $0468,x
-.on:
-  LDA $0378,x                   ; Dc_Walk is for feet 8 below the middle, these are 16
-  PHA
-  CLC
-  ADC #8
-  STA $0378,x
-  JSR Dc_Walk
-  PLA
-  STA $0378,x
-  BCS .turn
-  LDA #24
-  JSR Dc_Strayed
-  BCC .rts
-.turn:
-  JMP $F6AB
-.rts:
-  RTS
-Heavy_Surge:                    ; A = 0 towards Mega Man, 3 the other way
-  PHA
-  LDA #{DCA_SURGE}
-  JSR Dc_Shot
-  PLA
-  BCS .none
-  EOR $0420,y
-  STA $0420,y
-  LDA $0378,x
-  CLC
-  ADC #8
-  STA $0378,y
-  LDA #2
-  STA $0510,y
-  LDA #56
-  STA $0468,y
-  LDA #1
-  STA $03C0,y
-  LDA #$80
-  STA $03A8,y
-.none:
-  RTS
+Fo_CodeEnd:
+  warnpc $BF01
 
-; ---- Cable: flies in waves around the height $0498, turns 72 pixels past Mega Man, three times, each time nearer to his height
-Cable_Init:
-  LDA #Cable_Tick
-  STA $0588,x
-  LDA #Cable_Tick>>8
-  STA $05A0,x
-  LDA $0378,x
-  STA $0498,x
-  STA $04F8,x                   ; the height it is on its way to
-  JSR Dc_Face
-  LDA #3
-  LDY #0
-  JSR Dc_State
-  LDA #1
-  LDY #$20
-  JMP Dc_Speed
-Cable_Tick:
-  INC $0468,x
-  LDA $0498,x
-  CMP $04F8,x
-  BEQ .there
-  BCS .higher
-  INC $0498,x
-  BCC .there
-.higher:
-  DEC $0498,x
-.there:
-  LDA $0468,x
-  LSR
-  LSR
-  AND #$1F
-  TAY
-  LDA Cable_Wave,y
-  CLC
-  ADC $0498,x
-  STA $0378,x
-  JSR $F413
-  JSR Dc_InFront
-  BCS .rts
-  CMP #72
-  BCC .rts
-  LDA $0480,x
-  BEQ .rts                      ; flies off
-  DEC $0480,x
-  LDA $0378                     ; 24 pixels nearer to his height
-  CMP $0498,x
-  LDA $0498,x
-  BCC .up
-  ADC #23                       ; (carry set)
-  BNE .set
-.up:
-  SBC #23                       ; (carry clear)
-  CMP #40
-  BCS .set
-  LDA #40
-.set:
-  STA $04F8,x
-  JSR $F6AB
-  JMP $F4F6
-.rts:
-  RTS
-Cable_Wave:
-  db 0,2,4,6,8,10,11,12,12,12,11,10,8,6,4,2,0,$FE,$FC,$FA,$F8,$F6,$F5,$F4,$F4,$F4,$F5,$F6,$F8,$FA,$FC,$FE
-Dc_CodeEnd:
-  warnpc $A7B1                  ; hack/agents.asm goes on from here
+incsrc ../hack/datacenter_foes_load.asm

@@ -11,10 +11,9 @@ are too big"; "an original stage layout too".
 controller alone (the Server Hall is the open part; rooms, transitions, pauses and every screen's enemies are checked one by one). The fight's section decides
 where it differs from the design below.
 
-**Sprites per line (2026-12-24, open):** the PPU draws 8 sprites on a line. `Sheet.thin` in `tools/datacenter_stage.py` cuts an enemy so that it needs as few as can be
-(Runner 3, Crawler 4, Fork Rack 4, Guard 5; were 4, 5, 7, 5); a Fork Rack has one Runner out at a time. Measured with Mega Man standing still, frames of 600 with more than
-8 on some line, before -> after: screen 2 518 -> 305, 6 at least 481 -> 388, 9 470 -> 266, 12 481 -> 306, 14 536 -> 306; still 582 in screens 3 and 18. Left to do: fewer enemies on one
-height there, the Guard, Scout and Cable. Also open: the hall before the boss turns from purple to teal when its door opens, while it is still on the screen.
+**Sprites per line:** the PPU draws 8 sprites on a line. The enemies of 2026-12-24 (second set, below) take 5 or fewer each, Dolly lying flat 7; with two of them and Mega Man at one
+height parts still flicker, which the user accepts ("flicker is fine"). At most 64 sprites in all: the Captcha's light and the Pop-ups (gone since, now the Cursor) were made
+smaller for that. The Twin Orchestrators' room asks for more than 64: Mega Man, the bars and the twin whose turn it is are always drawn, the rest takes turns (`hack/boss_pages.asm`). Open: the hall before the boss turns from purple to teal when its door opens, while it is still on the screen.
 
 ## The fight as built
 - **Energy:** 93 = 3 x 31, 31 as on the other bosses; a buster shot takes 1. Every agent has its own full bar, in its colour, that fills when its name is typed (`Dc_BarDraw`). An agent always faces Mega Man.
@@ -92,30 +91,52 @@ blocks up and across, slides and ladders, without any item.
 
 | Room | Screens | Idea |
 |---|---|---|
-| 1 Loading bay | 3 | first Runners alone, then one on a rack; first pit; a Crawler over the ladder |
-| 2 Riser | 1, up | ledges; Crawlers drop when Mega Man passes below |
-| 3 Server hall | 5 | jumps over racks with Scouts above; first Fork Rack with a high place to shoot from; cache blocks over sparks; first Reviewer |
+| 1 Loading bay | 3 | a Bug on a container, a Cursor over the way, a Dolly before the ladder |
+| 2 Riser | 1, up | ledges with Bugs, a Cursor in the middle |
+| 3 Server hall | 5 | jumps over racks with Bugs on them; the Orchestrator and its two, once in the open and once before the ladder; cache blocks |
 | 4 Cold drop | 1, down | slide under a duct; **checkpoint** |
-| 5 Cooling duct | 4 | choice: slide low (health) or walk above with a Scout; short jumps under sparks; Runners coming down stairs; E-tank for a full jump |
-| 6 Free fall | 2, down | fall and steer, sparks always visible before the jump |
-| 7 The core | 3 | two enemies at a time: Reviewer covers Runner, Scouts over cache blocks, Fork Rack behind a Reviewer |
+| 5 Cooling duct | 4 | choice: slide low (health) or walk above past a Dolly; short jumps under sparks with a Cursor; a Dolly before the E-tank |
+| 6 Free fall, 6B | 2, down | fall and steer; then the Twin Orchestrators (mini-boss); a lock closes the hatch of the ladder |
+| 7 The core | 3 | Captcha over a Bug, a Cursor over cache blocks, both ideas together |
 | 8 Gate, 9 Terminal | 1 + 1 | door, second checkpoint (P), arena |
 
 **Cache blocks** come and go in a fixed order: 80 frames there, blinking the last 20, the next one appears 30 before it goes. All in view at once.
 
-## The subagents
-Three things for all: they show what they are about to do for at least 14 frames, never act off the screen, and wake only when Mega Man is on
-their screen.
+## The enemies (second set, 2026-12-24)
+User: "these enemies are not great at all, so let's start from the beginning with those and properly brainstorm enemy ideas". Of twelve ideas shown the user dropped Patch Eel, Firewall,
+Seeker, Tape Reel, Zombie Process and the Coolant Tank. The first set (Runner, Crawler, Scout, Reviewer, Fork Rack) is gone from the ROM. The user also asked: the Orchestrator's eyes must
+not turn orange (they stay white, only its brow shows anger), whoever walks needs a proper walk cycle, the Orchestrator floats around instead of staying in one place.
 
-| Enemy | HP | Touch | Behaviour |
+| Enemy | Energy | Touch | Behaviour |
 |---|---|---|---|
-| **Runner** 16 x 12 | 1 | 2 | **Patrol** at 0.5, turns at walls and edges. Mega Man in front, within 80 px and 16 px of height: **notice**, stops 16 frames with eyes wide. **Run** at 1.6 for up to 64 frames; does stop at edges. **Out of breath** 40 frames, then patrol. Behind its back it does not see |
-| **Crawler** 16 x 10 | 1 | 3 | **Wait** under the ceiling, follows Mega Man's X at 0.4 up to 24 px from its place. Within 12 px in X: legs let go one after another, 14 frames, **drops** at up to 4. Lands, 20 frames dazed, then it is a Runner. |
-| **Scout** 16 x 14 | 2 | 2 | **Hovers** with a wave of 6 px, drifts towards the place 40 px beside and 56 px above Mega Man, speed-up 0.03, at most 0.9. Within 12 px of it for 20 frames: its light turns on, 18 frames, **drops a packet** straight down (1.0, gravity 0.15). Then **leaves** upwards 32 px for 60 frames. A hit makes it swing back 40 frames |
-| **Reviewer** 24 x 18 | 3 | 4 | Shield in front: shots from there bounce off. **Guards** 90 frames, turns with 24 frames of delay. **Rejects**: puts the shield down 20 frames, throws the marked page in an arc at Mega Man's place (48 px high), 30 frames open. Open to shots from behind, above and while the shield is down. Pushes one block forward if Mega Man stays more than 112 px away |
-| **Fork Rack** 16 x 29 | 6 | 2 | Stands. Lights run up 40 frames, door opens 20 frames (only then it takes damage), lets out a **Runner** towards Mega Man. At most 2 of its own alive; then it waits. Destroying it does not destroy them. Off the screen it does nothing, so the room never fills |
+| **Bug** 24 x 16 | 3 | 2 | Crawls, turns at walls and edges, rests now and then. An ordinary shot splits it into two small ones that run at 1.375 (1 energy each); a charged shot ends it without |
+| **Dolly** 24 x 40 | 3 and 3 crates | 4 | Patrols, stops, rams. Each shot knocks a crate off, which falls; fewer crates, faster. The last one gone it lies flat and races: jump over it |
+| **Orchestrator** 24 x 32 | 6 | 3 | Floats in a figure eight, 40 px to either side and 10 up and down. Points: its two subagents charge. Raises the baton: they stack into a wall in front of it (shots bounce off), go along with it, then jump at Mega Man |
+| its **subagents** | 1 | 2 | Without their Orchestrator they panic, bump into walls and are gone after a while |
+| **Captcha** 24 x 32 | 5 | 3 | Its light looks for Mega Man. Who moves in it is shot at; who stands still ticks off its squares, then the eye shuts and it can be hurt |
+| **Twin Orchestrators** (mini-boss) 48 x 48 | 16 each | 4 | Below. (They replaced the Load Balancer, a pair of scales, on the user's request) |
+| **Cursor** 16 x 24 | 1 | 3 | A mouse arrow with an eye. Within 104 pixels it sends four corners to Mega Man; 36 frames on him (they lose him while he slides, climbs or outruns them) and it is locked on: a pointing hand flies to where he *was*. If he is there it takes him by the head, lifts him and drags him to one of two places of that screen, chosen at random (`Cur_Grab`, `.x/.y`; on screens 1, 11, 14 and 17 one of them is over the contacts). Ten presses of jump, left or right free him (left and right shake the hand); so does being hurt or shooting it before. If he isn't there it looks left and right with a question mark for 2 seconds. After a drop it rests as an hourglass. Its touch does no damage |
 
-Drops as MM4's. Charged shots go through Runners. Limits: at most 5 enemies on a screen, 3 sprites wide in a line beside Mega Man.
+### Twin Orchestrators
+User, 2026-12-24: "Change the load balancer boss to be a bigger version of the orchestrator", "With a proper health bar", "How about the fight is twin orchestrators", "Maybe repurpose the sine wave
+attack for them but a lighter version but musical notes", "when all notes are on screen they stop and drop in a random order".
+
+- Purple and orange, each with a bar of its own (16 points; `Twin_Bar`, `hack/draw_fast.asm`). They float down while the bars fill and cannot be hurt until then. A jumping buster shot reaches both.
+- They take turns: while one conducts the subagent they share, the other sends notes or swoops at Mega Man. Every fifth step they change sides.
+- **Notes:** six, one every 16 frames, go to the far side along a wave of 20 px up and down. When the sixth is out all of them stop, tremble and drop one by one in one of eight orders.
+- Whoever is left acts half as fast again and has two subagents. With both gone the lock on the hatch goes too.
+- Code: `hack/datacenter.asm`, `Twin_*`, `Note_*`; art: `twin`, `note`, `bar`, `lock` in `tools/datacenter_foes.py`.
+- **Speed:** the room held 30 steps of the game per 60 frames when it was first built, now 48-60. What it took: the unrolled loops of `hack/draw_fast.asm`; no calls for other stages' extras (`Core_Hooks`,
+  `Core_Rain`); subagents and notes do not ask for the blocks of a flat floor (`Work_Fall`); the moving background tiles wait while notes are out (`Twin_Bars`).
+
+- **Art:** `tools/datacenter_foes.py` (`python3 -I tools/datacenter_foes.py OUT.png` draws all of it): pictures as shapes, cut into 8 x 8 tiles per room; at most 96 tiles a room. Walkers have
+  four pictures whose steps fit their speed. Colours: two sprite palettes per room (`ROOMS`).
+- **Tables:** `tools/datacenter_stage.py` `foes()` writes bank `$80/$81` (sprite lists, animations), `$83` (tile pages) and `hack/gen/datacenter_foes.asm` (pages and palettes per room).
+- **Loading:** `hack/datacenter_foes_load.asm`, bank `$84`. On the way into another room the old enemies are deleted, then only the pages that differ are sent, 5 tiles a frame.
+- **Behaviour:** `hack/datacenter.asm`, bank `$82`. The index of the object at work is in `$EB` (not `$96`). Labels are global over all files: a second one of the same name silently wins.
+- **Damage:** `tools/datacenter_stage.py`, `soft` and `hard`.
+- **Tests (Mesen):** `tools/verify_datacenter_foes.py [split charged crates conductor still moves grab places_a places_b places_c escape pause miss shoot twins fair]` (what they do), `tools/verify_datacenter_enemies.py [screen ...]` (each comes, moves
+  smoothly), `tools/verify_datacenter_rooms.py [room ...]` (tiles, colours, pauses, room changes).
 
 ## Weapon: PROMPT (in the ROM)
 Slot 8 (`$B8`), chosen by the user on 2026-12-24 over a weapon with only the subagent and one with closing walls. `hack/prompt.asm` (objects), `hack/prompt_fire.asm`

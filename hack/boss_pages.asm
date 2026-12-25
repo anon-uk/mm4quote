@@ -166,6 +166,8 @@ Page_Order:
 .boss:
   PLA
   PLA
+  CPY #$43                      ; the twin Orchestrators (datacenter.asm) take turns at being the big one themselves
+  BEQ .odd
   LDA $95
   LSR
   BCS .odd
@@ -202,6 +204,9 @@ Page_Order:
   BNE .skip
   LDA {PG_I}
   STA {PG_NEXT}
+  LDA {PG_TYPE}
+  CMP #$43                      ; (better half a twin than none)
+  BEQ .skip
   LDA #$F8
 -
   STA $0200,y
@@ -230,7 +235,7 @@ Page_Order:
   JMP $7FDB                     ; Wire_Render: MM4's $DB72 (it also runs the animations: every object gets here)
 +
   RTS
-incsrc ../hack/gen/boss_pages.asm ; Page_Units; Page_Data at $BE00 (tools/boss_pages.py)
+incsrc ../hack/gen/boss_pages.asm ; (Page_RamEnd - Page_Ram: $1F8 at most, then come the variables) Page_Units; Page_Data at $BE00 (tools/boss_pages.py)
 
 bank $3E
 org $DB41

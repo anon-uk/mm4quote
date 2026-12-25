@@ -7,7 +7,7 @@ from mesen import Run
 
 def check_pause(folder, page):
     rom = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
-    for bank in (62, 126):
+    for bank in (62, 126, 254):
         rom[16 + bank * 8192 + 0x90B] = page
     path = Path(folder) / f'corridor{page}.nes'
     path.write_bytes(rom)

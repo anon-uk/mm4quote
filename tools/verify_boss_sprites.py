@@ -27,7 +27,7 @@ class Film:
     def __init__(self, folder, name, buttons, checkpoint=None, wait=295):
         data = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
         if checkpoint:
-            for bank in (62,126):
+            for bank in (62, 126, 254):
                 at = 16+bank*8192+checkpoint[0]; data[at:at+4] = bytes([*checkpoint[1],0,0])
         self.path = Path(folder)/f'{name}.nes'; self.path.write_bytes(data)
         self.name, self.n, self.what = name, 0, {}
@@ -104,7 +104,7 @@ def ballos(folder):
 def doctor(folder):
     f = Film(folder,'doctor',('b','a')); r = f.run.wait(32).hold(28,'right','a').hold(240,'right').wait(20)
     for _ in range(28): r.write(0x3C,60).hold(29,'right','a').hold(30,'right')
-    r.hold(200,'right').wait(100); f.shoot('form 1',6,4,'DOCTOR1')
+    r.hold(200,'right').write(0x330,40).wait(100); f.shoot('form 1',6,4,'DOCTOR1')
     f.pause('DOCTOR1'); r.until(0x56F,0x54,400,'wave'); f.shoot('wave',6,2,'DOCTOR1'); r.until(0x56F,0x6F,400,'vanish')
     r.until(0x56F,0x50,160,'land').hold(10,'left').hold(2,'right').write(0x467,1).tap('b',after=30); f.shoot('transformation',6,5)
     r.until(0xBF,31,200,'refill').wait(2); f.shoot('form 2',6,8,'DOCTOR2').shoot('form 2',12,9,'DOCTOR2').pause('DOCTOR2').shoot('form 2',12,12,'DOCTOR2').end()

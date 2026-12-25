@@ -67,5 +67,6 @@ incsrc ../hack/ballos.asm
 incsrc ../hack/gen/datacenter_stage.asm ; the data centre, stage 4 (tools/datacenter_stage.py)
 incsrc ../hack/datacenter.asm       ; its enemies (bank $25)
 incsrc ../hack/agents.asm            ; the AI agents, its boss (bank $25)
+incsrc ../hack/draw_fast.asm        ; the loops that draw sprites and energy bars, unrolled, in RAM
 incsrc ../hack/datacenter_anim.asm   ; its moving background (bank $50)
 incsrc ../hack/credits_roll.asm      ; the credits roll; its data: tools/credits_roll.py after assembly

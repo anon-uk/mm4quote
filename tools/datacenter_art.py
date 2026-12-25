@@ -8,7 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 from nes_palette import MESEN
-import datacenter_sprites as P
 RGB = np.array(MESEN, 'u1')
 
 # ---- the two sprite palettes of the stage (pictures: tools/datacenter_sprites.py)
@@ -25,35 +24,35 @@ AREAS = {'bay':  [(0x0F, 0x00, 0x10, 0x30), (0x0F, 0x06, 0x16, 0x26), (0x0F, 0x0
 
 # ---- the map. A screen is 16 x 15 blocks; "what x0 x1 y0 y1" (inclusive), later ones over earlier ones:
 # # floor, W wall, R container / rack / tank, D duct (solid), H ladder, ^ live contacts (deadly), B cache block (comes and goes), V vent (blows upwards), | door
-# enemies "name x y" stand on row y: run(ner), crawl(er, hangs under row y), scout, rev(iewer), fork (rack); hp, etank, check(point)
+# enemies "name x y" stand on row y: bug, dolly; in the air: orch(estrator), capt(cha), cursor, bal (the twins); hp, etank, check(point)
 ROOMS = [   # name, how one gets on, screens
  ('1 LOADING BAY', 'up', [
-  ('# 0 15 12 14; W 0 0 0 11; R 7 8 10 11; R 11 13 9 11', 'run 10 11; run 15 11'),
-  ('# 0 2 12 14; ^ 3 12 14 14; R 5 6 11 14; R 9 10 9 14; # 13 15 12 14', 'scout 8 4; run 14 11'),
-  ('# 0 15 12 14; R 3 4 10 11; R 6 8 7 11; D 10 15 0 1; W 14 15 2 11; H 12 12 0 11', 'run 10 11; run 7 6; crawl 11 2')]),
+  ('# 0 15 12 14; W 0 0 0 11; R 7 8 10 11; R 11 13 9 11', 'bug 12 8; bug 15 11'),
+  ('# 0 2 12 14; ^ 3 12 14 14; R 5 6 11 14; R 9 10 9 14; # 13 15 12 14', 'cursor 8 6; bug 14 11'),
+  ('# 0 15 12 14; R 3 5 10 11; D 10 15 0 1; W 14 15 2 11; H 12 12 0 11', 'bug 4 9; dolly 10 11')]),
  ('2 RISER', 'up', [
-  ('W 0 0 0 14; W 15 15 0 14; # 0 15 13 14; H 12 12 13 14; # 5 10 10 10; # 1 4 7 7; # 8 12 5 5; D 3 14 0 0; H 2 2 0 6', 'crawl 7 1; run 9 9; crawl 11 1')]),
+  ('W 0 0 0 14; W 15 15 0 14; # 0 15 13 14; H 12 12 13 14; # 5 10 10 10; # 1 4 7 7; # 8 12 5 5; D 3 14 0 0; H 2 2 0 6', 'bug 7 9; bug 3 6; cursor 10 8')]),
  ('3 SERVER HALL', 'down', [
-  ('# 0 15 13 14; W 0 0 0 12; H 2 2 13 14; R 7 8 11 12; R 10 12 9 12', 'scout 9 4; run 14 12'),
-  ('# 0 2 13 14; ^ 3 15 14 14; R 4 5 10 14; R 8 9 8 14; R 12 13 10 14', 'scout 7 4; run 8 7; cable 14 6'),
-  ('# 0 15 13 14; # 3 6 10 10; R 13 14 11 12', 'fork 10 12; hp 4 9'),
-  ('# 0 1 13 14; ^ 2 13 14 14; B 3 4 11 11; B 6 7 9 9; B 9 10 11 11; B 12 12 10 10; # 14 15 13 14', 'scout 8 3'),
-  ('# 0 15 13 14; R 3 5 11 12; W 14 15 0 12; H 12 12 13 14', 'heavy 9 12; run 4 10')]),
+  ('# 0 15 13 14; W 0 0 0 12; H 2 2 13 14; R 7 8 11 12; R 10 12 9 12', 'bug 8 10; bug 14 12'),
+  ('# 0 2 13 14; ^ 3 15 14 14; R 4 5 10 14; R 8 9 8 14; R 12 13 10 14', 'bug 8 7'),
+  ('# 0 15 13 14; # 3 6 10 10; R 13 14 11 12', 'orch 10 8; hp 4 9'),
+  ('# 0 1 13 14; ^ 2 13 14 14; B 3 4 11 11; B 6 7 9 9; B 9 10 11 11; B 12 12 10 10; # 14 15 13 14', ''),
+  ('# 0 15 13 14; R 3 5 11 12; W 14 15 0 12; H 12 12 13 14', 'orch 9 8')]),
  ('4 COLD DROP', 'down', [
-  ('W 0 0 0 14; W 15 15 0 14; # 0 15 12 14; H 12 12 0 3; # 6 12 4 4; W 6 8 5 10; H 2 2 12 14', 'crawl 3 1; check 13 11; run 4 11')]),
+  ('W 0 0 0 14; W 15 15 0 14; # 0 15 12 14; H 12 12 0 3; # 6 12 4 4; W 6 8 5 10; H 2 2 12 14', 'bug 8 3; cursor 11 8; bug 4 11; check 13 11')]),
  ('5 COOLING DUCT', 'down', [
-  ('W 0 0 0 11; # 0 15 12 14; D 4 15 0 1; H 2 2 0 11; D 9 15 7 10', 'run 6 11; scout 12 4; hp 13 11'),
-  ('# 0 3 12 14; ^ 4 6 14 14; # 7 9 12 14; ^ 10 12 14 14; # 13 15 12 14; D 0 15 0 1; ^ 7 9 5 5; D 7 9 2 4', 'scout 5 6; crawl 14 2'),
-  ('# 0 15 12 14; V 5 6 12 12; # 8 15 6 14', 'run 3 11; fork 13 5'),
-  ('# 0 4 6 14; # 5 15 12 14; V 9 10 12 12; # 11 14 6 6; W 15 15 0 11; H 13 13 12 14', 'etank 13 5; rev 11 11; scout 7 3')]),
+  ('W 0 0 0 11; # 0 15 12 14; D 4 15 0 1; H 2 2 0 11; D 9 15 7 10', 'dolly 12 6; hp 13 11'),
+  ('# 0 3 12 14; ^ 4 6 14 14; # 7 9 12 14; ^ 10 12 14 14; # 13 15 12 14; D 0 15 0 1; ^ 7 9 5 5; D 7 9 2 4', 'cursor 11 8'),
+  ('# 0 15 12 14; V 5 6 12 12; # 8 15 6 14', 'bug 11 5; cursor 3 7'),
+  ('# 0 4 6 14; # 5 15 12 14; V 9 10 12 12; # 11 14 6 6; W 15 15 0 11; H 13 13 12 14', 'etank 13 5; dolly 7 11')]),
  ('6 FREE FALL', 'fall', [
-  ('W 0 0 0 14; W 15 15 0 14; H 13 13 0 4; # 6 14 5 5; # 1 8 9 9; ^ 1 2 8 8; ^ 12 14 11 11; # 12 14 12 14; # 1 7 13 14', 'run 6 8; crawl 3 1')]),
- ('6B', 'down', [
-  ('W 0 0 0 14; W 15 15 0 14; # 9 14 5 5; ^ 13 14 4 4; # 3 7 8 8; ^ 3 3 7 7; # 0 15 12 14; H 3 3 12 14', 'scout 8 9; hp 13 11')]),
+  ('W 0 0 0 14; W 15 15 0 14; H 13 13 0 4; # 6 14 5 5; # 1 8 9 9; ^ 1 2 8 8; ^ 12 14 11 11; # 12 14 12 14; # 1 9 13 14', 'bug 6 8; cursor 8 11')]),
+ ('6B', 'down', [        # the twin Orchestrators' (mini-boss): their lock lies on the hatch
+  ('W 0 0 0 14; W 15 15 0 14; # 0 15 12 14; H 3 3 12 14', 'bal 7 6')]),
  ('7 THE CORE', 'door', [
-  ('W 0 0 0 11; # 0 15 12 14; H 3 3 0 11; R 7 8 10 11; R 11 13 8 11', 'rev 10 11; run 12 7'),
-  ('# 0 2 12 14; ^ 3 12 14 14; B 4 5 10 10; R 7 8 9 14; B 10 11 7 7; # 13 15 9 14', 'scout 6 3; cable 12 5'),
-  ('# 0 2 9 14; # 3 15 12 14; R 8 9 10 11; W 15 15 0 7; | 15 15 8 11', 'fork 6 11; rev 12 11')]),
+  ('W 0 0 0 11; # 0 15 12 14; H 3 3 0 11; R 7 8 10 11; R 11 13 8 11', 'capt 9 5; bug 12 7'),
+  ('# 0 2 12 14; ^ 3 12 14 14; B 4 5 10 10; R 7 8 9 14; B 10 11 7 7; # 13 15 9 14', 'cursor 8 5; bug 14 8'),
+  ('# 0 2 9 14; # 3 15 12 14; R 8 9 10 11; W 15 15 0 7; | 15 15 8 11', 'capt 6 6; bug 12 11')]),
  ('8 GATE', 'door', [('W 0 0 0 7; W 15 15 0 7; # 0 15 12 14; | 0 0 8 11; | 15 15 8 11; D 1 14 0 1', '')]),
  ('9 TERMINAL', '', [('W 0 0 0 11; W 15 15 0 11; # 0 15 12 14; D 1 14 0 0', 'boss 12 11')])]
 def screen(text):
@@ -188,10 +187,16 @@ def draw(g, theme='hall'):
         for x in range(w): pal, t = B[block(g, theme, x, y) if g[y, x] != 'B' else 'cache']; out[y * 16:y * 16 + 16, x * 16:x * 16 + 16] = RGB[np.array(AREAS[theme][pal])[t]]
     return out
 def populate(img, text, ox=0, oy=0):
+    import datacenter_foes as F
+    pic = {'bug': (F.bug, 8, 0), 'dolly': (F.dolly, 16, 0), 'orch': (F.orchestrator, 8, 0), 'capt': (F.captcha, 8, 0), 'cursor': (lambda: F.cursor('arrow'), 8, 0), 'bal': (F.twin, 8, 8)}
     for a, x, y in actors(text):
         X, Y = ox + x * 16, oy + y * 16 + 16
-        pic = {'run': (P.runner, 0, 16), 'crawl': (P.crawler, 4, None), 'scout': (P.scout, 4, 17), 'rev': (P.reviewer, 5, 28), 'fork': (P.rack, 4, 32), 'heavy': (P.heavy, 8, 32), 'cable': (P.chain, 6, 22)}.get(a)
-        if pic: paste(img, pic[0](), (*PAL['cool'], *PAL['warm'], 0x2A, 0x27, 0x16), X - pic[1], oy + y * 16 if pic[2] is None else Y - pic[2])
+        if a in pic:
+            f, up, dx = pic[a]; ps = f(); X += 8 + dx; Y -= up
+            for p in reversed(ps if isinstance(ps, list) else [ps]):
+                for j, i in zip(*np.nonzero(p.a >= 0)):
+                    v, u = Y + j - p.at[1], X + i - p.at[0]
+                    if 0 <= v < img.shape[0] and 0 <= u < img.shape[1]: img[v, u] = F.NES[p.a[j, i]]
         if a in ('hp', 'etank', 'check'):
             c = {'hp': (0x30, 0x16), 'etank': (0x21, 0x30), 'check': (0x2A, 0x0F)}[a]; img[Y - 14:Y - 1, X + 2:X + 14] = RGB[c[0]]; img[Y - 11:Y - 4, X + 5:X + 11] = RGB[c[1]]
 

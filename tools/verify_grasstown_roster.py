@@ -20,7 +20,7 @@ def actor(name,tmp):
  data=bytearray(R)
  if name=='kulala':
   data[16+0x28*8192+0x1915]=0x63
-  for b in (0x3E,0x7E):data[16+b*8192+0x8B7:16+b*8192+0x8BB]=bytes([15,3,0,0])
+  for b in (0x3E,0x7E,0xFE):data[16+b*8192+0x8B7:16+b*8192+0x8BB]=bytes([15,3,0,0])
  path=Path(tmp)/(name+'.nes');path.write_bytes(data)
  q=Run(str(path)).start_stage('toad',checkpoint=2)
  if name=='kulala':

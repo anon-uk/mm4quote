@@ -23,13 +23,13 @@ def check(name, ok, detail):
 for label, page, room, cave in [('cave', 21, 4, True), ('cave-entry', 20, 3, True),
                                ('cliff', 28, 5, False)]:
     data = bytearray(rom)
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         p = 16 + bank * 8192 + (0xC8BB & 8191)
         data[p:p + 4] = bytes([page, room, 0x43, int(cave)])
     if cave:
         # Production checkpoints are outdoors. This fixture alone starts in cave:
         # select its stage-data bank before native drawing, and its initial CHR.
-        for bank in (0x3F, 0x7F):
+        for bank in (0x3F, 0x7F, 0xFF):
             p = 16 + bank * 8192 + (start & 8191)
             assert data[p:p + 2] == bytes([0xA9, 0])
             data[p + 1] = room

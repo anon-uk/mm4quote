@@ -36,7 +36,8 @@ Mesen writes the save to its own save folder (a `.sav` next to its other data). 
 | `$6070-$6077` | live boss upgrades, reserve HP, missile maximum and stars |
 | `$6080-$6082` | reward save version, current reserve and stars |
 | `$6090-$60A5` | live weapon / HUD / Booster / menu state (not saved): Bubbler `$6090-$6092`, Blade gate `$6093`, menu `$6094`, `$609F`, Spur `$6095-$6096`, `$60A0-$60A5`, HUD slide and life trail `$6097-$609B`, Booster `$609C-$609E` |
-| `$6100-$7522` | **the boss theme (Eyes of Flame)**, copied here at the title; MM4's driver plays it from this copy. Nothing else may use it (`tools/test_music.py` checks the defines, `tools/verify_bossmusic.py` the bytes in play) |
+| `$6100-$6CFF` | **the boss theme (Eyes of Flame)**, copied here at the title; MM4's driver plays it from this copy. Nothing else may use it (`tools/test_music.py` checks the defines, `tools/verify_bossmusic.py` the bytes in play) |
+| `$6D00-$6FFF` | the unrolled sprite and energy bar loops (`hack/draw_fast.asm`), copied here at RESET. Nothing else may use it |
 | `$7600-$78CF` | the stage tiles the pause menu borrows, kept while it is open |
 
 Phase 9 rewards derive permanent ownership/capacities from the saved boss mask.

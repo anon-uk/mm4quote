@@ -56,7 +56,7 @@ def pad():
         last = got[-1][0]
         return min((sum(k != sent[f - s] for f, k in got if 0 <= f - s < len(sent)), sum(0 <= f - s < len(sent) for f, k in got)) for s in range(last - len(sent) - 8, last - len(sent) + 9))
     t, got = run(ROM); e = errors(got); check(not t and e[1] >= 1400 and e[0] == 0, f"{e[1]} readings, {e[0]} differ from the buttons pressed")
-    d = bytearray(open(ROM, "rb").read()); o = 16 + 0x7E * 8192 + 0x37D; v = open("build/vanilla.nes", "rb").read(); d[o:o + 6] = v[16 + 0x3E * 8192 + 0x37D:][:6]
+    d = bytearray(open(ROM, "rb").read()); o = 16 + 0xFE * 8192 + 0x37D; v = open("build/vanilla.nes", "rb").read(); d[o:o + 6] = v[16 + 0x3E * 8192 + 0x37D:][:6]
     with tempfile.NamedTemporaryFile(suffix=".nes", delete=False) as f: f.write(d)
     t, got = run(f.name); os.unlink(f.name); e = errors(got); print(f"     (MM4's single reading in the same run: {e[0]} of {e[1]} wrong)")
 

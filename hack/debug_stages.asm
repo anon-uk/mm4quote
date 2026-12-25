@@ -106,7 +106,7 @@ org $C731
   JSR Dbg_Start
   PLA
   NOP
-bank $7E
+bank $FE
 org $C731
   LDA $F6
   PHA

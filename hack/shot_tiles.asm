@@ -215,10 +215,24 @@ Shot_Reset:
   STA $F6
   JSR {SHOT_BANKS}
   JSR Shot_Load
+  LDA #$85                      ; draw_fast.asm
+  STA $F6
+  JSR {SHOT_BANKS}
+  LDX #0
+-
+  LDA $A000,x
+  STA $6D00,x
+  LDA $A100,x
+  STA $6E00,x
+  LDA $A200,x
+  STA $6F00,x
+  INX
+  BNE -
   PLA
   STA $F6
-  JMP {SHOT_BANKS}
-  warnpc $9A00
+  JSR {SHOT_BANKS}
+  JMP $C421                     ; all sprites off (its loop is in the RAM just filled)
+  warnpc $9500
 
 incsrc ../hack/gen/megaman_shots.asm ; bank $54 $B600: Shot_Copies and the unit tables
 org $BE00

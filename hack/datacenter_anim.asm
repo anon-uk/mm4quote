@@ -39,6 +39,7 @@ Dc_Anim:
 .go:
   LDA $19                       ; the queue is in use (scrolling, the agents' prompt and lightning): next frame
   ORA $1A
+  ORA $18                       ; (and colours: both together end on the last line there is time for)
   BNE .rts
   LDA #0
 Dc_To10:                         ; A = routine of bank $10: 0 moving tiles, 1 on to another room, 2 stage start, 3 back from the menu, 4 the vents' air, 5 the arena's colours
@@ -57,49 +58,31 @@ Dc_TransStart:
   LDA $22
   CMP #4
   BNE +
+  LDA #0
+  JSR Dc_Foes
   LDA #1
   JSR Dc_To10
 +
   JMP Shield_TransStart
 Dc_InitGfx:                     ; the end of Plains_InitialGfx, A = the stage
   CMP #4
-  BNE .rts
+  BNE Dc_NotHere
   LDA #2
   JSR Dc_To10
-  LDA $46                       ; a start in one of the Guards' rooms: his patterns, which else come with the change of rooms
-  CMP #{DC_VENT_ROOM}
-  BEQ +
-  CMP #7
-  BNE .rts
-+
-  LDA #8                        ; their set in bank $29 (SWAP in tools/datacenter_stage.py)
-  STA $50
+  LDA #1
+Dc_Foes:                        ; the enemies' tiles and colours (datacenter_foes_load.asm). A = 0 on to another room, 1 with the screen dark
+  TAY
   LDA $F6
   PHA
-  LDA #$4C
+  LDA #{FO_LOAD_BANK}
   STA $F6
   JSR $FF37
-  LDA $2002
-  LDA #$1E
-  STA $2006
-  LDY #0
-  STY $2006
-  STY $00
-  LDA #{DC_GUARD_PAGE}
-  STA $01
-  LDX #2
--
-  LDA ($00),y
-  STA $2007
-  INY
-  BNE -
-  INC $01
-  DEX
-  BNE -
+  TYA
+  JSR Foes_Load
   PLA
   STA $F6
   JMP $FF37
-.rts:
+Dc_NotHere:
   RTS
 Dc_Unlock:                      ; the end of Plains_LoadRoomCHR
   LDA $22
@@ -107,6 +90,8 @@ Dc_Unlock:                      ; the end of Plains_LoadRoomCHR
   BNE +
   LDA #3
   JSR Dc_To10
+  LDA #1
+  JSR Dc_Foes
 +
   JMP Plains_SplitUnlock
   warnpc $9001
@@ -234,13 +219,14 @@ Dc_Bank10:
   LDA Dc_FromBank,x
   STA $F5
   JSR $FF37
-  LDY #0
+  LDY $02
+  DEY
 -
   LDA ($00),y
   STA $0783,y
-  INY
-  CPY $02
-  BNE -
+  DEY
+  BPL -
+  LDY $02
   JSR Dc_Queue
   PLA
   STA $F5

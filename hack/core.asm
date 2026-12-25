@@ -55,9 +55,8 @@ Quote_FarCall:
   STA $F6
   JMP Bank_Apply
 
-; RESET, after MM4's RAM clear and bank setup ($3F:FE7F, MM4's JSR $C421 there)
+; RESET, after MM4's RAM clear and bank setup ($3F:FE7F, MM4's JSR $C421 there: Shot_Reset does that now, as $C421 runs from RAM)
 Quote_ResetHook:
-  JSR $C421
 Quote_Reset:
   LDA #$06                      ; -> Core_ResetTramp
   JMP Quote_FarCall
@@ -183,6 +182,26 @@ Quote_Bank49:
   LDY #$49
   JMP Quote_BankY
 
+Core_Hooks:
+  LDA {SHAKE}                   ; Shovel Knight's pile drive: the ground shakes (weapons_mm.asm)
+  BEQ +
+  DEC {SHAKE}
+  AND #$02
+  STA $FA                       ; MM4's Y scroll, 0 in side-scrolling rooms; 0 again at the end
++
+  LDA #0
+  LDY #$50
+  JSR Quote_BankY               ; Plains waterfalls and split, desert animation, Doc chain
+  LDA $22
+  CMP #4                        ; the data centre: no Shovel Knight, and no time to spare
+  BEQ +
+  LDA #0
+  LDY #$4E
+  JSR Quote_BankY               ; Shovel Knight intro/pose tile stream
++
+  INC {QFR}
+  RTS
+
 ; MM4's sprite build, both orders (X/Y free, OAM index in $97)
 Core_HUD:
   JSR Core_Hooks
@@ -203,25 +222,7 @@ Core_HUDRev:
   JSR Core_Bar
   DEC $10
   LDX $10
-  BPL -
-  JMP Core_Rain
-
-Core_Hooks:
-  LDA {SHAKE}                   ; Shovel Knight's pile drive: the ground shakes (weapons_mm.asm)
-  BEQ +
-  DEC {SHAKE}
-  AND #$02
-  STA $FA                       ; MM4's Y scroll, 0 in side-scrolling rooms; 0 again at the end
-+
-  LDA #0
-  LDY #$50
-  JSR Quote_BankY               ; Plains waterfalls and split, desert animation, Doc chain
-  LDA #0
-  LDY #$4E
-  JSR Quote_BankY               ; Shovel Knight intro/pose tile stream
-  INC {QFR}
-  RTS
-
+  BPL -                         ; (on to Core_Rain)
 Core_Rain:
   LDA $7FC0
   BEQ +
@@ -229,14 +230,11 @@ Core_Rain:
   LDY #$46
   JSR Quote_BankY
 +
+  LDA $22
+  CMP #6
+  BNE +
   LDX $97
   BEQ +                         ; OAM full
-  LDA #0
-  LDY #$5C
-  JSR Quote_BankY               ; Grasstown rain, after HUD/objects (X = OAM index)
-  STX $97
-  TXA
-  BEQ +
   LDA #0
   LDY #$45
   JSR Quote_BankY               ; Mad Forest: CV3's enemies (madforest_cv3.asm CB_Draw)
@@ -249,11 +247,10 @@ Core_CBDrawRet:                 ; (tools/profile_madforest.py)
 Core_Bar:
   LDA $0130,x
   BPL .rts
-  AND #$7F
-  CMP #$0E                      ; the agents draw their own (agents.asm)
+  CMP #$8E                      ; the agents draw their own (agents.asm)
   BEQ .rts
   TAY
-  LDA $00B0,y
+  LDA $0030,y                   ; ($B0-$BF)
   AND #$7F
   CPX #$02                      ; the boss bar: 31 HP over MM4's 28 units
   BNE +
@@ -268,6 +265,10 @@ Core_Bar:
   STA $02
   LDX $97
   BEQ .done
+  CPX #$E5                      ; room for all of it?
+  BCS +
+  JMP $6D00+Bar_Fast-Fast_Src   ; draw_fast.asm
++
   LDA #$48
   STA $03
 .spr:

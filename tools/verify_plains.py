@@ -17,7 +17,7 @@ for old in (True, False):
     data = bytearray(rom)
     # Start at B3 using the native checkpoint loader. Expanded fixed banks mirror
     # $3E at $7E; patch both in the ignored fixture ROM, never the build itself.
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         p = 16 + bank * 8192 + (0xC8BB & 8191)
         data[p:p + 4] = bytes([12, 1, 0x43, 0])
     for bank in (0x22, 0x51):

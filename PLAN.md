@@ -88,7 +88,7 @@ The disassembly is almost entirely unlabelled. Only `NMI`/`IRQ`/`RESET` have nam
 
 **MM4's own numbers**: walk `$01.4C` (1.30 px/f), jump `$05.00`, slide `$02.80`, ladder `$01.4C`.
 
-**ROM size: expanded to 1 MB PRG (emulator-only, agreed 2026-10-27).** MM4's fixed banks are copied to `$7E/$7F`; banks `$40-$7D` are free (`tools/expand.py`). Before that, **ROM free space was tight.** Every code bank (`$38-$3F`) is full to the end. The larger free blocks are about 2 KB each in data banks `$27`, `$2D` and `$31`, plus a few hundred bytes in `$02`, `$07`, `$1A` and `$23`. MMC3 tops out at 512 KB, so the ROM can't be expanded. Removing the slide and charge code frees space in bank `$3C`, and new routines go into the free data banks behind a small trampoline in the fixed bank.
+**ROM size: 2 MB PRG since 2026-12-24 (user: "just increase the rom size"); banks `$80-$84` hold the data centre's enemies, `$85-$FD` are free, the fixed banks run from `$FE/$FF`. Before: 1 MB PRG (emulator-only, agreed 2026-10-27).** MM4's fixed banks are copied to `$7E/$7F`; banks `$40-$7D` are free (`tools/expand.py`). Before that, **ROM free space was tight.** Every code bank (`$38-$3F`) is full to the end. The larger free blocks are about 2 KB each in data banks `$27`, `$2D` and `$31`, plus a few hundred bytes in `$02`, `$07`, `$1A` and `$23`. MMC3 tops out at 512 KB, so the ROM can't be expanded. Removing the slide and charge code frees space in bank `$3C`, and new routines go into the free data banks behind a small trampoline in the fixed bank.
 
 ## Physics conversion (CS 50 fps → NES 60 fps)
 

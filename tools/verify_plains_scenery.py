@@ -140,7 +140,7 @@ def live(rom):
     # Production checkpoints are outside. Start at screen 4's real down ladder;
     # align its arrival-relative screen counter, then let native transition code run.
     data = bytearray(rom)
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         p = 16 + bank * 8192 + 0x8BB
         data[p:p + 4] = bytes([4, 2, 0x43, 0])
     with tempfile.TemporaryDirectory(prefix='plains-scenery-') as tmp:
@@ -167,7 +167,7 @@ def live(rom):
     # Start inside the final cave screen using the real checkpoint loader. The
     # fixture selects cave data/CHR before drawing; the climb and CHR swap are live.
     data = bytearray(rom)
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         p = 16 + bank * 8192 + 0x8BB
         data[p:p + 4] = bytes([9, 4, 0x43, 1])
     with tempfile.TemporaryDirectory(prefix='plains-scenery-') as tmp:
@@ -215,7 +215,7 @@ def underground_scroll(rom):
     # After positioning Mega Man, controller input drives the camera through
     # the screen 7/8 seam. Enemy spawning and waterfall updates are live.
     data = bytearray(rom)
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         p = 16 + bank * 8192 + 0x8BB
         data[p:p + 4] = bytes([7, 4, 0x43, 1])
     with tempfile.TemporaryDirectory(prefix='plains-cave-scroll-') as tmp:

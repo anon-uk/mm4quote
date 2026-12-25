@@ -26,7 +26,8 @@ local steps, i, left, pad = STEPS, 1, -1, {}
 local stuck, lastx, t = 0, -1, 0
 local hex = function(s) return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end)) end
 local rd = function(a) return emu.read(a, emu.memType.nesDebug) end
-emu.addEventCallback(function() emu.setInput(pad, 0) end, emu.eventType.inputPolled)
+-- a test's own Lua (Run.prefix) may set PAD = {right=true, ...} to press what depends on the game
+emu.addEventCallback(function() emu.setInput(PAD or pad, 0) end, emu.eventType.inputPolled)
 emu.addEventCallback(function()
   while true do
     local s = steps[i]
@@ -126,11 +127,12 @@ def own_copy(rom):
     """MESEN_OWN=1: this process plays a copy of the ROM, and so has a battery save of its own: several tests can run side by side."""
     if not os.environ.get("MESEN_OWN") or str(rom) in _own.values(): return rom
     if str(rom) not in _own:
-        stem = f"own{os.getpid()}_{os.path.basename(str(rom))}"; new = os.path.join(ROOT, "build", stem); shutil.copyfile(os.path.join(ROOT, str(rom)), new); _own[str(rom)] = new
+        stem = f"own{os.getpid()}_{os.path.basename(str(rom))}"; new = os.path.join(ROOT, "build", stem); _own[str(rom)] = new
         def tidy(files=(new, os.path.join(ROOT, "tools", "mesen", "Saves", stem[:-4] + ".sav"))):
             for f in files:
                 if os.path.exists(f): os.remove(f)
         atexit.register(tidy)
+    shutil.copyfile(os.path.join(ROOT, str(rom)), _own[str(rom)])           # each time: a test may have written another ROM under this name
     return _own[str(rom)]
 
 class Run:

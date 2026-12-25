@@ -19,7 +19,7 @@ def check(what, ok, more=''):
 def rom(room):
     """a copy whose checkpoint 2 is the last screen of this room"""
     d = bytearray(Path('build/mm4quote.nes').read_bytes()); s = first[room] + G[room].shape[1] // 16 - 1; rec = [s, room, 0, S.AREA[S.ROOM_AREA[room]]]
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         a = 16 + bank * 8192; at = a + 0xC8A7 - 0xC000 + S.STAGE * 8 + 8; assert d[at:at + 2] == bytes((first[8], 8)), d[at:at + 4].hex(); d[at:at + 4] = bytes(rec); d[a + 0x88B + 2 * S.STAGE + 1] = s
     k = 16 + 0x24 * 8192 + 0xB530 - 0xA000 + room; d[k] &= 0xF0                 # and is one screen wide: MM4 counts a room's screens from the checkpoint
     p = Path(f'build/dc_room{room}.nes'); p.write_bytes(d); return p

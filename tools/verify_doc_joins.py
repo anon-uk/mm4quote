@@ -38,7 +38,7 @@ def collision(rom, bank, screen):
 
 def patched(slot, screen, room):
     r = bytearray(ROMP.read_bytes())
-    for fixed in (0x3E, 0x7E):
+    for fixed in (0x3E, 0x7E, 0xFE):
         o = 16 + fixed * B + 0x08A7 + slot * 8 + 4
         r[o], r[o + 1] = screen, room
     p = Path(f"build/docrobot/joins/cp_{slot}_{screen}.nes"); p.parent.mkdir(parents=True, exist_ok=True)

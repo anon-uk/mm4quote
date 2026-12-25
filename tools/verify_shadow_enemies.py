@@ -11,7 +11,7 @@ def start(screen, room):
     path = Path(patched(7, screen, room))
     # The real checkpoint starts after the mid-boss with Hammer Joe graphics.
     data = bytearray(path.read_bytes())
-    for bank in (0x3E, 0x7E):
+    for bank in (0x3E, 0x7E, 0xFE):
         data[16+bank*8192+0x8E5] = 0
     path.write_bytes(data)
     return mesen.Run(str(path), zero_ram=True, fresh_save=True).start_stage(

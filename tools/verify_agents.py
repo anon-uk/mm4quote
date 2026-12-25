@@ -1,6 +1,7 @@
 """The AI agents (stage 4's boss, hack/agents.asm) in Mesen.
-    python3 -I tools/verify_agents.py [fight | tint | cmd0 ... cmd11 | fast | hurt | menu]      without an argument: all of them (~8 min)
+    python3 -I tools/verify_agents.py [fight | look | tint | cmd0 ... cmd11 | fast | hurt | menu]      without an argument: all of them (~8 min)
 fight: each agent's own energy (31, a buster shot takes 1) is shot empty, the next one comes with a full bar, they look at Mega Man, the win, the red last words.
+look: the tiles on screen are the agent's own, also after a pause.
 fast: at half of its energy an agent says so and gives two commands in a row, three with 3 or less left. cmdN: a command runs to its end and the agent comes
 back. hurt: fire and lightning hurt only where they are drawn. menu: the debug ROM's list starts the stage in the room before the door;
 a pause gives every pattern back; a death leads back to that room.
@@ -64,6 +65,17 @@ def tint():
     check("colours: the room starts in the stage's own", z.reads['before'] == [0x00, 0x10, 0x30, 0x0C, 0x1C, 0x31], z.reads['before'])
     for i in range(3): v = z.reads[f't{i}']; check(f'colours: agent {v[0]} has the room in its own', v[1:] == want(v), v); check(f'colours: agent {v[0]}, through black', z.reads[f'dark{i}'].count(0x0F) >= 3, z.reads[f'dark{i}'])
     v = z.reads['menu']; check('colours: they stay after the menu', v[1:] == want(v), v)
+def look():
+    """the tiles on screen are the agent's own: every one on stage, with the bars and what they share, also after a pause"""
+    import re; rom = open('build/mm4quote.nes', 'rb').read()[16:]
+    d = {k: int(v, 16) for k, v in re.findall(r'define (AG_CHR\w*) \$(\w+)', open('hack/gen/datacenter_defs.asm').read())}
+    def art(i): a = d['AG_CHR3_BANK' if i == 3 else 'AG_CHR_BANK'] * 0x2000 + (d[f'AG_CHR{i}'] & 0x1FFF); return rom[a:a + 16 * d[f'AG_CHR{i}_N']]
+    for who in range(3):
+        r = enter(who).until(STATE, 3, limit=1500).write(HOPS, 9); see = lambda n: r.read('who' + n, WHO).chr('all' + n, 0x1A00, 0x1BFF, 'nesPpuMemory').chr('own' + n, 0x1C00, 0x1FFF, 'nesPpuMemory')
+        see('').wait(30).snap(''); r.tap('start', after=90).tap('start', after=120).until(STATE, 3, limit=900); z = done(see('_after_a_pause').snap(''), f'look {who}')
+        if z.timeout or z.code: continue
+        for n in ('', '_after_a_pause'):
+            a, b = art(0), art(1 + who); check(f'look {who}{n}: its own tiles and the shared ones', z.reads['who' + n] == [who] and bytes(z.chr['all' + n][:len(a)]) == a and bytes(z.chr['own' + n][:len(b)]) == b, z.reads['who' + n])
 def fast():
     for hp, n in ((62 + 15, 2), (62 + 6, 3)):
         r = enter(0); r.prefix.append('emu.addEventCallback(function() emu.write(0xB0, 0x9C, emu.memType.nesInternalRam) end, emu.eventType.endFrame)')      # his energy stays full
@@ -106,7 +118,7 @@ def menu():
     print('  start', z.reads['start'], 'again', z.reads['again']); check('menu: stage 4, the room before the door', z.reads['start'][0] == 4 and z.reads['start'] == z.reads['again'])
     check('menu: the pause gives every pattern back', not [k for k in same if k not in moving], same)
 
-names = {'tint': tint, 'fight': fight, 'shot': shot, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
+names = {'tint': tint, 'look': look, 'fight': fight, 'shot': shot, **{f'cmd{c}': (lambda c=c: cmd(c)) for c in range(12)}, 'face': face, 'fast': fast, 'hurt': hurt, 'menu': menu}
 if __name__ == '__main__':
     for n in sys.argv[1:] or names: names[n]()
     sys.exit(1 if fails else 0)

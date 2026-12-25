@@ -9,14 +9,13 @@ FRAMES = 16
 
 
 def castle_rom():
-    """The game's own ROM (the debug ROM has its stage list where the castle's way in is) with the
-    debug ROM's centre portrait: B + A there goes to a castle stage."""
+    """The game's own ROM (the debug ROM has its stage list where the castle's way in is) whose
+    centre portrait goes to Doctor 1, as B + A there does in the debug ROM, instead of asking for every boss."""
     rom = bytearray(Path('build/mm4quote.nes').read_bytes())
-    wire = Path('build/mm4quote_wire.nes').read_bytes()
     select = 16 + 0x39 * 8192
     assert rom[select+0xF2:select+0xF4] == bytes([0xB0,10])
-    for a, b in ((0xE1,0xE7), (0x1472,0x147B)):
-        rom[select+a:select+b] = wire[select+a:select+b]
+    assert rom[select+0xE1:select+0xE7] == bytes.fromhex('a4a9c0ffd0d9')   # LDY $A9 / CPY #$FF / BNE
+    rom[select+0xE1:select+0xE7] = bytes([0xA9,12,0xEA,0xEA,0xEA,0xEA])
     return rom
 
 

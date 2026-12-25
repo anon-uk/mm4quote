@@ -74,7 +74,7 @@ def verify_shutter(folder, stage, name, buttons, cp_offset, cp_bytes, walk_frame
     """Walk the Balcony, or use a temporary checkpoint for the other shutters."""
     rom = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
     if cp_offset is not None:
-        for bank in (62, 126):
+        for bank in (62, 126, 254):
             off = 16 + bank * 8192 + cp_offset
             rom[off:off + len(cp_bytes)] = bytes(cp_bytes)
     path = Path(folder) / f'shutter_{name}.nes'
@@ -109,6 +109,8 @@ def verify_shutter(folder, stage, name, buttons, cp_offset, cp_bytes, walk_frame
     if stage == 14:
         # Fight from the real shutter. Shorten HP only, so both transitions
         # still require a real Buster collision and the engine's death routine.
+        # How far he has walked by now depends on how often the game lagged: from one place.
+        run.write(0x330,40)
         boss_fields = (0x22,0x30,0x317,0x38F,0x467,0xBF,0x47F,0x56F,0x316,0x315)
         def sample(label):
             run.snap(label).read(label,*boss_fields)
@@ -162,7 +164,7 @@ def verify_sanctuary(folder):
 
     # Sample the sword Butes on the approach to the last staircase.
     rom = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
-    for bank in (62,126):
+    for bank in (62, 126, 254):
         rom[16+bank*8192+0x923] = 17
     path = Path(folder)/'sword.nes'
     path.write_bytes(rom)
@@ -184,7 +186,7 @@ def verify_sanctuary(folder):
 def verify_igor(folder):
     """Start by Igor and count actual fireballs through a complete attack."""
     rom = bytearray(Path('build/mm4quote_wire.nes').read_bytes())
-    for bank in (62,126):
+    for bank in (62, 126, 254):
         off = 16 + bank*8192 + 0x91B
         rom[off:off+4] = bytes([21,4,0,0])
     path = Path(folder)/'igor.nes'
@@ -214,7 +216,7 @@ def verify_igor(folder):
 def verify_red_ogre(folder):
     """Walk scr 19 -> 20 (overlay $40) -> 21 (Red Ogre arena) and verify 1-to-1 ActNpc276 combat."""
     rom = bytearray(Path('build/mm4quote_debug.nes').read_bytes())
-    for bank in (62, 126):
+    for bank in (62, 126, 254):
         off = 16 + bank * 8192 + 0x913
         rom[off:off + 4] = bytes([19, 3, 0, 0])
     path = Path(folder) / 'red_ogre.nes'

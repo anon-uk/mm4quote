@@ -121,8 +121,44 @@ Dc_Bar:
   BEQ .out
   JMP Dc_BarDraw
 .out:
-  JMP Dc_Anim
+  JMP Twin_Bars
   warnpc $9D01
+org $9967                       ; (free)
+Twin_Bars:                      ; the bars of stage 4's mini-boss (hack/datacenter.asm, type $43)
+  LDA $22
+  CMP #4
+  BNE .out
+  LDA $0130                     ; no menu, no loading
+  BPL .out
+  LDY $72F8                     ; PG_SLOT: one of the two sets it in every frame
+  LDA $0300,y
+  CMP #$43
+  BNE .out
+  JSR $6D00+Twin_Bar-Fast_Src   ; draw_fast.asm
+  LDA $03F0,y                   ; one sends its notes: the background stands still, the time goes to them
+  CMP #2
+  PHP
+  LDA $04F8,y                   ; the other one
+  TAY
+  LDA $0300,y
+  CMP #$43
+  BNE .alone
+  JSR $6D00+Twin_Bar-Fast_Src   ; draw_fast.asm
+  LDA $03F0,y
+  CMP #2
+  BNE .alone
+  PLP
+.still:
+  LDA #90                       ; and until the last ones are down
+  STA $60B0                     ; (Dc_Anim's wait)
+.full:
+  RTS
+.alone:
+  PLP
+  BEQ .still
+.out:
+  JMP Dc_Anim
+  warnpc $9A01
 org $9F80
 Dc_BarDraw:                     ; the energy of the agent on stage, in its colour, beside Mega Man's
   LDA {AG_WHO}

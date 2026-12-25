@@ -187,6 +187,7 @@ ballos_boss(emit, pages)
 # The AI agents (stage 4): tiles from tools/datacenter_stage.py, a page each
 agents = json.loads(Path('hack/gen/datacenter_stage.json').read_text())
 places = [(bank,address & 255,(address >> 8)-0x20) for bank,address,_ in agents['agent_chr']]
+assert len(places) == 4, places                         # the tiles all of them use, then a page each
 pages.load('AGENTS',0x8B,places[0],places[1:],8,AGENTS,[[v for k,v in agents['sprites'].items() if k.split('_')[0] == who and '_' in k] for who in ('CLAWD','CODEX','STAR')])
 pages.load('ENDING',0xFF,(5,0,0x8A),[(5,0,0x8C)],7,0,[[]])
 pages.write()

@@ -22,7 +22,7 @@ class StageTests(unittest.TestCase):
             self.assertEqual(DATA[0x1530+i], flags | (len(wins)-1))
 
     def test_middle_checkpoint_uses_natural_room_origin(self):
-        fixed=PRG[0x7E*8192:0x7F*8192]
+        fixed=PRG[0xFE*8192:0xFF*8192]
         self.assertEqual(fixed[0x88F:0x891], bytes([23,36]))
         self.assertEqual(fixed[0x8BB:0x8BF], bytes([23,5,0x43,0]))
 

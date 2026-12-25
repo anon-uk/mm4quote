@@ -10,7 +10,7 @@ from verify_shovel_stage_enemies import fixture, placements
 # Select the first Peterchy room with its own graphics, as in verify_shadow_enemies.
 path = Path(patched(7, 3, 3))
 rom = bytearray(path.read_bytes())
-for bank in (0x3E, 0x7E):
+for bank in (0x3E, 0x7E, 0xFE):
     rom[16 + bank*8192 + 0x8E5] = 0
 path.write_bytes(rom)
 r = mesen.Run(str(path), fresh_save=True, zero_ram=True).start_stage("skull", checkpoint=1)

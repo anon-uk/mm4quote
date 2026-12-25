@@ -78,7 +78,7 @@ with open("build/debug_stages_text.asm", "w") as f:
 peek = lambda bank, a, n: rom[16 + bank * 0x2000 + (a & 0x1FFF):][:n]
 assert not any(peek(0x50, 0xA231, 0xA500 - 0xA231)), "the stage list's space in bank $50 isn't free"
 assert peek(0x39, 0x80B4, 3).hex() == "2059e2" and peek(0x39, 0x80BD, 3).hex() == "203782" and peek(0x39, 0x8C7C, 4).hex() == "a530c907"
-for b in (0x3E, 0x7E): assert peek(b, 0xC731, 15).hex() == "a93c85f52037ffa93020bef6200096"
+for b in (0x3E, 0x7E, 0xFE): assert peek(b, 0xC731, 15).hex() == "a93c85f52037ffa93020bef6200096"
 part = OUT + ".part"
 open(part, "wb").write(rom)
 subprocess.run(["../tools/bin/xkas", "-o", os.path.abspath(part), "../hack/debug_stages.asm"], cwd="megaman4-disassembly", check=True)

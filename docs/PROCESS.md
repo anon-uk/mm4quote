@@ -9,7 +9,7 @@ Mega Man 4 (NES, US version) turned into a Cave Story game: Mega Man becomes Quo
 Cave Story's movement, weapons, HUD, menu and items. Since 2026-10-30 it is also a
 multiverse boss rush. Four guest bosses replace the robot masters: Shovel Knight, Misery
 (Cave Story), Mario (SMB3) and Samus (Metroid). The other four robot masters are cut. The
-result is an emulator-only 1 MB ROM with a battery save. Mega Man 4 must stay playable
+result is an emulator-only 2 MB ROM with a battery save. Mega Man 4 must stay playable
 from start to finish, and the CAPCOM screen is never changed.
 
 ## 2. The toolchain
@@ -18,7 +18,7 @@ from start to finish, and the CAPCOM screen is never changed.
 | `megaman4-disassembly/` | MM4's code, readable and re-assemblable; the base everything is patched onto |
 | `xkas` (`tools/bin/xkas`) | the 6502 assembler that applies our patches (`hack/*.asm`) to MM4 |
 | `CSE2/` | Cave Story's decompiled source and its data: the reference for Quote's physics, weapons, Misery and the art |
-| `build.sh` | regenerates every generated file, assembles, then expands the ROM to 1 MB |
+| `build.sh` | regenerates every generated file, assembles, then expands the ROM to 2 MB |
 | `tools/check.sh` | proves an unpatched build is byte-identical to the original MM4 (a safety net) |
 | cynes (`tools/emu.py`) | a fast emulator for quick experiments driven by Python, frame by frame |
 | Mesen 2 (`tools/mesen.py`) | the user's emulator; every pass/fail check and every ROM sent to the user goes through it |
