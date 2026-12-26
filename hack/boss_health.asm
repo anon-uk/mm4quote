@@ -59,3 +59,40 @@ org $8373
 +
   fill $0005,$EA
   warnpc $8383
+
+; ---- Cossack 3, the Cockroach Twins (user, 2026-12-26: "the cockroach fight ... doesn't work"). What each of them turns into when it is
+; beaten ($49: explosion, then the second one; $4A: explosion, then the end of the stage) had its type number taken by enemies of ours
+; (shadow_enemies.asm, mario_enemies.asm): the first one vanished and the room never ended. They are $AB and $AF now, two objects of
+; MM4's Wily 2, which this game doesn't have. tools/test_types.py looks for more of the kind.
+define TWIN1_END $AB
+define TWIN2_END $AF
+bank $3A
+org $84E3+$9E
+  db {TWIN1_END}
+org $84E3+$A2
+  db {TWIN2_END}
+org $8413+{TWIN1_END}
+  db 0
+org $84E3+{TWIN1_END}
+  db 0
+org $85B3+{TWIN1_END}
+  db $35
+org $8683+{TWIN1_END}
+  db $9E
+org $8753+{TWIN1_END}
+  db $B2
+org $8413+{TWIN2_END}
+  db 0
+org $84E3+{TWIN2_END}
+  db 0
+org $85B3+{TWIN2_END}
+  db $35
+org $8683+{TWIN2_END}
+  db $EB
+org $8753+{TWIN2_END}
+  db $B2
+bank $3F
+org $DFFA+{TWIN1_END}
+  db $0F                        ; sprite bank
+org $DFFA+{TWIN2_END}
+  db $0F

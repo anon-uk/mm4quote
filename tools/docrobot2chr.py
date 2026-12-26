@@ -190,21 +190,10 @@ def emit(tiles, data, ptr):
         at(lo, [a & 255]); at(hi, [a >> 8])
     L += ["", "define DOC_PAL_BODY " + ",".join(f"${v:02X}" for v in PAL_BODY),
           "define DOC_PAL_FACE " + ",".join(f"${v:02X}" for v in PAL_FACE)]
-    # A separate, scorched copy leaves the final encounter untouched.
-    damaged = bytearray(b"".join(tiles).ljust(1280,b"\0"))
-    for i in range(2,len(tiles)):
-        for y in range(8):
-            off = i*16+y
-            if (i*3+y)%5 == 0:
-                damaged[off+8] &= 0x92
-            if i%4 == 2:
-                crack = 0x80 >> ((y//2+i)%7)
-                damaged[off] &= 255-crack
-                damaged[off+8] &= 255-crack
-    L.append("bank $5E")
-    at(0x8C00,damaged)
+    # The midpoint fight: the same tiles in scorched colours. (Until 2026-12-26 it had a copy of its own at $5E:$8C00, with cleared pixels
+    # for damage, which looked corrupted; and the end of it, the jump's arms and boots, was overwritten by Strike the Earth at $5E:$B000.)
     L.append("bank $29")
-    at(0xBBC4,[15,15,0x27,0x07,15,15,0x30,0x27,0x5E,80,0x8C,0x1A,255])
+    at(0xBBC4,[15,15,0x27,0x07,15,15,0x30,0x27,0x51,80,0x80,0x1A,255])
     OUT.write_text("\n".join(L) + "\n")
 
 def preview(tiles, path):

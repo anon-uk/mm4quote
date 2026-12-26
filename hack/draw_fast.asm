@@ -355,6 +355,28 @@ Twin_Bar:
   db 0,0,0,0
 .t0:
   db 0,1,2,3,4,4,4,4,4,4,4,4,4,4,4,4,4
+; ---- $3E:DCFF: a boss that has been hit, in the frames in which MM4 draws its white star: picture $DF of the boss's own sprite bank, by a table of
+; stages ($DD5E; 0 = its colours flash instead). Our own bosses' banks don't have that picture: Doc Robot and Misery turned into garbage, the others
+; were gone (user, 2026-12-26). It comes from MM4's bank $0F for all of them now: tools/verify_boss_flash.py.
+Boss_Star:
+  LDY $22
+  LDA $DD5E,y
+  BEQ .colours
+  CPY #$0E
+  BNE +
+  LDY $F9
+  CPY #$0B
+  BEQ .colours
++
+  LDA #$0E                      ; (MM4's $8B in stage 15 was a picture of Wily's capsule)
+  STA $F5
+  LDA #$0F
+  STA $F6
+  JSR $FF37
+  LDA #$DF
+  JMP $DD6E
+.colours:
+  JMP $DD10
 Fast_End:
   warnpc $A301
 
@@ -364,5 +386,9 @@ org $DDBF                       ; LDX $97 / BEQ $DE41
   NOP
 org $C427                       ; LDA #$F8 / STA $0200
   JMP {FAST_RAM}+Clear_Fast-Fast_Src
+  NOP
+  NOP
+org $DCFF                       ; LDY $22 / LDA $DD5E,y
+  JMP {FAST_RAM}+Boss_Star-Fast_Src
   NOP
   NOP

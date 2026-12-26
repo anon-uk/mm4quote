@@ -67,6 +67,10 @@ incsrc ../hack/ballos.asm
 incsrc ../hack/gen/datacenter_stage.asm ; the data centre, stage 4 (tools/datacenter_stage.py)
 incsrc ../hack/datacenter.asm       ; its enemies (bank $25)
 incsrc ../hack/agents.asm            ; the AI agents, its boss (bank $25)
+incsrc ../hack/fire_flower.asm       ; Fire Flower shot (bank $8A)
+incsrc ../hack/weapon_damage.asm     ; what the weapons do to our own enemies
+incsrc ../hack/cossack_scene.asm     ; the scene after Dr. Cossack's fight: Wily in a bubble, the Doctor (banks $86/$87)
+incsrc ../hack/doctor_flight.asm     ; the flight to his island (in place of the saucer; bank $86, $39:$910C)
 incsrc ../hack/draw_fast.asm        ; the loops that draw sprites and energy bars, unrolled, in RAM
 incsrc ../hack/datacenter_anim.asm   ; its moving background (bank $50)
 incsrc ../hack/credits_roll.asm      ; the credits roll; its data: tools/credits_roll.py after assembly

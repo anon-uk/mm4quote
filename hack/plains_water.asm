@@ -5,22 +5,24 @@ bank $50
 org $8800
   JMP Plains_WaterTick
 Plains_WaterTick:
+  LDA $D9                       ; the weapon-get screen: $22 is still the stage's, but its split and waterfalls must rest (they tore the background
+  CMP #$14                      ; while Rush came in, 2026-12-26)
+  BNE +
+  RTS
++
   LDA $22
   CMP #14
   BNE +
   JMP Balcony_Tick
 +
-  LDA $22
   CMP #6                        ; Mad Forest (stage 6): stairs and room transfers
   BNE +
   JMP MF_Tick50
 +
-  LDA $22
   CMP #1                        ; Grasstown (stage 1): rain and water (grasstown_fx.asm)
   BNE +
   JMP Grass_Tick
 +
-  LDA $22
   CMP #4                        ; the data centre (stage 4): lights, cables, fans (datacenter_anim.asm)
   BNE +
   JMP Dc_Bar                    ; the agents' energy, then Dc_Anim (agents.asm)
@@ -145,8 +147,7 @@ Plains_RestoreHorizontalPalette:
   BPL -
   LDA $0600
   STA $0610
-  LDA #$FF
-  STA $18
+  STX $18                       ; $FF
   LDA #0
   STA $60B2
 .done:

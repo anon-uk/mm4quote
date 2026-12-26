@@ -281,7 +281,7 @@ Pad_Read:
   warnpc $EF41                  ; the bass drum sample (tools/dmc_bass.py KICK_AT)
 
 bank $1E
-org $95C0                       ; old data of track $02, after hack/mmu_music.asm
+org $95B8                       ; old data of track $02, after hack/mmu_music.asm
 Bass_Songs:                     ; header address, stream bank, stream address (tools/dmc_bass.py emit)
   db {BASS_GRASS_HL},{BASS_GRASS_HH},{BASS_GRASS_BANK},{BASS_GRASS_LO},{BASS_GRASS_HI}
   db {BASS_EYES_HL},{BASS_EYES_HH},{BASS_EYES_BANK},{BASS_EYES_LO},{BASS_EYES_HI}
@@ -294,6 +294,8 @@ Bass_Songs:                     ; header address, stream bank, stream address (t
   db {BASS_DATACENTRE_HL},{BASS_DATACENTRE_HH},{BASS_DATACENTRE_BANK},{BASS_DATACENTRE_LO},{BASS_DATACENTRE_HI}  ; the bass drum only, as the next two
   db {BASS_SELECT_HL},{BASS_SELECT_HH},{BASS_SELECT_BANK},{BASS_SELECT_LO},{BASS_SELECT_HI}
   db {BASS_START_HL},{BASS_START_HH},{BASS_START_BANK},{BASS_START_LO},{BASS_START_HI}
+  db {BASS_GET_HL},{BASS_GET_HH},{BASS_GET_BANK},{BASS_GET_LO},{BASS_GET_HI}  ; the weapon-get screen (tools/mmu_menus.py)
+  db {BASS_TYRANT_HL},{BASS_TYRANT_HH},{BASS_TYRANT_BANK},{BASS_TYRANT_LO},{BASS_TYRANT_HI}
 Bass_SongsEnd:
   warnpc $9601
 bank $3F

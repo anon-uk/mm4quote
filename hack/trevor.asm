@@ -158,14 +158,20 @@ org $8C45                       ; suppress vanilla Dive stage-select overlay (id
   db $B6
 org $8C4D
   db $94
-org $94EA                       ; intro text entry 17 lo -> $93CC ("TREVOR BELMONT")
-  db $CC
+org $94EA                       ; intro text entry 17 lo -> $8B90 ("TREVOR BELMONT")
+  db $90
 org $9502                       ; intro text entry 17 hi
-  db $93
-org $93CC                       ; unused weapon-name space before Shovel's $93DF (19 bytes free)
+  db $8B
+org $8B90                       ; MM4's portrait overlay of Toad Man (nothing points at it: Misery's is at $94A2), 41 bytes
   ; MM4 boss intro text: [PPU hi, lo, letters..., $FF] (A=$80..Z=$99, space=$9A)
   db $22, $49, $93,$91,$84,$95,$8E,$91,$9A,$81,$84,$8B,$8C,$8E,$8D,$93,$FF
-  warnpc $93DF
+  warnpc $8BB9
+; Until 2026-12-26 his name was at $93CC. That is the end of the line that wipes the weapon's name, and "YOU GOT": the weapon-get screen
+; showed "RUSH JETTREVOR", and the letters of the lost record went into the background's tiles while Rush came in
+org $93CC
+  db $9B,$9B,$9B,$9B,$9B,$9B,$9B,$9B,$FF
+  db $21,$4F,$98,$8E,$94,$9A,$86,$8E,$93,$FF       ; YOU GOT
+  warnpc $93E0
 
 ; --- Credits entry (bank $1B:$8D41, 38 bytes before $8D67) ---
 bank $1B

@@ -1,0 +1,110 @@
+; What the weapons do to our own enemies (tables: bank $20 + weapon, $B700 + type; user, 2026-12-26: "why is the fire flower so useless? it can't damage anything").
+; Types $7A/$7B (Shovel Knight's and Misery's stage enemies) and $6F (a Doc Robot shot) had 0 for every weapon but the buster: shots glanced off.
+; Fire Flower also gets 1 where MM4's Pharaoh Shot had 0 and the buster does 1: Doc Robot $71, Cossack's $92 and $95, $C0.
+
+bank $20
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $21
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $22
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $23
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $24
+org $B76F
+  db 2
+org $B77A
+  db 2
+org $B77B
+  db 2
+bank $25
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $26
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $27
+org $B76F
+  db 2
+org $B77A
+  db 2
+org $B77B
+  db 2
+bank $28
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $29
+org $B76F
+  db 2
+org $B77A
+  db 2
+org $B77B
+  db 2
+bank $2A
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $2B
+org $B76F
+  db 2
+org $B77A
+  db 3
+org $B77B
+  db 3
+org $B771
+  db 1
+org $B792
+  db 1
+org $B795
+  db 1
+org $B7C0
+  db 1
+bank $2C
+org $B76F
+  db 1
+org $B77A
+  db 1
+org $B77B
+  db 1
+bank $2D
+org $B76F
+  db 2
+org $B77A
+  db 2
+org $B77B
+  db 2

@@ -2678,3 +2678,34 @@ Remaining differences and checks for the next pass
 - Mesen, on exactly this ROM: verify_datacenter_foes still, grab, places_c, escape, miss; verify_datacenter_enemies 6 14; verify_agents look; verify_debug_rom; test_save (CPU). On the build before, which differs in one byte (that second place): verify_datacenter_foes (all other cases), _enemies (every screen), _rooms (all), verify_agents fight, test_draw_fast. The rest of the suite was not run again: the other stages' code is unchanged.
 - Speed, steps of the game per 60 frames: Cursor rooms 1 and 17 55-60; screen 3 with two Bugs 49-59 (37-55 with the Pop-ups in the ROM before).
 - Open: not played by a person; the drops over the contacts kill at once.
+
+## 2026-12-26 (Claude): the Cockroach Twins, Doc Robot's sprites, hit stars
+- User: "the cockaroach fight in that one cossack stage doesn't work and doc robot's sprites are bugged".
+- Cossack 3: the Twins die into types $49 and $4A, which Doc Shadow's and Mario's enemies had taken: the first one vanished, the second never came, the room had no end. They are $AB/$AF now (hack/boss_health.asm). Stages 8, 9 and 11 lead to no reassigned type (tools/test_types.py).
+- Hit star: MM4 draws picture $DF of the boss's own sprite bank while he flashes; our bosses' banks have none. Doc Robot and Misery turned into garbage at every hit, Shovel Knight, Mario and Trevor were gone. All take it from bank $0F now (Boss_Star, hack/draw_fast.asm).
+- Midpoint Doc Robot: Strike the Earth's first voice ($5E:$B000 = $9000) lay on the last 16 tiles of his own copy (arms and boots of the jump); the rest of that copy had cleared pixels as "damage", which looked corrupted. He uses the final fight's tiles in the scorched colours now.
+- Bank $50: the Twin Orchestrators' bars began at $9967, the end mark of Doc Robot's last script (Hard Knuckle turn, below half health). They start at M3_End now.
+- New: tools/test_types.py, verify_cockroach_twins.py, verify_boss_flash.py.
+- ROM: `mm4quote.nes` SHA1 0a3891eada892a23e18d5546660582d14ef86285; debug 36664dfcfd519b5942a71707df57a3a137c212f0.
+- On exactly this ROM: verify_cockroach_twins, verify_boss_flash (all six), verify_docrobot_patterns pair (dust, skull), verify_agents look fight hurt, verify_debug_rom, verify_boss_sprites (all), verify_datacenter_foes twins (Mesen); test_docrobot, test_types, test_save, test_draw_fast (CPU). verify_docrobot heal ran on the build before. verify_doc_pair and verify_shadow_enemies fail as before (old expectations). The rest of the suite was not run again.
+
+## 2026-12-26 (Claude): the scene after Dr. Cossack, three songs, the weapon-get screen, the whip's height
+- User: Wily "in one of the Misery bubbles", kneeling face down, above the Doctor, who stands on the ground, appears and disappears "like how he does in the actual cave story", "explains how much of a pure subversion of expectation it was, and how they were all played like a fiddle and challenges mega man"; "Tyrant" when he appears; two Mega Man Unlimited recordings (Get A Weapon, Menu) "where they belong"; "fix the vampire whip ... not leveled to his buster".
+- Scene: hack/cossack_scene.asm (bank $86, sprites $87), tools/cossack_scene.py (text, tiles). Object type $A5, which MM4 made for its own Wily there; Kalinka's and Cossack's parts are MM4's. Wily is MM4's own begging Wily ($05:$AA00, last scene of Wily's castle). The Doctor's wipe is ActNpc139 (30-31, 40-41), the bubble's flight ActNpc066.
+- Songs: tools/mmu_menus.py, placed by tools/mmu_music.py (reader 13; more room in banks $88/$89): GET = track $14, MENU = $0D (password / Stage select, Continue), TYRANT = $07 (Cave Story's Dr.org; the loop starts three bars in). test_mmu_music covers all six.
+- Weapon-get screen: "TREVOR BELMONT" lay on MM4's "YOU GOT" and on the end of the line that wipes the weapon's name (RUSH JETTREVOR). It is at $39:$8B90 now. The Plains split went on running there and tore the background while Rush came in: bank $50's tick rests while track $14 plays.
+- Vampire Killer: 3 px lower on the ground, 2 in the air, 3 px closer to the hand. The whip's code ends at $4A:$A090, where Ballos' sprites begin (the old warnpc said $A100).
+- New: tools/verify_cossack_scene.py. Changed: test_types (track $07's pointer), verify_vk_whip (distances).
+- ROM sent: `mm4quote.nes` SHA1 693f070e1caae8aef5508fb80a8e62c3b9f3db32; debug b718f79cffa93d7471f8c0fc2c97271dc52401de.
+- On exactly this ROM: verify_cossack_scene, verify_vk_whip, verify_weapon_get drill dive, verify_debug_rom, verify_boss_sprites ballos doctor, verify_cockroach_twins, verify_mmu_music (Mesen); test_types, test_mmu_music, test_save, test_docrobot (CPU). On the build before the whip: verify_grasstown, verify_weapon_get toad, the other tracks' baseline. verify_plains_scenery has the same two failures as the ROM before. The rest of the suite was not run again.
+- Open: not played by a person; the songs were judged by measurement only.
+
+## 2026-12-26 (Claude): Fire Flower, the flight to the island
+- User: "why is the fire flower so useless? it can't damage anything". Two causes: (1) the damage tables (bank $20 + weapon, $B700 + type) had 0 for every weapon but the buster and the whip against types $7A/$7B, i.e. all enemies of Shovel Knight's and Misery's stage, and $6F (a Doc Robot shot): shots glanced off. (2) A fireball that ran into a corner hung there for its 2 s, and one off the screen lived on; only three can be out.
+- Fix: hack/weapon_damage.asm ($7A/$7B: nonzero for every weapon, Shovel 2, Fire Flower 3; Fire Flower also 1 instead of MM4's 0 against $71 Doc Robot, $92, $95, $C0). The fireball moved to hack/fire_flower.asm (bank $8A; $78 is full): gone after two walls in a row or off the screen.
+- User: "also we need to replace the wily ufo map transition". hack/doctor_flight.asm (bank $86 behind the Cossack scene, hooks at $39:$90E2/$910C/$914E): the Doctor, his red crystal and Wily's bubble rise through MM4's stars to "Tyrant"; he laughs, goes line by line; the bubble gets smaller; then the island. Art in tools/cossack_scene.py (tiles from $40 on, loaded only there).
+- Found there: the island's art (tools/doctor_map.py) has MM4's whole tile page, so the stars had been white 8x8 squares since it went in; the scene writes the star tile ($1E) itself.
+- New: tools/verify_fire_flower.py; tools/verify_cossack_scene.py has a second part, `flight`.
+- ROM sent: `mm4quote.nes` SHA1 013d5b0659d7158a1fb24230db3886bdc8ec949d; debug 0861336860f41a42d9286d21abc248a34ad2711a.
+- On exactly this ROM: verify_cossack_scene (both), verify_fire_flower, verify_debug_rom, verify_weapon_charge, verify_vk_whip, verify_boss_flash pharaoh mid (Mesen); test_types, test_save, test_mmu_music, test_docrobot, test_doctor_map (CPU). The rest of the suite was not run again.
+- Open: not played by a person.

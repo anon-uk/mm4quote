@@ -173,8 +173,8 @@ VK_FRAMES = {
     "star1":  [(-8, "50a", -32), (-8, "52a", -24)],
     "star2":  [(-8, "50a", -48)] + [(-8, "52a", x) for x in (-40, -32, -24)],
 }
-VK_DY, VK_DX = 0, -4                # CV3 Trevor's origin -> Mega Man's (checked in Mesen)
-VK_REACH = {"chain": 28, "star": 36}   # the object sits at the whip's middle (its hitbox)
+VK_DY, VK_DX = 0, -1                # CV3 Trevor's origin -> Mega Man's: from the end of his arm on (2026-12-26: -4 left a gap)
+VK_REACH = {"chain": 25, "star": 33}   # the object sits at the whip's middle (its hitbox)
 VK_TIMING = (2, 2, 9)               # CV3 _off042_BE19_00 is 5/7/9 (wind-up behind, swing, extended);
                                     # the user had the swing-back removed (2026-12-19) but wants it
                                     # animated: the chain unfurls from the hand over 2 + 2 frames

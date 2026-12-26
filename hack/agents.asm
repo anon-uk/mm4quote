@@ -123,7 +123,7 @@ Dc_Bar:
 .out:
   JMP Twin_Bars
   warnpc $9D01
-org $9967                       ; (free)
+org M3_End                      ; (free; $9967 until 2026-12-26: that was the end mark of Doc Robot's last script)
 Twin_Bars:                      ; the bars of stage 4's mini-boss (hack/datacenter.asm, type $43)
   LDA $22
   CMP #4

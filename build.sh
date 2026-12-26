@@ -28,6 +28,7 @@ else
   python3 -I tools/grasstown_reskin.py emit
   python3 -I tools/agents_sfx.py         # the agents' sounds
   python3 -I tools/datacenter_stage.py   # the data centre, its enemies and the AI agents (before doctor_stages.py: their pages)
+  python3 -I tools/cossack_scene.py      # the scene after Dr. Cossack: Wily in a bubble, the Doctor
   python3 -I tools/agents_select.py      # the agents' portrait, name and introduction
   python3 -I tools/doctor_stages.py
   python3 -I tools/mario_desert_reskin.py emit   # SMB3_DIR (build/references/smb3) optional; committed data otherwise

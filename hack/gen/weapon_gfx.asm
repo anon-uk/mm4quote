@@ -1469,8 +1469,8 @@ define MS_ANIM_RING5_PREV $0B
 define MS_ANIM_RING1 $10
 define VK_ANIM_CHAIN $01
 define VK_ANIM_STAR $02
-define VK_REACH_CHAIN 28
-define VK_REACH_STAR 36
+define VK_REACH_CHAIN 25
+define VK_REACH_STAR 33
 define VK_LIFE 13
 define VK_HIT 9
 define PR_ANIM_RUN $12

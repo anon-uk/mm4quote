@@ -11,6 +11,7 @@
 ; Art: tools/weapon_gfx.py (sprite bank $4A).
 
 define VK_TYPE $07
+define VK_LEVEL 3               ; the arm of Mega Man's sheet is that much under the middle MM4's shots start from
 
 ; --- Player_FireWeapon table (bank $3C: $91EB + 7 = $91F2, $91F9 + 7 = $9200) ---
 bank $3C
@@ -75,7 +76,10 @@ VK_WhipTick:
   STA $0300,y
 .track:
   ; Track Mega Man's position + signed horizontal offset ($0480,x = dist px)
+  LDA #0                        ; at the height of his arm, as the buster's shots (Shot_LevelY, hack/shot_level.asm; user, 2026-12-26):
+  CMP $30                       ; carry = on the ground, where it is a pixel lower than in the air
   LDA $0378
+  ADC #{VK_LEVEL}-1
   STA $0378,x
   LDA $0528                     ; Mega Man's facing (bit 6); $0390 is the Y screen
   AND #$40
@@ -107,10 +111,7 @@ VK_WhipTick:
   INC $0348,x
   RTS
 .done:
-  LDA #0
-  STA $0300,x
-  STA $05A0,x                   ; tick hi 0, as Obj_Delete leaves a slot
-  RTS
+  JMP $DC00                     ; Obj_Delete
 
 VK_CodeEnd:
-  warnpc $A100
+  warnpc $A091                  ; from $A090 on: Ballos' sprites (hack/gen/doctor_stages.asm)

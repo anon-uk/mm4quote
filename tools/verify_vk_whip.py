@@ -7,8 +7,8 @@ had the wind-up/swing-back removed (2026-12-19), so only the 9-frame extended ch
 2. tap, facing right and left: the extended chain ($97-$98) at once, drawn by slot 2 for 10
    frames; the hidden hitter (slot 1, the only hit-tested slot) from the 2nd to the 10th;
    no wind-up ($90-$93) or swing ($94-$96) frames.
-   Chain from Mega Man's hand: nearest link 20 px in front of him, knot 36-44 px.
-3. full charge: morning star, five pieces, knot 52-60 px in front.
+   Chain from Mega Man's hand: nearest link 17 px in front of him (where his arm ends), knot 33-41 px.
+3. full charge: morning star, five pieces, knot 49-57 px in front.
 4. A mixed set of four taps and charges spends one unit. Empty energy blocks the next crack.
 5. Trevor (held 28 px in front): takes the damage of a charged buster from either whip
    form, once per crack.
@@ -104,8 +104,8 @@ check("menu selects V.KILLER ($A0 = 7)", sel and sel[0] == 7, sel)
 check("Mega Man's colours = CV3 whip palette $08/$37/$26", sel and sel[1:] == [0x08, 0x37, 0x26],
       [hex(v) for v in sel[1:]] if sel else None)
 check("tile page bank $79 $8200 loaded at sprite tiles $90-$9F", (z.chr.get("page") or b"")[:256] == PAGE)
-for tag, right, name, near, far in (("tr", True, "tap right", 20, (36, 44)), ("tl", False, "tap left", 20, (36, 44)),
-                                    ("sr", True, "charge right", 20, (52, 60)), ("sl", False, "charge left", 20, (52, 60))):
+for tag, right, name, near, far in (("tr", True, "tap right", 17, (33, 41)), ("tl", False, "tap left", 17, (33, 41)),
+                                    ("sr", True, "charge right", 17, (49, 57)), ("sl", False, "charge left", 17, (49, 57))):
     fr = frames(z, tag)
     ok, kinds = timing_ok(fr)
     check(f"{name}: chain unfurls 4 frames, then 9 extended that hit (E, ! = can hit)", ok, kinds)

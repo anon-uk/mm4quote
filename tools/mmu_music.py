@@ -2,11 +2,12 @@
 tools/datacenter_music.py's, which see for the notation; the score is below. Places all three songs in the ROM
 (python3 -I tools/mmu_music.py -> hack/gen/mmu_music.asm; hack/mmu_music.asm reads them).
   SELECT  180 BPM, 16 bars that loop: MM4's track $10, the stage select screen
+  (the weapon-get screen's and the menu's songs: tools/mmu_menus.py)
   START   167 BPM, 84 sixteenths, once (7.6 s, as long as the screen): MM4's track $0F, the boss's introduction
 Pulse 1 the lead, pulse 2 the soft second voice, triangle bass and toms (T), noise drums, samples the bass drum."""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-import datacenter_music, dmc_bass, straight_ahead, voices
+import datacenter_music, dmc_bass, mmu_menus, straight_ahead, voices
 STEP = 6
 S1 = "D#5*2 C5*2 B4*2 A#4*2 G#4*2 F4*6"
 SELECT = dict(tempo=0x0133, bars=16, lead=[
@@ -71,15 +72,17 @@ OUT = "hack/gen/mmu_music.asm"
 HEADERS = 0x93D9                                        # bank $1E, old data of track $02: headers, tables, hack/mmu_music.asm
 # (bank, address in the $A000-$BFFF window, bytes): old data of MM4 songs no table points at any more, free places of expansion banks
 ROOM = ((0x1F, 0xA3B1, 985), (0x1F, 0xA000, 936), (0x1D, 0xA489, 912), (0x1D, 0xA062, 867), (0x60, 0xADB8, 584), (0x48, 0xA80E, 498), (0x1F, 0xB9B0, 469),
-        (0x59, 0xAE2F, 465), (0x1F, 0xBB8E, 303), (0x5E, 0xBEE5, 283), (0x48, 0xBAFA, 262))
-BASS_AT = (0x7D, 0xBD80, 640)
+        (0x59, 0xAE2F, 465), (0x1F, 0xBB8E, 303), (0x5E, 0xBEE5, 283), (0x48, 0xBAFA, 262), (0x88, 0xA000, 8192))
+BASS_AT = ((0x7D, 0xBD80, 640), (0x89, 0xA000, 256))
 
 def songs():
     """-> [(name, track, song bytes, channel starts, bass drums, end tick, loop tick)]"""
     D = datacenter_music; out = []; at = 0xC000
     for name, track, f in (("DATACENTRE", 0x02, lambda a: (*D.build(a, 48), D.END * D.STEP, D.INTRO * D.STEP)),
                            ("SELECT", 0x10, lambda a: (*build(SELECT, D.key, a, "Stage select", D.drum_hits, True, 48), 16 * STEP)),
-                           ("START", 0x0F, lambda a: (*build(START, D.key, a, "Stage start", D.drum_hits, False, 48), 0))):
+                           ("START", 0x0F, lambda a: (*build(START, D.key, a, "Stage start", D.drum_hits, False, 48), 0)),
+                           ("GET", 0x14, lambda a: mmu_menus.build(mmu_menus.GET, a, "Weapon get")), ("MENU", 0x0D, lambda a: mmu_menus.build(mmu_menus.MENU, a, "Menu")),
+                           ("TYRANT", 0x07, lambda a: mmu_menus.build(mmu_menus.TYRANT, a, "Tyrant"))):
         out.append((name, track, *f(at))); at += len(out[-1][2])
     return out
 
@@ -99,16 +102,18 @@ def main():
     for i, s in enumerate(S): L += [f"org ${0x8A43 + 2 * s[1]:04X}"] + db([HEADERS + 9 * i >> 8, HEADERS + 9 * i & 255])
     L += [f"org ${HEADERS:04X}", "Mmu_Headers:"]
     for s in S: L += db([0] + [b for a in s[3] for b in (a >> 8, a & 255)])
+    L.append("Mmu_HeadersEnd:")
     ends = [0xC000 + at + n for _, _, at, n in P]; add = [a - 0xC000 - at & 0xFFFF for _, a, at, _ in P]
     for name, v in (("EndLo", [e & 255 for e in ends]), ("EndHi", [e >> 8 for e in ends]), ("Bank", [p[0] for p in P]), ("AddLo", [x & 255 for x in add]), ("AddHi", [x >> 8 for x in add]),
                     ("Page", [next(i for i, e in enumerate(ends) if e > 0xC000 + q) for q in range(0, len(line), 256)])):
         L += [f"Mmu_{name}:"] + db(v)
-    L += ["incsrc ../hack/mmu_music.asm", "  warnpc $95C1"]
+    L += ["incsrc ../hack/mmu_music.asm", "  warnpc $95B9"]
     for bank, a, at, n in P: L += [f"bank ${bank:02X}", f"org ${a:04X}"] + db(line[at:at + n])
-    a = BASS_AT[1]
+    room = {b: a for b, a, _ in BASS_AT}
     for i, s in enumerate(S):
-        L += dmc_bass.emit(s[0], HEADERS + 9 * i, BASS_AT[0], a, s[4], s[5], s[6]); a += len(dmc_bass.stream(s[4], s[5], s[6], a))
-    assert a <= BASS_AT[1] + BASS_AT[2], hex(a)
+        if not s[4]: continue                           # MENU has no bass drum
+        bank = BASS_AT[s[0] in ("GET", "TYRANT")][0]; L += dmc_bass.emit(s[0], HEADERS + 9 * i, bank, room[bank], s[4], s[5], s[6]); room[bank] += len(dmc_bass.stream(s[4], s[5], s[6], room[bank]))
+    for b, a, n in BASS_AT: assert room[b] <= a + n, (hex(b), hex(room[b]))
     open(OUT, "w").write("\n".join(L) + "\n"); print(f"{OUT}: {[len(s[2]) for s in S]} bytes in {len(P)} pieces, {sum(r[2] for r in ROOM) - len(line)} left")
 
 if __name__ == "__main__": main()

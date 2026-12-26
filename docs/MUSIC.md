@@ -236,3 +236,11 @@ The user's three Mega Man Unlimited recordings (Yokuman's stage, stage select, s
   yoku block's sound are such slides (`datacenter_music.fall`).
 - **Tests:** `python3 -I tools/test_mmu_music.py [--baseline old.nes [part/of]]` (CPU: every note against the scores; other tracks unchanged),
   `python3 -I tools/verify_mmu_music.py` (Mesen: from the title by controller, the notes and their frames, past the loop, pause, buster).
+
+## Weapon get, menu, "Tyrant" (Claude, 2026-12-26)
+`tools/mmu_menus.py`: scores and arrangement; `tools/mmu_music.py` places them with the three songs above (same reader).
+- GET (track `$14`, 178 BPM, 16 bars) and MENU (track `$0D`, 112 BPM, 4 bars and a loop of 20) come from the user's Mega Man Unlimited recordings (not committed). Both are chip music, so the voices were read off
+  with a non-negative fit of pulse and triangle spectra per sixteenth. Pitch likeness to the recordings 0.92 / 0.92.
+- TYRANT (track `$07`, 93.75 BPM, 16 bars) is Cave Story's `Dr.org`: one deep voice and drums. Triangle at pitch, pulse 1 an octave up, pulse 2 softly two up.
+- A song without an intro never gets its tempo from `voices.encode`: make the first bar the intro and play it again at the end.
+

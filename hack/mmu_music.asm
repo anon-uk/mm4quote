@@ -52,9 +52,12 @@ Mmu_Read:
 ; a song's start ($816F): Running_Init, then the songs it does not know, by their header ($C1/$C2)
 Hero_Init:
   JSR Running_Init
-  LDA $C2
+  LDA $C2                       ; two pages: $93, $94
   CMP #Mmu_Headers>>8
+  BEQ .mine
+  CMP #Mmu_HeadersEnd-1>>8
   BNE +
+.mine:
   LDA #{MMU_SONG}               ; (no other song's header is in this page)
   BNE .store
 +
